@@ -74,6 +74,12 @@ Domain → Application → Infrastructure → API → Frontend → Tests
 
 Before substantial changes, read this file, the relevant `/docs`, and `REQUIREMENTS_TRACEABILITY.md`.
 
+Also read:
+- `docs/09-decision-register.md` — decisions already made, and open items that must not be resolved by guessing
+- `docs/10-permission-catalog.md` — the canonical permission strings; never invent one while building a screen
+- `PLAN.md` and `TASKS.md` — current build stage and progress
+- `docs/diagrams/` — process flow, swimlanes, state machine, platform mechanics
+
 After implementation:
 - Run relevant tests.
 - Check authorization and workflow bypasses.
@@ -84,14 +90,21 @@ After implementation:
 - Do not mark requirements complete unless implemented and tested.
 
 ## Build Order
+Authoritative order per ADR-009 in `docs/09-decision-register.md`:
+
 1. P0 — Platform Foundation
-2. M1 — Planning / Indicative APP
-3. M4 + M6a — Suppliers / BAC
-4. M2 + M6b — Budget / MYCA
-5. M3 — Procurement Activity
-6. M6c — Contracts
-7. M5 — Reports
-8. Optional modules
-9. Hardening / UAT
+2. P1 — Planning / Indicative APP
+3. P2 — Budget Allocation / Final APP
+4. P2.5 — Prerequisites for procurement: supplier registration, supplier document validation, supplier eligibility status, MYCA records, BAC/TWG assignments
+5. P3 — Procurement Activity / Bidding / Award / Contract / NTP
+6. P4 — Supplier Portal (remainder)
+7. P5 — Reports
+8. P6 — Related modules (BAC/MYCA remainder, contract implementation, post-award)
+9. Optional modules (only if approved as in scope)
+10. Hardening / UAT / go-live readiness
+
+Supplier and BAC work may proceed in parallel where no dependency conflict exists, but the primary sequence follows the order above.
+
+This supersedes the previous ordering (M1 → M4+M6a → M2+M6b → M3) and the S0–S8 increment sequence in `docs/08-qa-deployment.md` §21.
 
 If requirements conflict or are ambiguous, identify the conflict instead of inventing a rule.

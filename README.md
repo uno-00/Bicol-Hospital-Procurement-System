@@ -19,25 +19,48 @@ The system is designed around Republic Act No. 12009 and applicable procurement 
 ## Repository
 ```text
 /
-├── AGENTS.md
+├── AGENTS.md                      # rules for AI coding agents
+├── PLAN.md                        # plain-English build plan — start here
+├── TASKS.md                       # working checklist
 ├── README.md
 ├── REQUIREMENTS_TRACEABILITY.md
 ├── docs/
+│   ├── 00-p0-platform-foundation.md
+│   ├── 01-business-requirements.md
+│   ├── 02-process-workflows.md
+│   ├── 03-functional-requirements.md
+│   ├── 04-architecture.md
+│   ├── 05-database-api.md
+│   ├── 06-ui-ux.md
+│   ├── 07-security-audit.md
+│   ├── 08-qa-deployment.md
+│   ├── 09-decision-register.md    # decisions made + open items
+│   ├── 10-permission-catalog.md   # canonical permission strings
+│   ├── QUESTIONS-FOR-BRHMC.md     # what the agency still needs to answer
+│   └── diagrams/                  # flowcharts, swimlanes, state machine
 ├── backend/      # Laravel 13
 └── frontend/     # Next.js + TypeScript
 ```
 
+## Where to start
+- **New to the project:** `PLAN.md`
+- **Want the process visually:** `docs/diagrams/`
+- **Want current progress:** `TASKS.md`
+- **Want to know why something was built a certain way:** `docs/09-decision-register.md`
+
 ## Build Strategy
-Build sequentially:
+Build sequentially, following the procurement dependency chain (ADR-009 in `docs/09-decision-register.md`):
+
 1. P0 — Platform Foundation
-2. M1 — Planning / Indicative APP
-3. M4 + M6a — Suppliers / BAC
-4. M2 + M6b — Budget / MYCA
-5. M3 — Procurement Activity
-6. M6c — Contracts
-7. M5 — Reports
-8. Optional modules
-9. Hardening / UAT
+2. P1 — Planning / Indicative APP
+3. P2 — Budget Allocation / Final APP
+4. P2.5 — Procurement prerequisites (supplier registration and eligibility, MYCA, BAC/TWG assignments)
+5. P3 — Procurement Activity / Bidding / Award / Contract / NTP
+6. P4 — Supplier Portal (remainder)
+7. P5 — Reports
+8. P6 — Related modules
+9. Optional modules (only if approved as in scope)
+10. Hardening / UAT / go-live readiness
 
 ## P0 Objective
 Establish authentication, users/roles/permissions, organizational scope, workflow, gates, audit, document/version foundations, numbering, notifications, API conventions, security baseline, and testing foundation.

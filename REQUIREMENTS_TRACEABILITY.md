@@ -2,12 +2,16 @@
 
 A requirement is not complete because a screen, route, model, or migration exists. Completion requires implementation and appropriate testing.
 
+Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M1–M6 labels are retained in parentheses where they appear in `docs/03` and `docs/08`.
+
 ## Status
 - NOT_STARTED
 - IN_PROGRESS
 - BLOCKED
 - IMPLEMENTED
 - VERIFIED
+
+`IMPLEMENTED` means the behaviour exists and its tests pass. `VERIFIED` means it has additionally been validated against the specification or accepted in UAT. `BLOCKED` requires a note naming what is blocking it.
 
 ## P0 — Platform Foundation
 | ID | Requirement | Status | Evidence / Test |
@@ -31,33 +35,173 @@ A requirement is not complete because a screen, route, model, or migration exist
 | P0-017 | REST API conventions | NOT_STARTED | |
 | P0-018 | Security baseline | NOT_STARTED | |
 | P0-019 | Automated testing foundation | NOT_STARTED | |
+| P0-020 | Module boundary enforcement in CI | NOT_STARTED | |
+| P0-021 | Idempotency key handling on command endpoints | NOT_STARTED | |
+| P0-022 | Optimistic concurrency control | NOT_STARTED | |
+| P0-023 | Effective-dated legal/policy reference data | NOT_STARTED | |
+| P0-024 | Working-day and holiday calendar | NOT_STARTED | |
+| P0-025 | Upload validation and malware scanning | NOT_STARTED | |
+| P0-026 | Quarantine handling | NOT_STARTED | |
+| P0-027 | Step-up re-authentication enforcement points | NOT_STARTED | |
+| P0-028 | Authorized gate override with reason | NOT_STARTED | |
+| P0-029 | Audit chain verification command | NOT_STARTED | |
+| P0-030 | Permitted-actions exposure to frontend | NOT_STARTED | |
 
-## M1 — Planning
+## P1 — Planning / Indicative APP (formerly M1)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| M1-001 | Budget Call | NOT_STARTED | |
-| M1-002 | Project Proposal | NOT_STARTED | |
-| M1-003 | HGDG | NOT_STARTED | |
-| M1-004 | Market Scoping | NOT_STARTED | |
-| M1-005 | TOR | NOT_STARTED | |
-| M1-006 | WFP | NOT_STARTED | |
-| M1-007 | Indicative PPMP | NOT_STARTED | |
-| M1-008 | Project Ranking | NOT_STARTED | |
-| M1-009 | HoPE Selection | NOT_STARTED | |
-| M1-010 | Indicative APP | NOT_STARTED | |
+| P1-001 | Budget Call | NOT_STARTED | |
+| P1-002 | Project Proposal | NOT_STARTED | |
+| P1-003 | HGDG | NOT_STARTED | |
+| P1-004 | Market Scoping | NOT_STARTED | |
+| P1-005 | TOR | NOT_STARTED | |
+| P1-006 | WFP | NOT_STARTED | |
+| P1-007 | Indicative PPMP | NOT_STARTED | |
+| P1-008 | Project Ranking | BLOCKED | Ranking methodology unresolved — decision register Part 2 item 2 |
+| P1-009 | HoPE Selection | NOT_STARTED | |
+| P1-010 | Indicative APP | NOT_STARTED | |
+| P1-011 | MYCA requirement flag on proposal | NOT_STARTED | |
+| P1-012 | Proposal review / return / reject workflow | NOT_STARTED | |
+| P1-013 | Consolidated BP202 and WFP | NOT_STARTED | |
+| P1-014 | Indicative APP lock | NOT_STARTED | |
+| P1-015 | DBM submission package record | NOT_STARTED | |
+
+## P2 — Budget Allocation / Final APP (formerly M2)
+| ID | Requirement | Status | Evidence / Test |
+|---|---|---|---|
+| P2-001 | GAA / fund recording | NOT_STARTED | |
+| P2-002 | Fund distribution to divisions | NOT_STARTED | |
+| P2-003 | Allocation confirmation | NOT_STARTED | |
+| P2-004 | Division notification on allocation | NOT_STARTED | |
+| P2-005 | Reservation ledger preventing overspend | NOT_STARTED | |
+| P2-006 | Funding validation evidence | NOT_STARTED | |
+| P2-007 | Final PPMP and WFP | NOT_STARTED | |
+| P2-008 | Final Consolidated APP | NOT_STARTED | |
+| P2-009 | Final APP lock | NOT_STARTED | |
+| P2-010 | Supplemental APP path | BLOCKED | Legal trigger and authority unresolved — decision register Part 2 item 12 |
+
+## P2.5 — Prerequisites for procurement
+| ID | Requirement | Status | Evidence / Test |
+|---|---|---|---|
+| P25-001 | Supplier registration | NOT_STARTED | |
+| P25-002 | Supplier document upload with expiry tracking | BLOCKED | Document checklist unresolved — questions A9 |
+| P25-003 | Supplier eligibility status | NOT_STARTED | |
+| P25-004 | MYCA records | NOT_STARTED | |
+| P25-005 | BAC committee and TWG assignments | NOT_STARTED | |
+
+## P3 — Procurement Activity (formerly M3)
+| ID | Requirement | Status | Evidence / Test |
+|---|---|---|---|
+| P3-001 | Purchase Request from approved PPMP item | NOT_STARTED | |
+| P3-002 | PR lineage validation to fund source | NOT_STARTED | |
+| P3-003 | MYCA gate | NOT_STARTED | |
+| P3-004 | PR review workflow | NOT_STARTED | |
+| P3-005 | Market Study | NOT_STARTED | |
+| P3-006 | TOR / specifications | NOT_STARTED | |
+| P3-007 | CAF issuance with printable output | BLOCKED | Official CAF layout and numbering unresolved — questions B1 |
+| P3-008 | CAF amount lock | NOT_STARTED | |
+| P3-009 | CAF gate | NOT_STARTED | |
+| P3-010 | Procurement mode recommendation (advisory) | BLOCKED | Mode conditions and thresholds unresolved — questions A4 |
+| P3-011 | Procurement mode human decision | NOT_STARTED | |
+| P3-012 | Calendar of Activities | NOT_STARTED | |
+| P3-013 | Bid bulletins with material-amendment extension | NOT_STARTED | |
+| P3-014 | Opportunity posting | NOT_STARTED | |
+| P3-015 | Clarifications and responses | NOT_STARTED | |
+| P3-016 | Sealed bid submission | BLOCKED | Key custody model unresolved — decision register Part 2 item 3 |
+| P3-017 | Bid amount absent from database until opening | NOT_STARTED | |
+| P3-018 | Bid intake closure at deadline | NOT_STARTED | |
+| P3-019 | Bid opening with authorisation and quorum | BLOCKED | Quorum and video requirement unresolved — questions A3 |
+| P3-020 | Observer sign-in and evidence record | NOT_STARTED | |
+| P3-021 | Completeness check | NOT_STARTED | |
+| P3-022 | Technical evaluation | NOT_STARTED | |
+| P3-023 | Financial evaluation | NOT_STARTED | |
+| P3-024 | Bid Abstract | NOT_STARTED | |
+| P3-025 | Ranking | NOT_STARTED | |
+| P3-026 | Post-qualification with next-ranked fallback | NOT_STARTED | |
+| P3-027 | Protest / MR suspension enforcement | BLOCKED | Process unresolved — questions A8 |
+| P3-028 | Conflict-of-interest and beneficial-ownership check | NOT_STARTED | |
+| P3-029 | BAC resolution | NOT_STARTED | |
+| P3-030 | Award approval | NOT_STARTED | |
+| P3-031 | Notice of Award | NOT_STARTED | |
+| P3-032 | Contract record and versioning | NOT_STARTED | |
+| P3-033 | Signature ladder | BLOCKED | Signature sequence and e-signature acceptance unresolved — questions D1, D2 |
+| P3-034 | Performance security | NOT_STARTED | |
+| P3-035 | Notice to Proceed | NOT_STARTED | |
+| P3-036 | Failed procurement path | BLOCKED | Next procedure unresolved — questions A7 |
+| P3-037 | Procurement closure / cancellation | NOT_STARTED | |
+
+## P4 — Supplier Portal (formerly M4)
+| ID | Requirement | Status | Evidence / Test |
+|---|---|---|---|
+| P4-001 | Public opportunity browsing without account | NOT_STARTED | |
+| P4-002 | Supplier account creation | NOT_STARTED | |
+| P4-003 | BAC Secretariat approval of supplier account | NOT_STARTED | |
+| P4-004 | Document correction loop | NOT_STARTED | |
+| P4-005 | Opportunity search and detail | NOT_STARTED | |
+| P4-006 | Participation records | NOT_STARTED | |
+| P4-007 | Bid submission wizard | NOT_STARTED | |
+| P4-008 | Submission receipt with hash | NOT_STARTED | |
+| P4-009 | Supplier notices | NOT_STARTED | |
+| P4-010 | Supplier dashboard | NOT_STARTED | |
+| P4-011 | Document expiry warnings | NOT_STARTED | |
+| P4-012 | Blacklist / suspension enforcement | BLOCKED | Process unresolved — questions A10 |
+
+## P5 — Reports (formerly M5)
+| ID | Requirement | Status | Evidence / Test |
+|---|---|---|---|
+| P5-001 | Report registry | NOT_STARTED | |
+| P5-002 | Shared report filters | NOT_STARTED | |
+| P5-003 | Scope-aware report queries | NOT_STARTED | |
+| P5-004 | Report run logging | NOT_STARTED | |
+| P5-005 | PDF / CSV / XLSX export | NOT_STARTED | |
+| P5-006 | Procurement pipeline report | NOT_STARTED | |
+| P5-007 | PPMP vs APP variance report | NOT_STARTED | |
+| P5-008 | Budget utilisation report | NOT_STARTED | |
+| P5-009 | Supplier compliance report | NOT_STARTED | |
+| P5-010 | Audit trail export for COA | NOT_STARTED | |
+| P5-011 | Red flag report | BLOCKED | Exception rules unresolved — decision register Part 2 item 12 |
+| P5-012 | Role-based dashboards | NOT_STARTED | |
+
+## P6 — Related modules (formerly M6)
+| ID | Requirement | Status | Evidence / Test |
+|---|---|---|---|
+| P6-001 | BAC administration (remainder) | NOT_STARTED | |
+| P6-002 | BAC activity and minutes | NOT_STARTED | |
+| P6-003 | BAC resolutions | NOT_STARTED | |
+| P6-004 | MYCA request workflow | BLOCKED | Applicability rules unresolved — questions G4 |
+| P6-005 | Contract implementation milestones | NOT_STARTED | |
+| P6-006 | Delivery recording | NOT_STARTED | |
+| P6-007 | Inspection recording | NOT_STARTED | |
+| P6-008 | Acceptance decision | NOT_STARTED | |
+| P6-009 | Contract variation (versioned) | NOT_STARTED | |
+| P6-010 | Payment status tracking (tracking only) | NOT_STARTED | |
+| P6-011 | Contract close-out | NOT_STARTED | |
+| P6-012 | Supplier performance rating | NOT_STARTED | |
+| P6-013 | Public transparency portal | BLOCKED | Not confirmed in scope — decision register Part 2 item 23 |
+| P6-014 | Framework agreements | BLOCKED | Not confirmed in scope — decision register Part 2 item 23 |
 
 ## Cross-Cutting
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
 | X-001 | Server-side authorization | NOT_STARTED | |
 | X-002 | Office scope enforcement | NOT_STARTED | |
-| X-003 | Segregation of duties | NOT_STARTED | |
+| X-003 | Segregation of duties | BLOCKED | SoD matrix unresolved — questions C3 |
 | X-004 | Append-only audit events | NOT_STARTED | |
 | X-005 | Audit integrity/hash chain | NOT_STARTED | |
 | X-006 | Approved artifact versioning | NOT_STARTED | |
 | X-007 | Sealed bid confidentiality | NOT_STARTED | |
+| X-008 | No hard delete of retained records | NOT_STARTED | |
+| X-009 | Super Administrator procurement-authority boundary | NOT_STARTED | |
+| X-010 | Supplier and internal authentication separation | NOT_STARTED | |
+| X-011 | Transactional integrity of material state changes | NOT_STARTED | |
+| X-012 | Traceability chain enforcement | NOT_STARTED | |
+| X-013 | Effective-dated rule resolution (historical accuracy) | NOT_STARTED | |
+| X-014 | No unverified external-action claims | NOT_STARTED | |
+| X-015 | Human decision authority on recommendations | NOT_STARTED | |
+| X-016 | Accessibility conformance | BLOCKED | Target level unresolved — decision register Part 2 item 18 |
 
 ## Change Log
 | Date | Change | Reason |
 |---|---|---|
 | 2026-09-05 | Initial repository baseline | Project start |
+| 2026-09-06 | Renumbered M1–M6 to P1–P6 per ADR-009; added P2.5; expanded coverage to all phases; added P0-020 to P0-030 and X-008 to X-016; marked items blocked by unresolved BRHMC decisions | Build order decision and full-lifecycle traceability |
