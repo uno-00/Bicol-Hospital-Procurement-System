@@ -6,6 +6,7 @@ namespace App\Application\Workflow;
 
 use App\Application\Audit\AuditEventRecorder;
 use App\Application\Identity\AuthorizationPipeline;
+use App\Application\Notification\NotificationDispatcher;
 use App\Domain\Audit\AuditRecord;
 use App\Domain\Workflow\GateContext;
 use App\Domain\Workflow\GateEvaluation;
@@ -31,6 +32,7 @@ final class WorkflowTransitionPipeline
         private readonly SegregationOfDutiesChecker $segregationOfDutiesChecker,
         private readonly PermittedTransitionResolver $permittedTransitionResolver,
         private readonly AuditEventRecorder $auditRecorder,
+        private readonly NotificationDispatcher $notificationDispatcher,
         private readonly Clock $clock,
     ) {}
 
@@ -144,6 +146,22 @@ final class WorkflowTransitionPipeline
                 requestId: $command->requestId,
             ));
 
+            $this->notificationDispatcher->dispatchEvent(
+                eventType: sprintf('workflow.%s.%s', $definition->code, $transition->code),
+                variables: [
+                    'entity_type' => $locked->entity_type,
+                    'entity_id' => $locked->entity_id,
+                    'transition' => $transition->code,
+                    'from_state' => $transition->from,
+                    'to_state' => $transition->to,
+                    'actor_name' => $command->actor->name,
+                ],
+                entityType: $locked->entity_type,
+                entityId: $locked->entity_id,
+                officeId: $locked->office_id,
+                actionPath: $this->actionPathFor($locked->entity_type, $locked->entity_id),
+            );
+
             $locked->refresh();
 
             return [
@@ -156,6 +174,15 @@ final class WorkflowTransitionPipeline
                 ),
             ];
         });
+    }
+
+    private function actionPathFor(string $entityType, string $entityId): string
+    {
+        return match ($entityType) {
+            'platform_probe' => '/platform/workflow/probes/'.$entityId,
+            'platform_document_probe' => '/platform/documents/probes/'.$entityId,
+            default => '/records/'.$entityType.'/'.$entityId,
+        };
     }
 
     /** @param  list<GateEvaluation>  $gateEvaluations */

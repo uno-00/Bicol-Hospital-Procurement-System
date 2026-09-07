@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
             WorkflowFoundationSeeder::class,
             PolicyFoundationSeeder::class,
             DocumentFoundationSeeder::class,
+            NotificationFoundationSeeder::class,
         ]);
     }
 }

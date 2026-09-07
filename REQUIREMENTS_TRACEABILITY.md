@@ -31,7 +31,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-013 | Append-only audit | DONE | `audit_events` + recorder; MySQL triggers; separate `audit` DB connection |
 | P0-014 | Document/version foundation | DONE | Artifacts, versions, probe API, approval + supersession |
 | P0-015 | Numbering/reference generation | DONE | `NumberGenerator` with locked sequence counters + probe scheme |
-| P0-016 | Notifications | NOT_STARTED | |
+| P0-016 | Notifications | DONE | Event mappings, in-app centre, queued email, deadline reminders |
 | P0-017 | REST API conventions | PARTIAL | Core `/api/v1` envelope, pagination allowlists, correlation IDs; OpenAPI/TS gen deferred |
 | P0-018 | Security baseline | NOT_STARTED | |
 | P0-019 | Automated testing foundation | PARTIAL | PHPUnit feature tests for API foundation conventions |

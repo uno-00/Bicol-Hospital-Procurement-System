@@ -10,6 +10,9 @@ use App\Http\Controllers\Api\V1\Identity\ModuleController;
 use App\Http\Controllers\Api\V1\Identity\SupplierAuthController;
 use App\Http\Controllers\Api\V1\PlatformController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\Notification\NotificationController;
+use App\Http\Controllers\Api\V1\Notification\NotificationDeliveryController;
+use App\Http\Controllers\Api\V1\Notification\PlatformDeadlineProbeController;
 use App\Http\Controllers\Api\V1\Document\PlatformDocumentProbeController;
 use App\Http\Controllers\Api\V1\Policy\CalendarController;
 use App\Http\Controllers\Api\V1\Policy\LegalPolicyController;
@@ -145,6 +148,21 @@ Route::prefix('v1')
 
             Route::get('/platform/documents/probes/{probe}/versions/{version}/access-events', [PlatformDocumentProbeController::class, 'accessEvents'])
                 ->middleware(['authorize:document.access_log.view,document', 'module.enabled:document']);
+
+            Route::get('/notifications', [NotificationController::class, 'index'])
+                ->middleware(['authorize:notification.own.view,notification', 'module.enabled:notification']);
+
+            Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead'])
+                ->middleware(['authorize:notification.own.view,notification', 'module.enabled:notification']);
+
+            Route::get('/notifications/deliveries', [NotificationDeliveryController::class, 'index'])
+                ->middleware(['authorize:notification.delivery.view,notification', 'module.enabled:notification']);
+
+            Route::post('/platform/notifications/deadline-probes', [PlatformDeadlineProbeController::class, 'store'])
+                ->middleware(['authorize:notification.probe.create,notification', 'module.enabled:notification']);
+
+            Route::get('/platform/notifications/deadline-probes/{probe}', [PlatformDeadlineProbeController::class, 'show'])
+                ->middleware(['authorize:notification.probe.view,notification', 'module.enabled:notification']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

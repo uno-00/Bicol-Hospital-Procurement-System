@@ -120,10 +120,10 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Document approval workflow
 
 ### P0.7 Notifications
-- [ ] Event to notification mapping
-- [ ] In-app notification centre
-- [ ] Queued email with delivery tracking
-- [ ] Deadline reminders from configured offsets
+- [x] Event to notification mapping
+- [x] In-app notification centre
+- [x] Queued email with delivery tracking
+- [x] Deadline reminders from configured offsets
 
 ### P0.8 Hardening
 - [ ] Rate limiting on abuse-prone endpoints
