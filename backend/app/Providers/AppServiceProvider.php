@@ -16,6 +16,7 @@ use App\Infrastructure\Document\FilesystemDocumentStorage;
 use App\Infrastructure\Document\NullDocumentScanner;
 use App\Infrastructure\Workflow\Gates\AllowGate;
 use App\Infrastructure\Workflow\Gates\BlockGate;
+use App\Infrastructure\Workflow\Gates\BudgetCallOpenGate;
 use App\Infrastructure\Workflow\Gates\OverrideRequiredGate;
 use App\Support\Clock;
 use App\Support\SystemClock;
@@ -68,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
             $registry->register(new AllowGate);
             $registry->register(new BlockGate);
             $registry->register(new OverrideRequiredGate);
+            $registry->register(new BudgetCallOpenGate);
 
             return $registry;
         });

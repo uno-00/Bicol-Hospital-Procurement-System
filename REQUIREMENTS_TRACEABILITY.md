@@ -50,12 +50,12 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P1 — Planning / Indicative APP (formerly M1)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P1-001 | Budget Call | NOT_STARTED | |
-| P1-002 | Project Proposal | NOT_STARTED | |
-| P1-003 | HGDG | NOT_STARTED | |
-| P1-004 | Market Scoping | NOT_STARTED | |
-| P1-005 | TOR | NOT_STARTED | |
-| P1-006 | WFP | NOT_STARTED | |
+| P1-001 | Budget Call | IMPLEMENTED | Draft/open/close; only one open at a time (U6) |
+| P1-002 | Project Proposal | IMPLEMENTED | Single/multi-item (U1), per-year amounts (U3), MYCA flag |
+| P1-003 | HGDG | PARTIAL | Structured section on proposal; official print deferred |
+| P1-004 | Market Scoping | PARTIAL | Structured section on proposal; official print deferred |
+| P1-005 | TOR | PARTIAL | Structured section on proposal; official print deferred |
+| P1-006 | WFP | PARTIAL | Structured section on proposal; official print deferred |
 | P1-007 | Indicative PPMP | NOT_STARTED | |
 | P1-008 | Project Ranking | BLOCKED | Ranking methodology unresolved — decision register Part 2 item 2 |
 | P1-009 | HoPE Selection | NOT_STARTED | |

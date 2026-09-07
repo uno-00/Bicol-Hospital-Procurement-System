@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\V1\Notification\NotificationController;
 use App\Http\Controllers\Api\V1\Notification\NotificationDeliveryController;
 use App\Http\Controllers\Api\V1\Notification\PlatformDeadlineProbeController;
 use App\Http\Controllers\Api\V1\Document\PlatformDocumentProbeController;
+use App\Http\Controllers\Api\V1\Planning\BudgetCallController;
+use App\Http\Controllers\Api\V1\Planning\ProjectProposalController;
 use App\Http\Controllers\Api\V1\Policy\CalendarController;
 use App\Http\Controllers\Api\V1\Policy\LegalPolicyController;
 use App\Http\Controllers\Api\V1\Policy\NumberingController;
@@ -167,6 +169,33 @@ Route::prefix('v1')
 
             Route::get('/platform/notifications/deadline-probes/{probe}', [PlatformDeadlineProbeController::class, 'show'])
                 ->middleware(['authorize:notification.probe.view,notification', 'module.enabled:notification']);
+
+            Route::get('/planning/budget-calls', [BudgetCallController::class, 'index'])
+                ->middleware(['authorize:planning.budget_call.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/budget-calls', [BudgetCallController::class, 'store'])
+                ->middleware(['authorize:planning.budget_call.create,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/budget-calls/{budgetCall}', [BudgetCallController::class, 'show'])
+                ->middleware(['authorize:planning.budget_call.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/budget-calls/{budgetCall}/open', [BudgetCallController::class, 'open'])
+                ->middleware(['authorize:planning.budget_call.open,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/budget-calls/{budgetCall}/close', [BudgetCallController::class, 'close'])
+                ->middleware(['authorize:planning.budget_call.close,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/proposals', [ProjectProposalController::class, 'store'])
+                ->middleware(['authorize:planning.proposal.create,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/proposals/{proposal}', [ProjectProposalController::class, 'show'])
+                ->middleware(['authorize:planning.proposal.view,planning', 'module.enabled:planning']);
+
+            Route::patch('/planning/proposals/{proposal}', [ProjectProposalController::class, 'update'])
+                ->middleware(['authorize:planning.proposal.update,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/proposals/{proposal}/transitions/{transition}', [ProjectProposalController::class, 'transition'])
+                ->middleware(['module.enabled:planning']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

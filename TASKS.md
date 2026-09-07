@@ -141,14 +141,14 @@ Nothing here is visible on screen except login. Everything after depends on it.
 
 ## Stage 2 — Phase 1: Planning and Indicative APP
 
-- [ ] Budget Call
-- [ ] Project Proposal
+- [x] Budget Call
+- [x] Project Proposal
 - [ ] HGDG
 - [ ] Market Scoping
 - [ ] Terms of Reference
 - [ ] Work and Financial Plan
-- [ ] Multi-Year Contract Authority flag on proposal
-- [ ] Proposal review / return / reject workflow
+- [x] Multi-Year Contract Authority flag on proposal
+- [x] Proposal review / return / reject workflow
 - [ ] Consolidated Indicative PPMP per division
 - [ ] Consolidated BP202 and WFP
 - [ ] Project ranking portal

@@ -41,7 +41,7 @@ final class WorkflowTransitionPipeline
     {
         $definition = $instance->definition()->firstOrFail();
         $schema = $definition->schema();
-        $transition = $schema->transition($command->transitionCode);
+        $transition = $schema->transition($command->transitionCode, $instance->current_state);
 
         if ($transition->from !== $instance->current_state) {
             throw new BusinessValidationException(
@@ -57,7 +57,7 @@ final class WorkflowTransitionPipeline
             user: $command->actor,
             permissionCode: $transition->permission,
             recordOfficeId: $instance->office_id,
-            moduleCode: 'workflow',
+            moduleCode: $schema->moduleCode,
         );
 
         $this->segregationOfDutiesChecker->assertAllowed($instance, $transition, $command->actor);
@@ -181,6 +181,7 @@ final class WorkflowTransitionPipeline
         return match ($entityType) {
             'platform_probe' => '/platform/workflow/probes/'.$entityId,
             'platform_document_probe' => '/platform/documents/probes/'.$entityId,
+            'project_proposal' => '/planning/proposals/'.$entityId,
             default => '/records/'.$entityType.'/'.$entityId,
         };
     }

@@ -12,6 +12,7 @@ final class WorkflowDefinitionSchema
     public function __construct(
         public string $initialState,
         public array $transitions,
+        public string $moduleCode = 'workflow',
     ) {}
 
     /** @param  array<string, mixed>  $raw */
@@ -25,13 +26,14 @@ final class WorkflowDefinitionSchema
         return new self(
             initialState: (string) $raw['initial_state'],
             transitions: $transitions,
+            moduleCode: (string) ($raw['module_code'] ?? 'workflow'),
         );
     }
 
-    public function transition(string $code): TransitionDefinition
+    public function transition(string $code, string $fromState): TransitionDefinition
     {
         foreach ($this->transitions as $transition) {
-            if ($transition->code === $code) {
+            if ($transition->code === $code && $transition->from === $fromState) {
                 return $transition;
             }
         }
