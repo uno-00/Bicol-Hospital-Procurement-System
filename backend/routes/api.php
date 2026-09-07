@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\CommandProbeController;
+use App\Http\Controllers\Api\V1\Identity\AuthorizationProbeController;
+use App\Http\Controllers\Api\V1\Identity\InternalAuthController;
+use App\Http\Controllers\Api\V1\Identity\ModuleController;
+use App\Http\Controllers\Api\V1\Identity\SupplierAuthController;
 use App\Http\Controllers\Api\V1\PlatformController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Middleware\AssignRequestId;
@@ -14,9 +18,39 @@ Route::prefix('v1')
     ->group(function (): void {
         Route::get('/platform/meta', [PlatformController::class, 'meta']);
 
+        Route::prefix('auth')->group(function (): void {
+            Route::post('/login', [InternalAuthController::class, 'login']);
+            Route::post('/logout', [InternalAuthController::class, 'logout'])->middleware('auth:internal');
+            Route::get('/me', [InternalAuthController::class, 'me'])->middleware(['auth:internal', 'guard.internal']);
+        });
+
+        Route::prefix('supplier/auth')->group(function (): void {
+            Route::post('/login', [SupplierAuthController::class, 'login']);
+            Route::post('/logout', [SupplierAuthController::class, 'logout'])->middleware('auth:supplier');
+            Route::get('/me', [SupplierAuthController::class, 'me'])->middleware(['auth:supplier', 'guard.supplier']);
+        });
+
+        Route::middleware(['auth:internal', 'guard.internal'])->group(function (): void {
+            Route::get('/admin/modules', [ModuleController::class, 'index'])
+                ->middleware('authorize:admin.module.view,admin');
+
+            Route::get('/users', [UserController::class, 'index'])
+                ->middleware(['authorize:identity.user.view,identity', 'module.enabled:identity']);
+
+            Route::patch('/users/{user}', [UserController::class, 'update'])
+                ->middleware(['authorize:identity.user.update,identity', 'module.enabled:identity']);
+
+            Route::get('/platform/identity/scope-probe', [AuthorizationProbeController::class, 'scope'])
+                ->middleware(['authorize:identity.user.view,identity', 'module.enabled:identity']);
+
+            Route::post('/platform/identity/step-up-probe', [AuthorizationProbeController::class, 'stepUp'])
+                ->middleware([
+                    'authorize:identity.role.assign,identity',
+                    'stepup:identity.role.assign',
+                    'module.enabled:identity',
+                ]);
+        });
+
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])
             ->middleware(RequireIdempotencyKey::class);
-
-        Route::get('/users', [UserController::class, 'index']);
-        Route::patch('/users/{user}', [UserController::class, 'update']);
     });

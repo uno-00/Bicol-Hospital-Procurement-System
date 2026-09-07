@@ -68,16 +68,16 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [ ] OpenAPI generation + TypeScript type generation
 
 ### P0.2 Identity and authorization
-- [ ] Permission catalog approved (blocks this slice)
-- [ ] Internal user guard
-- [ ] Supplier account guard (separate)
-- [ ] Cross-guard isolation tests
-- [ ] Users, roles, permissions, effective-dated assignments
-- [ ] Office hierarchy
-- [ ] Office scope enforcement (server-side, fails closed)
-- [ ] Module enable/disable with 403 behaviour
-- [ ] Four-layer authorization pipeline
-- [ ] Step-up re-authentication hook (MFA mechanism pluggable, not fixed)
+- [ ] Permission catalog approved (blocks production role assignments; draft catalog seeded for dev)
+- [x] Internal user guard
+- [x] Supplier account guard (separate)
+- [x] Cross-guard isolation tests
+- [x] Users, roles, permissions, effective-dated assignments
+- [x] Office hierarchy
+- [x] Office scope enforcement (server-side, fails closed)
+- [x] Module enable/disable with 403 behaviour
+- [x] Four-layer authorization pipeline
+- [x] Step-up re-authentication hook (MFA mechanism pluggable, not fixed)
 
 ### P0.3 Audit trail
 - [ ] Append-only audit events

@@ -22,9 +22,9 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-004 | MySQL foundation | IMPLEMENTED | Portable MySQL; bpms DB; Laravel migrations applied |
 | P0-005 | Redis foundation | NOT_STARTED | |
 | P0-006 | Private object storage foundation | NOT_STARTED | |
-| P0-007 | Authentication | NOT_STARTED | |
-| P0-008 | Users, roles, permissions | NOT_STARTED | |
-| P0-009 | Office/organizational scope | NOT_STARTED | |
+| P0-007 | Authentication | PARTIAL | Session guards for internal + supplier; login/logout/me endpoints |
+| P0-008 | Users, roles, permissions | PARTIAL | Schema, seeders, effective-dated assignments; catalog approval pending |
+| P0-009 | Office/organizational scope | PARTIAL | Office hierarchy + scope checker + middleware enforcement |
 | P0-010 | Workflow engine | NOT_STARTED | |
 | P0-011 | Auditable workflow transitions | NOT_STARTED | |
 | P0-012 | Gate engine | NOT_STARTED | |
@@ -42,10 +42,10 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-024 | Working-day and holiday calendar | NOT_STARTED | |
 | P0-025 | Upload validation and malware scanning | NOT_STARTED | |
 | P0-026 | Quarantine handling | NOT_STARTED | |
-| P0-027 | Step-up re-authentication enforcement points | NOT_STARTED | |
+| P0-027 | Step-up re-authentication enforcement points | PARTIAL | `RequireStepUp` middleware + `NullStepUpAuthProvider` stub (ADR-013) |
 | P0-028 | Authorized gate override with reason | NOT_STARTED | |
 | P0-029 | Audit chain verification command | NOT_STARTED | |
-| P0-030 | Permitted-actions exposure to frontend | NOT_STARTED | |
+| P0-030 | Permitted-actions exposure to frontend | NOT_STARTED | `/auth/me` returns permission list; full permitted-actions API deferred |
 
 ## P1 — Planning / Indicative APP (formerly M1)
 | ID | Requirement | Status | Evidence / Test |

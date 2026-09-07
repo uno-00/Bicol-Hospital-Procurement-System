@@ -93,6 +93,15 @@ php artisan serve
 
 API: http://localhost:8000
 
+Seed local identity data (optional):
+
+```bat
+cd backend
+php artisan db:seed
+```
+
+Default platform admin: `admin@bpms.local` / `password`
+
 Database (local):
 - host `127.0.0.1`
 - database `bpms`
