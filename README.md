@@ -121,4 +121,5 @@ scripts\stop-mysql.cmd
 ### Notes
 - Local cache/queue currently use the database driver. Redis can be added later without changing application code contracts.
 - `.tools/` is not committed. Keep PHP/MySQL installs local to your machine.
+- PHPUnit uses in-memory SQLite. Enable `extension=pdo_sqlite` and `extension=sqlite3` in `.tools/php/php.ini` if tests report "could not find driver".
 - Do not commit `.env` files.

@@ -32,12 +32,12 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-014 | Document/version foundation | NOT_STARTED | |
 | P0-015 | Numbering/reference generation | NOT_STARTED | |
 | P0-016 | Notifications | NOT_STARTED | |
-| P0-017 | REST API conventions | NOT_STARTED | |
+| P0-017 | REST API conventions | PARTIAL | Core `/api/v1` envelope, pagination allowlists, correlation IDs; OpenAPI/TS gen deferred |
 | P0-018 | Security baseline | NOT_STARTED | |
-| P0-019 | Automated testing foundation | NOT_STARTED | |
+| P0-019 | Automated testing foundation | PARTIAL | PHPUnit feature tests for API foundation conventions |
 | P0-020 | Module boundary enforcement in CI | NOT_STARTED | |
-| P0-021 | Idempotency key handling on command endpoints | NOT_STARTED | |
-| P0-022 | Optimistic concurrency control | NOT_STARTED | |
+| P0-021 | Idempotency key handling on command endpoints | DONE | `RequireIdempotencyKey` middleware + `idempotency_keys` table |
+| P0-022 | Optimistic concurrency control | DONE | `record_version` + `If-Match` via `OptimisticLock` |
 | P0-023 | Effective-dated legal/policy reference data | NOT_STARTED | |
 | P0-024 | Working-day and holiday calendar | NOT_STARTED | |
 | P0-025 | Upload validation and malware scanning | NOT_STARTED | |

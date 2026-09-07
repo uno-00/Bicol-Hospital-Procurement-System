@@ -60,11 +60,11 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Portable PHP + MySQL local toolchain under `.tools/` + `scripts/dev-env.ps1`
 
 ### P0.1 API foundation
-- [ ] `/api/v1` routing conventions
-- [ ] Standard error envelope with correlation IDs
-- [ ] Pagination, filtering, sorting conventions (allowlisted)
-- [ ] Idempotency key handling on command endpoints
-- [ ] Optimistic concurrency (version / If-Match)
+- [x] `/api/v1` routing conventions
+- [x] Standard error envelope with correlation IDs
+- [x] Pagination, filtering, sorting conventions (allowlisted)
+- [x] Idempotency key handling on command endpoints
+- [x] Optimistic concurrency (version / If-Match)
 - [ ] OpenAPI generation + TypeScript type generation
 
 ### P0.2 Identity and authorization
