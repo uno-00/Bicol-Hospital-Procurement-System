@@ -28,8 +28,18 @@ final class VerifyAuditChainCommand extends Command
             $this->info($result['message']);
 
             if ($this->option('checkpoint')) {
-                $checkpoint = $verifier->writeCheckpoint($this->option('note'));
-                $this->info('Checkpoint written at sequence '.$checkpoint->sequence_end.'.');
+                if ($result['checked'] === 0) {
+                    $this->warn('No checkpoint written: the audit chain is empty.');
+                } else {
+                    $result = $verifier->writeCheckpoint($this->option('note'));
+                    $checkpoint = $result['checkpoint'];
+
+                    if ($result['created']) {
+                        $this->info('Checkpoint written at sequence '.$checkpoint->sequence_end.'.');
+                    } else {
+                        $this->comment('Checkpoint already exists at sequence '.$checkpoint->sequence_end.'.');
+                    }
+                }
             }
 
             return self::SUCCESS;

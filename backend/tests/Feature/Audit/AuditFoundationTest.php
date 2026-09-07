@@ -69,6 +69,33 @@ final class AuditFoundationTest extends TestCase
     }
 
     #[Test]
+    public function verify_command_skips_checkpoint_when_chain_is_empty(): void
+    {
+        $this->artisan('audit:verify-chain', ['--checkpoint' => true])
+            ->assertSuccessful()
+            ->expectsOutputToContain('No checkpoint written');
+    }
+
+    #[Test]
+    public function verify_command_is_idempotent_when_checkpoint_already_exists(): void
+    {
+        app(AuditEventRecorder::class)->record(new AuditRecord(
+            actorType: 'system',
+            actorId: null,
+            action: 'audit.probe',
+            entityType: 'platform',
+            entityId: 'probe',
+        ));
+
+        $this->artisan('audit:verify-chain', ['--checkpoint' => true])->assertSuccessful();
+        $this->artisan('audit:verify-chain', ['--checkpoint' => true])
+            ->assertSuccessful()
+            ->expectsOutputToContain('Checkpoint already exists at sequence 1');
+
+        $this->assertSame(1, \App\Models\AuditCheckpoint::query()->count());
+    }
+
+    #[Test]
     public function verify_command_writes_checkpoint_on_success(): void
     {
         app(AuditEventRecorder::class)->record(new AuditRecord(

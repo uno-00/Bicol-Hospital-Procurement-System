@@ -92,7 +92,10 @@ final class AuditChainVerifier
         ];
     }
 
-    public function writeCheckpoint(?string $note = null): AuditCheckpoint
+    /**
+     * @return array{checkpoint: AuditCheckpoint, created: bool}
+     */
+    public function writeCheckpoint(?string $note = null): array
     {
         $latest = AuditEvent::query()->orderByDesc('sequence')->first();
 
@@ -100,10 +103,26 @@ final class AuditChainVerifier
             throw new \RuntimeException('Cannot write checkpoint without audit events.');
         }
 
-        return AuditCheckpoint::query()->create([
+        $existing = AuditCheckpoint::query()
+            ->where('sequence_end', $latest->sequence)
+            ->first();
+
+        if ($existing !== null) {
+            if (! hash_equals($existing->event_hash, $latest->event_hash)) {
+                throw new \RuntimeException(
+                    'Checkpoint conflict at sequence '.$latest->sequence.': stored hash does not match the latest audit event.',
+                );
+            }
+
+            return ['checkpoint' => $existing, 'created' => false];
+        }
+
+        $checkpoint = AuditCheckpoint::query()->create([
             'sequence_end' => $latest->sequence,
             'event_hash' => $latest->event_hash,
             'note' => $note,
         ]);
+
+        return ['checkpoint' => $checkpoint, 'created' => true];
     }
 }
