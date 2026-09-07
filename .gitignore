@@ -92,6 +92,7 @@ Desktop.ini
 .cursor/
 
 # --- Misc dumps ---
+.backups/
 *.sql.bz2
 *.sql.gz
 dump.sql

@@ -55,7 +55,7 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [ ] Docker Compose: MySQL 8.4, Redis, MinIO, Mailpit *(deferred — native local tools for now)*
 - [ ] Queue worker and scheduler containers *(deferred with Docker)*
 - [x] `.gitignore`, `.gitattributes` (LF enforcement), `.editorconfig`
-- [ ] CI pipeline running both test suites against real services
+- [x] CI pipeline running both test suites against real services
 - [x] Module folder skeleton + Support shared kernel (Money, FiscalYear, Clock, Ulid)
 - [x] Portable PHP + MySQL local toolchain under `.tools/` + `scripts/dev-env.ps1`
 
@@ -126,12 +126,12 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Deadline reminders from configured offsets
 
 ### P0.8 Hardening
-- [ ] Rate limiting on abuse-prone endpoints
-- [ ] Security headers / CSP
-- [ ] Dependency audits in CI
-- [ ] Secrets handling verified
-- [ ] Backup and restore rehearsal script
-- [ ] Traceability updated with test evidence for P0-001 … P0-019
+- [x] Rate limiting on abuse-prone endpoints
+- [x] Security headers / CSP
+- [x] Dependency audits in CI
+- [x] Secrets handling verified
+- [x] Backup and restore rehearsal script
+- [x] Traceability updated with test evidence for P0-001 … P0-019
 
 ### Review gate 2
 - [ ] Foundation demo to Russelle

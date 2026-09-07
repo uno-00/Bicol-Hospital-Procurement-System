@@ -19,6 +19,9 @@ use App\Infrastructure\Workflow\Gates\BlockGate;
 use App\Infrastructure\Workflow\Gates\OverrideRequiredGate;
 use App\Support\Clock;
 use App\Support\SystemClock;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -72,6 +75,24 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        //
+        $this->configureRateLimiting();
+    }
+
+    private function configureRateLimiting(): void
+    {
+        RateLimiter::for('auth', function (Request $request): Limit {
+            return Limit::perMinute((int) config('security.rate_limits.auth.max_attempts'))
+                ->by($request->ip());
+        });
+
+        RateLimiter::for('sensitive', function (Request $request): Limit {
+            return Limit::perMinute((int) config('security.rate_limits.sensitive.max_attempts'))
+                ->by($request->user()?->id ?: $request->ip());
+        });
+
+        RateLimiter::for('api', function (Request $request): Limit {
+            return Limit::perMinute((int) config('security.rate_limits.api.max_attempts'))
+                ->by($request->user()?->id ?: $request->ip());
+        });
     }
 }

@@ -24,18 +24,20 @@ use App\Http\Middleware\RequireIdempotencyKey;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')
-    ->middleware([AssignRequestId::class])
+    ->middleware([AssignRequestId::class, 'throttle:api'])
     ->group(function (): void {
         Route::get('/platform/meta', [PlatformController::class, 'meta']);
 
         Route::prefix('auth')->group(function (): void {
-            Route::post('/login', [InternalAuthController::class, 'login']);
+            Route::post('/login', [InternalAuthController::class, 'login'])
+                ->middleware('throttle:auth');
             Route::post('/logout', [InternalAuthController::class, 'logout'])->middleware('auth:internal');
             Route::get('/me', [InternalAuthController::class, 'me'])->middleware(['auth:internal', 'guard.internal']);
         });
 
         Route::prefix('supplier/auth')->group(function (): void {
-            Route::post('/login', [SupplierAuthController::class, 'login']);
+            Route::post('/login', [SupplierAuthController::class, 'login'])
+                ->middleware('throttle:auth');
             Route::post('/logout', [SupplierAuthController::class, 'logout'])->middleware('auth:supplier');
             Route::get('/me', [SupplierAuthController::class, 'me'])->middleware(['auth:supplier', 'guard.supplier']);
         });
@@ -55,6 +57,7 @@ Route::prefix('v1')
 
             Route::post('/platform/identity/step-up-probe', [AuthorizationProbeController::class, 'stepUp'])
                 ->middleware([
+                    'throttle:sensitive',
                     'authorize:identity.role.assign,identity',
                     'stepup:identity.role.assign',
                     'module.enabled:identity',
@@ -65,6 +68,7 @@ Route::prefix('v1')
 
             Route::post('/audit/export', [AuditEventController::class, 'export'])
                 ->middleware([
+                    'throttle:sensitive',
                     'authorize:audit.trail.export,audit',
                     'stepup:audit.trail.export',
                     'module.enabled:audit',

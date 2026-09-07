@@ -16,25 +16,25 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P0 — Platform Foundation
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P0-001 | Repository/application structure | IN_PROGRESS | backend/ + frontend/ + DDD module folders created |
-| P0-002 | Laravel 13 backend | IMPLEMENTED | Laravel 13.30.1; MoneyTest passes |
-| P0-003 | Next.js + TypeScript frontend | IMPLEMENTED | Next.js 16.3.4 app router scaffold |
-| P0-004 | MySQL foundation | IMPLEMENTED | Portable MySQL; bpms DB; Laravel migrations applied |
-| P0-005 | Redis foundation | NOT_STARTED | |
-| P0-006 | Private object storage foundation | NOT_STARTED | |
-| P0-007 | Authentication | PARTIAL | Session guards for internal + supplier; login/logout/me endpoints |
-| P0-008 | Users, roles, permissions | PARTIAL | Schema, seeders, effective-dated assignments; catalog approval pending |
-| P0-009 | Office/organizational scope | PARTIAL | Office hierarchy + scope checker + middleware enforcement |
-| P0-010 | Workflow engine | DONE | Versioned definitions, instances, probe workflow, permitted actions |
-| P0-011 | Auditable workflow transitions | DONE | Transactional pipeline writes transition history + audit event |
-| P0-012 | Gate engine | DONE | Gate registry with allow/block/override-required outcomes |
-| P0-013 | Append-only audit | DONE | `audit_events` + recorder; MySQL triggers; separate `audit` DB connection |
-| P0-014 | Document/version foundation | DONE | Artifacts, versions, probe API, approval + supersession |
-| P0-015 | Numbering/reference generation | DONE | `NumberGenerator` with locked sequence counters + probe scheme |
-| P0-016 | Notifications | DONE | Event mappings, in-app centre, queued email, deadline reminders |
+| P0-001 | Repository/application structure | IMPLEMENTED | `backend/` + `frontend/` DDD modules; `.github/workflows/ci.yml` |
+| P0-002 | Laravel 13 backend | IMPLEMENTED | Laravel 13.30.1; `MoneyTest` + foundation feature tests |
+| P0-003 | Next.js + TypeScript frontend | IMPLEMENTED | Next.js 16 app router; CI build job |
+| P0-004 | MySQL foundation | IMPLEMENTED | Portable MySQL; migrations; `scripts/backup-rehearsal.cmd` |
+| P0-005 | Redis foundation | NOT_STARTED | Deferred with Docker Compose (TASKS P0.0) |
+| P0-006 | Private object storage foundation | PARTIAL | `documents`/`documents_quarantine` disks; S3 disk config present |
+| P0-007 | Authentication | IMPLEMENTED | Internal + supplier guards; `IdentityFoundationTest` |
+| P0-008 | Users, roles, permissions | PARTIAL | Schema + seeders + tests; permission catalog approval pending |
+| P0-009 | Office/organizational scope | IMPLEMENTED | `OfficeScopeChecker` + scope probe tests |
+| P0-010 | Workflow engine | IMPLEMENTED | Versioned definitions, instances, probe workflow, permitted actions |
+| P0-011 | Auditable workflow transitions | IMPLEMENTED | Transactional pipeline writes transition history + audit event |
+| P0-012 | Gate engine | IMPLEMENTED | Gate registry with allow/block/override-required outcomes |
+| P0-013 | Append-only audit | IMPLEMENTED | `audit_events` + recorder; MySQL triggers; separate `audit` DB connection |
+| P0-014 | Document/version foundation | IMPLEMENTED | Artifacts, versions, probe API, approval + supersession |
+| P0-015 | Numbering/reference generation | IMPLEMENTED | `NumberGenerator` with locked sequence counters + probe scheme |
+| P0-016 | Notifications | IMPLEMENTED | Event mappings, in-app centre, queued email, deadline reminders |
 | P0-017 | REST API conventions | PARTIAL | Core `/api/v1` envelope, pagination allowlists, correlation IDs; OpenAPI/TS gen deferred |
-| P0-018 | Security baseline | NOT_STARTED | |
-| P0-019 | Automated testing foundation | PARTIAL | PHPUnit feature tests for API foundation conventions |
+| P0-018 | Security baseline | IMPLEMENTED | Rate limits, security headers, `SecurityFoundationTest`, `security:verify-secrets` |
+| P0-019 | Automated testing foundation | IMPLEMENTED | 51 PHPUnit tests across P0 feature suites |
 | P0-020 | Module boundary enforcement in CI | NOT_STARTED | |
 | P0-021 | Idempotency key handling on command endpoints | DONE | `RequireIdempotencyKey` middleware + `idempotency_keys` table |
 | P0-022 | Optimistic concurrency control | DONE | `record_version` + `If-Match` via `OptimisticLock` |
