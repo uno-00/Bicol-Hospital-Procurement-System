@@ -16,10 +16,10 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P0 — Platform Foundation
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P0-001 | Repository/application structure | NOT_STARTED | |
-| P0-002 | Laravel 13 backend | NOT_STARTED | |
-| P0-003 | Next.js + TypeScript frontend | NOT_STARTED | |
-| P0-004 | MySQL foundation | NOT_STARTED | |
+| P0-001 | Repository/application structure | IN_PROGRESS | backend/ + frontend/ + DDD module folders created |
+| P0-002 | Laravel 13 backend | IMPLEMENTED | Laravel 13.30.1; MoneyTest passes |
+| P0-003 | Next.js + TypeScript frontend | IMPLEMENTED | Next.js 16.3.4 app router scaffold |
+| P0-004 | MySQL foundation | IMPLEMENTED | Portable MySQL; bpms DB; Laravel migrations applied |
 | P0-005 | Redis foundation | NOT_STARTED | |
 | P0-006 | Private object storage foundation | NOT_STARTED | |
 | P0-007 | Authentication | NOT_STARTED | |
@@ -205,3 +205,4 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 |---|---|---|
 | 2026-09-05 | Initial repository baseline | Project start |
 | 2026-09-06 | Renumbered M1–M6 to P1–P6 per ADR-009; added P2.5; expanded coverage to all phases; added P0-020 to P0-030 and X-008 to X-016; marked items blocked by unresolved BRHMC decisions | Build order decision and full-lifecycle traceability |
+| 2026-09-07 | P0-002/P0-003/P0-004 marked IMPLEMENTED; P0-001 IN_PROGRESS — Laravel 13 + Next.js 16 scaffold, portable MySQL, DDD module folders | Foundation setup started |

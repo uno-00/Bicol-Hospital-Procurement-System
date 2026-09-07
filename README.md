@@ -66,3 +66,59 @@ Build sequentially, following the procurement dependency chain (ADR-009 in `docs
 Establish authentication, users/roles/permissions, organizational scope, workflow, gates, audit, document/version foundations, numbering, notifications, API conventions, security baseline, and testing foundation.
 
 BPMS is not a generic CRUD application. Business actions must be modeled as controlled use cases with permissions, workflow, validations, audit evidence, and traceability.
+
+## Local development (native Windows — no Docker required)
+
+Tools live under `.tools/` (gitignored). MySQL and PHP are portable installs.
+
+### Command Prompt (cmd) — use this if your terminal shows `C:\...>`
+
+```bat
+cd C:\bicol-procurement
+scripts\dev-env.cmd
+scripts\start-mysql.cmd
+cd backend
+php artisan serve
+```
+
+### PowerShell — use this if your terminal shows `PS C:\...>`
+
+```powershell
+cd C:\bicol-procurement
+. .\scripts\dev-env.ps1
+. .\scripts\start-mysql.ps1
+cd backend
+php artisan serve
+```
+
+API: http://localhost:8000
+
+Database (local):
+- host `127.0.0.1`
+- database `bpms`
+- user `bpms`
+- password `bpms_local`
+
+### Frontend (new terminal — run the matching env script first)
+
+```bat
+cd C:\bicol-procurement\frontend
+npm run dev
+```
+
+UI: http://localhost:3000
+
+### Stop MySQL
+
+```bat
+scripts\stop-mysql.cmd
+```
+
+```powershell
+. .\scripts\stop-mysql.ps1
+```
+
+### Notes
+- Local cache/queue currently use the database driver. Redis can be added later without changing application code contracts.
+- `.tools/` is not committed. Keep PHP/MySQL installs local to your machine.
+- Do not commit `.env` files.

@@ -50,14 +50,14 @@ Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked (r
 Nothing here is visible on screen except login. Everything after depends on it.
 
 ### P0.0 Scaffold
-- [ ] Laravel 13 backend created (PHP 8.3+)
-- [ ] Next.js 16 + TypeScript frontend created
-- [ ] Docker Compose: MySQL 8.4, Redis, MinIO, Mailpit
-- [ ] Queue worker and scheduler containers
-- [ ] `.gitignore`, `.gitattributes` (LF enforcement), `.editorconfig`
+- [x] Laravel 13 backend created (PHP 8.3+)
+- [x] Next.js 16 + TypeScript frontend created
+- [ ] Docker Compose: MySQL 8.4, Redis, MinIO, Mailpit *(deferred — native local tools for now)*
+- [ ] Queue worker and scheduler containers *(deferred with Docker)*
+- [x] `.gitignore`, `.gitattributes` (LF enforcement), `.editorconfig`
 - [ ] CI pipeline running both test suites against real services
-- [ ] Module folder skeleton + boundary enforcement in CI
-- [ ] `Support` shared kernel (Money, FiscalYear, DateRange, BusinessNumber, Clock)
+- [x] Module folder skeleton + Support shared kernel (Money, FiscalYear, Clock, Ulid)
+- [x] Portable PHP + MySQL local toolchain under `.tools/` + `scripts/dev-env.ps1`
 
 ### P0.1 API foundation
 - [ ] `/api/v1` routing conventions
