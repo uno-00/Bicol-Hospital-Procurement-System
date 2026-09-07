@@ -80,14 +80,14 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Step-up re-authentication hook (MFA mechanism pluggable, not fixed)
 
 ### P0.3 Audit trail
-- [ ] Append-only audit events
-- [ ] Restricted database connection (insert/select only)
-- [ ] Protective triggers blocking update/delete
-- [ ] SHA-256 hash chain + sequence ordering
-- [ ] Checkpoint rows
-- [ ] Chain verification command
-- [ ] Scoped audit search
-- [ ] Audit export (itself audited)
+- [x] Append-only audit events
+- [x] Restricted database connection (insert/select only)
+- [x] Protective triggers blocking update/delete
+- [x] SHA-256 hash chain + sequence ordering
+- [x] Checkpoint rows
+- [x] Chain verification command
+- [x] Scoped audit search
+- [x] Audit export (itself audited)
 
 ### P0.4 Workflow and gates
 - [ ] Workflow definition registry with versioning

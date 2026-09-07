@@ -102,6 +102,13 @@ php artisan db:seed
 
 Default platform admin: `admin@bpms.local` / `password`
 
+Verify audit chain integrity:
+
+```bat
+cd backend
+php artisan audit:verify-chain --checkpoint
+```
+
 Database (local):
 - host `127.0.0.1`
 - database `bpms`

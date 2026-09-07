@@ -39,6 +39,7 @@ final class IdentityFoundationSeeder extends Seeder
             ['code' => 'policy', 'name' => 'Policy and Reference Data'],
             ['code' => 'document', 'name' => 'Documents'],
             ['code' => 'audit', 'name' => 'Audit'],
+            ['code' => 'audit', 'name' => 'Audit'],
             ['code' => 'notification', 'name' => 'Notifications'],
         ] as $module) {
             Module::query()->updateOrCreate(['code' => $module['code']], [
@@ -79,6 +80,7 @@ final class IdentityFoundationSeeder extends Seeder
                 'identity.office.manage',
                 'admin.module.view',
                 'admin.module.toggle',
+                'audit.trail.view',
             ])
             ->pluck('id');
 

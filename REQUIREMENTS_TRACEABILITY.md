@@ -28,7 +28,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-010 | Workflow engine | NOT_STARTED | |
 | P0-011 | Auditable workflow transitions | NOT_STARTED | |
 | P0-012 | Gate engine | NOT_STARTED | |
-| P0-013 | Append-only audit | NOT_STARTED | |
+| P0-013 | Append-only audit | DONE | `audit_events` + recorder; MySQL triggers; separate `audit` DB connection |
 | P0-014 | Document/version foundation | NOT_STARTED | |
 | P0-015 | Numbering/reference generation | NOT_STARTED | |
 | P0-016 | Notifications | NOT_STARTED | |
@@ -44,7 +44,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-026 | Quarantine handling | NOT_STARTED | |
 | P0-027 | Step-up re-authentication enforcement points | PARTIAL | `RequireStepUp` middleware + `NullStepUpAuthProvider` stub (ADR-013) |
 | P0-028 | Authorized gate override with reason | NOT_STARTED | |
-| P0-029 | Audit chain verification command | NOT_STARTED | |
+| P0-029 | Audit chain verification command | DONE | `php artisan audit:verify-chain` with optional `--checkpoint` |
 | P0-030 | Permitted-actions exposure to frontend | NOT_STARTED | `/auth/me` returns permission list; full permitted-actions API deferred |
 
 ## P1 — Planning / Indicative APP (formerly M1)
@@ -186,7 +186,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | X-001 | Server-side authorization | NOT_STARTED | |
 | X-002 | Office scope enforcement | NOT_STARTED | |
 | X-003 | Segregation of duties | BLOCKED | SoD matrix unresolved — questions C3 |
-| X-004 | Append-only audit events | NOT_STARTED | |
+| X-004 | Append-only audit events | DONE | Hash-chained `audit_events` with scoped search/export |
 | X-005 | Audit integrity/hash chain | NOT_STARTED | |
 | X-006 | Approved artifact versioning | NOT_STARTED | |
 | X-007 | Sealed bid confidentiality | NOT_STARTED | |

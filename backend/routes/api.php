@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Audit\AuditEventController;
 use App\Http\Controllers\Api\V1\CommandProbeController;
 use App\Http\Controllers\Api\V1\Identity\AuthorizationProbeController;
 use App\Http\Controllers\Api\V1\Identity\InternalAuthController;
@@ -48,6 +49,16 @@ Route::prefix('v1')
                     'authorize:identity.role.assign,identity',
                     'stepup:identity.role.assign',
                     'module.enabled:identity',
+                ]);
+
+            Route::get('/audit/events', [AuditEventController::class, 'index'])
+                ->middleware(['authorize:audit.trail.view,audit', 'module.enabled:audit']);
+
+            Route::post('/audit/export', [AuditEventController::class, 'export'])
+                ->middleware([
+                    'authorize:audit.trail.export,audit',
+                    'stepup:audit.trail.export',
+                    'module.enabled:audit',
                 ]);
         });
 
