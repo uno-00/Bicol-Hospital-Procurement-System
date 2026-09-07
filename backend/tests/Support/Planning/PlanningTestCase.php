@@ -178,4 +178,27 @@ abstract class PlanningTestCase extends TestCase
             ['If-Match' => '"'.$recordVersion.'"'],
         );
     }
+
+    /** @return array{call_id: string, proposal_id: string, agency_ppmp_id: string} */
+    protected function prepareAgencyConsolidatedPpmp(): array
+    {
+        $context = $this->createOpenBudgetCallWithCompleteProposal($this->proponent);
+        $this->approveProposal($context['proposal_id'], $context['create']->json('data.workflow.record_version'));
+
+        $ppmp = $this->createAgencyPpmp($context['call_id'])->assertCreated();
+        $this->consolidatePpmp($ppmp->json('data.id'), $ppmp->json('data.record_version'))->assertOk();
+
+        return [
+            'call_id' => $context['call_id'],
+            'proposal_id' => $context['proposal_id'],
+            'agency_ppmp_id' => $ppmp->json('data.id'),
+        ];
+    }
+
+    protected function generateBp202Wfp(string $budgetCallId): TestResponse
+    {
+        $this->actingAs($this->planningOfficer, 'internal');
+
+        return $this->postJson('/api/v1/planning/budget-calls/'.$budgetCallId.'/bp202-wfp/generate');
+    }
 }

@@ -150,7 +150,7 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Multi-Year Contract Authority flag on proposal
 - [x] Proposal review / return / reject workflow
 - [x] Consolidated Indicative PPMP per division
-- [ ] Consolidated BP202 and WFP
+- [x] Consolidated BP202 and WFP
 - [ ] Project ranking portal
 - [ ] HoPE selection of projects
 - [ ] Consolidated Indicative APP (agency-wide, BAC users)

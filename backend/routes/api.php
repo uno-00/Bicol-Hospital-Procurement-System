@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Notification\NotificationDeliveryController;
 use App\Http\Controllers\Api\V1\Notification\PlatformDeadlineProbeController;
 use App\Http\Controllers\Api\V1\Document\PlatformDocumentProbeController;
 use App\Http\Controllers\Api\V1\Planning\BudgetCallController;
+use App\Http\Controllers\Api\V1\Planning\Bp202WfpController;
 use App\Http\Controllers\Api\V1\Planning\IndicativePpmpController;
 use App\Http\Controllers\Api\V1\Planning\PlanningSectionController;
 use App\Http\Controllers\Api\V1\Planning\ProjectProposalController;
@@ -222,6 +223,15 @@ Route::prefix('v1')
 
             Route::post('/planning/indicative-ppmp/{ppmp}/consolidate', [IndicativePpmpController::class, 'consolidate'])
                 ->middleware(['authorize:planning.ppmp.consolidate,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/budget-calls/{budgetCall}/bp202-wfp', [Bp202WfpController::class, 'showForBudgetCall'])
+                ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/budget-calls/{budgetCall}/bp202-wfp/generate', [Bp202WfpController::class, 'generate'])
+                ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/bp202-wfp/{package}', [Bp202WfpController::class, 'show'])
+                ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

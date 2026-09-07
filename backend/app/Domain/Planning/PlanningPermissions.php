@@ -29,6 +29,7 @@ final class PlanningPermissions
             ['code' => 'planning.wfp.manage', 'name' => 'Maintain the Work and Financial Plan'],
             ['code' => 'planning.ppmp.view', 'name' => 'View PPMP versions and items'],
             ['code' => 'planning.ppmp.consolidate', 'name' => 'Consolidate an Indicative PPMP'],
+            ['code' => 'planning.bp202.generate', 'name' => 'Generate consolidated BP202 and WFP'],
         ];
     }
 }

@@ -144,6 +144,7 @@ final class PlanningFoundationSeeder extends Seeder
                 'planning.proposal.reject',
                 'planning.ppmp.view',
                 'planning.ppmp.consolidate',
+                'planning.bp202.generate',
             ])->pluck('id'),
         );
 

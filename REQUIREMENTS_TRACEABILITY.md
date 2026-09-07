@@ -62,7 +62,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P1-010 | Indicative APP | NOT_STARTED | |
 | P1-011 | MYCA requirement flag on proposal | IMPLEMENTED | Captured on proposal create/update |
 | P1-012 | Proposal review / return / reject workflow | IMPLEMENTED | Workflow + snapshots on submit/return |
-| P1-013 | Consolidated BP202 and WFP | NOT_STARTED | |
+| P1-013 | Consolidated BP202 and WFP | IMPLEMENTED | Generated from agency PPMP; traceability preserved |
 | P1-014 | Indicative APP lock | NOT_STARTED | |
 | P1-015 | DBM submission package record | NOT_STARTED | |
 
