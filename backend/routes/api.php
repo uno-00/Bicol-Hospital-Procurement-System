@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Notification\NotificationDeliveryController;
 use App\Http\Controllers\Api\V1\Notification\PlatformDeadlineProbeController;
 use App\Http\Controllers\Api\V1\Document\PlatformDocumentProbeController;
 use App\Http\Controllers\Api\V1\Planning\BudgetCallController;
+use App\Http\Controllers\Api\V1\Planning\IndicativePpmpController;
 use App\Http\Controllers\Api\V1\Planning\PlanningSectionController;
 use App\Http\Controllers\Api\V1\Planning\ProjectProposalController;
 use App\Http\Controllers\Api\V1\Policy\CalendarController;
@@ -209,6 +210,18 @@ Route::prefix('v1')
 
             Route::post('/planning/proposals/{proposal}/sections/{sectionType}/documents', [PlanningSectionController::class, 'uploadDocument'])
                 ->middleware(['module.enabled:planning']);
+
+            Route::get('/planning/budget-calls/{budgetCall}/indicative-ppmp', [IndicativePpmpController::class, 'index'])
+                ->middleware(['authorize:planning.ppmp.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/indicative-ppmp', [IndicativePpmpController::class, 'store'])
+                ->middleware(['authorize:planning.ppmp.consolidate,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/indicative-ppmp/{ppmp}', [IndicativePpmpController::class, 'show'])
+                ->middleware(['authorize:planning.ppmp.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/indicative-ppmp/{ppmp}/consolidate', [IndicativePpmpController::class, 'consolidate'])
+                ->middleware(['authorize:planning.ppmp.consolidate,planning', 'module.enabled:planning']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

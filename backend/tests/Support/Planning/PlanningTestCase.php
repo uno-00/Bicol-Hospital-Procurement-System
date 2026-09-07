@@ -139,4 +139,43 @@ abstract class PlanningTestCase extends TestCase
             ['If-Match' => '"'.$workflowRecordVersion.'"'],
         );
     }
+
+    protected function approveProposal(string $proposalId, int $initialWorkflowVersion): void
+    {
+        $this->transitionProposal($this->proponent, $proposalId, 'submit', $initialWorkflowVersion)->assertOk();
+        $this->transitionProposal($this->divisionHead, $proposalId, 'endorse', 2)->assertOk();
+        $this->transitionProposal($this->planningReviewer, $proposalId, 'approve', 3)->assertOk();
+    }
+
+    protected function createDivisionPpmp(string $budgetCallId, int $officeId): TestResponse
+    {
+        $this->actingAs($this->planningOfficer, 'internal');
+
+        return $this->postJson('/api/v1/planning/indicative-ppmp', [
+            'budget_call_id' => $budgetCallId,
+            'office_id' => $officeId,
+            'scope' => 'division',
+        ]);
+    }
+
+    protected function createAgencyPpmp(string $budgetCallId): TestResponse
+    {
+        $this->actingAs($this->planningOfficer, 'internal');
+
+        return $this->postJson('/api/v1/planning/indicative-ppmp', [
+            'budget_call_id' => $budgetCallId,
+            'scope' => 'agency',
+        ]);
+    }
+
+    protected function consolidatePpmp(string $ppmpId, int $recordVersion): TestResponse
+    {
+        $this->actingAs($this->planningOfficer, 'internal');
+
+        return $this->postJson(
+            '/api/v1/planning/indicative-ppmp/'.$ppmpId.'/consolidate',
+            [],
+            ['If-Match' => '"'.$recordVersion.'"'],
+        );
+    }
 }

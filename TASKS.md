@@ -149,7 +149,7 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Work and Financial Plan
 - [x] Multi-Year Contract Authority flag on proposal
 - [x] Proposal review / return / reject workflow
-- [ ] Consolidated Indicative PPMP per division
+- [x] Consolidated Indicative PPMP per division
 - [ ] Consolidated BP202 and WFP
 - [ ] Project ranking portal
 - [ ] HoPE selection of projects

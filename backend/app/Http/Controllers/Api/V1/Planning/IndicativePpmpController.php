@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Planning;
+
+use App\Application\Planning\IndicativePpmpService;
+use App\Domain\Planning\PpmpScope;
+use App\Http\Controllers\Controller;
+use App\Http\Middleware\AssignRequestId;
+use App\Models\User;
+use App\Support\Api\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class IndicativePpmpController extends Controller
+{
+    public function index(string $budgetCall, IndicativePpmpService $ppmp): JsonResponse
+    {
+        $scope = request()->query('scope');
+
+        $versions = $ppmp->listForBudgetCall(
+            $budgetCall,
+            $scope !== null ? PpmpScope::from((string) $scope) : null,
+        );
+
+        return ApiResponse::data($versions->map(fn ($version): array => $this->summaryPayload($version))->all());
+    }
+
+    public function store(Request $request, IndicativePpmpService $ppmp): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'budget_call_id' => ['required', 'string', 'size:26'],
+            'office_id' => ['required_unless:scope,agency', 'nullable', 'integer', 'exists:offices,id'],
+            'scope' => ['required', 'string', 'in:division,agency'],
+        ]);
+
+        $version = $ppmp->createVersion(
+            budgetCallId: $validated['budget_call_id'],
+            scope: PpmpScope::from($validated['scope']),
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+            officeId: isset($validated['office_id']) ? (int) $validated['office_id'] : null,
+        );
+
+        return ApiResponse::data($this->detailPayload($version), status: 201);
+    }
+
+    public function show(string $ppmp, IndicativePpmpService $service): JsonResponse
+    {
+        return ApiResponse::data($this->detailPayload($service->find($ppmp)));
+    }
+
+    public function consolidate(string $ppmp, Request $request, IndicativePpmpService $service): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $version = $service->consolidate(
+            version: $service->find($ppmp),
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+            ifMatchHeader: $request->header('If-Match'),
+        );
+
+        return ApiResponse::data($this->detailPayload($version));
+    }
+
+    /** @return array<string, mixed> */
+    private function summaryPayload(\App\Models\IndicativePpmpVersion $version): array
+    {
+        return [
+            'id' => $version->id,
+            'budget_call_id' => $version->budget_call_id,
+            'office_id' => $version->office_id,
+            'office_name' => $version->office?->name,
+            'scope' => $version->scope,
+            'version_number' => $version->version_number,
+            'status' => $version->status,
+            'record_version' => $version->record_version,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function detailPayload(\App\Models\IndicativePpmpVersion $version): array
+    {
+        $version->loadMissing(['items.projectProposal', 'items.projectProposalItem', 'office', 'budgetCall']);
+
+        return [
+            ...$this->summaryPayload($version),
+            'items' => $version->items->map(static fn ($item): array => [
+                'id' => $item->id,
+                'line_number' => $item->line_number,
+                'description' => $item->description,
+                'amount' => $item->amount,
+                'currency' => $item->currency,
+                'project_proposal_id' => $item->project_proposal_id,
+                'project_proposal_business_number' => $item->projectProposal?->business_number,
+                'project_proposal_item_id' => $item->project_proposal_item_id,
+            ])->all(),
+            'totals' => [
+                'item_count' => $version->items->count(),
+                'amount' => $version->items->sum('amount'),
+            ],
+        ];
+    }
+}

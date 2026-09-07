@@ -27,6 +27,8 @@ final class PlanningPermissions
             ['code' => 'planning.market_scoping.manage', 'name' => 'Maintain market scoping information'],
             ['code' => 'planning.tor.manage', 'name' => 'Create or attach Terms of Reference'],
             ['code' => 'planning.wfp.manage', 'name' => 'Maintain the Work and Financial Plan'],
+            ['code' => 'planning.ppmp.view', 'name' => 'View PPMP versions and items'],
+            ['code' => 'planning.ppmp.consolidate', 'name' => 'Consolidate an Indicative PPMP'],
         ];
     }
 }

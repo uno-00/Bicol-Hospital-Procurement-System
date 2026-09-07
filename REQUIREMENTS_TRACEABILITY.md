@@ -56,7 +56,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P1-004 | Market Scoping | PARTIAL | Section API + content; official print deferred |
 | P1-005 | TOR | PARTIAL | Section API + content; official print deferred |
 | P1-006 | WFP | PARTIAL | Section API + content; official print deferred |
-| P1-007 | Indicative PPMP | NOT_STARTED | |
+| P1-007 | Indicative PPMP | IMPLEMENTED | Division and agency consolidation from approved proposals |
 | P1-008 | Project Ranking | BLOCKED | Ranking methodology unresolved — decision register Part 2 item 2 |
 | P1-009 | HoPE Selection | NOT_STARTED | |
 | P1-010 | Indicative APP | NOT_STARTED | |
