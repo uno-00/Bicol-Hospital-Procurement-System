@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             IdentityFoundationSeeder::class,
             AuditFoundationSeeder::class,
+            WorkflowFoundationSeeder::class,
         ]);
     }
 }

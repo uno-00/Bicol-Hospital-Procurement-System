@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Identity\ModuleController;
 use App\Http\Controllers\Api\V1\Identity\SupplierAuthController;
 use App\Http\Controllers\Api\V1\PlatformController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\Workflow\PlatformProbeController;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\RequireIdempotencyKey;
 use Illuminate\Support\Facades\Route;
@@ -60,6 +61,15 @@ Route::prefix('v1')
                     'stepup:audit.trail.export',
                     'module.enabled:audit',
                 ]);
+
+            Route::post('/platform/workflow/probes', [PlatformProbeController::class, 'store'])
+                ->middleware(['authorize:workflow.probe.create,workflow', 'module.enabled:workflow']);
+
+            Route::get('/platform/workflow/probes/{probe}', [PlatformProbeController::class, 'show'])
+                ->middleware(['authorize:workflow.probe.view,workflow', 'module.enabled:workflow']);
+
+            Route::post('/platform/workflow/probes/{probe}/transitions/{transition}', [PlatformProbeController::class, 'transition'])
+                ->middleware(['module.enabled:workflow']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

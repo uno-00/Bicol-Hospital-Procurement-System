@@ -90,16 +90,16 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Audit export (itself audited)
 
 ### P0.4 Workflow and gates
-- [ ] Workflow definition registry with versioning
-- [ ] Workflow instances pinned to definition version
-- [ ] Transition history
-- [ ] Work assignments
-- [ ] Gate interface + registry + result evidence
-- [ ] Block / warn / allow / override-required outcomes
-- [ ] Authorized override command with reason
-- [ ] Segregation-of-duties evaluation hook
-- [ ] Transactional transition pipeline
-- [ ] Reusable per-transition test contract (happy / bypass / gate failure)
+- [x] Workflow definition registry with versioning
+- [x] Workflow instances pinned to definition version
+- [x] Transition history
+- [x] Work assignments
+- [x] Gate interface + registry + result evidence
+- [x] Block / warn / allow / override-required outcomes
+- [x] Authorized override command with reason
+- [x] Segregation-of-duties evaluation hook
+- [x] Transactional transition pipeline
+- [x] Reusable per-transition test contract (happy / bypass / gate failure)
 
 ### P0.5 Policy and numbering
 - [ ] Legal policies + versions + rules (effective-dated)
