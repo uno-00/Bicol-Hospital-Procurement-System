@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             IdentityFoundationSeeder::class,
             AuditFoundationSeeder::class,
             WorkflowFoundationSeeder::class,
+            PolicyFoundationSeeder::class,
         ]);
     }
 }

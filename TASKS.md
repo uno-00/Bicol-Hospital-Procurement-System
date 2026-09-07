@@ -102,11 +102,11 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Reusable per-transition test contract (happy / bypass / gate failure)
 
 ### P0.5 Policy and numbering
-- [ ] Legal policies + versions + rules (effective-dated)
-- [ ] Policy version activation workflow
-- [ ] Numbering schemes with concurrency-safe sequences
-- [ ] Working-day / holiday calendar
-- [ ] Reference data admin screens
+- [x] Legal policies + versions + rules (effective-dated)
+- [x] Policy version activation workflow
+- [x] Numbering schemes with concurrency-safe sequences
+- [x] Working-day / holiday calendar
+- [x] Reference data admin API
 
 ### P0.6 Documents
 - [ ] Document artifacts + versions

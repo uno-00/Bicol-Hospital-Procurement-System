@@ -10,6 +10,10 @@ use App\Http\Controllers\Api\V1\Identity\ModuleController;
 use App\Http\Controllers\Api\V1\Identity\SupplierAuthController;
 use App\Http\Controllers\Api\V1\PlatformController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\Policy\CalendarController;
+use App\Http\Controllers\Api\V1\Policy\LegalPolicyController;
+use App\Http\Controllers\Api\V1\Policy\NumberingController;
+use App\Http\Controllers\Api\V1\Policy\ReferenceListController;
 use App\Http\Controllers\Api\V1\Workflow\PlatformProbeController;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\RequireIdempotencyKey;
@@ -70,6 +74,55 @@ Route::prefix('v1')
 
             Route::post('/platform/workflow/probes/{probe}/transitions/{transition}', [PlatformProbeController::class, 'transition'])
                 ->middleware(['module.enabled:workflow']);
+
+            Route::get('/policies', [LegalPolicyController::class, 'index'])
+                ->middleware(['authorize:policy.policy.view,policy', 'module.enabled:policy']);
+
+            Route::get('/policies/{code}', [LegalPolicyController::class, 'show'])
+                ->middleware(['authorize:policy.policy.view,policy', 'module.enabled:policy']);
+
+            Route::post('/policies/{code}/versions', [LegalPolicyController::class, 'storeVersion'])
+                ->middleware(['authorize:policy.policy.manage,policy', 'module.enabled:policy']);
+
+            Route::put('/policies/{code}/versions/{version}/rules', [LegalPolicyController::class, 'upsertRule'])
+                ->middleware(['authorize:policy.rule.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/policies/{code}/versions/{version}/activate', [LegalPolicyController::class, 'activate'])
+                ->middleware([
+                    'authorize:policy.version.activate,policy',
+                    'stepup:policy.version.activate',
+                    'module.enabled:policy',
+                ]);
+
+            Route::get('/numbering/schemes', [NumberingController::class, 'index'])
+                ->middleware(['authorize:policy.numbering.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/numbering/schemes', [NumberingController::class, 'store'])
+                ->middleware(['authorize:policy.numbering.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/platform/numbering/probes', [NumberingController::class, 'allocateProbe'])
+                ->middleware(['authorize:policy.numbering.manage,policy', 'module.enabled:policy']);
+
+            Route::get('/calendars/{code}', [CalendarController::class, 'show'])
+                ->middleware(['authorize:policy.calendar.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/calendars/{code}/entries', [CalendarController::class, 'storeEntry'])
+                ->middleware(['authorize:policy.calendar.manage,policy', 'module.enabled:policy']);
+
+            Route::get('/calendars/{code}/working-days/add', [CalendarController::class, 'addWorkingDays'])
+                ->middleware(['authorize:policy.calendar.manage,policy', 'module.enabled:policy']);
+
+            Route::get('/reference-lists', [ReferenceListController::class, 'index'])
+                ->middleware(['authorize:policy.reference.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/reference-lists', [ReferenceListController::class, 'store'])
+                ->middleware(['authorize:policy.reference.manage,policy', 'module.enabled:policy']);
+
+            Route::get('/reference-lists/{code}/items', [ReferenceListController::class, 'effectiveItems'])
+                ->middleware(['authorize:policy.reference.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/reference-lists/{code}/items', [ReferenceListController::class, 'storeItem'])
+                ->middleware(['authorize:policy.reference.manage,policy', 'module.enabled:policy']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

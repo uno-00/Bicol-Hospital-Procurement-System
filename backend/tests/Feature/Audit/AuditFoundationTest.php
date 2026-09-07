@@ -21,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\Identity\VerifiedStepUpAuthProvider;
 use Tests\TestCase;
 
 final class AuditFoundationTest extends TestCase
@@ -224,18 +225,5 @@ final class AuditFoundationTest extends TestCase
 
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('audit_events')->where('id', $event->id)->update(['action' => 'tampered']);
-    }
-}
-
-final class VerifiedStepUpAuthProvider implements StepUpAuthProvider
-{
-    public function isEnabled(): bool
-    {
-        return true;
-    }
-
-    public function isVerified(Request $request): bool
-    {
-        return true;
     }
 }
