@@ -52,16 +52,16 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 |---|---|---|---|
 | P1-001 | Budget Call | IMPLEMENTED | Draft/open/close; only one open at a time (U6) |
 | P1-002 | Project Proposal | IMPLEMENTED | Single/multi-item (U1), per-year amounts (U3), MYCA flag |
-| P1-003 | HGDG | PARTIAL | Structured section on proposal; official print deferred |
-| P1-004 | Market Scoping | PARTIAL | Structured section on proposal; official print deferred |
-| P1-005 | TOR | PARTIAL | Structured section on proposal; official print deferred |
-| P1-006 | WFP | PARTIAL | Structured section on proposal; official print deferred |
+| P1-003 | HGDG | PARTIAL | Section API + content; official print deferred |
+| P1-004 | Market Scoping | PARTIAL | Section API + content; official print deferred |
+| P1-005 | TOR | PARTIAL | Section API + content; official print deferred |
+| P1-006 | WFP | PARTIAL | Section API + content; official print deferred |
 | P1-007 | Indicative PPMP | NOT_STARTED | |
 | P1-008 | Project Ranking | BLOCKED | Ranking methodology unresolved — decision register Part 2 item 2 |
 | P1-009 | HoPE Selection | NOT_STARTED | |
 | P1-010 | Indicative APP | NOT_STARTED | |
-| P1-011 | MYCA requirement flag on proposal | NOT_STARTED | |
-| P1-012 | Proposal review / return / reject workflow | NOT_STARTED | |
+| P1-011 | MYCA requirement flag on proposal | IMPLEMENTED | Captured on proposal create/update |
+| P1-012 | Proposal review / return / reject workflow | IMPLEMENTED | Workflow + snapshots on submit/return |
 | P1-013 | Consolidated BP202 and WFP | NOT_STARTED | |
 | P1-014 | Indicative APP lock | NOT_STARTED | |
 | P1-015 | DBM submission package record | NOT_STARTED | |

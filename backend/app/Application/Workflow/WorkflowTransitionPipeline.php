@@ -34,6 +34,8 @@ final class WorkflowTransitionPipeline
         private readonly AuditEventRecorder $auditRecorder,
         private readonly NotificationDispatcher $notificationDispatcher,
         private readonly Clock $clock,
+        /** @var iterable<WorkflowTransitionSideEffect> */
+        private readonly iterable $sideEffects = [],
     ) {}
 
     /** @return array{instance: WorkflowInstance, transition: WorkflowTransitionHistory, permitted_actions: list<array<string, mixed>>} */
@@ -145,6 +147,19 @@ final class WorkflowTransitionPipeline
                 reason: $command->reason ?? $command->overrideReason,
                 requestId: $command->requestId,
             ));
+
+            foreach ($this->sideEffects as $sideEffect) {
+                if ($sideEffect->supports($locked, $transition)) {
+                    $sideEffect->afterTransition(
+                        $locked,
+                        $transition,
+                        $command,
+                        $history,
+                        $command->actor,
+                        $command->requestId,
+                    );
+                }
+            }
 
             $this->notificationDispatcher->dispatchEvent(
                 eventType: sprintf('workflow.%s.%s', $definition->code, $transition->code),

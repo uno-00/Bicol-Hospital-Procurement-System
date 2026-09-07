@@ -69,4 +69,9 @@ class ProjectProposal extends Model
     {
         return $this->hasMany(ProposalPlanningSection::class);
     }
+
+    public function snapshots(): HasMany
+    {
+        return $this->hasMany(ProjectProposalSnapshot::class)->orderBy('snapshot_number');
+    }
 }

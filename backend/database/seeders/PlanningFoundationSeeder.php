@@ -61,7 +61,7 @@ final class PlanningFoundationSeeder extends Seeder
                             'from' => 'draft',
                             'to' => 'submitted',
                             'permission' => 'planning.proposal.submit',
-                            'gates' => ['planning.budget_call.open'],
+                            'gates' => ['planning.budget_call.open', 'planning.proposal.submission_ready'],
                             'assignment_role' => 'division_head',
                         ],
                         [
@@ -69,7 +69,7 @@ final class PlanningFoundationSeeder extends Seeder
                             'from' => 'returned',
                             'to' => 'submitted',
                             'permission' => 'planning.proposal.submit',
-                            'gates' => ['planning.budget_call.open'],
+                            'gates' => ['planning.budget_call.open', 'planning.proposal.submission_ready'],
                             'assignment_role' => 'division_head',
                         ],
                         [
@@ -156,6 +156,11 @@ final class PlanningFoundationSeeder extends Seeder
                 'planning.proposal.create',
                 'planning.proposal.update',
                 'planning.proposal.submit',
+                'planning.hgdg.manage',
+                'planning.market_scoping.manage',
+                'planning.tor.manage',
+                'planning.wfp.manage',
+                'document.version.upload',
             ])->pluck('id'),
         );
 

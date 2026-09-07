@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support\Planning;
 
 use App\Models\User;
+use Database\Seeders\DocumentFoundationSeeder;
 use Database\Seeders\IdentityFoundationSeeder;
 use Database\Seeders\PlanningFoundationSeeder;
 use Database\Seeders\PolicyFoundationSeeder;
@@ -30,6 +31,7 @@ abstract class PlanningTestCase extends TestCase
 
         $this->seed(IdentityFoundationSeeder::class);
         $this->seed(PolicyFoundationSeeder::class);
+        $this->seed(DocumentFoundationSeeder::class);
         $this->seed(PlanningFoundationSeeder::class);
 
         $this->planningOfficer = User::query()->where('email', 'planner@bpms.local')->firstOrFail();
@@ -75,7 +77,45 @@ abstract class PlanningTestCase extends TestCase
                 ['fiscal_year' => 2027, 'amount' => '1000000.00'],
                 ['fiscal_year' => 2028, 'amount' => '500000.00'],
             ],
+            'sections' => [
+                'hgdg' => ['summary' => 'HGDG assessment complete'],
+                'market_scoping' => ['summary' => 'Market scoping complete'],
+                'tor' => ['scope' => 'Terms of reference complete'],
+                'wfp' => ['summary' => 'Work and financial plan complete'],
+            ],
         ], $overrides));
+    }
+
+    protected function updateSection(
+        User $actor,
+        string $proposalId,
+        string $sectionType,
+        array $content,
+        int $recordVersion,
+    ): TestResponse {
+        $this->actingAs($actor, 'internal');
+
+        return $this->patchJson(
+            '/api/v1/planning/proposals/'.$proposalId.'/sections/'.$sectionType,
+            ['content' => $content],
+            ['If-Match' => '"'.$recordVersion.'"'],
+        );
+    }
+
+    protected function createOpenBudgetCallWithCompleteProposal(User $actor): array
+    {
+        $call = $this->createBudgetCall($this->planningOfficer);
+        $callId = $call->json('data.id');
+        $this->openBudgetCall($this->planningOfficer, $callId, $call->json('data.record_version'))->assertOk();
+
+        $create = $this->createProposal($actor, $callId);
+        $create->assertCreated();
+
+        return [
+            'call_id' => $callId,
+            'proposal_id' => $create->json('data.id'),
+            'create' => $create,
+        ];
     }
 
     protected function transitionProposal(

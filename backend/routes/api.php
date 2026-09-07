@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Notification\NotificationDeliveryController;
 use App\Http\Controllers\Api\V1\Notification\PlatformDeadlineProbeController;
 use App\Http\Controllers\Api\V1\Document\PlatformDocumentProbeController;
 use App\Http\Controllers\Api\V1\Planning\BudgetCallController;
+use App\Http\Controllers\Api\V1\Planning\PlanningSectionController;
 use App\Http\Controllers\Api\V1\Planning\ProjectProposalController;
 use App\Http\Controllers\Api\V1\Policy\CalendarController;
 use App\Http\Controllers\Api\V1\Policy\LegalPolicyController;
@@ -195,6 +196,18 @@ Route::prefix('v1')
                 ->middleware(['authorize:planning.proposal.update,planning', 'module.enabled:planning']);
 
             Route::post('/planning/proposals/{proposal}/transitions/{transition}', [ProjectProposalController::class, 'transition'])
+                ->middleware(['module.enabled:planning']);
+
+            Route::get('/planning/proposals/{proposal}/snapshots', [ProjectProposalController::class, 'snapshots'])
+                ->middleware(['authorize:planning.proposal.view,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/proposals/{proposal}/completeness', [PlanningSectionController::class, 'completeness'])
+                ->middleware(['authorize:planning.proposal.view,planning', 'module.enabled:planning']);
+
+            Route::patch('/planning/proposals/{proposal}/sections/{sectionType}', [PlanningSectionController::class, 'update'])
+                ->middleware(['module.enabled:planning']);
+
+            Route::post('/planning/proposals/{proposal}/sections/{sectionType}/documents', [PlanningSectionController::class, 'uploadDocument'])
                 ->middleware(['module.enabled:planning']);
         });
 

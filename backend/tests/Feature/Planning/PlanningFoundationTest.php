@@ -52,7 +52,9 @@ final class PlanningFoundationTest extends PlanningTestCase
         $create = $this->createProposal($this->proponent, $callId, [
             'sections' => [
                 'hgdg' => ['summary' => 'Initial HGDG notes'],
+                'market_scoping' => ['summary' => 'Initial market scoping notes'],
                 'tor' => ['scope' => 'Equipment procurement TOR draft'],
+                'wfp' => ['summary' => 'Initial WFP notes'],
             ],
         ]);
 

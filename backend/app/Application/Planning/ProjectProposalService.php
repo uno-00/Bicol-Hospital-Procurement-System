@@ -287,7 +287,14 @@ final class ProjectProposalService
     public function find(string $proposalId): ProjectProposal
     {
         return ProjectProposal::query()
-            ->with(['workflowInstance.definition', 'items', 'yearAmounts', 'planningSections', 'budgetCall'])
+            ->with([
+                'workflowInstance.definition',
+                'items',
+                'yearAmounts',
+                'planningSections.documentArtifact.latestVersion',
+                'budgetCall',
+                'snapshots',
+            ])
             ->findOrFail($proposalId);
     }
 }

@@ -19,4 +19,14 @@ enum PlanningSectionType: string
             self::cases(),
         );
     }
+
+    public function managePermission(): string
+    {
+        return match ($this) {
+            self::Hgdg => 'planning.hgdg.manage',
+            self::MarketScoping => 'planning.market_scoping.manage',
+            self::Tor => 'planning.tor.manage',
+            self::Wfp => 'planning.wfp.manage',
+        };
+    }
 }

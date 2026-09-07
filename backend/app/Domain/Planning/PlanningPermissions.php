@@ -23,6 +23,10 @@ final class PlanningPermissions
             ['code' => 'planning.proposal.approve', 'name' => 'Approve a proposal'],
             ['code' => 'planning.proposal.return', 'name' => 'Return a proposal with reason'],
             ['code' => 'planning.proposal.reject', 'name' => 'Reject a proposal with reason'],
+            ['code' => 'planning.hgdg.manage', 'name' => 'Maintain HGDG information'],
+            ['code' => 'planning.market_scoping.manage', 'name' => 'Maintain market scoping information'],
+            ['code' => 'planning.tor.manage', 'name' => 'Create or attach Terms of Reference'],
+            ['code' => 'planning.wfp.manage', 'name' => 'Maintain the Work and Financial Plan'],
         ];
     }
 }

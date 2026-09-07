@@ -14,10 +14,13 @@ use App\Domain\Workflow\Gates\GateRegistry;
 use App\Infrastructure\Document\ClamAvDocumentScanner;
 use App\Infrastructure\Document\FilesystemDocumentStorage;
 use App\Infrastructure\Document\NullDocumentScanner;
+use App\Application\Planning\PlanningProposalTransitionSideEffect;
+use App\Application\Workflow\WorkflowTransitionPipeline;
 use App\Infrastructure\Workflow\Gates\AllowGate;
 use App\Infrastructure\Workflow\Gates\BlockGate;
 use App\Infrastructure\Workflow\Gates\BudgetCallOpenGate;
 use App\Infrastructure\Workflow\Gates\OverrideRequiredGate;
+use App\Infrastructure\Workflow\Gates\ProposalSubmissionReadyGate;
 use App\Support\Clock;
 use App\Support\SystemClock;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -64,15 +67,22 @@ class AppServiceProvider extends ServiceProvider
             config('documents.allowed_extensions'),
         ));
 
-        $this->app->singleton(function (): GateRegistry {
+        $this->app->singleton(function ($app): GateRegistry {
             $registry = new GateRegistry;
             $registry->register(new AllowGate);
             $registry->register(new BlockGate);
             $registry->register(new OverrideRequiredGate);
             $registry->register(new BudgetCallOpenGate);
+            $registry->register($app->make(ProposalSubmissionReadyGate::class));
 
             return $registry;
         });
+
+        $this->app->when(WorkflowTransitionPipeline::class)
+            ->needs('$sideEffects')
+            ->give(fn ($app): array => [
+                $app->make(PlanningProposalTransitionSideEffect::class),
+            ]);
     }
 
     public function boot(): void

@@ -143,10 +143,10 @@ Nothing here is visible on screen except login. Everything after depends on it.
 
 - [x] Budget Call
 - [x] Project Proposal
-- [ ] HGDG
-- [ ] Market Scoping
-- [ ] Terms of Reference
-- [ ] Work and Financial Plan
+- [x] HGDG
+- [x] Market Scoping
+- [x] Terms of Reference
+- [x] Work and Financial Plan
 - [x] Multi-Year Contract Authority flag on proposal
 - [x] Proposal review / return / reject workflow
 - [ ] Consolidated Indicative PPMP per division

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Planning;
 
+use App\Application\Planning\PlanningSectionService;
 use App\Application\Planning\ProjectProposalService;
 use App\Application\Workflow\PermittedTransitionResolver;
 use App\Application\Workflow\WorkflowTransitionPipeline;
@@ -18,7 +19,7 @@ use Illuminate\Http\Request;
 
 final class ProjectProposalController extends Controller
 {
-    public function store(Request $request, ProjectProposalService $proposals): JsonResponse
+    public function store(Request $request, ProjectProposalService $proposals, PlanningSectionService $sections): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -45,7 +46,7 @@ final class ProjectProposalController extends Controller
         $result = $proposals->create($validated, $user, $request->attributes->get(AssignRequestId::ATTRIBUTE));
 
         return ApiResponse::data(
-            $this->proposalPayload($result['proposal'], $result['instance'], $result['permitted_actions']),
+            $this->proposalPayload($result['proposal'], $result['instance'], $result['permitted_actions'], $sections),
             status: 201,
         );
     }
@@ -55,6 +56,7 @@ final class ProjectProposalController extends Controller
         Request $request,
         ProjectProposalService $proposals,
         PermittedTransitionResolver $resolver,
+        PlanningSectionService $sections,
     ): JsonResponse {
         /** @var User $user */
         $user = $request->user();
@@ -67,11 +69,12 @@ final class ProjectProposalController extends Controller
                 $record,
                 $instance,
                 $resolver->resolve($instance, $user, $instance->definition->schema()),
+                $sections,
             ),
         );
     }
 
-    public function update(string $proposal, Request $request, ProjectProposalService $proposals): JsonResponse
+    public function update(string $proposal, Request $request, ProjectProposalService $proposals, PlanningSectionService $sections): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -102,7 +105,26 @@ final class ProjectProposalController extends Controller
         );
 
         return ApiResponse::data(
-            $this->proposalPayload($result['proposal'], $result['instance'], $result['permitted_actions']),
+            $this->proposalPayload($result['proposal'], $result['instance'], $result['permitted_actions'], $sections),
+        );
+    }
+
+    public function snapshots(string $proposal, ProjectProposalService $proposals): JsonResponse
+    {
+        $record = $proposals->find($proposal);
+
+        return ApiResponse::data(
+            $record->snapshots()
+                ->orderBy('snapshot_number')
+                ->get()
+                ->map(static fn ($snapshot): array => [
+                'id' => $snapshot->id,
+                'snapshot_number' => $snapshot->snapshot_number,
+                'reason' => $snapshot->reason,
+                'workflow_transition_id' => $snapshot->workflow_transition_id,
+                'created_at' => $snapshot->created_at?->toIso8601String(),
+                'payload' => $snapshot->payload,
+            ])->all(),
         );
     }
 
@@ -112,6 +134,7 @@ final class ProjectProposalController extends Controller
         Request $request,
         ProjectProposalService $proposals,
         WorkflowTransitionPipeline $pipeline,
+        PlanningSectionService $sections,
     ): JsonResponse {
         /** @var User $user */
         $user = $request->user();
@@ -136,7 +159,7 @@ final class ProjectProposalController extends Controller
         $record->refresh();
 
         return ApiResponse::data([
-            ...$this->proposalPayload($record, $result['instance'], $result['permitted_actions']),
+            ...$this->proposalPayload($record, $result['instance'], $result['permitted_actions'], $sections),
             'last_transition' => [
                 'code' => $result['transition']->transition_code,
                 'from_state' => $result['transition']->from_state,
@@ -150,7 +173,12 @@ final class ProjectProposalController extends Controller
         \App\Models\ProjectProposal $proposal,
         WorkflowInstance $instance,
         array $permittedActions,
+        ?PlanningSectionService $sections = null,
     ): array {
+        $proposal->loadMissing(['planningSections.documentArtifact.latestVersion']);
+
+        $missingItems = $sections?->missingItems($proposal) ?? [];
+
         return [
             'id' => $proposal->id,
             'business_number' => $proposal->business_number,
@@ -175,10 +203,26 @@ final class ProjectProposalController extends Controller
                 'amount' => $amount->amount,
             ])->all(),
             'planning_sections' => $proposal->planningSections->map(static fn ($section): array => [
+                'id' => $section->id,
                 'section_type' => $section->section_type,
                 'status' => $section->status,
                 'content' => $section->content,
+                'record_version' => $section->record_version,
+                'document_artifact_id' => $section->document_artifact_id,
+                'document' => $section->documentArtifact === null ? null : [
+                    'artifact_id' => $section->documentArtifact->id,
+                    'latest_version' => $section->documentArtifact->latestVersion === null ? null : [
+                        'id' => $section->documentArtifact->latestVersion->id,
+                        'version_number' => $section->documentArtifact->latestVersion->version_number,
+                        'status' => $section->documentArtifact->latestVersion->status,
+                        'original_filename' => $section->documentArtifact->latestVersion->original_filename,
+                    ],
+                ],
             ])->all(),
+            'submission_readiness' => [
+                'is_complete' => $missingItems === [],
+                'missing_items' => $missingItems,
+            ],
             'workflow' => [
                 'instance_id' => $instance->id,
                 'definition_code' => $instance->definition->code,
