@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Identity\ModuleController;
 use App\Http\Controllers\Api\V1\Identity\SupplierAuthController;
 use App\Http\Controllers\Api\V1\PlatformController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\Document\PlatformDocumentProbeController;
 use App\Http\Controllers\Api\V1\Policy\CalendarController;
 use App\Http\Controllers\Api\V1\Policy\LegalPolicyController;
 use App\Http\Controllers\Api\V1\Policy\NumberingController;
@@ -123,6 +124,27 @@ Route::prefix('v1')
 
             Route::post('/reference-lists/{code}/items', [ReferenceListController::class, 'storeItem'])
                 ->middleware(['authorize:policy.reference.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/platform/documents/probes', [PlatformDocumentProbeController::class, 'store'])
+                ->middleware(['authorize:document.probe.create,document', 'module.enabled:document']);
+
+            Route::get('/platform/documents/probes/{probe}', [PlatformDocumentProbeController::class, 'show'])
+                ->middleware(['authorize:document.probe.view,document', 'module.enabled:document']);
+
+            Route::post('/platform/documents/probes/{probe}/versions', [PlatformDocumentProbeController::class, 'uploadVersion'])
+                ->middleware(['authorize:document.version.upload,document', 'module.enabled:document']);
+
+            Route::post('/platform/documents/probes/{probe}/submit', [PlatformDocumentProbeController::class, 'submit'])
+                ->middleware(['authorize:document.version.upload,document', 'module.enabled:document']);
+
+            Route::post('/platform/documents/probes/{probe}/approve', [PlatformDocumentProbeController::class, 'approve'])
+                ->middleware(['authorize:document.version.approve,document', 'module.enabled:document']);
+
+            Route::get('/platform/documents/probes/{probe}/versions/{version}/download', [PlatformDocumentProbeController::class, 'download'])
+                ->middleware(['authorize:document.version.download,document', 'module.enabled:document']);
+
+            Route::get('/platform/documents/probes/{probe}/versions/{version}/access-events', [PlatformDocumentProbeController::class, 'accessEvents'])
+                ->middleware(['authorize:document.access_log.view,document', 'module.enabled:document']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

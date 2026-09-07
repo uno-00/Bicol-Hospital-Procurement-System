@@ -109,15 +109,15 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Reference data admin API
 
 ### P0.6 Documents
-- [ ] Document artifacts + versions
-- [ ] Private object storage adapter
-- [ ] Upload validation (type, MIME, signature, size, filename)
-- [ ] Scanner abstraction + ClamAV adapter
-- [ ] Quarantine workflow
-- [ ] Supersession (no overwrite of approved versions)
-- [ ] Authorized download / preview
-- [ ] Access event logging
-- [ ] Document approval workflow
+- [x] Document artifacts + versions
+- [x] Private object storage adapter
+- [x] Upload validation (type, MIME, signature, size, filename)
+- [x] Scanner abstraction + ClamAV adapter
+- [x] Quarantine workflow
+- [x] Supersession (no overwrite of approved versions)
+- [x] Authorized download / preview
+- [x] Access event logging
+- [x] Document approval workflow
 
 ### P0.7 Notifications
 - [ ] Event to notification mapping

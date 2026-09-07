@@ -29,7 +29,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-011 | Auditable workflow transitions | DONE | Transactional pipeline writes transition history + audit event |
 | P0-012 | Gate engine | DONE | Gate registry with allow/block/override-required outcomes |
 | P0-013 | Append-only audit | DONE | `audit_events` + recorder; MySQL triggers; separate `audit` DB connection |
-| P0-014 | Document/version foundation | NOT_STARTED | |
+| P0-014 | Document/version foundation | DONE | Artifacts, versions, probe API, approval + supersession |
 | P0-015 | Numbering/reference generation | DONE | `NumberGenerator` with locked sequence counters + probe scheme |
 | P0-016 | Notifications | NOT_STARTED | |
 | P0-017 | REST API conventions | PARTIAL | Core `/api/v1` envelope, pagination allowlists, correlation IDs; OpenAPI/TS gen deferred |
@@ -40,8 +40,8 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-022 | Optimistic concurrency control | DONE | `record_version` + `If-Match` via `OptimisticLock` |
 | P0-023 | Effective-dated legal/policy reference data | DONE | Policy versions, rules, resolver by effective date |
 | P0-024 | Working-day and holiday calendar | DONE | `WorkingDayCalculator` + calendar entries API |
-| P0-025 | Upload validation and malware scanning | NOT_STARTED | |
-| P0-026 | Quarantine handling | NOT_STARTED | |
+| P0-025 | Upload validation and malware scanning | DONE | `UploadValidator` + `DocumentScanner` (null/ClamAV) |
+| P0-026 | Quarantine handling | DONE | Infected uploads moved to quarantine disk + status |
 | P0-027 | Step-up re-authentication enforcement points | PARTIAL | `RequireStepUp` middleware + `NullStepUpAuthProvider` stub (ADR-013) |
 | P0-028 | Authorized gate override with reason | DONE | `gate_overrides` + `override_reason` on transition command |
 | P0-029 | Audit chain verification command | DONE | `php artisan audit:verify-chain` with optional `--checkpoint` |
