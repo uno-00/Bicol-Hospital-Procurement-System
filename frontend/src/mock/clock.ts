@@ -1,0 +1,33 @@
+/**
+ * The mock-up runs on a fixed "today" so the sample storyline (deadlines,
+ * overdue items, expiring documents) stays coherent whenever it is viewed.
+ */
+export const DEMO_TODAY = "2026-09-11";
+
+export const DEMO_NOW = new Date("2026-09-11T09:30:00+08:00");
+
+const DAY_MS = 86_400_000;
+
+export function toDate(value: string): Date {
+  return new Date(value.length === 10 ? `${value}T00:00:00+08:00` : value);
+}
+
+/** Whole days from the demo "today" to the given date (negative = in the past). */
+export function daysFromToday(value: string): number {
+  const today = toDate(DEMO_TODAY).getTime();
+  const target = toDate(value.slice(0, 10)).getTime();
+
+  return Math.round((target - today) / DAY_MS);
+}
+
+/** ISO date (YYYY-MM-DD) offset from the demo "today". Used by seed data. */
+export function dateFromToday(days: number): string {
+  const target = new Date(toDate(DEMO_TODAY).getTime() + days * DAY_MS);
+
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(target);
+}
+
+/** ISO timestamp offset from the demo "today" at a given Manila time. Used by seed data. */
+export function timestampFromToday(days: number, time = "09:00"): string {
+  return `${dateFromToday(days)}T${time}:00+08:00`;
+}

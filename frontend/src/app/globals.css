@@ -1,23 +1,87 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * BPMS design tokens. "brand" is a calm clinical teal; neutrals are slate.
+ * Keep colour meaning consistent: brand = primary action, emerald = done/approved,
+ * amber = attention/pending, rose = blocked/rejected, sky = information, violet = decisions.
+ */
+@theme {
+  --color-brand-50: #effcf9;
+  --color-brand-100: #d7f5ee;
+  --color-brand-200: #b0eadd;
+  --color-brand-300: #7ad8c6;
+  --color-brand-400: #43bea9;
+  --color-brand-500: #22a28f;
+  --color-brand-600: #168375;
+  --color-brand-700: #146a60;
+  --color-brand-800: #14554e;
+  --color-brand-900: #134641;
+  --color-brand-950: #062a27;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-popover: 0 10px 30px -10px rgb(15 23 42 / 0.25), 0 4px 10px -6px rgb(15 23 42 / 0.12);
+
+  --animate-fade-in: fade-in 150ms ease-out;
+  --animate-slide-in-right: slide-in-right 200ms ease-out;
+  --animate-scale-in: scale-in 150ms ease-out;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes slide-in-right {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.97) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
 }
 
 html {
   color-scheme: light;
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f6f8fa;
+  color: #0f172a;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+}
+
+::selection {
+  background: var(--color-brand-100);
+  color: var(--color-brand-900);
+}
+
+/* Thin, unobtrusive scrollbars for panels and tables. */
+/* Grid items may shrink below their content width, so long one-line text
+   (truncate, nowrap badges) never widens the page on small screens.
+   In the base layer so utilities such as min-w-40 still win. */
+@layer base {
+  .grid > * {
+    min-width: 0;
+  }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+  }
 }

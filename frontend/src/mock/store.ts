@@ -1,0 +1,139 @@
+import { timestampFromToday } from "@/mock/clock";
+import { MOCK_MODULES } from "@/mock/modules";
+import type { AnyRecord, AuditEvent, NotificationItem } from "@/mock/types";
+
+/**
+ * In-browser sample-data store. Every module's seed data is loaded here and
+ * changes made while clicking through the mock-up (approvals, new records) are
+ * kept in localStorage until "Reset sample data". Nothing leaves the browser.
+ */
+export interface MockState {
+  collections: Record<string, AnyRecord[]>;
+  notifications: NotificationItem[];
+  audit: AuditEvent[];
+}
+
+const STORAGE_KEY = "bpms.mockup.state.v1";
+
+let current: MockState | null = null;
+let serverSnapshot: MockState | null = null;
+let seedSignature: string | null = null;
+const listeners = new Set<() => void>();
+
+const WELCOME: NotificationItem = {
+  id: "ntf-welcome",
+  at: timestampFromToday(0, "07:00"),
+  title: "Welcome to BPMS",
+  body: "Your dashboard shows the records waiting for you. Updates about records you are involved in will appear here.",
+  href: "/dashboard",
+  tone: "brand",
+  module: "platform",
+  readBy: [],
+};
+
+function buildSeed(): MockState {
+  const collections: Record<string, AnyRecord[]> = {};
+  const notifications: NotificationItem[] = [WELCOME];
+  const audit: AuditEvent[] = [];
+
+  for (const mockModule of MOCK_MODULES) {
+    for (const [name, records] of Object.entries(mockModule.seed.collections ?? {})) {
+      collections[name] = [...(collections[name] ?? []), ...(records as AnyRecord[])];
+    }
+
+    notifications.push(...(mockModule.seed.notifications ?? []));
+    audit.push(...(mockModule.seed.audit ?? []));
+  }
+
+  notifications.sort((a, b) => b.at.localeCompare(a.at));
+  audit.sort((a, b) => b.at.localeCompare(a.at));
+
+  // Deep copy so mutations never touch module constants.
+  return JSON.parse(JSON.stringify({ collections, notifications, audit })) as MockState;
+}
+
+/** Changes whenever any module's seed data changes, so stale saved state is discarded. */
+function signatureOf(state: MockState): string {
+  const text = JSON.stringify(state);
+  let hash = 5381;
+
+  for (let index = 0; index < text.length; index += 1) {
+    hash = ((hash << 5) + hash + text.charCodeAt(index)) | 0;
+  }
+
+  return `${text.length}:${hash}`;
+}
+
+function freshSeed(): MockState {
+  const seed = buildSeed();
+  seedSignature = signatureOf(seed);
+
+  return seed;
+}
+
+function readStorage(): MockState | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+
+    if (!raw) {
+      return null;
+    }
+
+    const saved = JSON.parse(raw) as { signature?: string; state?: MockState };
+
+    return saved.signature === seedSignature && saved.state ? saved.state : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(state: MockState): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ signature: seedSignature, state }));
+  } catch {
+    // Storage full or unavailable — the session continues in memory.
+  }
+}
+
+export function getMockState(): MockState {
+  if (current === null) {
+    const seed = freshSeed();
+    current = readStorage() ?? seed;
+  }
+
+  return current;
+}
+
+export function getServerMockState(): MockState {
+  serverSnapshot ??= buildSeed();
+
+  return serverSnapshot;
+}
+
+export function subscribeMockState(listener: () => void): () => void {
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function setMockState(updater: (state: MockState) => MockState): void {
+  current = updater(getMockState());
+  writeStorage(current);
+  listeners.forEach((listener) => listener());
+}
+
+export function resetMockState(): void {
+  current = freshSeed();
+  writeStorage(current);
+  listeners.forEach((listener) => listener());
+}

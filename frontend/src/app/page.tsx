@@ -1,5 +1,10 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { StaffLogin } from "@/components/auth/staff-login";
 
 export default function HomePage() {
-  redirect("/planning/budget-calls");
+  return (
+    <Suspense fallback={null}>
+      <StaffLogin />
+    </Suspense>
+  );
 }

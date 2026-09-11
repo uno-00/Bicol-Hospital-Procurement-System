@@ -1,160 +1,173 @@
 "use client";
 
-import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
-import { ApiError } from "@/lib/api/client";
-import { planningApi, type BudgetCall } from "@/lib/api/planning";
-import { StatusBadge } from "@/components/status-badge";
-import { useAuth } from "@/lib/auth/auth-context";
+import { useState } from "react";
+import { CalendarClock, CalendarPlus, CalendarRange, CheckCircle2, FileText, Inbox } from "lucide-react";
+import { RequirePermission } from "@/components/access/guards";
+import { StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { routes } from "@/config/routes";
+import { BudgetCallFormModal } from "@/features/planning/budget-call-form";
+import { BUDGET_CALL_VIEW } from "@/features/planning/permissions";
+import { formatDate } from "@/lib/format";
+import { daysFromToday } from "@/mock/clock";
+import { useCollection } from "@/mock/hooks";
+import type { BudgetCall, Proposal } from "@/mock/modules/planning/types";
+import { budgetCallWorkflow } from "@/mock/modules/planning/workflows";
+import { canSeeOffice } from "@/mock/people";
+import { useSession } from "@/mock/session";
+import { stateMeta } from "@/mock/workflow";
 
-export default function BudgetCallsPage() {
-  const { hasPermission } = useAuth();
-  const [calls, setCalls] = useState<BudgetCall[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [fiscalYear, setFiscalYear] = useState(new Date().getFullYear() + 1);
-  const [title, setTitle] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+interface Row {
+  call: BudgetCall;
+  total: number;
+  submitted: number;
+  approved: number;
+}
 
-  async function loadCalls() {
-    setLoading(true);
-    setError(null);
-    try {
-      setCalls(await planningApi.listBudgetCalls());
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load budget calls.");
-    } finally {
-      setLoading(false);
-    }
+function BudgetCallsContent() {
+  const { user, can } = useSession();
+  const calls = useCollection<BudgetCall>("budgetCalls");
+  const proposals = useCollection<Proposal>("proposals");
+  const [creating, setCreating] = useState(false);
+
+  if (!user) {
+    return null;
   }
 
-  useEffect(() => {
-    loadCalls();
-  }, []);
+  const scoped = proposals.filter((proposal) => canSeeOffice(user, proposal.officeId));
+  const rows: Row[] = calls.map((call) => {
+    const mine = scoped.filter((proposal) => proposal.budgetCallId === call.id);
 
-  async function handleCreate(event: FormEvent) {
-    event.preventDefault();
-    setSubmitting(true);
-    try {
-      await planningApi.createBudgetCall({ fiscal_year: fiscalYear, title });
-      setShowForm(false);
-      setTitle("");
-      await loadCalls();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create budget call.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+    return {
+      call,
+      total: mine.length,
+      submitted: mine.filter((proposal) => proposal.status !== "draft").length,
+      approved: mine.filter((proposal) => proposal.status === "approved").length,
+    };
+  });
+  const openCall = calls.find((call) => call.status === "open");
+  const openProposals = openCall ? scoped.filter((proposal) => proposal.budgetCallId === openCall.id) : [];
+  const nextYear = Math.max(0, ...calls.map((call) => call.fiscalYear)) + 1;
+
+  const columns: Column<Row>[] = [
+    {
+      key: "call",
+      header: "Budget Call",
+      sortValue: (row) => row.call.number,
+      cell: (row) => (
+        <div className="min-w-56">
+          <p className="font-mono text-xs text-slate-500">{row.call.number}</p>
+          <p className="font-medium text-slate-900">{row.call.title}</p>
+        </div>
+      ),
+    },
+    { key: "fy", header: "Fiscal year", sortValue: (row) => row.call.fiscalYear, cell: (row) => <span className="tabular-nums">FY {row.call.fiscalYear}</span> },
+    {
+      key: "window",
+      header: "Submission window",
+      sortValue: (row) => row.call.opensOn,
+      cell: (row) => (
+        <div className="whitespace-nowrap">
+          <p className="text-slate-800">
+            {formatDate(row.call.opensOn)} – {formatDate(row.call.closesOn)}
+          </p>
+          {row.call.status === "open" ? <p className="text-xs font-medium text-brand-700">Closes in {Math.max(0, daysFromToday(row.call.closesOn))} days</p> : null}
+        </div>
+      ),
+      hideBelow: "md",
+    },
+    {
+      key: "proposals",
+      header: "Proposals",
+      align: "right",
+      sortValue: (row) => row.total,
+      cell: (row) => (
+        <div className="whitespace-nowrap text-right">
+          <p className="font-semibold tabular-nums text-slate-900">{row.total}</p>
+          <p className="text-xs text-slate-500">
+            {row.submitted} submitted · {row.approved} approved
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (row) => ["open", "draft", "closed"].indexOf(row.call.status),
+      cell: (row) => {
+        const meta = stateMeta(budgetCallWorkflow, row.call.status);
+
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
+    },
+  ];
+
+  const filters: TableFilter<Row>[] = [
+    { key: "status", label: "Status", options: Object.entries(budgetCallWorkflow.states).map(([value, meta]) => ({ value, label: meta.label })), predicate: (row, value) => row.call.status === value },
+  ];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold">Budget Calls</h2>
-          <p className="text-sm text-zinc-600">
-            Open a call to accept project proposals for a fiscal year.
-          </p>
-        </div>
-        {hasPermission("planning.budget_call.create") && (
-          <button
-            type="button"
-            onClick={() => setShowForm((value) => !value)}
-            className="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
-          >
-            New Budget Call
-          </button>
-        )}
+      <PageHeader
+        title="Budget Calls"
+        description="Each Budget Call opens the planning cycle for a fiscal year: proponents submit project proposals within its window."
+        breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "Budget Calls" }]}
+        actions={
+          can("planning.budget_call.create") ? (
+            <Button icon={CalendarPlus} onClick={() => setCreating(true)}>
+              New Budget Call
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Open call"
+          value={openCall ? `FY ${openCall.fiscalYear}` : "None"}
+          icon={CalendarRange}
+          tone={openCall ? "success" : "neutral"}
+          hint={openCall ? `Closes ${formatDate(openCall.closesOn)} · ${Math.max(0, daysFromToday(openCall.closesOn))} days left` : "No call is accepting proposals"}
+          href={openCall ? routes.budgetCall(openCall.id) : undefined}
+        />
+        <StatCard label="Proposals in the open call" value={openProposals.length} icon={FileText} tone="brand" hint={`${openProposals.filter((proposal) => proposal.status === "draft").length} still in draft`} href={routes.proposals} />
+        <StatCard label="Awaiting endorsement" value={openProposals.filter((proposal) => proposal.status === "submitted").length} icon={Inbox} tone="info" hint="Submitted to the Division Heads" />
+        <StatCard label="Approved so far" value={openProposals.filter((proposal) => proposal.status === "approved").length} icon={CheckCircle2} tone="success" hint={`${openProposals.filter((proposal) => proposal.status === "endorsed").length} endorsed, awaiting approval`} />
       </div>
 
-      {error !== null && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-      )}
+      <DataTable
+        rows={rows}
+        columns={columns}
+        rowKey={(row) => row.call.id}
+        rowHref={(row) => routes.budgetCall(row.call.id)}
+        searchText={(row) => `${row.call.number} ${row.call.title} ${row.call.fiscalYear}`}
+        searchPlaceholder="Search Budget Calls…"
+        filters={filters}
+        initialSort={{ key: "fy", direction: "desc" }}
+        emptyTitle="No Budget Calls yet"
+        emptyDescription="The Planning Unit creates a Budget Call to start the planning cycle for a fiscal year."
+        caption="Budget Calls"
+      />
 
-      {showForm && (
-        <form
-          onSubmit={handleCreate}
-          className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm"
-        >
-          <h3 className="font-medium">Create Budget Call</h3>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm">
-              Fiscal year
-              <input
-                type="number"
-                value={fiscalYear}
-                onChange={(e) => setFiscalYear(Number(e.target.value))}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
-                required
-              />
-            </label>
-            <label className="text-sm sm:col-span-2">
-              Title
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2"
-                required
-              />
-            </label>
-          </div>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-4 rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-          >
-            {submitting ? "Creating…" : "Create"}
-          </button>
-        </form>
-      )}
+      {!openCall ? (
+        <p className="flex items-center gap-2 text-sm text-slate-500">
+          <CalendarClock className="size-4" aria-hidden />
+          Proposals can only be prepared while a Budget Call is open.
+        </p>
+      ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
-        <table className="min-w-full text-sm">
-          <thead className="bg-zinc-50 text-left text-zinc-600">
-            <tr>
-              <th className="px-4 py-3 font-medium">Fiscal year</th>
-              <th className="px-4 py-3 font-medium">Title</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-6 text-zinc-500">
-                  Loading…
-                </td>
-              </tr>
-            ) : calls.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-6 text-zinc-500">
-                  No budget calls yet.
-                </td>
-              </tr>
-            ) : (
-              calls.map((call) => (
-                <tr key={call.id} className="border-t border-zinc-100">
-                  <td className="px-4 py-3">{call.fiscal_year}</td>
-                  <td className="px-4 py-3 font-medium">{call.title}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={call.status} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/planning/budget-calls/${call.id}`}
-                      className="text-teal-700 hover:underline"
-                    >
-                      View
-                    </Link>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <BudgetCallFormModal open={creating} onClose={() => setCreating(false)} defaultFiscalYear={nextYear} />
     </div>
+  );
+}
+
+export default function BudgetCallsPage() {
+  return (
+    <RequirePermission anyOf={BUDGET_CALL_VIEW}>
+      <BudgetCallsContent />
+    </RequirePermission>
   );
 }

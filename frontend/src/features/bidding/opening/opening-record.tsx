@@ -1,0 +1,221 @@
+"use client";
+
+import { useState } from "react";
+import { FileClock, FileSignature, Printer } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { DescriptionList, Money } from "@/components/ui/data-display";
+import { EmptyState } from "@/components/ui/feedback";
+import { Field, Select, Textarea } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/toast";
+import { percentOf } from "@/lib/decimal";
+import { formatDateTime, formatMoney } from "@/lib/format";
+import { newId, nowIso } from "@/mock/actions";
+import { supplierName } from "@/mock/directory";
+import { BAC_ROSTER } from "@/mock/modules/bidding/constants";
+import { presentCount } from "@/mock/modules/bidding/rules";
+import type { BidOpening } from "@/mock/modules/bidding/types";
+import { actorOf, useSession } from "@/mock/session";
+import { patchBiddingRecord } from "../store-ops";
+
+function SupersedeForm({ opening, onClose }: { opening: BidOpening; onClose: () => void }) {
+  const { user } = useSession();
+  const toast = useToast();
+  const readings = opening.readings ?? [];
+  const [submissionId, setSubmissionId] = useState(readings[0]?.submissionId ?? "");
+  const [remark, setRemark] = useState(readings[0]?.remarks ?? "");
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<{ remark?: string; reason?: string }>({});
+
+  function save() {
+    const nextErrors: typeof errors = {};
+
+    if (remark.trim().length < 5) nextErrors.remark = "Describe the corrected entry (at least 5 characters).";
+    if (reason.trim().length < 10) nextErrors.reason = "Explain why the record must be corrected (at least 10 characters).";
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    if (!user) {
+      return;
+    }
+
+    const version = (opening.recordVersion ?? 1) + 1;
+
+    patchBiddingRecord<BidOpening>(
+      "bidOpenings",
+      opening.id,
+      {
+        readings: readings.map((reading) => (reading.submissionId === submissionId ? { ...reading, remarks: remark.trim() } : reading)),
+        recordVersion: version,
+        supersessions: [...(opening.supersessions ?? []), { id: newId("sup"), version, at: nowIso(), by: user.name, reason: reason.trim() }],
+      },
+      actorOf(user),
+      `Opening record superseded (version ${version}): ${opening.activityRef}`,
+      { historyAction: `Opening record superseded — version ${version} replaces version ${version - 1}`, reason: reason.trim(), auditAction: "bidding.opening.supersede_record" },
+    );
+    toast.success(`Opening record version ${version} issued`, "The earlier version is preserved in the supersession history.");
+    onClose();
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Correct the opening record"
+      description="A correction never overwrites the original: it issues a new version of the record with the reason, and keeps the earlier version in the history. Amounts as read cannot be changed here."
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={save}>Issue corrected version</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Entry to correct" htmlFor="supersede-entry">
+          <Select
+            id="supersede-entry"
+            value={submissionId}
+            onChange={(event) => {
+              setSubmissionId(event.target.value);
+              setRemark(readings.find((reading) => reading.submissionId === event.target.value)?.remarks ?? "");
+            }}
+            options={readings.map((reading) => ({ value: reading.submissionId, label: `${supplierName(reading.supplierId)} — ${reading.receiptNo}` }))}
+          />
+        </Field>
+        <Field label="Corrected remark" htmlFor="supersede-remark" required error={errors.remark}>
+          <Textarea
+            id="supersede-remark"
+            rows={2}
+            value={remark}
+            invalid={Boolean(errors.remark)}
+            onChange={(event) => {
+              setRemark(event.target.value);
+              setErrors((current) => ({ ...current, remark: undefined }));
+            }}
+          />
+        </Field>
+        <Field label="Reason for the correction" htmlFor="supersede-reason" required error={errors.reason}>
+          <Textarea
+            id="supersede-reason"
+            rows={3}
+            value={reason}
+            invalid={Boolean(errors.reason)}
+            placeholder="Recorded in the audit trail."
+            onChange={(event) => {
+              setReason(event.target.value);
+              setErrors((current) => ({ ...current, reason: undefined }));
+            }}
+          />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+/** BID-05: the controlled Bid Opening record (amounts as read). */
+export function OpeningRecord({ opening, canSupersede }: { opening: BidOpening; canSupersede: boolean }) {
+  const [correcting, setCorrecting] = useState(false);
+  const readings = opening.readings ?? [];
+  const present = presentCount(opening);
+
+  if (opening.status !== "opened") {
+    return <EmptyState icon={FileClock} title="No opening record yet" description="The Bid Opening record is created by the authorised opening. Until then every amount stays sealed." />;
+  }
+
+  return (
+    <div id="opening-record" className="space-y-6">
+      <Card
+        title={`Bid Opening record — version ${opening.recordVersion ?? 1}`}
+        description="Amounts as read at the opening, in order of submission."
+        icon={FileSignature}
+        padded={false}
+        actions={
+          <>
+            <Button size="sm" variant="ghost" icon={Printer} onClick={() => window.print()} className="no-print">
+              Print
+            </Button>
+            {canSupersede ? (
+              <Button size="sm" variant="secondary" onClick={() => setCorrecting(true)} className="no-print">
+                Correct by supersession
+              </Button>
+            ) : null}
+          </>
+        }
+      >
+        <div className="overflow-x-auto scroll-thin">
+          <table className="min-w-full divide-y divide-slate-100 text-sm">
+            <thead className="bg-slate-50/80">
+              <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th scope="col" className="px-4 py-2.5">#</th>
+                <th scope="col" className="px-4 py-2.5">Bidder</th>
+                <th scope="col" className="px-4 py-2.5">Receipt</th>
+                <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Bid security</th>
+                <th scope="col" className="px-4 py-2.5 text-right">Amount as read</th>
+                <th scope="col" className="hidden px-4 py-2.5 text-right sm:table-cell">% of ABC</th>
+                <th scope="col" className="hidden px-4 py-2.5 lg:table-cell">Remarks</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {readings.map((reading, index) => (
+                <tr key={reading.submissionId}>
+                  <td className="px-4 py-3 text-slate-500 tabular-nums">{index + 1}</td>
+                  <td className="px-4 py-3 font-medium text-slate-900">{supplierName(reading.supplierId)}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-700">{reading.receiptNo}</td>
+                  <td className="hidden px-4 py-3 text-xs text-slate-600 md:table-cell">
+                    {reading.bidSecurity ? `${reading.bidSecurity.form}${reading.bidSecurity.form.toLowerCase().includes("declaration") ? "" : ` · ${formatMoney(reading.bidSecurity.amount)}`}` : "Not required"}
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                    <Money value={reading.amountAsRead} />
+                  </td>
+                  <td className="hidden px-4 py-3 text-right text-slate-600 tabular-nums sm:table-cell">{percentOf(reading.amountAsRead, opening.abc).toFixed(2)}%</td>
+                  <td className="hidden px-4 py-3 text-xs text-slate-600 lg:table-cell">{reading.remarks ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-slate-100 px-5 py-4">
+          <DescriptionList
+            columns={3}
+            items={[
+              { label: "Approved budget (ABC)", value: <Money value={opening.abc} /> },
+              { label: "Opened", value: formatDateTime(opening.openedAt), hint: `by ${opening.openedBy ?? "—"} (identity re-confirmed)` },
+              { label: "Quorum", value: `${present} of ${BAC_ROSTER.length} BAC members present` },
+              { label: "Observers", value: opening.observers.length > 0 ? opening.observers.map((observer) => observer.name).join(", ") : "None recorded" },
+              { label: "Video evidence", value: opening.video.reference ?? "Not recorded" },
+              { label: "Intake closed", value: formatDateTime(opening.intakeClosedAt), hint: `${opening.receivedCount ?? readings.length} submission(s) frozen` },
+            ]}
+          />
+        </div>
+      </Card>
+
+      {(opening.supersessions ?? []).length > 0 ? (
+        <Card title="Supersession history" description="Every correction is a new version with its reason; earlier versions are preserved." icon={FileClock}>
+          <ul className="space-y-3">
+            {(opening.supersessions ?? []).map((item) => (
+              <li key={item.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone="violet">Version {item.version}</Badge>
+                  <span className="text-xs text-slate-500">
+                    {formatDateTime(item.at)} · {item.by}
+                  </span>
+                </div>
+                <p className="mt-2 text-slate-700">“{item.reason}”</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {correcting ? <SupersedeForm opening={opening} onClose={() => setCorrecting(false)} /> : null}
+    </div>
+  );
+}
