@@ -320,10 +320,10 @@ function ContractDetail() {
               <Tabs tabs={tabs} value={activeTab} onChange={setTab} />
             </div>
             <div className="p-5">
-              {activeTab === "overview" ? <ContractOverview contract={current} awardNumber={award?.number} /> : null}
+              {activeTab === "overview" ? <ContractOverview contract={current} award={award} /> : null}
               {activeTab === "signatures" ? <SignaturesPanel contract={current} /> : null}
               {activeTab === "security" ? <SecurityPanel contract={current} /> : null}
-              {activeTab === "ntp" ? <NtpPanel contract={current} onDone={onDone} /> : null}
+              {activeTab === "ntp" ? <NtpPanel contract={current} /> : null}
               {activeTab === "implementation" ? <ImplementationPanel contract={current} /> : null}
               {activeTab === "deliveries" ? <DeliveriesPanel contract={current} /> : null}
               {activeTab === "payments" ? <PaymentsPanel contract={current} /> : null}

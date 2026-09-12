@@ -9,6 +9,14 @@ import type { AwardStatus, BidOutcome, CheckAnswer, PaymentStatus, SignatoryRole
 
 export const PENDING_LABEL = "Pending BRHMC validation";
 
+/** Short stage guidance shown on the award detail header. */
+export const AWARD_STAGE_HINT: Record<AwardStatus, string> = {
+  recommended: "BAC has recommended this bidder. Record the conflict-of-interest check and HoPE approval before issuing the Notice of Award.",
+  approved: "HoPE has approved the recommendation. Issue the Notice of Award and record the supplier's conforme.",
+  declined: "The award recommendation was declined. No Notice of Award may be issued for this bidder.",
+  noa_issued: "Notice of Award issued. Prepare the contract and continue through signing, NTP and implementation.",
+};
+
 /** D1 — electronic signatures are not yet accepted; each rung is an in-system recorded approval. */
 export const SIGNATURE_HONESTY = "Recorded approval — not a digital signature";
 
@@ -42,7 +50,7 @@ export function securityForm(code: string) {
 }
 
 export const SECURITY_STATUS: Record<SecurityStatus, { label: string; tone: Tone }> = {
-  received: { label: "Received — pending validation", tone: "warning" },
+  received: { label: "Received — pending validation", tone: "info" },
   validated: { label: "Validated", tone: "success" },
   rejected: { label: "Rejected", tone: "danger" },
   released: { label: "Released", tone: "neutral" },
@@ -88,7 +96,7 @@ export const RATING_SCALE: Array<{ value: number; label: string }> = [
 
 export const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: Tone }> = {
   processing: { label: "Processing", tone: "info" },
-  voucher_prepared: { label: "Voucher prepared", tone: "warning" },
+  voucher_prepared: { label: "Voucher prepared", tone: "info" },
   paid_recorded: { label: "Paid per Accounting records", tone: "success" },
 };
 
@@ -102,17 +110,10 @@ export const VARIATION_TYPE: Record<VariationType, string> = {
 
 export const BID_OUTCOME: Record<BidOutcome, { label: string; tone: Tone }> = {
   recommended: { label: "Recommended for award", tone: "success" },
-  responsive: { label: "Responsive", tone: "info" },
+  responsive: { label: "Responsive", tone: "neutral" },
   post_qual_failed: { label: "Failed post-qualification", tone: "danger" },
-  non_responsive: { label: "Not responsive", tone: "neutral" },
+  non_responsive: { label: "Not responsive", tone: "danger" },
   disqualified: { label: "Disqualified", tone: "danger" },
-};
-
-export const AWARD_STAGE_HINT: Record<AwardStatus, string> = {
-  recommended: "BAC resolution recorded; the HoPE decides.",
-  approved: "Award approved; the Notice of Award is next.",
-  declined: "Award not approved; the BAC follows the applicable alternative outcome.",
-  noa_issued: "Notice of Award issued; contract preparation follows.",
 };
 
 /** Close-out checklist items confirmed by the Procurement Unit (automatic checks are derived). */
