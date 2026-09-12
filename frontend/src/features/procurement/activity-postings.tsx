@@ -5,6 +5,7 @@ import { ArrowRight, FileWarning, Megaphone, Newspaper, Send } from "lucide-reac
 import { Badge, MockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DescriptionList } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
@@ -176,7 +177,7 @@ function IssueBulletinDialog({ activity, canExtend, onClose }: { activity: Procu
       title: material ? `Bid Bulletin No. ${sequence} issued — deadline extended` : `Bid Bulletin No. ${sequence} issued`,
       body: `${activity.referenceNo} — ${activity.title}: ${bulletin.subject}.${material ? ` New deadline ${formatPlanned(newDeadline)}.` : ""}`,
       href: routes.activity(activity.id),
-      tone: material ? "warning" : "info",
+      tone: "info",
       module: "procurement",
       recipientRoleCodes: ["bac_chair", "bac_member", "twg_evaluator"],
     });
@@ -217,7 +218,7 @@ function IssueBulletinDialog({ activity, canExtend, onClose }: { activity: Procu
           description={canExtend ? "Bidders get time to revise their bids; the deadline and opening in the calendar move with this bulletin." : "Requires the permission to extend a deadline via material amendment."}
         />
         {material ? (
-          <div className="space-y-4 rounded-lg border border-amber-200 bg-amber-50/60 p-4">
+          <div className="space-y-4 rounded-lg border border-slate-200 p-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="New deadline" htmlFor="bb-deadline" required error={attempted ? errors.deadline : null}>
                 <div className="flex gap-2">
@@ -235,7 +236,7 @@ function IssueBulletinDialog({ activity, canExtend, onClose }: { activity: Procu
             <Field label="Reason for the extension" htmlFor="bb-reason" required error={attempted ? errors.reason : null}>
               <Textarea id="bb-reason" rows={2} value={reason} invalid={attempted && Boolean(errors.reason)} onChange={(event) => setReason(event.target.value)} />
             </Field>
-            <p className="flex flex-wrap items-center gap-1.5 text-xs text-amber-800">
+            <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
               Minimum notice before the deadline for material amendments <MockBadge />
             </p>
           </div>
@@ -255,8 +256,7 @@ export function PostingsTab({ activity, canPublish, canIssue, canExtend }: { act
     <div className="space-y-6">
       <Card
         title="Postings"
-        icon={Newspaper}
-        description="Where the invitation was posted. BPMS transmits nothing; staff post the notice and record its reference here."
+        description="BPMS transmits nothing; staff post the notice and record its reference here."
         actions={
           canPublish && POSTING_STAGES.includes(activity.status) ? (
             <Button size="sm" variant="secondary" icon={Megaphone} onClick={() => setRecording(true)}>
@@ -269,7 +269,7 @@ export function PostingsTab({ activity, canPublish, canIssue, canExtend }: { act
         {activity.philgepsRef ? (
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3 text-sm">
             <span className="text-slate-500">PhilGEPS reference</span>
-            <span className="font-mono font-semibold text-slate-900">{activity.philgepsRef}</span>
+            <span className="font-semibold tabular-nums text-slate-900">{activity.philgepsRef}</span>
             <MockBadge>Recorded by staff</MockBadge>
             {activity.postedAt ? <span className="text-slate-500">· posted {formatDate(activity.postedAt)}</span> : null}
           </div>
@@ -283,7 +283,7 @@ export function PostingsTab({ activity, canPublish, canIssue, canExtend }: { act
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-slate-900">
                     {CHANNEL_LABELS[posting.channel]}
-                    {posting.reference ? <span className="ml-2 font-mono text-xs text-slate-600">{posting.reference}</span> : null}
+                    {posting.reference ? <span className="ml-2 text-xs tabular-nums text-slate-600">{posting.reference}</span> : null}
                   </span>
                   <span className="block text-xs text-slate-500">
                     Posted {formatDate(posting.postedOn)} · recorded by {posting.recordedByName}, {formatDateTime(posting.recordedAt)}
@@ -299,8 +299,7 @@ export function PostingsTab({ activity, canPublish, canIssue, canExtend }: { act
 
       <Card
         title="Bid bulletins"
-        icon={FileWarning}
-        description="Clarifications and amendments published to every prospective bidder. A material amendment extends the deadline."
+        description="Published to every prospective bidder. A material amendment extends the deadline."
         actions={
           canIssue && BULLETIN_STAGES.includes(activity.status) ? (
             <Button size="sm" icon={Send} onClick={() => setIssuing(true)}>
@@ -319,39 +318,48 @@ export function PostingsTab({ activity, canPublish, canIssue, canExtend }: { act
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
-                      Bid Bulletin No. {bulletin.sequence} <span className="ml-1 font-mono text-xs font-normal text-slate-500">{bulletin.number}</span>
+                      Bid Bulletin No. {bulletin.sequence} <span className="ml-1 text-xs font-normal tabular-nums text-slate-500">{bulletin.number}</span>
                     </p>
                     <p className="text-sm text-slate-700">{bulletin.subject}</p>
                     <p className="text-xs text-slate-500">
                       Issued {formatDateTime(bulletin.issuedAt)} by {bulletin.issuedByName}
                     </p>
                   </div>
-                  <Badge tone={bulletin.material ? "warning" : "info"}>{bulletin.material ? "Material amendment — deadline extended" : "No change to the deadline"}</Badge>
+                  <Badge tone="neutral">{bulletin.material ? "Material amendment — deadline extended" : "No change to the deadline"}</Badge>
                 </div>
                 {bulletin.material && bulletin.newDeadline ? (
-                  <div className="grid gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm sm:grid-cols-2">
-                    <p>
-                      <span className="block text-xs font-medium uppercase tracking-wide text-amber-800">Bid deadline</span>
-                      <span className="inline-flex flex-wrap items-center gap-1.5 text-slate-800">
-                        <span className="line-through decoration-slate-400">{formatPlanned(bulletin.previousDeadline)}</span>
-                        <ArrowRight className="size-3.5 text-amber-700" aria-hidden />
-                        <span className="font-semibold">{formatPlanned(bulletin.newDeadline)}</span>
-                      </span>
-                    </p>
-                    {bulletin.newOpening ? (
-                      <p>
-                        <span className="block text-xs font-medium uppercase tracking-wide text-amber-800">Opening of bids</span>
-                        <span className="inline-flex flex-wrap items-center gap-1.5 text-slate-800">
-                          <span className="line-through decoration-slate-400">{formatPlanned(bulletin.previousOpening)}</span>
-                          <ArrowRight className="size-3.5 text-amber-700" aria-hidden />
-                          <span className="font-semibold">{formatPlanned(bulletin.newOpening)}</span>
-                        </span>
-                      </p>
-                    ) : null}
-                    {bulletin.deadlineReason ? <p className="text-xs text-amber-900 sm:col-span-2">Reason: {bulletin.deadlineReason}</p> : null}
-                  </div>
+                  <DescriptionList
+                    columns={2}
+                    items={[
+                      {
+                        label: "Bid deadline",
+                        value: (
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            <span className="text-slate-500 line-through decoration-slate-400">{formatPlanned(bulletin.previousDeadline)}</span>
+                            <ArrowRight className="size-3.5 text-slate-400" aria-hidden />
+                            <span className="font-medium">{formatPlanned(bulletin.newDeadline)}</span>
+                          </span>
+                        ),
+                      },
+                      ...(bulletin.newOpening
+                        ? [
+                            {
+                              label: "Opening of bids",
+                              value: (
+                                <span className="inline-flex flex-wrap items-center gap-1.5">
+                                  <span className="text-slate-500 line-through decoration-slate-400">{formatPlanned(bulletin.previousOpening)}</span>
+                                  <ArrowRight className="size-3.5 text-slate-400" aria-hidden />
+                                  <span className="font-medium">{formatPlanned(bulletin.newOpening)}</span>
+                                </span>
+                              ),
+                            },
+                          ]
+                        : []),
+                      ...(bulletin.deadlineReason ? [{ label: "Reason for the extension", value: bulletin.deadlineReason, span: 2 as const }] : []),
+                    ]}
+                  />
                 ) : null}
-                <Prose text={bulletin.content} className="rounded-lg bg-slate-50 p-3" />
+                <Prose text={bulletin.content} className="border-l-2 border-slate-200 pl-3" />
               </li>
             ))}
           </ul>

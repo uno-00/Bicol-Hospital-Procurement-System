@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpenCheck, FilePen, FilePlus2, Lock, Stamp } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Money } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
@@ -51,15 +51,12 @@ function AppsContent() {
       sortValue: (app) => `${app.fiscalYear}-${app.version}`,
       cell: (app) => (
         <div className="min-w-56">
-          <p className="font-mono text-xs text-slate-500">{appLabel(app)}</p>
+          <p className="text-xs tabular-nums text-slate-500">{appLabel(app)}</p>
           <p className="font-medium text-slate-900">{app.title}</p>
           {app.revisionReason ? <p className="line-clamp-1 max-w-md text-xs text-slate-500">{app.revisionReason}</p> : null}
         </div>
       ),
     },
-    { key: "fy", header: "FY", sortValue: (app) => app.fiscalYear, cell: (app) => <span className="tabular-nums">{app.fiscalYear}</span> },
-    { key: "items", header: "Items", align: "right", sortValue: (app) => app.items.length, cell: (app) => <span className="tabular-nums">{app.items.length}</span> },
-    { key: "abc", header: "Total ABC", align: "right", sortValue: (app) => Number(app.totalAbc), cell: (app) => <Money value={app.totalAbc} className="whitespace-nowrap font-medium text-slate-900" /> },
     {
       key: "status",
       header: "Status",
@@ -78,7 +75,10 @@ function AppsContent() {
         );
       },
     },
-    { key: "version", header: "Version", align: "center", sortValue: (app) => app.version, cell: (app) => <Badge tone="neutral">v{app.version}</Badge>, hideBelow: "md" },
+    { key: "fy", header: "FY", sortValue: (app) => app.fiscalYear, cell: (app) => <span className="tabular-nums">{app.fiscalYear}</span> },
+    { key: "items", header: "Items", align: "right", sortValue: (app) => app.items.length, cell: (app) => <span className="tabular-nums">{app.items.length}</span> },
+    { key: "abc", header: "Total ABC", align: "right", sortValue: (app) => Number(app.totalAbc), cell: (app) => <Money value={app.totalAbc} className="whitespace-nowrap font-medium text-slate-900" /> },
+    { key: "version", header: "Version", align: "center", sortValue: (app) => app.version, cell: (app) => <span className="tabular-nums text-slate-600">v{app.version}</span>, hideBelow: "xl" },
   ];
 
   const filters: TableFilter<IndicativeApp>[] = [
@@ -90,7 +90,7 @@ function AppsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Indicative APP"
-        description="Indicative Annual Procurement Plans generated only from the approved proposals the HoPE selected. Approved versions are locked; changes need a new version."
+        description="Plans generated only from the proposals the HoPE selected; approved versions are locked."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "Indicative APP" }]}
         actions={
           can("planning.app.generate") ? (
@@ -102,10 +102,10 @@ function AppsContent() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Locked versions" value={count("locked")} icon={Lock} tone="violet" hint="Read-only and in force" />
-        <StatCard label="Awaiting HoPE approval" value={count("generated")} icon={Stamp} tone="warning" hint="Generated from the selection" />
-        <StatCard label="Approved — to be locked" value={count("approved")} icon={BookOpenCheck} tone="success" hint="By the BAC Secretariat" />
-        <StatCard label="Drafts" value={count("draft")} icon={FilePen} tone="neutral" hint="Waiting to be generated" />
+        <StatCard label="Locked versions" value={count("locked")} tone="neutral" hint="Read-only and in force" />
+        <StatCard label="Awaiting HoPE approval" value={count("generated")} tone="neutral" hint="Generated from the selection" />
+        <StatCard label="Approved, to be locked" value={count("approved")} tone="neutral" hint="By the BAC Secretariat" />
+        <StatCard label="Drafts" value={count("draft")} tone="neutral" hint="Waiting to be generated" />
       </div>
 
       <DataTable

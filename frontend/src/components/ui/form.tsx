@@ -5,9 +5,9 @@ import { FileUp, UploadCloud } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const INPUT_BASE =
-  "block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
+  "block w-full rounded-md border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 transition focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-brand-600 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
 
-const INVALID = "ring-rose-400 focus:ring-rose-500";
+const INVALID = "ring-red-400 focus:ring-red-500";
 
 export interface FieldProps {
   label: string;
@@ -24,11 +24,11 @@ export function Field({ label, htmlFor, hint, error, required, children, classNa
     <div className={cn("space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-700">
         {label}
-        {required ? <span className="ml-0.5 text-rose-600" aria-hidden>*</span> : null}
+        {required ? <span className="ml-0.5 text-red-600" aria-hidden>*</span> : null}
       </label>
       {children}
       {error ? (
-        <p className="text-xs font-medium text-rose-600" role="alert">
+        <p className="text-xs font-medium text-red-600" role="alert">
           {error}
         </p>
       ) : hint ? (
@@ -75,7 +75,7 @@ export function Checkbox({ label, description, className, ...props }: InputHTMLA
 
   return (
     <div className={cn("flex items-start gap-3", className)}>
-      <input id={id} type="checkbox" className="mt-0.5 size-4 rounded border-slate-300 text-brand-600 accent-brand-600 focus:ring-brand-500" {...props} />
+      <input id={id} type="checkbox" className="mt-0.5 size-4 rounded border-slate-300 text-brand-600 accent-brand-600 focus:ring-brand-600" {...props} />
       <label htmlFor={id} className="text-sm">
         <span className="font-medium text-slate-800">{label}</span>
         {description ? <span className="block text-slate-500">{description}</span> : null}
@@ -153,14 +153,14 @@ export function FileDrop({ onPick, accept = ".pdf,.docx,.xlsx,.jpg,.png", hint =
         handleFiles(event.dataTransfer.files);
       }}
       className={cn(
-        "flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition",
-        dragging ? "border-brand-400 bg-brand-50" : "border-slate-300 bg-slate-50/60 hover:border-slate-400",
+        "flex flex-col items-center justify-center rounded-lg border border-dashed px-6 py-8 text-center transition",
+        dragging ? "border-slate-400 bg-slate-50" : "border-slate-300 bg-slate-50/60 hover:border-slate-400",
       )}
     >
       <UploadCloud className="size-8 text-slate-400" aria-hidden />
       <p className="mt-2 text-sm text-slate-700">
         Drag a file here, or{" "}
-        <button type="button" onClick={() => inputRef.current?.click()} className="font-medium text-brand-700 hover:underline">
+        <button type="button" onClick={() => inputRef.current?.click()} className="text-link">
           browse
         </button>
       </p>
@@ -172,14 +172,14 @@ export function FileDrop({ onPick, accept = ".pdf,.docx,.xlsx,.jpg,.png", hint =
 
 export function FileChip({ file, onRemove }: { file: PickedFile; onRemove?: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
       <span className="flex min-w-0 items-center gap-2">
-        <FileUp className="size-4 shrink-0 text-brand-600" aria-hidden />
+        <FileUp className="size-4 shrink-0 text-slate-500" aria-hidden />
         <span className="truncate font-medium text-slate-800">{file.name}</span>
         <span className="shrink-0 text-xs text-slate-500">{file.sizeKb.toLocaleString()} KB</span>
       </span>
       {onRemove ? (
-        <button type="button" onClick={onRemove} className="text-xs font-medium text-slate-500 hover:text-rose-600">
+        <button type="button" onClick={onRemove} className="text-xs font-medium text-slate-500 hover:text-red-600">
           Remove
         </button>
       ) : null}

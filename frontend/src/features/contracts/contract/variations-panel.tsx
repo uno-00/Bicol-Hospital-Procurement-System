@@ -41,12 +41,12 @@ function VariationCard({ contract, variation }: { contract: Contract; variation:
     <li className="rounded-lg border border-slate-200 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-medium text-slate-500">
             {variation.number} · {VARIATION_TYPE[variation.type]}
           </p>
           <p className="font-medium text-slate-900">{variation.title}</p>
         </div>
-        <StatusBadge label={`Created version ${variation.version}`} tone="violet" />
+        <StatusBadge label={`Created version ${variation.version}`} tone="neutral" />
       </div>
       <p className="mt-2 text-sm text-slate-700">{variation.reason}</p>
       <dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
@@ -120,13 +120,13 @@ export function VariationsPanel({ contract }: { contract: Contract }) {
       </div>
 
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Contract versions</p>
+        <p className="text-xs font-medium text-slate-500">Contract versions</p>
         {versions.length === 0 ? (
           <p className="text-sm text-slate-500">Version 1 is created when the HoPE&apos;s signature completes the ladder.</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
             <table className="min-w-full divide-y divide-slate-100 text-sm">
-              <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <thead className="bg-slate-50/80 text-left text-xs font-medium text-slate-500">
                 <tr>
                   <th className="px-4 py-2.5">Version</th>
                   <th className="px-4 py-2.5">Basis</th>
@@ -137,10 +137,10 @@ export function VariationsPanel({ contract }: { contract: Contract }) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {versions.map((version) => (
-                  <tr key={version.version} className={version.current ? "bg-brand-50/40" : undefined}>
+                  <tr key={version.version} className={version.current ? "bg-slate-50" : undefined}>
                     <td className="whitespace-nowrap px-4 py-2.5">
                       <span className="mr-2 font-semibold text-slate-900">v{version.version}</span>
-                      <StatusBadge label={version.current ? "Current" : "Kept on file"} tone={version.current ? "brand" : "neutral"} />
+                      <StatusBadge label={version.current ? "Current" : "Kept on file"} tone={version.current ? "success" : "neutral"} />
                     </td>
                     <td className="min-w-56 px-4 py-2.5 text-slate-700">{version.basis}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">{formatMoney(version.amount)}</td>
@@ -377,7 +377,7 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
               ))}
             </div>
           )}
-          {errors.milestones ? <p className="text-xs font-medium text-rose-600">{errors.milestones}</p> : null}
+          {errors.milestones ? <p className="text-xs font-medium text-red-600">{errors.milestones}</p> : null}
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Approval reference" htmlFor="vo-authority" required error={errors.authority}>

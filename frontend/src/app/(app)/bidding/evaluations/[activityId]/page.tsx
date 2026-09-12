@@ -1,21 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { AlertOctagon, ArrowLeft, Building2, CalendarClock, ExternalLink, Gauge, Gavel, Hash, LockKeyholeOpen, Users, Wallet } from "lucide-react";
+import { ArrowLeft, Gauge, Gavel } from "lucide-react";
 import { AccessDenied, FullPageLoader, RequirePermission } from "@/components/access/guards";
-import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Avatar, DescriptionList, Money, Stepper } from "@/components/ui/data-display";
+import { Money, RefCode, Stepper } from "@/components/ui/data-display";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { DocumentList } from "@/components/workflow/documents";
-import { TraceabilityChain } from "@/components/workflow/lifecycle";
+import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { AbstractTab } from "@/features/bidding/evaluation/abstract-tab";
@@ -26,23 +24,23 @@ import { FinancialTab } from "@/features/bidding/evaluation/financial-tab";
 import { PostQualTab } from "@/features/bidding/evaluation/postqual-tab";
 import { RankingTab } from "@/features/bidding/evaluation/ranking-tab";
 import { TechnicalTab } from "@/features/bidding/evaluation/technical-tab";
+import { LinkedRecordsCard, type LinkedItem } from "@/features/bidding/linked-records";
 import { EVALUATION_VIEW_PERMISSIONS } from "@/features/bidding/permissions";
 import { ActivityProtests } from "@/features/bidding/protests/activity-protests";
 import { StatusActionsCard } from "@/features/bidding/status-card";
 import { patchBiddingRecord } from "@/features/bidding/store-ops";
 import { CountdownChip } from "@/features/bidding/ui";
-import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
+import { supplierName } from "@/mock/directory";
 import { useCollection } from "@/mock/hooks";
 import { biddersInContention, pendingCompleteness, pendingFinancial, pendingTechnical } from "@/mock/modules/bidding/rules";
 import type { ActivityLite, BidEvaluation, BidOpening, BidProtest, BidSubmission, EvaluationStatus, PostQualification } from "@/mock/modules/bidding/types";
-import { evaluationWorkflow } from "@/mock/modules/bidding/workflows";
-import { supplierName } from "@/mock/directory";
+import { evaluationWorkflow, openingWorkflow } from "@/mock/modules/bidding/workflows";
 import { canSeeOffice, officeName } from "@/mock/people";
 import { documentRef } from "@/mock/seed-helpers";
 import { actorOf, useSession } from "@/mock/session";
-import { SPINE_BY_KEY } from "@/mock/spine";
+import { stateMeta } from "@/mock/workflow";
 
 const TAB_IDS = ["completeness", "technical", "financial", "abstract", "ranking", "postqual", "protests", "documents", "history"];
 
@@ -58,55 +56,77 @@ const STAGE_INDEX: Record<EvaluationStatus, number> = { completeness: 0, technic
 
 const DEFAULT_TAB: Record<EvaluationStatus, string> = { completeness: "completeness", technical: "technical", financial: "financial", completed: "abstract", ranked: "postqual", failed: "abstract" };
 
+/** When the Bid Abstract is printed, the stepper and the side column (marked data-print-hide) are left out. */
+const PRINT_ABSTRACT_ONLY = "print:[&_div:has(>[data-print-hide])]:hidden";
+
 function names(list: Array<{ supplierId: string }>): string {
   return list.map((item) => supplierName(item.supplierId)).join(", ");
 }
 
-/** What happens next, and who acts — shown above the tabs. */
-function StageGuidance({ evaluation }: { evaluation: BidEvaluation }) {
+/** What happens next at this stage, and who acts. */
+function stageGuidance(evaluation: BidEvaluation): { who?: string; text: string } | null {
   switch (evaluation.status) {
     case "completeness": {
       const pending = pendingCompleteness(evaluation);
 
-      return (
-        <Alert tone="info" title="Completeness check — BAC Secretariat / TWG">
-          {pending.length > 0 ? `Record the documents found in each bid. Pending: ${names(pending)}.` : "Every bid has findings. Close the completeness check to start the technical evaluation."}
-        </Alert>
-      );
+      return {
+        who: "With the BAC Secretariat and TWG",
+        text: pending.length > 0 ? `Record the documents found in each bid. Pending: ${names(pending)}.` : "Every bid has findings. Close the completeness check to start the technical evaluation.",
+      };
     }
     case "technical": {
       const pending = pendingTechnical(evaluation);
 
-      return (
-        <Alert tone="info" title="Technical evaluation — TWG">
-          {pending.length > 0 ? `Record pass or fail for every specification. Pending: ${names(pending)}.` : "All technical results are recorded. Submit them to start the financial evaluation."}
-        </Alert>
-      );
+      return {
+        who: "With the TWG",
+        text: pending.length > 0 ? `Record pass or fail for every specification. Pending: ${names(pending)}.` : "All technical results are recorded. Submit them to start the financial evaluation.",
+      };
     }
     case "financial": {
       const pending = pendingFinancial(evaluation);
 
-      return (
-        <Alert tone="info" title="Financial evaluation — TWG, then the BAC Chairperson">
-          {pending.length > 0 ? `Record the calculated bid price for each responsive bid. Pending: ${names(pending)}.` : "Calculated prices are recorded. The BAC Chairperson completes the evaluation."}
-        </Alert>
-      );
+      return {
+        who: "With the TWG, then the BAC Chairperson",
+        text: pending.length > 0 ? `Record the calculated bid price for each responsive bid. Pending: ${names(pending)}.` : "Calculated prices are recorded. The BAC Chairperson completes the evaluation.",
+      };
     }
     case "completed":
-      return (
-        <Alert tone="warning" title="Bid Abstract and ranking">
-          {evaluation.abstractGeneratedAt ? "The Bid Abstract is generated. The BAC Chairperson records the ranking; post-qualification of rank 1 starts immediately." : "The BAC Secretariat generates the Bid Abstract; the BAC Chairperson then records the ranking."}
-        </Alert>
-      );
+      return {
+        who: "With the BAC Secretariat, then the BAC Chairperson",
+        text: evaluation.abstractGeneratedAt
+          ? "The Bid Abstract is generated. The BAC Chairperson records the ranking; post-qualification of rank 1 starts immediately."
+          : "The BAC Secretariat generates the Bid Abstract; the BAC Chairperson then records the ranking.",
+      };
     case "failed":
-      return (
-        <Alert tone="danger" icon={AlertOctagon} title="Declared a failed procurement">
-          {evaluation.failureReason ?? "No bidder remained in contention."} All proceedings are preserved; the BAC Secretariat prepares the applicable next procedure.
-        </Alert>
-      );
+      return {
+        text: `${evaluation.failureReason ?? "No bidder remained in contention."} All proceedings are preserved; the BAC Secretariat prepares the applicable next procedure.`,
+      };
     default:
       return null;
   }
+}
+
+function TwgMembers({ members }: { members: string[] }) {
+  return (
+    <div>
+      <p className="text-[13px] text-slate-500">Technical Working Group</p>
+      <ul className="mt-2 space-y-2">
+        {members.map((member) => {
+          const split = member.indexOf(" (");
+          const name = split > 0 ? member.slice(0, split) : member;
+          const role = split > 0 ? member.slice(split + 2).replace(/\)$/, "") : undefined;
+
+          return (
+            <li key={member} className="text-sm">
+              <span className="block text-slate-800">{name}</span>
+              {role ? <span className="block text-xs text-slate-500">{role}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-xs text-slate-500">Assignments and conflict-of-interest declarations are kept by BAC Administration.</p>
+    </div>
+  );
 }
 
 function EvaluationContent() {
@@ -156,11 +176,12 @@ function EvaluationContent() {
   const activityProtests = protests.filter((item) => item.activityId === activityId).sort((a, b) => b.filedAt.localeCompare(a.filedAt));
   const unresolved = activityProtests.filter((item) => item.status !== "resolved");
   const evaluationPostQuals = postQuals.filter((item) => item.evaluationId === evaluation.id);
-  const project = SPINE_BY_KEY.get(evaluation.projectKey);
   const failedFrom = evaluation.history.find((entry) => entry.toStatus === "failed")?.fromStatus as EvaluationStatus | undefined;
   const stepIndex = evaluation.status === "failed" ? STAGE_INDEX[failedFrom ?? "completeness"] : STAGE_INDEX[evaluation.status];
-  const hideOnPrint = activeTab === "abstract" ? "print:hidden" : undefined;
-  const rankOne = evaluation.ranking?.find((entry) => entry.postQual === "passed");
+  const printAbstract = activeTab === "abstract";
+  const hideOnPrint = printAbstract ? "print:hidden" : undefined;
+  const guidance = stageGuidance(evaluation);
+  const evaluating = ["completeness", "technical", "financial"].includes(evaluation.status);
 
   function handleDone(toStatus: string) {
     const message = afterEvaluationTransition(toStatus, { evaluation: current, postQuals, activities, user: sessionUser });
@@ -187,8 +208,10 @@ function EvaluationContent() {
     { id: "history", label: "History" },
   ];
 
+  const linked: LinkedItem[] = opening ? [{ label: "Bid opening", value: stateMeta(openingWorkflow, opening.status).label, href: routes.bidOpening(evaluation.activityId) }] : [];
+
   return (
-    <div className="space-y-6">
+    <div>
       <div className={hideOnPrint}>
         <PageHeader
           title={evaluation.title}
@@ -196,57 +219,84 @@ function EvaluationContent() {
           badges={
             <>
               <WorkflowStatusBadge workflow={evaluationWorkflow} status={evaluation.status} size="md" />
-              <Badge tone="neutral">{evaluation.modeLabel}</Badge>
               {unresolved.length > 0 ? (
-                <Badge tone="warning" icon={Gavel}>
+                <MetaItem>
+                  <span className="size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden />
                   Protest pending
-                </Badge>
+                </MetaItem>
               ) : null}
             </>
           }
           meta={
             <>
-              <MetaItem icon={Hash}>{evaluation.activityRef}</MetaItem>
-              <MetaItem icon={Building2}>{officeName(evaluation.officeId)}</MetaItem>
-              <MetaItem icon={Wallet}>
+              <MetaItem>{evaluation.modeLabel}</MetaItem>
+              <MetaItem>
+                <RefCode>{evaluation.activityRef}</RefCode>
+              </MetaItem>
+              <MetaItem>{officeName(evaluation.officeId)}</MetaItem>
+              <MetaItem>
                 ABC <Money value={evaluation.abc} className="font-medium text-slate-800" />
               </MetaItem>
-              <MetaItem icon={LockKeyholeOpen}>Opened {formatDateTime(evaluation.openedAt)}</MetaItem>
-              <MetaItem icon={Users}>
+              <MetaItem>Opened {formatDateTime(evaluation.openedAt)}</MetaItem>
+              <MetaItem>
                 {evaluation.bidders.length} bid{evaluation.bidders.length === 1 ? "" : "s"} · {biddersInContention(evaluation)} in contention
               </MetaItem>
-              {evaluation.dueAt && ["completeness", "technical", "financial"].includes(evaluation.status) ? (
-                <MetaItem icon={CalendarClock}>
-                  TWG due <CountdownChip target={evaluation.dueAt} passedLabel="Overdue" />
+              {evaluation.dueAt && evaluating ? (
+                <MetaItem>
+                  TWG due <CountdownChip target={evaluation.dueAt} passedLabel="Overdue" passedTone="warning" />
                 </MetaItem>
               ) : null}
-            </>
-          }
-          actions={
-            <>
-              <LinkButton href={routes.bidOpening(evaluation.activityId)} variant="secondary" icon={LockKeyholeOpen}>
-                Opening record
-              </LinkButton>
-              <LinkButton href={routes.activity(evaluation.activityId)} variant="secondary" icon={ExternalLink}>
-                Procurement activity
-              </LinkButton>
             </>
           }
         />
       </div>
 
-      <Card className={hideOnPrint}>
-        <Stepper steps={STEPS} current={evaluation.status === "ranked" ? 4 : stepIndex} failed={evaluation.status === "failed"} />
-      </Card>
+      <div className={printAbstract ? PRINT_ABSTRACT_ONLY : undefined}>
+        <RecordLayout
+          lifecycle={
+            <div data-print-hide>
+              <Stepper steps={STEPS} current={evaluation.status === "ranked" ? 4 : stepIndex} failed={evaluation.status === "failed"} />
+            </div>
+          }
+          actions={
+            <div data-print-hide>
+              <StatusActionsCard
+                workflow={evaluationWorkflow}
+                record={evaluation}
+                onDone={handleDone}
+                description={
+                  guidance ? (
+                    <div>
+                      {guidance.who ? <p className="text-[13px] text-slate-500">{guidance.who}</p> : null}
+                      <p className="mt-0.5 text-sm text-slate-700">{guidance.text}</p>
+                    </div>
+                  ) : undefined
+                }
+                footer={<TwgMembers members={evaluation.twgMembers} />}
+              >
+                {unresolved.length > 0 ? (
+                  <Alert tone="warning" icon={Gavel} title="Award recommendation blocked">
+                    {unresolved.map((item) => item.referenceNo).join(", ")} unresolved. Evaluation may continue, but no award recommendation can be prepared.
+                  </Alert>
+                ) : null}
+              </StatusActionsCard>
+            </div>
+          }
+          aside={
+            <div data-print-hide>
+              <LinkedRecordsCard
+                projectKey={evaluation.projectKey}
+                items={linked}
+                fallback={[{ label: "Procurement activity", value: <RefCode>{evaluation.activityRef}</RefCode>, href: routes.activity(evaluation.activityId) }]}
+              />
+            </div>
+          }
+        >
+          <div className={hideOnPrint}>
+            <BidderCards evaluation={evaluation} />
+          </div>
 
-      <div className={hideOnPrint}>
-        <BidderCards evaluation={evaluation} />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <div className={cn("space-y-4", hideOnPrint)}>
-            <StageGuidance evaluation={evaluation} />
+          <div className={hideOnPrint}>
             <Tabs tabs={tabs} value={activeTab} onChange={setTab} />
           </div>
 
@@ -258,7 +308,7 @@ function EvaluationContent() {
           {activeTab === "postqual" ? <PostQualTab evaluation={evaluation} postQuals={evaluationPostQuals} submissions={submissions} unresolvedProtests={unresolved} /> : null}
           {activeTab === "protests" ? <ActivityProtests protests={activityProtests} /> : null}
           {activeTab === "documents" ? (
-            <Card title="Documents" description="TWG reports, worksheets, abstracts and clarification requests.">
+            <Card title="Documents">
               <DocumentList
                 documents={evaluation.documents}
                 canUpload={can("document.version.upload")}
@@ -288,84 +338,7 @@ function EvaluationContent() {
               ) : null}
             </div>
           ) : null}
-
-          {project ? (
-            <Card title="Traceability" description="Linked records from the proposal to the contract." className={hideOnPrint}>
-              <TraceabilityChain projectKey={project.key} />
-            </Card>
-          ) : null}
-        </div>
-
-        <div className={cn("space-y-6", hideOnPrint)}>
-          <StatusActionsCard workflow={evaluationWorkflow} record={evaluation} onDone={handleDone}>
-            {unresolved.length > 0 ? (
-              <Alert tone="warning" icon={Gavel} title="Award recommendation blocked">
-                {unresolved.map((item) => item.referenceNo).join(", ")} unresolved. Evaluation may continue, but no award recommendation can be prepared.
-              </Alert>
-            ) : null}
-          </StatusActionsCard>
-
-          <Card title="Key facts">
-            <DescriptionList
-              columns={1}
-              items={[
-                { label: "Approved budget (ABC)", value: <Money value={evaluation.abc} /> },
-                { label: "Bid Abstract", value: evaluation.abstractNo ?? "Not yet generated", hint: evaluation.abstractGeneratedAt ? `${formatDateTime(evaluation.abstractGeneratedAt)} · ${evaluation.abstractGeneratedBy}` : undefined },
-                { label: "Ranking", value: evaluation.rankedAt ? `Recorded ${formatDateTime(evaluation.rankedAt)}` : "Not yet recorded", hint: evaluation.rankedBy },
-                {
-                  label: "Lowest calculated responsive bid",
-                  value: evaluation.ranking?.[0] ? (
-                    <span>
-                      <Money value={evaluation.ranking[0].calculatedAmount} className="font-semibold" /> · {supplierName(evaluation.ranking[0].supplierId)}
-                    </span>
-                  ) : (
-                    "After ranking"
-                  ),
-                },
-                ...(rankOne ? [{ label: "Post-qualified bidder", value: supplierName(rankOne.supplierId), hint: `Rank ${rankOne.rank}` }] : []),
-              ]}
-            />
-          </Card>
-
-          <Card title="Technical Working Group" description="Assigned evaluators for this procurement.">
-            <ul className="space-y-3">
-              {evaluation.twgMembers.map((member) => (
-                <li key={member} className="flex items-center gap-3 text-sm">
-                  <Avatar name={member} size="sm" />
-                  <span className="text-slate-700">{member}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 text-xs text-slate-500">Assignment and conflict-of-interest declarations are kept by BAC Administration.</p>
-          </Card>
-
-          <Card title="Related">
-            <ul className="space-y-2 text-sm">
-              <li>
-                <Link href={routes.bidOpening(evaluation.activityId)} className="font-medium text-brand-700 hover:underline">
-                  Bid opening and opening record
-                </Link>
-              </li>
-              <li>
-                <Link href={routes.activity(evaluation.activityId)} className="font-medium text-brand-700 hover:underline">
-                  Procurement activity {evaluation.activityRef}
-                </Link>
-              </li>
-              <li>
-                <Link href={routes.protests} className="font-medium text-brand-700 hover:underline">
-                  Protests and motions for reconsideration
-                </Link>
-              </li>
-              {rankOne ? (
-                <li>
-                  <Link href={routes.awards} className="font-medium text-brand-700 hover:underline">
-                    Award recommendation (Award module)
-                  </Link>
-                </li>
-              ) : null}
-            </ul>
-          </Card>
-        </div>
+        </RecordLayout>
       </div>
     </div>
   );

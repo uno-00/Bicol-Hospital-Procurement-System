@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/toast";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { DocumentList } from "@/components/workflow/documents";
 import { routes } from "@/config/routes";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
 import { POSTQUAL_GROUP_LABELS } from "@/mock/modules/bidding/constants";
@@ -33,6 +33,8 @@ import { afterPostQualTransition } from "./effects";
 import { ResultPicker } from "./result-picker";
 
 const GROUPS = Object.keys(POSTQUAL_GROUP_LABELS) as PostQualGroup[];
+
+const GROUP_TITLE = "text-sm font-medium text-slate-900";
 
 function toLocalInput(iso: string | undefined): string {
   if (!iso) {
@@ -116,7 +118,7 @@ function FindingsForm({ record, onClose }: { record: PostQualification; onClose:
       <div className="space-y-5">
         {GROUPS.map((group) => (
           <section key={group}>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{POSTQUAL_GROUP_LABELS[group]}</h3>
+            <h3 className={GROUP_TITLE}>{POSTQUAL_GROUP_LABELS[group]}</h3>
             <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
               {items
                 .filter((item) => item.group === group)
@@ -141,7 +143,7 @@ function FindingsForm({ record, onClose }: { record: PostQualification; onClose:
           </section>
         ))}
         <section className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Site and stock verification visit</h3>
+          <h3 className={GROUP_TITLE}>Site and stock verification visit</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Date and time" htmlFor="pq-visit-date" error={errors.visitDate || null}>
               <Input id="pq-visit-date" type="datetime-local" value={visitDate} invalid={Boolean(errors.visitDate)} onChange={(event) => setVisitDate(event.target.value)} />
@@ -191,100 +193,100 @@ function PostQualDetail({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 xl:grid-cols-5">
-        <Card
-          className="xl:col-span-3"
-          title={`${supplierName(record.supplierId)} — rank ${record.rank}`}
-          description={`Calculated bid ${formatMoney(record.calculatedAmount)}`}
-          icon={ListChecks}
-          actions={
-            record.status === "in_progress" && can("bidding.postqual.conduct") ? (
-              <Button size="sm" variant="outline" icon={PencilLine} onClick={() => setEditing(true)}>
-                Update findings
-              </Button>
-            ) : undefined
-          }
-        >
-          <div className="space-y-5">
-            <DescriptionList
-              columns={2}
-              items={[
-                { label: "Notice of post-qualification", value: formatDateTime(record.noticeSentAt), hint: "Served by the BAC Secretariat — tracked, not transmitted" },
-                { label: "Documents due", value: formatDateTime(record.documentsDueAt) },
-                { label: "TWG lead", value: userName(record.twgLeadId) },
-                { label: "Checklist", value: pending > 0 ? `${record.checklist.length - pending} of ${record.checklist.length} assessed` : "All items assessed" },
-                ...(record.decidedAt ? [{ label: "Decision", value: `${record.status === "passed" ? "Passed" : "Failed"} — ${record.decidedBy ?? ""}`, hint: formatDateTime(record.decidedAt) }] : []),
-              ]}
-            />
-            {record.decisionReason ? (
-              <Alert tone="danger" icon={ShieldX} title="Reason for post-disqualification">
-                {record.decisionReason}
-              </Alert>
-            ) : null}
-            {GROUPS.map((group) => (
-              <section key={group}>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{POSTQUAL_GROUP_LABELS[group]}</h3>
-                <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
-                  {record.checklist
-                    .filter((item) => item.group === group)
-                    .map((item) => (
-                      <li key={item.id} className={item.result === "fail" ? "flex flex-wrap items-start justify-between gap-3 bg-rose-50/40 px-4 py-2.5" : "flex flex-wrap items-start justify-between gap-3 px-4 py-2.5"}>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm text-slate-800">{item.label}</p>
-                          {item.note ? <p className="text-xs text-slate-500">{item.note}</p> : null}
-                        </div>
-                        <ResultBadge result={item.result} />
-                      </li>
-                    ))}
-                </ul>
-              </section>
-            ))}
-            {record.siteVisit ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-sm">
-                <p className="font-medium text-slate-900">Site and stock verification — {formatDateTime(record.siteVisit.date)}</p>
-                <p className="text-xs text-slate-500">{record.siteVisit.location}</p>
-                <p className="mt-2 text-slate-700">{record.siteVisit.findings}</p>
-              </div>
-            ) : null}
-          </div>
-        </Card>
+      <StatusActionsCard workflow={postQualWorkflow} record={record} onDone={handleDone} title="Next step for this bidder">
+        {record.status === "passed" && unresolvedProtests.length > 0 ? (
+          <Alert tone="warning" icon={Gavel} title="Award recommendation blocked">
+            {unresolvedProtests.map((protest) => protest.referenceNo).join(", ")} must be resolved first.
+          </Alert>
+        ) : null}
+        {record.status === "passed" && unresolvedProtests.length === 0 ? (
+          <Alert tone="success" icon={ShieldCheck} title="Ready for award recommendation">
+            The BAC prepares its recommendation in the{" "}
+            <Link href={routes.awards} className="text-link">
+              Award module
+            </Link>
+            .
+          </Alert>
+        ) : null}
+      </StatusActionsCard>
 
-        <div className="space-y-6 xl:col-span-2">
-          <StatusActionsCard workflow={postQualWorkflow} record={record} onDone={handleDone} title="Post-qualification decision">
-            {record.status === "passed" && unresolvedProtests.length > 0 ? (
-              <Alert tone="warning" icon={Gavel} title="Award recommendation blocked">
-                {unresolvedProtests.map((protest) => protest.referenceNo).join(", ")} must be resolved first.
-              </Alert>
-            ) : null}
-            {record.status === "passed" && unresolvedProtests.length === 0 ? (
-              <Alert tone="success" icon={ShieldCheck} title="Ready for award recommendation">
-                The BAC prepares its recommendation in the <Link href={routes.awards} className="font-medium underline">Award module</Link>.
-              </Alert>
-            ) : null}
-          </StatusActionsCard>
-          <Card title="Documents">
-            <DocumentList
-              documents={record.documents}
-              canUpload={can("document.version.upload")}
-              kinds={["Mayor's permit", "Tax clearance", "Financial statements", "Post-qualification report", "Notice", "Supporting document"]}
-              onUpload={(file, kind) => {
-                if (!user) {
-                  return;
-                }
-
-                patchBiddingRecord<PostQualification>(
-                  "postQualifications",
-                  record.id,
-                  { documents: [...record.documents, documentRef(newId("doc"), file.name, kind, nowIso(), user.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" })] },
-                  actorOf(user),
-                  `Uploaded ${file.name} to post-qualification of ${supplierName(record.supplierId)}`,
-                  { historyAction: `Uploaded document: ${file.name}` },
-                );
-              }}
-            />
-          </Card>
+      <Card
+        title={`${supplierName(record.supplierId)} — rank ${record.rank}`}
+        actions={
+          record.status === "in_progress" && can("bidding.postqual.conduct") ? (
+            <Button size="sm" variant="outline" icon={PencilLine} onClick={() => setEditing(true)}>
+              Update findings
+            </Button>
+          ) : undefined
+        }
+      >
+        <div className="space-y-6">
+          <DescriptionList
+            columns={2}
+            items={[
+              { label: "Notice of post-qualification", value: formatDateTime(record.noticeSentAt), hint: "Served by the BAC Secretariat — tracked, not transmitted" },
+              { label: "Documents due", value: formatDateTime(record.documentsDueAt) },
+              { label: "TWG lead", value: userName(record.twgLeadId) },
+              { label: "Checklist", value: pending > 0 ? `${record.checklist.length - pending} of ${record.checklist.length} assessed` : "All items assessed" },
+              ...(record.decidedAt ? [{ label: "Decision", value: `${record.status === "passed" ? "Passed" : "Failed"} — ${record.decidedBy ?? ""}`, hint: formatDateTime(record.decidedAt) }] : []),
+            ]}
+          />
+          {record.decisionReason ? (
+            <Alert tone="danger" icon={ShieldX} title="Reason for post-disqualification">
+              {record.decisionReason}
+            </Alert>
+          ) : null}
+          {GROUPS.map((group) => (
+            <section key={group}>
+              <h3 className={GROUP_TITLE}>{POSTQUAL_GROUP_LABELS[group]}</h3>
+              <ul className="mt-1 divide-y divide-slate-100">
+                {record.checklist
+                  .filter((item) => item.group === group)
+                  .map((item) => (
+                    <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-slate-800">{item.label}</p>
+                        {item.note ? <p className="text-xs text-slate-500">{item.note}</p> : null}
+                      </div>
+                      <ResultBadge result={item.result} />
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          ))}
+          {record.siteVisit ? (
+            <section>
+              <h3 className={GROUP_TITLE}>Site and stock verification visit</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {formatDateTime(record.siteVisit.date)} · {record.siteVisit.location}
+              </p>
+              <p className="mt-1.5 text-sm text-slate-700">{record.siteVisit.findings}</p>
+            </section>
+          ) : null}
         </div>
-      </div>
+      </Card>
+
+      <Card title="Documents">
+        <DocumentList
+          documents={record.documents}
+          canUpload={can("document.version.upload")}
+          kinds={["Mayor's permit", "Tax clearance", "Financial statements", "Post-qualification report", "Notice", "Supporting document"]}
+          onUpload={(file, kind) => {
+            if (!user) {
+              return;
+            }
+
+            patchBiddingRecord<PostQualification>(
+              "postQualifications",
+              record.id,
+              { documents: [...record.documents, documentRef(newId("doc"), file.name, kind, nowIso(), user.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" })] },
+              actorOf(user),
+              `Uploaded ${file.name} to post-qualification of ${supplierName(record.supplierId)}`,
+              { historyAction: `Uploaded document: ${file.name}` },
+            );
+          }}
+        />
+      </Card>
 
       <Card title="Post-qualification history">
         <HistoryTimeline history={record.history} workflow={postQualWorkflow} />
@@ -346,13 +348,7 @@ export function PostQualTab({
 
   return (
     <div className="space-y-6">
-      {unresolvedProtests.length > 0 ? (
-        <Alert tone="warning" icon={Gavel} title="An unresolved protest blocks the award recommendation">
-          {unresolvedProtests.map((protest) => `${protest.referenceNo} (${supplierName(protest.supplierId)})`).join(", ")}. Post-qualification may continue, but no award recommendation can be prepared until every protest is resolved.
-        </Alert>
-      ) : null}
-
-      <Card title="Rank-order fallback" description="If a bidder fails, the next-ranked bidder is post-qualified. The process never jumps straight to award." icon={Award}>
+      <Card title="Rank-order fallback" description="If a bidder fails, the next-ranked bidder is post-qualified. The process never jumps straight to award.">
         <Timeline items={timeline} />
       </Card>
 

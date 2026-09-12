@@ -95,11 +95,39 @@ export const routes = {
   publicOpportunity: (activityId: string) => `/opportunities/${activityId}`,
 } as const;
 
-/** Only follow same-origin relative paths (never javascript: or external URLs). */
+/** Backslashes and control characters let "/\\evil.example" or "/\t/evil" resolve to another site. */
+function hasUnsafeCharacters(path: string): boolean {
+  for (const character of path) {
+    const code = character.charCodeAt(0);
+
+    if (character === "\\" || code < 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+const INTERNAL_BASE = "http://internal.invalid";
+
+/** Only follow same-origin relative paths (never javascript: or external URLs). Returns the normalised path. */
 export function safeInternalPath(path: string | null | undefined, fallback = "/dashboard"): string {
-  if (!path || !path.startsWith("/") || path.startsWith("//")) {
+  if (!path || !path.startsWith("/") || path.startsWith("//") || hasUnsafeCharacters(path)) {
     return fallback;
   }
 
-  return path;
+  // Dot segments ("/.//evil", "/%2e//evil") only turn into "//evil" once resolved, so resolve first.
+  let url: URL;
+
+  try {
+    url = new URL(path, INTERNAL_BASE);
+  } catch {
+    return fallback;
+  }
+
+  if (url.origin !== INTERNAL_BASE || url.pathname.startsWith("//")) {
+    return fallback;
+  }
+
+  return `${url.pathname}${url.search}${url.hash}`;
 }

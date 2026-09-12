@@ -1159,7 +1159,7 @@ export const BIDDING_NOTIFICATIONS: NotificationItem[] = [
     title: "Bid opening scheduled — 22 Sep 2026, 10:30 AM",
     body: "Digital Radiography System Upgrade (BRHMC-CB-2026-015). A quorum of the BAC is required for the authorised opening.",
     href: routes.bidOpening("act-2026-015"),
-    tone: "brand",
+    tone: "info",
     module: "bidding",
     recipientRoleCodes: ["bac_chair", "bac_member", "observer"],
     readBy: [],

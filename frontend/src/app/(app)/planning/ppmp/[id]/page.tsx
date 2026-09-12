@@ -2,24 +2,25 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ClipboardList, GitBranch, Hash, Layers, RefreshCw, Wallet } from "lucide-react";
+import { ClipboardList, GitBranch, RefreshCw } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
-import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Money } from "@/components/ui/data-display";
+import { Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/form";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
+import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
+import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { BP202_VIEW, PPMP_VIEW } from "@/features/planning/permissions";
 import { addPlanningRecord, historyItem, patchPlanningRecord, readCollection } from "@/features/planning/store-ops";
-import { FyBadge, NotFoundCard, PlanningStatusCard, RecordLink, SummaryRow } from "@/features/planning/ui";
+import { LinkedRecordList, LinkedRef, NotFoundCard, PlanningStatusCard, RecordLink, SummaryRow, type LinkedItem } from "@/features/planning/ui";
 import { sumAmounts } from "@/lib/decimal";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -152,14 +153,14 @@ function PpmpDetailContent() {
   }
 
   const columns: Column<PpmpLine>[] = [
-    { key: "no", header: "#", sortValue: (line) => line.lineNo, cell: (line) => <span className="tabular-nums text-slate-400">{line.lineNo}</span> },
+    { key: "no", header: "#", sortValue: (line) => line.lineNo, cell: (line) => <span className="tabular-nums text-slate-500">{line.lineNo}</span> },
     {
       key: "item",
       header: "Item",
       sortValue: (line) => line.description,
       cell: (line) => (
         <div className="min-w-60 max-w-md">
-          <RecordLink href={routes.proposal(line.proposalId)} className="font-mono text-xs">
+          <RecordLink href={routes.proposal(line.proposalId)} muted className="text-xs">
             {line.proposalNo}
           </RecordLink>
           <p className="font-medium text-slate-900">{line.description}</p>
@@ -170,7 +171,7 @@ function PpmpDetailContent() {
         </div>
       ),
     },
-    { key: "class", header: "Class", sortValue: (line) => line.expenseClass, cell: (line) => <Badge tone={line.expenseClass === "CO" ? "violet" : "info"}>{line.expenseClass}</Badge>, hideBelow: "md" },
+    { key: "class", header: "Class", sortValue: (line) => line.expenseClass, cell: (line) => <span className="text-slate-600">{line.expenseClass}</span>, hideBelow: "md" },
     {
       key: "qty",
       header: "Quantity",
@@ -196,7 +197,7 @@ function PpmpDetailContent() {
           </span>
         ),
     },
-    { key: "fund", header: "Fund source", sortValue: (line) => line.fundSource, cell: (line) => <span className="text-xs text-slate-600">{fundLabel(line.fundSource, ppmp.fiscalYear)}</span>, hideBelow: "lg" },
+    { key: "fund", header: "Fund source", sortValue: (line) => line.fundSource, cell: (line) => <span className="text-xs text-slate-600">{fundLabel(line.fundSource, ppmp.fiscalYear)}</span>, hideBelow: "xl" },
     { key: "amount", header: `FY ${ppmp.fiscalYear} amount`, align: "right", sortValue: (line) => Number(line.amount), cell: (line) => <Money value={line.amount} className="whitespace-nowrap font-medium text-slate-900" /> },
   ];
 
@@ -205,109 +206,160 @@ function PpmpDetailContent() {
     { key: "schedule", label: "Schedule", options: QUARTER_OPTIONS, predicate: (line, value) => line.schedule === value },
   ];
 
+  const linked: LinkedItem[] = [
+    {
+      label: "Versions",
+      value: versions.map((item) => (
+        <LinkedRef key={item.id} href={item.id === ppmp.id ? undefined : routes.indicativePpmpDetail(item.id)} detail={`${stateMeta(ppmpWorkflow, item.status).label} · ${formatDate(item.consolidatedAt ?? item.createdAt)}`}>
+          {item.id === ppmp.id ? `${ppmpLabel(item)} (this version)` : ppmpLabel(item)}
+        </LinkedRef>
+      )),
+    },
+    ...(sources.length > 0
+      ? [
+          {
+            label: "Consolidated from",
+            value: sources.map((item) => (
+              <LinkedRef key={item.id} href={routes.indicativePpmpDetail(item.id)} detail={officeName(item.divisionId, true)}>
+                {ppmpLabel(item)}
+              </LinkedRef>
+            )),
+          },
+        ]
+      : []),
+    ...(usedByAgency.length > 0
+      ? [
+          {
+            label: "Included in",
+            value: usedByAgency.map((item) => (
+              <LinkedRef key={item.id} href={routes.indicativePpmpDetail(item.id)}>
+                {ppmpLabel(item)}
+              </LinkedRef>
+            )),
+          },
+        ]
+      : []),
+    ...(fromThis.length > 0
+      ? [
+          {
+            label: "BP202 / WFP",
+            value: fromThis.map((pkg) => (
+              <LinkedRef key={pkg.id} href={canAny(BP202_VIEW) ? `${routes.bp202}?fy=${pkg.fiscalYear}` : undefined} detail={`Generated ${formatDateTime(pkg.generatedAt)}`}>
+                {bp202Label(pkg)}
+              </LinkedRef>
+            )),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={ppmpTitle(ppmp)}
         breadcrumbs={[{ label: "Planning" }, { label: "Indicative PPMP", href: routes.indicativePpmp }, { label: ppmpLabel(ppmp) }]}
-        badges={
-          <>
-            <WorkflowStatusBadge workflow={ppmpWorkflow} status={ppmp.status} size="md" />
-            <FyBadge fy={ppmp.fiscalYear} />
-            <Badge tone="neutral">Version {ppmp.version}</Badge>
-          </>
-        }
+        badges={<WorkflowStatusBadge workflow={ppmpWorkflow} status={ppmp.status} size="md" />}
         meta={
           <>
-            <MetaItem icon={Hash}>{ppmp.number}</MetaItem>
-            <MetaItem icon={Layers}>{ppmp.scope === "agency" ? "Agency-wide" : officeName(ppmp.divisionId)}</MetaItem>
-            <MetaItem icon={ClipboardList}>
+            <MetaItem>
+              <RefCode>{ppmp.number}</RefCode>
+            </MetaItem>
+            <MetaItem>Version {ppmp.version}</MetaItem>
+            <MetaItem>
               {ppmp.lines.length} line{ppmp.lines.length === 1 ? "" : "s"}
             </MetaItem>
-            <MetaItem icon={Wallet}>
-              <Money value={ppmp.totalAmount} className="font-medium text-slate-800" />
+            <MetaItem>
+              Total <Money value={ppmp.totalAmount} className="font-medium text-slate-900" />
             </MetaItem>
           </>
         }
       />
 
-      {ppmp.status === "superseded" && newer ? (
-        <Alert tone="neutral" icon={GitBranch} title="Superseded version" action={<RecordLink href={routes.indicativePpmpDetail(newer.id)}>Open {ppmpLabel(newer)}</RecordLink>}>
-          This version is kept unchanged for the record. {ppmpLabel(newer)} replaced it{newer.revisionReason ? `: ${newer.revisionReason}` : "."}
-        </Alert>
-      ) : null}
-      {ppmp.revisionReason && ppmp.status !== "superseded" ? (
-        <Alert tone="info" icon={GitBranch} title={`Revision of version ${ppmp.version - 1}`}>
-          {ppmp.revisionReason}
-        </Alert>
-      ) : null}
-      {staleLines.length > 0 && ppmp.status === "draft" ? (
-        <Alert tone="warning" title="Some lines are out of date">
-          {staleLines.map((line) => line.proposalNo).join(", ")} {staleLines.length === 1 ? "is" : "are"} no longer approved. Refresh the lines before consolidating.
-        </Alert>
-      ) : null}
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <DataTable
-            rows={ppmp.lines}
-            columns={columns}
-            rowKey={(line) => line.id}
-            searchText={(line) => `${line.proposalNo} ${line.description} ${officeName(line.officeId)} ${line.category}`}
-            searchPlaceholder="Search lines…"
-            filters={filters}
-            initialSort={{ key: "no", direction: "asc" }}
-            pageSize={15}
-            emptyTitle="No lines yet"
-            emptyDescription={ppmp.scope === "agency" ? "Refresh the lines once the division PPMPs are consolidated." : "Refresh the lines from the approved proposals of this division."}
-            toolbar={
-              <span className="text-xs text-slate-500">
-                Total <Money value={ppmp.totalAmount} className="font-semibold text-slate-900" />
-              </span>
-            }
-            caption="Indicative PPMP lines"
-          />
-
-          <Card title="History">
-            <HistoryTimeline history={ppmp.history} workflow={ppmpWorkflow} />
-          </Card>
-          {can("audit.trail.view") ? (
-            <Card title="Audit events (this session)">
-              <AuditTrailPanel entityType="indicativePpmps" entityId={ppmp.id} />
-            </Card>
-          ) : null}
-        </div>
-
-        <div className="space-y-6">
-          <PlanningStatusCard workflow={ppmpWorkflow} record={ppmp} onDone={handleDone}>
-            {editable ? (
-              <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-                <p className="text-sm text-slate-600">
-                  {ppmp.scope === "agency" ? `${sourceDivisions.length} consolidated division plan${sourceDivisions.length === 1 ? "" : "s"}` : "Approved proposals"} would give <span className="font-medium text-slate-900">{refreshed.length} lines</span> totalling{" "}
-                  <Money value={refreshedTotal} className="font-medium text-slate-900" />.
-                </p>
-                <Button variant="secondary" size="sm" icon={RefreshCw} onClick={() => setConfirmRefresh(true)}>
+      <RecordLayout
+        actions={
+          <PlanningStatusCard
+            workflow={ppmpWorkflow}
+            record={ppmp}
+            onDone={handleDone}
+            extraActions={
+              editable ? (
+                <Button variant="secondary" icon={RefreshCw} onClick={() => setConfirmRefresh(true)}>
                   Refresh lines
                 </Button>
-              </div>
+              ) : undefined
+            }
+          >
+            {editable ? (
+              <p className="text-sm text-slate-600">
+                {ppmp.scope === "agency" ? `${sourceDivisions.length} consolidated division plan${sourceDivisions.length === 1 ? "" : "s"}` : "Approved proposals"} would give <span className="font-medium text-slate-900">{refreshed.length} lines</span> totalling{" "}
+                <Money value={refreshedTotal} className="font-medium text-slate-900" />.
+              </p>
             ) : null}
           </PlanningStatusCard>
+        }
+        aside={
+          <Card title="Linked records">
+            <LinkedRecordList items={linked} />
+          </Card>
+        }
+      >
+        {ppmp.status === "superseded" && newer ? (
+          <Alert
+            tone="neutral"
+            icon={GitBranch}
+            title="Superseded version"
+            action={
+              <TextLink href={routes.indicativePpmpDetail(newer.id)} arrow>
+                Open {ppmpLabel(newer)}
+              </TextLink>
+            }
+          >
+            This version is kept unchanged for the record. {ppmpLabel(newer)} replaced it{newer.revisionReason ? `: ${newer.revisionReason}` : "."}
+          </Alert>
+        ) : null}
+        {ppmp.revisionReason && ppmp.status !== "superseded" ? (
+          <Alert tone="info" icon={GitBranch} title={`Revision of version ${ppmp.version - 1}`}>
+            {ppmp.revisionReason}
+          </Alert>
+        ) : null}
+        {staleLines.length > 0 && ppmp.status === "draft" ? (
+          <Alert tone="warning" title="Some lines are out of date">
+            {staleLines.map((line) => line.proposalNo).join(", ")} {staleLines.length === 1 ? "is" : "are"} no longer approved. Refresh the lines before consolidating.
+          </Alert>
+        ) : null}
 
-          <Card title="Totals">
-            <SummaryRow label="Maintenance and Other Operating Expenses">
-              <Money value={mooe} />
-            </SummaryRow>
-            <SummaryRow label="Capital Outlay">
-              <Money value={co} />
-            </SummaryRow>
-            <div className="border-t border-slate-100">
-              <SummaryRow label={`Total FY ${ppmp.fiscalYear}`} strong>
-                <Money value={ppmp.totalAmount} />
+        <DataTable
+          rows={ppmp.lines}
+          columns={columns}
+          rowKey={(line) => line.id}
+          searchText={(line) => `${line.proposalNo} ${line.description} ${officeName(line.officeId)} ${line.category}`}
+          searchPlaceholder="Search lines…"
+          filters={filters}
+          initialSort={{ key: "no", direction: "asc" }}
+          pageSize={15}
+          emptyTitle="No lines yet"
+          emptyDescription={ppmp.scope === "agency" ? "Refresh the lines once the division PPMPs are consolidated." : "Refresh the lines from the approved proposals of this division."}
+          caption="Indicative PPMP lines"
+        />
+
+        <Card title="Totals">
+          <div className="grid gap-x-10 gap-y-4 sm:grid-cols-2">
+            <div>
+              <SummaryRow label="Maintenance and Other Operating Expenses">
+                <Money value={mooe} />
               </SummaryRow>
+              <SummaryRow label="Capital Outlay">
+                <Money value={co} />
+              </SummaryRow>
+              <div className="border-t border-slate-100">
+                <SummaryRow label={`Total FY ${ppmp.fiscalYear}`} strong>
+                  <Money value={ppmp.totalAmount} />
+                </SummaryRow>
+              </div>
             </div>
             {groups.length > 0 ? (
-              <div className="mt-3 border-t border-slate-100 pt-3">
-                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">{ppmp.scope === "agency" ? "By division" : "By office"}</p>
+              <div>
+                <p className="py-1.5 text-[13px] font-medium text-slate-500">{ppmp.scope === "agency" ? "By division" : "By office"}</p>
                 {groups.map((group) => (
                   <SummaryRow key={group.key} label={`${officeName(group.key, true)} (${group.count})`}>
                     <Money value={group.amount} />
@@ -315,68 +367,18 @@ function PpmpDetailContent() {
                 ))}
               </div>
             ) : null}
+          </div>
+        </Card>
+
+        <Card title="History">
+          <HistoryTimeline history={ppmp.history} workflow={ppmpWorkflow} />
+        </Card>
+        {can("audit.trail.view") ? (
+          <Card title="Audit events (this session)">
+            <AuditTrailPanel entityType="indicativePpmps" entityId={ppmp.id} />
           </Card>
-
-          <Card title="Versions">
-            <ul className="space-y-2 text-sm">
-              {versions.map((item) => {
-                const meta = stateMeta(ppmpWorkflow, item.status);
-
-                return (
-                  <li key={item.id} className="flex items-center justify-between gap-3">
-                    {item.id === ppmp.id ? <span className="font-medium text-slate-900">{ppmpLabel(item)} (this version)</span> : <RecordLink href={routes.indicativePpmpDetail(item.id)}>{ppmpLabel(item)}</RecordLink>}
-                    <span className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500">{formatDate(item.consolidatedAt ?? item.createdAt)}</span>
-                      <StatusBadge label={meta.label} tone={meta.tone} />
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-
-          {sources.length > 0 || usedByAgency.length > 0 || fromThis.length > 0 ? (
-            <Card title="Related plans">
-              <ul className="space-y-3 text-sm">
-                {sources.length > 0 ? (
-                  <li>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Consolidated from</p>
-                    {sources.map((item) => (
-                      <p key={item.id}>
-                        <RecordLink href={routes.indicativePpmpDetail(item.id)}>{ppmpLabel(item)}</RecordLink> <span className="text-xs text-slate-500">{officeName(item.divisionId, true)}</span>
-                      </p>
-                    ))}
-                  </li>
-                ) : null}
-                {usedByAgency.length > 0 ? (
-                  <li>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Included in</p>
-                    {usedByAgency.map((item) => (
-                      <p key={item.id}>
-                        <RecordLink href={routes.indicativePpmpDetail(item.id)}>{ppmpLabel(item)}</RecordLink>
-                      </p>
-                    ))}
-                  </li>
-                ) : null}
-                {fromThis.length > 0 ? (
-                  <li>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">BP202 / WFP generated from this version</p>
-                    {fromThis.map((pkg) =>
-                      canAny(BP202_VIEW) ? (
-                        <p key={pkg.id}>
-                          <RecordLink href={`${routes.bp202}?fy=${pkg.fiscalYear}`}>{bp202Label(pkg)}</RecordLink> <span className="text-xs text-slate-500">{formatDateTime(pkg.generatedAt)}</span>
-                        </p>
-                      ) : (
-                        <p key={pkg.id}>{bp202Label(pkg)}</p>
-                      ),
-                    )}
-                  </li>
-                ) : null}
-              </ul>
-            </Card>
-          ) : null}
-        </div>
-      </div>
+        ) : null}
+      </RecordLayout>
 
       <ConfirmDialog
         open={confirmRefresh}

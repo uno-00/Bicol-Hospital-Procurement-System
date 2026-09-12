@@ -69,7 +69,7 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
         body: `You were designated to the TWG for ${assignment.activityTitle} (${assignment.activityRef}).`,
         href: assignmentHref(assignment.id),
         module: "bac",
-        tone: "brand",
+        tone: "info",
         recipientUserIds: [replacement.userId],
       });
     }
@@ -119,7 +119,7 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
           <Textarea id="rep-reason" rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
         </Field>
         {error ? (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
             {error}
           </p>
         ) : null}

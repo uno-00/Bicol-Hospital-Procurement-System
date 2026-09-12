@@ -1,38 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Eye, EyeOff, GitBranch, LockKeyhole, ScrollText, ShieldCheck } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { FullPageLoader } from "@/components/access/guards";
+import { AccountSelect, type AccountOptionGroup } from "@/components/auth/account-select";
 import { BrandMark } from "@/components/shell/brand";
 import { Button } from "@/components/ui/button";
 import { DEMO_PASSWORD } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/data-display";
 import { Field, Input } from "@/components/ui/form";
-import { routes, safeInternalPath } from "@/config/routes";
-import { cn } from "@/lib/cn";
-import { ROLES_BY_CODE } from "@/mock/access/roles";
+import { routes } from "@/config/routes";
+import { ROLES_BY_CODE, SCOPE_LABELS } from "@/mock/access/roles";
 import { officeName, USERS } from "@/mock/people";
 import { signInAs, useSession } from "@/mock/session";
 import type { DemoUser } from "@/mock/types";
 
-const HIGHLIGHTS = [
-  { icon: GitBranch, text: "Every purchase request comes from an approved plan item." },
-  { icon: ShieldCheck, text: "You see and act only within your role and office." },
-  { icon: LockKeyhole, text: "Sealed bids stay unreadable until the authorised opening." },
-  { icon: ScrollText, text: "Every action is recorded permanently for audit." },
+const PRINCIPLES = [
+  "Every purchase request comes from an approved plan item.",
+  "You see and act only within your role and office.",
+  "Sealed bids stay unreadable until the authorised opening.",
+  "Every action is recorded permanently for audit.",
 ];
 
-const ACCOUNT_GROUPS: Array<{ title: string; description: string; userIds: string[] }> = [
-  { title: "Requesting offices", description: "Proposals and purchase requests; division endorsement.", userIds: ["u-villanueva", "u-morales", "u-umali", "u-castillo", "u-banez"] },
-  { title: "Planning & budget", description: "Budget Call, consolidation, allocations, CAF, payments.", userIds: ["u-mercado", "u-ramos", "u-aquino"] },
-  { title: "Procurement & BAC", description: "Postings, bid openings, evaluation, contracts, inspection.", userIds: ["u-deguzman", "u-bautista", "u-navarro", "u-reyes", "u-salvador", "u-mendoza", "u-villareal"] },
-  { title: "Leadership & oversight", description: "Approvals, legal review, audit, administration.", userIds: ["u-lim", "u-cruz", "u-tan", "u-dizon"] },
+const ACCOUNT_GROUPS: Array<{ title: string; userIds: string[] }> = [
+  { title: "Full access", userIds: ["u-solano"] },
+  { title: "Requesting offices", userIds: ["u-villanueva", "u-morales", "u-umali", "u-castillo", "u-banez"] },
+  { title: "Planning & budget", userIds: ["u-mercado", "u-ramos", "u-aquino"] },
+  { title: "Procurement & BAC", userIds: ["u-deguzman", "u-bautista", "u-navarro", "u-reyes", "u-salvador", "u-mendoza", "u-villareal"] },
+  { title: "Leadership & oversight", userIds: ["u-lim", "u-cruz", "u-tan", "u-dizon"] },
 ];
 
 /** Addresses from the original backend seed (project README), still accepted. */
 const LEGACY_EMAILS: Record<string, string> = {
+  "superadmin@bpms.local": "c.solano@bpms.local",
   "admin@bpms.local": "k.dizon@bpms.local",
   "planner@bpms.local": "l.mercado@bpms.local",
   "planningreviewer@bpms.local": "l.mercado@bpms.local",
@@ -47,16 +48,27 @@ function findUser(email: string): DemoUser | undefined {
   return USERS.find((candidate) => candidate.email.toLowerCase() === target);
 }
 
-/** Staff sign-in — served at "/" and "/login". */
-export function StaffLogin() {
-  const searchParams = useSearchParams();
-  const next = safeInternalPath(searchParams.get("next"));
+function roleOf(user: DemoUser) {
+  return ROLES_BY_CODE.get(user.roleCodes[0]);
+}
+
+/** Role accounts for the dropdown, grouped by area of work. */
+const ACCOUNT_OPTIONS: AccountOptionGroup[] = ACCOUNT_GROUPS.map((group) => ({
+  label: group.title,
+  options: group.userIds
+    .map((userId) => USERS.find((candidate) => candidate.id === userId))
+    .filter((user): user is DemoUser => user !== undefined)
+    .map((user) => ({ value: user.id, label: `${user.name} — ${roleOf(user)?.name ?? ""}` })),
+}));
+
+/** Staff sign-in — served at "/" and "/login". `next` is already a safe internal path. */
+export function StaffLogin({ next }: { next: string }) {
   const { status } = useSession();
-  const formRef = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState("");
 
   useEffect(() => {
     if (status === "signed_in") {
@@ -64,23 +76,16 @@ export function StaffLogin() {
     }
   }, [status, next]);
 
-  function demoAccountHref(userId: string): string {
-    const params = new URLSearchParams({ as: userId });
+  function selectAccount(userId: string) {
+    setAccountId(userId);
 
-    if (next !== routes.dashboard) {
-      params.set("next", next);
+    const user = USERS.find((candidate) => candidate.id === userId);
+
+    if (user) {
+      setEmail(user.email);
+      setPassword(DEMO_PASSWORD);
+      setError(null);
     }
-
-    return `${routes.home}?${params.toString()}`;
-  }
-
-  function signInAccount(user: DemoUser, event?: { preventDefault: () => void }) {
-    event?.preventDefault();
-    setEmail(user.email);
-    setPassword(DEMO_PASSWORD);
-    setError(null);
-    signInAs(user.id);
-    window.location.assign(next);
   }
 
   function handleSubmit(event: FormEvent) {
@@ -98,6 +103,7 @@ export function StaffLogin() {
       return;
     }
 
+    setError(null);
     signInAs(user.id);
     window.location.assign(next);
   }
@@ -107,45 +113,36 @@ export function StaffLogin() {
   }
 
   const selected = findUser(email);
+  const chosen = USERS.find((candidate) => candidate.id === accountId);
+  const chosenRole = chosen ? roleOf(chosen) : undefined;
 
   return (
     <div className="grid min-h-screen bg-white lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 p-10 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
-        <div className="absolute -bottom-32 -right-32 size-96 rounded-full bg-white/5" aria-hidden />
-        <div className="absolute -left-20 top-40 size-72 rounded-full bg-white/5" aria-hidden />
+      <aside className="hidden bg-slate-900 p-10 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
         <BrandMark inverted subtitle="Procurement Management System" />
-        <div className="relative mt-auto max-w-md">
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight">Procurement you can trace from plan to payment.</h1>
-          <p className="mt-3 text-brand-100">Planning, budget, bidding, awards and contracts for Bicol Regional Hospital and Medical Center in one accountable workflow.</p>
-          <ul className="mt-8 space-y-4 text-sm">
-            {HIGHLIGHTS.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <li key={item.text} className="flex items-start gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10">
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  <span className="pt-1.5 text-brand-50">{item.text}</span>
-                </li>
-              );
-            })}
+        <div className="mt-auto max-w-md animate-page-in">
+          <p className="text-sm font-medium text-white/60">Bicol Regional Hospital and Medical Center</p>
+          <h1 className="mt-2 text-2xl font-semibold leading-snug tracking-tight">Planning, budget, bidding, awards and contracts in one accountable record.</h1>
+          <ul className="mt-8 space-y-3 border-l border-white/15 pl-4 text-sm text-white/70">
+            {PRINCIPLES.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
           </ul>
         </div>
-        <p className="relative mt-10 text-xs text-brand-200">Bicol Regional Hospital and Medical Center · Procurement under Republic Act No. 12009</p>
+        <p className="mt-10 text-xs text-white/40">Procurement under Republic Act No. 12009</p>
       </aside>
 
-      <main className="flex flex-col px-4 py-12 sm:px-10 lg:px-16">
-        <div className="mx-auto w-full max-w-xl">
+      <main className="flex flex-col px-4 py-12 sm:px-10 lg:px-16 lg:pt-[10vh]">
+        <div className="mx-auto w-full max-w-md animate-page-in">
           <div className="lg:hidden">
             <BrandMark subtitle="Procurement Management System" />
           </div>
-          <h2 className="mt-10 text-2xl font-semibold tracking-tight text-slate-900 lg:mt-6">Sign in to BPMS</h2>
+          <h2 className="mt-10 text-2xl font-semibold tracking-tight text-slate-900 lg:mt-0">Sign in to BPMS</h2>
           <p className="mt-1 text-sm text-slate-500">Use your hospital account to continue.</p>
 
-          <form ref={formRef} onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
+          <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
             {error ? (
-              <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
                 {error}
               </p>
             ) : null}
@@ -191,74 +188,52 @@ export function StaffLogin() {
             </Button>
           </form>
 
-          <section className="mt-12" aria-labelledby="accounts-heading">
-            <div className="flex items-center gap-3">
-              <span className="h-px flex-1 bg-slate-200" />
-              <h3 id="accounts-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Accounts by role
-              </h3>
-              <span className="h-px flex-1 bg-slate-200" />
-            </div>
-            <p className="mt-3 text-center text-xs text-slate-500">
-              Click an account to sign in immediately. Every account uses the password{" "}
+          <div className="my-8 flex items-center gap-3" aria-hidden>
+            <span className="h-px flex-1 bg-slate-200" />
+            <span className="text-xs font-medium text-slate-500">or</span>
+            <span className="h-px flex-1 bg-slate-200" />
+          </div>
+
+          <section aria-labelledby="role-account-heading">
+            <h3 id="role-account-heading" className="text-sm font-semibold text-slate-900">
+              Sign in with a role account
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Choose an account to fill in the form, then press Sign in. Every account uses the password{" "}
               <code className="rounded bg-slate-100 px-1 py-0.5 text-slate-700">{DEMO_PASSWORD}</code>.
             </p>
-
-            <div className="mt-6 space-y-6">
-              {ACCOUNT_GROUPS.map((group) => (
-                <div key={group.title}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <h4 className="text-sm font-semibold text-slate-900">{group.title}</h4>
-                    <p className="text-xs text-slate-500">{group.description}</p>
-                  </div>
-                  <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                    {group.userIds.map((userId) => {
-                      const user = USERS.find((candidate) => candidate.id === userId);
-
-                      if (!user) {
-                        return null;
-                      }
-
-                      const role = ROLES_BY_CODE.get(user.roleCodes[0]);
-                      const isSelected = selected?.id === user.id;
-
-                      return (
-                        <a
-                          key={user.id}
-                          href={demoAccountHref(user.id)}
-                          onClick={(event) => signInAccount(user, event)}
-                          aria-current={isSelected ? "true" : undefined}
-                          className={cn(
-                            "group flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left no-underline transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50",
-                            isSelected ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500" : "border-slate-200 bg-white hover:border-brand-300 hover:bg-brand-50/40",
-                          )}
-                        >
-                          <Avatar name={user.name} size="md" />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-slate-900">{user.name}</span>
-                            <span className="block truncate text-xs font-medium text-brand-700">{role?.name}</span>
-                            <span className="block truncate text-xs text-slate-500">{officeName(user.officeId, true)}</span>
-                          </span>
-                          {isSelected ? <Check className="size-4 shrink-0 text-brand-600" aria-hidden /> : null}
-                        </a>
-                      );
-                    })}
+            <div className="mt-3">
+              <label htmlFor="role-account" className="sr-only">
+                Role account
+              </label>
+              <AccountSelect id="role-account" groups={ACCOUNT_OPTIONS} placeholder="Choose an account…" onChange={selectAccount} />
+            </div>
+            <div aria-live="polite" aria-atomic="true">
+              {chosen ? (
+                <div className="mt-3 flex animate-fade-in items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                  <Avatar name={chosen.name} size="md" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900">{chosen.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {chosenRole?.name} · {officeName(chosen.officeId, true)} · {SCOPE_LABELS[chosen.scope]}
+                    </p>
+                    {chosenRole ? <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">{chosenRole.description}</p> : null}
                   </div>
                 </div>
-              ))}
+              ) : null}
             </div>
           </section>
 
           <div className="mt-10 space-y-2 border-t border-slate-100 pt-6 text-sm text-slate-500">
             <p>
               Are you a supplier?{" "}
-              <Link href={routes.portalLogin} className="font-medium text-brand-700 hover:underline">
+              <Link href={routes.portalLogin} className="text-link">
                 Go to the supplier portal
               </Link>
             </p>
             <p>
               Looking for bid opportunities?{" "}
-              <Link href={routes.publicOpportunities} className="font-medium text-brand-700 hover:underline">
+              <Link href={routes.publicOpportunities} className="text-link">
                 Browse published opportunities
               </Link>
             </p>

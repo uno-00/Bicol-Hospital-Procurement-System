@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { BookText, Hourglass, Lock, RotateCcw, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { Card } from "@/components/ui/card";
-import { Money } from "@/components/ui/data-display";
+import { Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
@@ -13,7 +12,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { Segmented } from "@/components/ui/tabs";
 import { routes } from "@/config/routes";
 import { LEDGER_VIEW_PERMISSIONS } from "@/features/budget/permissions";
-import { BalanceBar, BalanceLegend, FundClassBadge, LedgerTypeBadge, fundCode, utilisationPercent } from "@/features/budget/ui";
+import { BalanceBar, BalanceLegend, FundClassBadge, LedgerTypeBadge, RecordLink, fundCode, utilisationPercent } from "@/features/budget/ui";
 import { useBudgetData } from "@/features/budget/use-budget";
 import { sumAmounts } from "@/lib/decimal";
 import { formatDateTime, formatMoneyCompact, formatPercent } from "@/lib/format";
@@ -22,13 +21,6 @@ import { BUDGET_FY, DIVISION_IDS, LEDGER_TYPE_META } from "@/mock/modules/budget
 import type { LedgerEntry, LedgerEntryType } from "@/mock/modules/budget/types";
 import { canSeeOffice, officeName } from "@/mock/people";
 import { useSession } from "@/mock/session";
-
-const AMOUNT_TONE: Record<LedgerEntryType, string> = {
-  reservation: "text-sky-700",
-  commitment: "text-brand-700",
-  reversal: "text-amber-700",
-  release: "text-slate-600",
-};
 
 function LedgerContent() {
   const { user, can } = useSession();
@@ -56,7 +48,7 @@ function LedgerContent() {
       sortValue: (row) => row.postedAt,
       cell: (row) => (
         <div className="whitespace-nowrap">
-          <p className="font-mono text-xs font-medium text-slate-900">{row.entryNo}</p>
+          <RefCode className="block text-xs font-medium text-slate-900">{row.entryNo}</RefCode>
           <p className="text-xs text-slate-500">{formatDateTime(row.postedAt)}</p>
         </div>
       ),
@@ -65,7 +57,7 @@ function LedgerContent() {
     {
       key: "office",
       header: "Office",
-      hideBelow: "md",
+      hideBelow: "xl",
       sortValue: (row) => officeName(row.officeId, true),
       cell: (row) => (
         <div>
@@ -83,20 +75,20 @@ function LedgerContent() {
         <div className="whitespace-nowrap text-xs">
           {row.prNo ? (
             canOpenPr && row.prId ? (
-              <Link href={routes.purchaseRequest(row.prId)} onClick={(event) => event.stopPropagation()} className="block font-medium text-brand-700 hover:underline">
+              <RecordLink href={routes.purchaseRequest(row.prId)} className="block w-fit">
                 {row.prNo}
-              </Link>
+              </RecordLink>
             ) : (
-              <span className="block font-medium text-slate-700">{row.prNo}</span>
+              <RefCode className="block font-medium text-slate-700">{row.prNo}</RefCode>
             )
           ) : null}
           {row.cafNo ? (
             canOpenCaf && row.cafId && knownCafs.has(row.cafId) ? (
-              <Link href={routes.caf(row.cafId)} onClick={(event) => event.stopPropagation()} className="block text-brand-700 hover:underline">
+              <RecordLink href={routes.caf(row.cafId)} muted className="block w-fit">
                 {row.cafNo}
-              </Link>
+              </RecordLink>
             ) : (
-              <span className="block text-slate-500">{row.cafNo}</span>
+              <RefCode className="block text-slate-500">{row.cafNo}</RefCode>
             )
           ) : null}
         </div>
@@ -120,8 +112,8 @@ function LedgerContent() {
       sortValue: (row) => Number(row.amount),
       cell: (row) => (
         <div className="whitespace-nowrap">
-          <Money value={row.amount} className={`font-medium ${AMOUNT_TONE[row.type]}`} />
-          <p className="text-[11px] text-slate-500">{LEDGER_TYPE_META[row.type].effect}</p>
+          <Money value={row.amount} className="font-medium text-slate-900" />
+          <p className="text-xs text-slate-500">{LEDGER_TYPE_META[row.type].effect}</p>
         </div>
       ),
     },
@@ -137,21 +129,20 @@ function LedgerContent() {
     <div className="space-y-6">
       <PageHeader
         title="Balances and reservation ledger"
-        description="Every movement on the FY 2026 allocations: reservations on PR approval, commitments on CAF issue, reversals on supersession and releases. Available = allocated − committed − reserved."
+        description={`Reservations, commitments, reversals and releases on the FY ${BUDGET_FY} allocations.`}
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "Balances & Ledger" }]}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Entries posted" value={rows.length} icon={BookText} tone="neutral" hint={`FY ${BUDGET_FY} · your scope`} />
-        <StatCard label="Reserved — awaiting CAF" value={formatMoneyCompact(buckets.reserved)} icon={Hourglass} tone="info" hint="Approved PRs not yet certified" />
-        <StatCard label="Committed — CAF issued" value={formatMoneyCompact(buckets.committed)} icon={Lock} tone="success" hint="Certified amounts locked" />
-        <StatCard label="Released to available" value={formatMoneyCompact(released)} icon={RotateCcw} tone="warning" hint="Procurements that ended without award" />
+        <StatCard label="Entries posted" value={rows.length} hint={`FY ${BUDGET_FY} · your scope`} />
+        <StatCard label="Reserved — awaiting CAF" value={formatMoneyCompact(buckets.reserved)} hint="Approved PRs not yet certified" />
+        <StatCard label="Committed — CAF issued" value={formatMoneyCompact(buckets.committed)} hint="Certified amounts locked" />
+        <StatCard label="Released to available" value={formatMoneyCompact(released)} hint="Procurements that ended without award" />
       </div>
 
       <Card
         title="Balances by division"
-        description={`Allocations in force for FY ${BUDGET_FY}${fundFilter === "all" ? "" : ` on ${yearFunds.find((fund) => fund.id === fundFilter)?.title ?? "the selected fund"}`}.`}
-        icon={Wallet}
+        description={`Allocations in force for FY ${BUDGET_FY}${fundFilter === "all" ? "" : ` on ${yearFunds.find((fund) => fund.id === fundFilter)?.title ?? "the selected fund"}`}. Available = allocated − committed − reserved.`}
         actions={<Segmented options={[{ id: "all", label: "All funds" }, ...yearFunds.map((fund) => ({ id: fund.id, label: fund.classCode }))]} value={fundFilter} onChange={setFundFilter} />}
       >
         {bars.length === 0 ? (
@@ -164,7 +155,7 @@ function LedgerContent() {
                   <span className="text-sm font-medium text-slate-800">{officeName(row.divisionId)}</span>
                   <BalanceBar balance={row.balance} height="h-3" />
                   <span className="text-xs tabular-nums text-slate-600 md:text-right">
-                    <span className="font-semibold text-emerald-700">{formatMoneyCompact(row.balance.available)}</span> available of {formatMoneyCompact(row.balance.allocated)} ·{" "}
+                    <span className="font-semibold text-slate-900">{formatMoneyCompact(row.balance.available)}</span> available of {formatMoneyCompact(row.balance.allocated)} ·{" "}
                     {formatPercent(utilisationPercent(row.balance), 0)} used
                   </span>
                 </li>

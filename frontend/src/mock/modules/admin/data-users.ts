@@ -148,10 +148,20 @@ const DEMO_ASSIGNMENTS: Record<string, AssignmentSeed[]> = {
       assignedAt: "2026-06-01T07:55:00+08:00",
     },
   ],
+  "u-solano": [
+    {
+      roleCode: "super_admin",
+      from: PILOT_START,
+      basis: "Hospital Order No. 2026-002 — system-wide access for the BPMS rollout",
+      assignedBy: SYSTEM_ACTOR.id,
+      assignedAt: "2026-06-01T07:58:00+08:00",
+    },
+  ],
 };
 
 const CREATED_AT: Record<string, string> = {
   "u-dizon": "2026-06-01T07:55:00+08:00",
+  "u-solano": "2026-06-01T07:58:00+08:00",
   "u-villareal": "2026-07-30T10:00:00+08:00",
 };
 

@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { RefCode } from "@/components/ui/data-display";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
 import { sumAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { itemsTotal } from "@/mock/modules/budget/balances";
@@ -71,13 +74,13 @@ function ConsolidateBody({ onClose, onCreated }: { onClose: () => void; onCreate
     >
       <div className="space-y-4">
         {!plan.ok ? <Alert tone="warning">{plan.reason}</Alert> : null}
-        <div className="overflow-hidden rounded-xl border border-slate-200">
+        <div className="overflow-hidden rounded-lg border border-slate-200">
           <table className="min-w-full divide-y divide-slate-100 text-sm">
-            <thead className="bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500">
+            <thead className={THEAD_CLASS}>
               <tr>
-                <th className="px-4 py-2 text-left font-semibold">Source Final PPMP</th>
-                <th className="px-4 py-2 text-right font-semibold">Lines</th>
-                <th className="px-4 py-2 text-right font-semibold">Amount</th>
+                <th className={TH_CLASS}>Source Final PPMP</th>
+                <th className={cn(TH_CLASS, "text-right")}>Lines</th>
+                <th className={cn(TH_CLASS, "text-right")}>Amount</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -85,8 +88,8 @@ function ConsolidateBody({ onClose, onCreated }: { onClose: () => void; onCreate
                 <tr key={ppmp.id}>
                   <td className="px-4 py-2.5">
                     <p className="font-medium text-slate-900">
-                      {ppmp.number}
-                      {changed.includes(ppmp) ? <span className="ml-2 text-xs font-medium text-violet-700">new since {plan.previous?.number ?? "the last version"}</span> : null}
+                      <RefCode>{ppmp.number}</RefCode>
+                      {changed.includes(ppmp) ? <span className="ml-2 text-xs font-medium text-slate-700">new since {plan.previous?.number ?? "the last version"}</span> : null}
                     </p>
                     <p className="text-xs text-slate-500">{officeName(ppmp.officeId)}</p>
                   </td>

@@ -10,15 +10,16 @@ export const HOPE_USER_ID = "u-lim";
 
 export const BRHMC_CITY = "Legazpi City";
 
+/** Committee roles are categories, so they carry no status colour. */
 export const MEMBER_ROLE_META: Record<MemberRole, { label: string; tone: Tone; order: number }> = {
-  chairperson: { label: "Chairperson", tone: "violet", order: 1 },
-  vice_chairperson: { label: "Vice-Chairperson", tone: "violet", order: 2 },
-  member: { label: "Member", tone: "brand", order: 3 },
-  provisional_member: { label: "Provisional member", tone: "info", order: 4 },
+  chairperson: { label: "Chairperson", tone: "neutral", order: 1 },
+  vice_chairperson: { label: "Vice-Chairperson", tone: "neutral", order: 2 },
+  member: { label: "Member", tone: "neutral", order: 3 },
+  provisional_member: { label: "Provisional member", tone: "neutral", order: 4 },
   secretariat_head: { label: "Head, BAC Secretariat", tone: "neutral", order: 5 },
   secretariat_member: { label: "BAC Secretariat", tone: "neutral", order: 6 },
-  twg_head: { label: "TWG Head", tone: "violet", order: 1 },
-  twg_member: { label: "TWG Member", tone: "brand", order: 2 },
+  twg_head: { label: "TWG Head", tone: "neutral", order: 1 },
+  twg_member: { label: "TWG Member", tone: "neutral", order: 2 },
 };
 
 export const ROLE_OPTIONS: Record<CommitteeKind, MemberRole[]> = {
@@ -33,15 +34,16 @@ export function isVotingRole(role: MemberRole, kind: CommitteeKind): boolean {
   return kind === "bac" && VOTING_ROLES.has(role);
 }
 
+/** Meeting types are categories, so they carry no status colour. */
 export const MEETING_TYPE_META: Record<MeetingType, { label: string; tone: Tone }> = {
   regular: { label: "Regular meeting", tone: "neutral" },
   special: { label: "Special meeting", tone: "neutral" },
-  pre_procurement: { label: "Pre-procurement conference", tone: "info" },
-  pre_bid: { label: "Pre-bid conference", tone: "info" },
-  bid_opening: { label: "Bid opening", tone: "violet" },
-  evaluation: { label: "Evaluation", tone: "violet" },
-  post_qualification: { label: "Post-qualification review", tone: "violet" },
-  mode_decision: { label: "Mode decision session", tone: "brand" },
+  pre_procurement: { label: "Pre-procurement conference", tone: "neutral" },
+  pre_bid: { label: "Pre-bid conference", tone: "neutral" },
+  bid_opening: { label: "Bid opening", tone: "neutral" },
+  evaluation: { label: "Evaluation", tone: "neutral" },
+  post_qualification: { label: "Post-qualification review", tone: "neutral" },
+  mode_decision: { label: "Mode decision session", tone: "neutral" },
 };
 
 export const ATTENDEE_KIND_LABELS: Record<AttendeeKind, string> = {
@@ -52,17 +54,18 @@ export const ATTENDEE_KIND_LABELS: Record<AttendeeKind, string> = {
   resource: "Resource persons",
 };
 
+/** Resolution types are categories, so they carry no status colour. */
 export const RESOLUTION_TYPE_META: Record<ResolutionType, { label: string; tone: Tone }> = {
-  recommend_award: { label: "Recommendation of award", tone: "success" },
-  declare_failure: { label: "Declaration of failure", tone: "danger" },
-  postqual_result: { label: "Post-qualification result", tone: "warning" },
-  recommend_mode: { label: "Mode of procurement", tone: "brand" },
-  bidding_documents: { label: "Bidding documents", tone: "info" },
+  recommend_award: { label: "Recommendation of award", tone: "neutral" },
+  declare_failure: { label: "Declaration of failure", tone: "neutral" },
+  postqual_result: { label: "Post-qualification result", tone: "neutral" },
+  recommend_mode: { label: "Mode of procurement", tone: "neutral" },
+  bidding_documents: { label: "Bidding documents", tone: "neutral" },
   other: { label: "Other BAC matter", tone: "neutral" },
 };
 
 export const DECLARATION_META: Record<DeclarationStatus, { label: string; tone: Tone }> = {
-  pending: { label: "Declaration pending", tone: "warning" },
+  pending: { label: "Declaration pending", tone: "info" },
   no_conflict: { label: "No conflict declared", tone: "success" },
   conflict: { label: "Conflict declared", tone: "danger" },
 };

@@ -195,7 +195,7 @@ function LineRow({
   return (
     <li className="rounded-lg border border-slate-200 p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Line {index + 1}</span>
+        <span className="text-sm font-medium text-slate-700">Line {index + 1}</span>
         <span className="flex items-center gap-2">
           <span className="text-sm text-slate-500">
             Line total <span className="font-semibold tabular-nums text-slate-900">{formatMoney(total)}</span>
@@ -267,13 +267,13 @@ export function LineItemsEditor({
       <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <span className="text-sm font-medium text-slate-700">Total estimated cost</span>
-          <span className={over ? "text-lg font-semibold tabular-nums text-rose-700" : "text-lg font-semibold tabular-nums text-slate-900"}>{formatMoney(total)}</span>
+          <span className={over ? "text-lg font-semibold tabular-nums text-red-700" : "text-lg font-semibold tabular-nums text-slate-900"}>{formatMoney(total)}</span>
         </div>
         {remaining !== undefined ? (
           <div className="mt-3 space-y-1.5">
-            <ProgressBar value={Math.min(100, percentOf(total, remaining))} tone={over ? "danger" : "brand"} label={`Remaining in the Final PPMP item: ${formatMoney(remaining)}`} />
+            <ProgressBar value={Math.min(100, percentOf(total, remaining))} tone={over ? "danger" : "neutral"} label={`Remaining in the Final PPMP item: ${formatMoney(remaining)}`} />
             {over ? (
-              <p className="text-xs font-medium text-rose-600" role="alert">
+              <p className="text-xs font-medium text-red-600" role="alert">
                 The total exceeds the remaining PPMP amount by {formatMoney(subtractAmounts(total, remaining))}. Reduce quantities or unit costs.
               </p>
             ) : (

@@ -1,22 +1,24 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Briefcase, CalendarDays, FilePen, FileText, Info, ListOrdered, Printer, ScrollText, SearchX, UserRound } from "lucide-react";
+import { ArrowLeft, FilePen, FileText, Info, ListOrdered, Printer, ScrollText, SearchX } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
-import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Avatar, DescriptionList, Money } from "@/components/ui/data-display";
+import { Avatar, DescriptionList, Money, RefCode } from "@/components/ui/data-display";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
+import { TextLink } from "@/components/ui/text-link";
 import { DocumentList } from "@/components/workflow/documents";
 import { HistoryTimeline } from "@/components/workflow/history";
-import { TraceabilityChain } from "@/components/workflow/lifecycle";
-import { WorkflowActions, WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { LifecycleStepper, TraceabilityChain } from "@/components/workflow/lifecycle";
+import { RecordLayout } from "@/components/workflow/record-layout";
+import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
+import { LinkedRecordList, type LinkedRecord } from "@/features/bac/linked-records";
+import { NextStepCard } from "@/features/bac/next-step";
 import { ResolutionDocument } from "@/features/bac/resolution-document";
 import { ResolutionFormModal } from "@/features/bac/resolution-form-modal";
 import { useActivityDirectory } from "@/features/bac/use-activity-directory";
@@ -32,7 +34,6 @@ import type { BacCommittee, BacMeeting, BacResolution } from "@/mock/modules/bac
 import { resolutionWorkflow } from "@/mock/modules/bac/workflows";
 import { canSeeOffice } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
-import { STAGES } from "@/mock/spine";
 
 const DOCUMENT_KINDS = ["Signed resolution", "TWG report", "Abstract of bids", "Post-qualification report", "Supporting document"];
 
@@ -78,7 +79,13 @@ function ResolutionDetail() {
   const editable = can("bac.resolution.draft") && (current.status === "draft" || current.status === "returned");
   const lastReturn = [...current.history].reverse().find((entry) => entry.actionCode === "return");
   const composition = committee ? versionOn(committee, current.resolvedOn) : undefined;
+  const signatories = composition ? composition.members.filter((member) => member.voting) : [];
   const typeMeta = RESOLUTION_TYPE_META[current.type];
+  const projectKey = activity?.projectKey;
+  const otherLinks: LinkedRecord[] = [
+    ...(activity && !projectKey ? [{ label: "Procurement activity", reference: activity.ref, href: routes.activity(activity.id) }] : []),
+    ...(meeting ? [{ label: "BAC meeting", reference: meeting.number, href: meetingHref(meeting.id) }] : []),
+  ];
 
   function onDone(toStatus: string) {
     if (toStatus === "approved" && current.type === "recommend_award" && activity) {
@@ -87,7 +94,7 @@ function ResolutionDetail() {
         body: `BAC Resolution No. ${current.seq} recommends the award to ${supplierName(current.supplierId)} for ${formatMoney(current.amount)}. For the HoPE's decision in the Award module.`,
         href: routes.awards,
         module: "bac",
-        tone: "warning",
+        tone: "info",
         recipientRoleCodes: ["hope"],
       });
     }
@@ -112,25 +119,21 @@ function ResolutionDetail() {
           title={`BAC Resolution No. ${current.seq}`}
           description={current.title}
           breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "BAC & MYCA" }, { label: "Resolutions", href: routes.bacResolutions }, { label: `No. ${current.seq}` }]}
-          badges={
-            <>
-              <WorkflowStatusBadge workflow={resolutionWorkflow} status={current.status} size="md" />
-              <Badge tone={typeMeta.tone} size="md">
-                {typeMeta.label}
-              </Badge>
-            </>
-          }
+          badges={<WorkflowStatusBadge workflow={resolutionWorkflow} status={current.status} size="md" />}
           meta={
             <>
+              <MetaItem>{typeMeta.label}</MetaItem>
               {activity ? (
-                <MetaItem icon={Briefcase}>
-                  <Link href={routes.activity(activity.id)} className="font-medium text-brand-700 hover:underline">
-                    {activity.ref}
-                  </Link>
+                <MetaItem>
+                  <RefCode>{activity.ref}</RefCode>
                 </MetaItem>
               ) : null}
-              <MetaItem icon={CalendarDays}>Dated {formatDate(current.resolvedOn)}</MetaItem>
-              <MetaItem icon={UserRound}>Drafted by {current.draftedByName}</MetaItem>
+              <MetaItem>Dated {formatDate(current.resolvedOn)}</MetaItem>
+              {current.amount ? (
+                <MetaItem>
+                  <Money value={current.amount} className="font-medium text-slate-800" />
+                </MetaItem>
+              ) : null}
             </>
           }
           actions={
@@ -153,8 +156,9 @@ function ResolutionDetail() {
           </Alert>
         ) : null}
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="min-w-0 space-y-6 lg:col-span-2">
+        <RecordLayout
+          lifecycle={activity ? <LifecycleStepper stage={activity.stage} /> : undefined}
+          tabs={
             <Tabs
               value={tab}
               onChange={setTab}
@@ -165,115 +169,77 @@ function ResolutionDetail() {
                 { id: "history", label: "History", icon: ListOrdered, count: current.history.length },
               ]}
             />
-
-            {tab === "text" ? (
-              <Card padded={false}>
-                <div className="overflow-x-auto px-5 py-8 sm:px-10">
-                  <ResolutionDocument resolution={current} committee={committee} />
-                </div>
+          }
+          actions={<NextStepCard workflow={resolutionWorkflow} record={current} onDone={onDone} />}
+          aside={
+            projectKey || otherLinks.length > 0 ? (
+              <Card title="Linked records">
+                {projectKey ? <TraceabilityChain projectKey={projectKey} variant="list" /> : null}
+                <LinkedRecordList records={otherLinks} className={projectKey ? "mt-2 border-t border-slate-100 pt-2" : undefined} />
               </Card>
-            ) : null}
-
-            {tab === "details" ? (
-              <>
-                <Card title="Decision details">
-                  <DescriptionList
-                    items={[
-                      { label: "Type", value: typeMeta.label },
-                      { label: "Dated", value: formatDate(current.resolvedOn) },
-                      {
-                        label: "Procurement activity",
-                        span: 2,
-                        value: activity ? (
-                          <span className="flex flex-wrap items-center gap-2">
-                            <Link href={routes.activity(activity.id)} className="font-medium text-brand-700 hover:underline">
-                              {activity.ref}
-                            </Link>
-                            <span>{activity.title}</span>
-                            <StatusBadge label={STAGES[activity.stage].label} tone={STAGES[activity.stage].tone} />
-                          </span>
-                        ) : (
-                          "—"
-                        ),
-                      },
-                      { label: "Meeting", value: meeting ? <Link href={meetingHref(meeting.id)} className="font-medium text-brand-700 hover:underline">{meeting.number}</Link> : "—", hint: meeting?.title },
-                      { label: "Approved Budget for the Contract", value: activity ? <Money value={activity.abc} /> : "—" },
-                      ...(current.supplierId ? [{ label: "Bidder", value: <Link href={routes.supplier(current.supplierId)} className="font-medium text-brand-700 hover:underline">{supplierName(current.supplierId)}</Link> }] : []),
-                      ...(current.amount ? [{ label: "Recommended contract amount", value: <Money value={current.amount} className="font-semibold" /> }] : []),
-                      ...(current.modeLabel ? [{ label: "Recommended mode", value: current.modeLabel }] : []),
-                      { label: "Drafted", value: `${current.draftedByName}, ${formatDateTime(current.draftedAt)}` },
-                      { label: "Submitted", value: current.submittedAt ? formatDateTime(current.submittedAt) : "Not yet submitted" },
-                      { label: "Approved", value: current.approvedAt ? `${current.approvedByName}, ${formatDateTime(current.approvedAt)}` : "Not yet approved" },
-                    ]}
-                  />
-                </Card>
-                {activity?.projectKey ? (
-                  <Card title="Traceability" description="Upstream and downstream records of this procurement.">
-                    <TraceabilityChain projectKey={activity.projectKey} />
-                  </Card>
-                ) : null}
-              </>
-            ) : null}
-
-            {tab === "documents" ? (
-              <Card title="Documents" description="Signed copies and the evidence the decision relies on.">
-                <DocumentList documents={current.documents} canUpload={can("bac.resolution.draft")} kinds={DOCUMENT_KINDS} onUpload={upload} emptyText="No documents attached yet." />
-              </Card>
-            ) : null}
-
-            {tab === "history" ? (
-              <Card title="History">
-                <HistoryTimeline history={current.history} workflow={resolutionWorkflow} />
-              </Card>
-            ) : null}
-          </div>
-
-          <div className="space-y-6">
-            <Card title="Status & actions">
-              <div className="space-y-4">
-                <div>
-                  <WorkflowStatusBadge workflow={resolutionWorkflow} status={current.status} size="md" />
-                  <p className="mt-2 text-sm text-slate-600">{resolutionWorkflow.states[current.status]?.description}</p>
-                </div>
-                <WorkflowActions workflow={resolutionWorkflow} record={current} onDone={onDone} />
-                <p className="flex items-start gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                  The person who drafted or submitted a resolution cannot approve it. Every action is recorded in the history and audit trail.
-                </p>
+            ) : undefined
+          }
+        >
+          {tab === "text" ? (
+            <Card padded={false}>
+              <div className="overflow-x-auto px-5 py-8 sm:px-10">
+                <ResolutionDocument resolution={current} committee={committee} />
               </div>
             </Card>
+          ) : null}
 
-            <Card title="Key facts">
-              <DescriptionList
-                columns={1}
-                items={[
-                  { label: "Resolution No.", value: current.seq },
-                  { label: "Activity", value: activity ? `${activity.ref} — ${activity.title}` : "Not linked" },
-                  { label: "Stage of the procurement", value: activity ? <StatusBadge label={STAGES[activity.stage].label} tone={STAGES[activity.stage].tone} /> : "—" },
-                  ...(current.amount ? [{ label: "Amount", value: <Money value={current.amount} /> }] : []),
-                ]}
-              />
-            </Card>
-
-            {composition ? (
-              <Card title="Signatories" description={`Composition in force on ${formatDate(current.resolvedOn)} — Office Order No. ${composition.officeOrderNo}`}>
-                <ul className="space-y-3">
-                  {composition.members
-                    .filter((member) => member.voting)
-                    .map((member) => (
-                      <li key={member.key} className="flex items-center gap-3">
+          {tab === "details" ? (
+            <>
+              <Card title="Decision details">
+                <DescriptionList
+                  items={[
+                    { label: "Type", value: typeMeta.label },
+                    { label: "Dated", value: formatDate(current.resolvedOn) },
+                    {
+                      label: "Procurement activity",
+                      span: 2,
+                      value: activity ? <TextLink href={routes.activity(activity.id)}>{activity.ref}</TextLink> : "—",
+                      hint: activity?.title,
+                    },
+                    { label: "Meeting", value: meeting ? <TextLink href={meetingHref(meeting.id)}>{meeting.number}</TextLink> : "—", hint: meeting?.title },
+                    { label: "Approved Budget for the Contract", value: activity ? <Money value={activity.abc} /> : "—" },
+                    ...(current.supplierId ? [{ label: "Bidder", value: <TextLink href={routes.supplier(current.supplierId)}>{supplierName(current.supplierId)}</TextLink> }] : []),
+                    ...(current.amount ? [{ label: "Recommended contract amount", value: <Money value={current.amount} className="font-semibold" /> }] : []),
+                    ...(current.modeLabel ? [{ label: "Recommended mode", value: current.modeLabel }] : []),
+                    { label: "Drafted", value: `${current.draftedByName}, ${formatDateTime(current.draftedAt)}` },
+                    { label: "Submitted", value: current.submittedAt ? formatDateTime(current.submittedAt) : "Not yet submitted" },
+                    { label: "Approved", value: current.approvedAt ? `${current.approvedByName}, ${formatDateTime(current.approvedAt)}` : "Not yet approved" },
+                  ]}
+                />
+              </Card>
+              {composition && signatories.length > 0 ? (
+                <Card title="Signatories" description={`Voting members in force on ${formatDate(current.resolvedOn)} under Office Order No. ${composition.officeOrderNo}.`}>
+                  <ul className="divide-y divide-slate-100">
+                    {signatories.map((member) => (
+                      <li key={member.key} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                         <Avatar name={member.name} size="sm" />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium text-slate-900">{member.name}</span>
-                          <span className="block text-xs text-slate-500">{MEMBER_ROLE_META[member.role].label}</span>
-                        </span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{member.name}</span>
+                        <span className="shrink-0 text-xs text-slate-500">{MEMBER_ROLE_META[member.role].label}</span>
                       </li>
                     ))}
-                </ul>
-              </Card>
-            ) : null}
-          </div>
-        </div>
+                  </ul>
+                </Card>
+              ) : null}
+            </>
+          ) : null}
+
+          {tab === "documents" ? (
+            <Card title="Documents">
+              <DocumentList documents={current.documents} canUpload={can("bac.resolution.draft")} kinds={DOCUMENT_KINDS} onUpload={upload} emptyText="No documents attached yet." />
+            </Card>
+          ) : null}
+
+          {tab === "history" ? (
+            <Card title="History">
+              <HistoryTimeline history={current.history} workflow={resolutionWorkflow} />
+            </Card>
+          ) : null}
+        </RecordLayout>
       </div>
 
       <div className="hidden print:block">

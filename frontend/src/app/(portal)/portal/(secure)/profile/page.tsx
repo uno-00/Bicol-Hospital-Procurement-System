@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, Lock, Pencil, Plus, Save, UserRound, X } from "lucide-react";
+import { Lock, Pencil, Plus, Save, UserRound, X } from "lucide-react";
 import { Badge, MockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DescriptionList } from "@/components/ui/data-display";
+import { DescriptionList, RefCode } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
@@ -39,6 +39,25 @@ function fieldsOf(profile: SupplierProfile): Required<Fields> {
     contactName: profile.contactName,
     contactPosition: profile.contactPosition,
   };
+}
+
+function LegalIdentityCard({ profile }: { profile: SupplierProfile }) {
+  return (
+    <Card title="Legal identity" description="Changes need re-validation by the BAC Secretariat.">
+      <DescriptionList
+        columns={3}
+        items={[
+          { label: "Registered name", value: profile.name, span: 2 },
+          { label: "Organization type", value: profile.organizationType },
+          { label: "TIN", value: <RefCode>{profile.tin}</RefCode> },
+          { label: "SEC / DTI / CDA", value: profile.secDtiNo },
+          { label: "PhilGEPS", value: <RefCode>{profile.philgepsRef}</RefCode> },
+          { label: "Category", value: profile.category, hint: "Changing the category changes your required documents." },
+          { label: "Registration no.", value: <RefCode>{profile.number}</RefCode> },
+        ]}
+      />
+    </Card>
+  );
 }
 
 function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; actor: PortalActor }) {
@@ -113,7 +132,6 @@ function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; acto
   return (
     <Card
       title="Company details"
-      icon={Building2}
       description={`Version ${profile.profileVersion} · last updated ${formatDateTime(profile.updatedAt)}`}
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -127,24 +145,6 @@ function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; acto
       }
     >
       <div className="space-y-6">
-        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
-          <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-            <Lock className="size-3.5" aria-hidden /> Legal identity — changes need re-validation by the BAC Secretariat
-          </p>
-          <DescriptionList
-            columns={3}
-            items={[
-              { label: "Registered name", value: profile.name, span: 2 },
-              { label: "Organization type", value: profile.organizationType },
-              { label: "TIN", value: profile.tin },
-              { label: "SEC / DTI / CDA", value: profile.secDtiNo },
-              { label: "PhilGEPS", value: profile.philgepsRef },
-              { label: "Category", value: profile.category, hint: "Changing the category changes your required documents." },
-              { label: "Registration no.", value: profile.number },
-            ]}
-          />
-        </div>
-
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Trade name" htmlFor="profile-trade" hint="Optional">
             <Input id="profile-trade" value={values.tradeName} onChange={(event) => set("tradeName", event.target.value)} />
@@ -292,11 +292,10 @@ function BeneficialOwnersEditor({ profile, actor }: { profile: SupplierProfile; 
     <Card
       title={
         <span className="inline-flex flex-wrap items-center gap-2">
-          Beneficial ownership <Badge tone="violet" icon={Lock}>Restricted</Badge>
+          Beneficial ownership <Badge icon={Lock}>Restricted</Badge>
         </span>
       }
       description="Visible only to your company and to authorised BRHMC Legal staff for conflict-of-interest checks. Every staff access is recorded."
-      icon={UserRound}
       actions={
         <Button size="sm" variant="secondary" icon={Plus} onClick={() => setEditing({ index: null, draft: EMPTY_OWNER })}>
           Add owner
@@ -404,7 +403,8 @@ function ProfileContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Company profile" description="Keep your company details current. The BAC Secretariat and bid notices use these details." />
+      <PageHeader title="Company profile" description="The BAC Secretariat and bid notices use these details, so keep them current." />
+      <LegalIdentityCard profile={portal.profile} />
       <CompanyDetailsForm key={`details-${portal.profile.profileVersion}`} profile={portal.profile} actor={portal.actor} />
       <BeneficialOwnersEditor key={`owners-${portal.profile.beneficialOwnershipDeclaredAt ?? "none"}`} profile={portal.profile} actor={portal.actor} />
     </div>

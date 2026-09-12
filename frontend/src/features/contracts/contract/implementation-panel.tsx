@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { KeyFigure } from "@/components/ui/data-display";
 import { Alert, EmptyState, ProgressBar } from "@/components/ui/feedback";
@@ -21,20 +22,20 @@ import { useSession } from "@/mock/session";
 import { DELIVERY_STATE, MILESTONE_STATE } from "../shared";
 import { changeContract } from "./contract-ops";
 
-const MARKER: Record<MilestoneState, string> = {
-  accepted: "bg-emerald-600 text-white",
-  for_inspection: "bg-amber-500 text-white",
-  awaiting_decision: "bg-sky-600 text-white",
-  replacement_due: "bg-rose-600 text-white",
-  overdue: "bg-rose-600 text-white",
-  due_soon: "bg-amber-100 text-amber-800",
-  upcoming: "border border-slate-300 bg-white text-slate-500",
-};
+/** Accepted milestones recede, late or returned ones are amber, and the next one due carries the accent ring. */
+function markerClass(state: MilestoneState, current: boolean): string {
+  if (state === "accepted") return "bg-slate-100 text-slate-500";
+  if (state === "overdue" || state === "replacement_due" || state === "due_soon") return "bg-white text-amber-700 ring-1 ring-amber-400";
+  if (current) return "bg-white text-brand-700 ring-2 ring-brand-600";
+
+  return "bg-white text-slate-500 ring-1 ring-slate-300";
+}
 
 function MilestoneItem({
   contract,
   milestone,
   last,
+  current,
   editable,
   removable,
   onEdit,
@@ -43,6 +44,7 @@ function MilestoneItem({
   contract: Contract;
   milestone: Milestone;
   last: boolean;
+  current: boolean;
   editable: boolean;
   removable: boolean;
   onEdit: () => void;
@@ -54,12 +56,12 @@ function MilestoneItem({
   const variation = contract.variations.find((item) => item.milestoneIds.includes(milestone.id) && item.timeImpactDays > 0);
 
   return (
-    <li className="relative flex gap-4">
-      {!last ? <span className="absolute left-4 top-9 h-[calc(100%-1.25rem)] w-px -translate-x-1/2 bg-slate-200" aria-hidden /> : null}
-      <span className={cn("relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold", MARKER[state])}>
+    <li className="relative flex gap-4 pb-6 last:pb-0">
+      {!last ? <span className="absolute bottom-1 left-3.5 top-9 w-px -translate-x-1/2 bg-slate-200" aria-hidden /> : null}
+      <span className={cn("relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums", markerClass(state, current))}>
         {state === "accepted" ? <Check className="size-4" aria-hidden /> : milestone.sequence}
       </span>
-      <div className="min-w-0 flex-1 rounded-lg border border-slate-200 p-4">
+      <div className="min-w-0 flex-1 pt-0.5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-medium text-slate-900">{milestone.title}</p>
@@ -70,9 +72,9 @@ function MilestoneItem({
         <dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
           <div>
             <dt className="text-slate-500">Due</dt>
-            <dd className="font-medium text-slate-800">
+            <dd className="font-medium tabular-nums text-slate-800">
               {formatDate(milestone.dueDate)}
-              {milestone.originalDueDate ? <span className="ml-1.5 font-normal text-slate-400 line-through">{formatDate(milestone.originalDueDate)}</span> : null}
+              {milestone.originalDueDate ? <span className="ml-1.5 font-normal text-slate-500 line-through">{formatDate(milestone.originalDueDate)}</span> : null}
             </dd>
             {milestone.dueBasis ? <dd className="text-slate-500">{milestone.dueBasis}</dd> : null}
           </div>
@@ -86,7 +88,7 @@ function MilestoneItem({
           </div>
         </dl>
         {variation && milestone.originalDueDate ? (
-          <p className="mt-2 text-xs text-violet-700">
+          <p className="mt-2 text-xs text-slate-600">
             Due date moved by {variation.number} ({variation.timeImpactDays} calendar days).
           </p>
         ) : null}
@@ -98,7 +100,7 @@ function MilestoneItem({
               return (
                 <li key={delivery.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-slate-600">
-                    DR {delivery.drNo} · delivered {formatDate(delivery.deliveredAt)}
+                    DR <span className="tabular-nums">{delivery.drNo}</span> · delivered {formatDate(delivery.deliveredAt)}
                     {delivery.inspection ? ` · ${delivery.inspection.iarNo}` : ""}
                   </span>
                   <StatusBadge label={deliveryMeta.label} tone={deliveryMeta.tone} />
@@ -113,7 +115,7 @@ function MilestoneItem({
               Edit
             </Button>
             {removable ? (
-              <Button size="xs" variant="ghost" icon={Trash2} onClick={onRemove}>
+              <Button size="xs" variant="danger-outline" icon={Trash2} onClick={onRemove}>
                 Remove
               </Button>
             ) : null}
@@ -157,51 +159,55 @@ export function ImplementationPanel({ contract }: { contract: Contract }) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <KeyFigure label="Milestones accepted" value={`${progress.accepted} of ${progress.total}`} tone={progress.total > 0 && progress.accepted === progress.total ? "success" : "neutral"} />
-        <KeyFigure label="Next milestone due" value={next ? formatDate(next.dueDate) : "—"} tone={nextOverdue ? "danger" : "neutral"} />
-        <KeyFigure label="Scheduled value" value={formatMoney(total)} tone={balanced ? "neutral" : "warning"} />
-      </div>
-      <ProgressBar value={progress.percent} tone={progress.percent === 100 ? "success" : "brand"} label="Deliverables accepted" showValue />
-
-      {!contract.ntp?.receivedAt ? (
-        <Alert tone="info" title="Due dates are estimates">
-          They are fixed when the supplier&apos;s receipt of the Notice to Proceed is recorded; the contract time counts from that date.
-        </Alert>
-      ) : null}
-      {!balanced ? (
-        <Alert tone="warning" title="The schedule does not add up to the contract amount">
-          The milestones total {formatMoney(total)}; the contract amount is {formatMoney(contract.amount)}.{editable ? " Adjust the milestone amounts before submitting for legal review." : ""}
-        </Alert>
-      ) : null}
-
-      {editable ? (
-        <div className="flex justify-end">
-          <Button size="sm" icon={Plus} onClick={() => setEditing("new")}>
+    <Card
+      title="Milestones"
+      actions={
+        editable ? (
+          <Button size="sm" variant="secondary" icon={Plus} onClick={() => setEditing("new")}>
             Add milestone
           </Button>
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <KeyFigure label="Milestones accepted" value={`${progress.accepted} of ${progress.total}`} tone={progress.total > 0 && progress.accepted === progress.total ? "success" : "neutral"} />
+          <KeyFigure label="Next milestone due" value={next ? formatDate(next.dueDate) : "—"} tone={nextOverdue ? "warning" : "neutral"} />
+          <KeyFigure label="Scheduled value" value={formatMoney(total)} tone={balanced ? "neutral" : "warning"} />
         </div>
-      ) : null}
+        <ProgressBar value={progress.percent} tone={progress.percent === 100 ? "success" : "brand"} label="Deliverables accepted" showValue />
 
-      {milestones.length === 0 ? (
-        <EmptyState icon={ListChecks} title="No milestones yet" description="Add the delivery or service schedule before the contract goes to legal review." compact />
-      ) : (
-        <ol className="space-y-4">
-          {milestones.map((milestone, index) => (
-            <MilestoneItem
-              key={milestone.id}
-              contract={contract}
-              milestone={milestone}
-              last={index === milestones.length - 1}
-              editable={editable}
-              removable={milestones.length > 1}
-              onEdit={() => setEditing(milestone)}
-              onRemove={() => setRemoving(milestone)}
-            />
-          ))}
-        </ol>
-      )}
+        {!contract.ntp?.receivedAt ? (
+          <Alert variant="provisional" title="Due dates are estimates">
+            They are fixed when the supplier&apos;s receipt of the Notice to Proceed is recorded; the contract time counts from that date.
+          </Alert>
+        ) : null}
+        {!balanced ? (
+          <Alert tone="warning" title="The schedule does not add up to the contract amount">
+            The milestones total {formatMoney(total)}; the contract amount is {formatMoney(contract.amount)}.{editable ? " Adjust the milestone amounts before submitting for legal review." : ""}
+          </Alert>
+        ) : null}
+
+        {milestones.length === 0 ? (
+          <EmptyState icon={ListChecks} title="No milestones yet" description="Add the delivery or service schedule before the contract goes to legal review." compact />
+        ) : (
+          <ol className="pt-1">
+            {milestones.map((milestone, index) => (
+              <MilestoneItem
+                key={milestone.id}
+                contract={contract}
+                milestone={milestone}
+                last={index === milestones.length - 1}
+                current={next?.id === milestone.id}
+                editable={editable}
+                removable={milestones.length > 1}
+                onEdit={() => setEditing(milestone)}
+                onRemove={() => setRemoving(milestone)}
+              />
+            ))}
+          </ol>
+        )}
+      </div>
 
       {editing ? <MilestoneModal contract={contract} milestone={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
       <ConfirmDialog
@@ -214,7 +220,7 @@ export function ImplementationPanel({ contract }: { contract: Contract }) {
           if (removing) remove(removing);
         }}
       />
-    </div>
+    </Card>
   );
 }
 

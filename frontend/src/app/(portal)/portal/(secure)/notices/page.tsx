@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Award, Bell, CheckCheck, ExternalLink, Eye, MailOpen, Megaphone } from "lucide-react";
+import { Bell, CheckCheck, ExternalLink, Eye, MailOpen } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
+import { RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
@@ -76,12 +77,11 @@ function NoticeDrawer({ notice, link, onClose }: { notice: SupplierNotice | null
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={notice.tone} icon={meta.icon}>
-            {meta.label}
-          </Badge>
-          {notice.reference ? <Badge tone="neutral">{notice.reference}</Badge> : null}
-        </div>
+        {notice.reference ? (
+          <p className="text-xs text-slate-500">
+            Reference <RefCode className="text-slate-700">{notice.reference}</RefCode>
+          </p>
+        ) : null}
         <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{notice.body}</p>
         <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">Delivered {formatDateTime(notice.sentAt)} through the supplier portal.</p>
       </div>
@@ -154,10 +154,15 @@ function NoticesBody({ portal, supplierId }: { portal: PortalContext; supplierId
         );
       },
     },
+    { key: "status", header: "Status", sortValue: (row) => (row.unread ? 0 : 1), cell: (row) => <StatusBadge label={row.unread ? "Unread" : "Read"} tone={row.unread ? "info" : "neutral"} /> },
     { key: "kind", header: "Type", sortValue: (row) => NOTICE_META[row.notice.kind].label, cell: (row) => <Badge tone="neutral">{NOTICE_META[row.notice.kind].label}</Badge>, hideBelow: "md" },
-    { key: "reference", header: "Reference", cell: (row) => <span className="whitespace-nowrap text-xs text-slate-600">{row.notice.reference ?? "—"}</span>, hideBelow: "lg" },
+    {
+      key: "reference",
+      header: "Reference",
+      cell: (row) => (row.notice.reference ? <RefCode className="text-xs text-slate-600">{row.notice.reference}</RefCode> : <span className="text-xs text-slate-500">—</span>),
+      hideBelow: "xl",
+    },
     { key: "sent", header: "Received", sortValue: (row) => row.notice.sentAt, cell: (row) => <span className="whitespace-nowrap text-xs text-slate-600">{formatDate(row.notice.sentAt)}</span> },
-    { key: "status", header: "Status", sortValue: (row) => (row.unread ? 0 : 1), cell: (row) => <StatusBadge label={row.unread ? "Unread" : "Read"} tone={row.unread ? "brand" : "neutral"} /> },
     {
       key: "actions",
       header: "",
@@ -193,7 +198,7 @@ function NoticesBody({ portal, supplierId }: { portal: PortalContext; supplierId
     <div className="space-y-6">
       <PageHeader
         title="Notices"
-        description="Invitations, bid bulletins, answers to your clarifications, bid receipts, results and reminders about your documents."
+        description="Invitations, bid bulletins, answers to your clarifications, receipts, results and document reminders."
         breadcrumbs={[{ label: "Dashboard", href: routes.portal }, { label: "Notices" }]}
         actions={
           <Button variant="secondary" icon={CheckCheck} disabled={unread.length === 0} onClick={markAllRead}>
@@ -203,10 +208,10 @@ function NoticesBody({ portal, supplierId }: { portal: PortalContext; supplierId
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Unread" value={unread.length} icon={Bell} tone={unread.length > 0 ? "warning" : "neutral"} hint="Needs your attention" />
-        <StatCard label="Bulletins and clarifications" value={bulletins} icon={Megaphone} tone="info" hint="Invitations, bulletins, answers" />
-        <StatCard label="Results" value={results} icon={Award} tone="success" hint="Openings, post-qualification, awards" />
-        <StatCard label="All notices" value={all.length} icon={MailOpen} tone="brand" hint="Kept for your records" />
+        <StatCard label="Unread" value={unread.length} tone="neutral" hint="Needs your attention" />
+        <StatCard label="Bulletins and clarifications" value={bulletins} tone="neutral" hint="Invitations, bulletins, answers" />
+        <StatCard label="Results" value={results} tone="neutral" hint="Openings, post-qualification, awards" />
+        <StatCard label="All notices" value={all.length} tone="neutral" hint="Kept for your records" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

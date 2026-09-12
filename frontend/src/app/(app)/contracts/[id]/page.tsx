@@ -3,18 +3,17 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Award as AwardIcon, Banknote, Building2, CalendarDays, FileSignature, Hash, Route, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, Building2, CalendarDays, FileSignature, Hash, Truck } from "lucide-react";
 import { AccessDenied, FullPageLoader, RequirePermission } from "@/components/access/guards";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DescriptionList, type DescriptionItem } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import type { PickedFile } from "@/components/ui/form";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
-import { LifecycleStepper, TraceabilityChain } from "@/components/workflow/lifecycle";
+import { LifecycleStepper } from "@/components/workflow/lifecycle";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { AWARD_PERMISSIONS } from "@/features/contracts/award/award-sections";
@@ -35,13 +34,12 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { supplierName } from "@/mock/directory";
 import { useCollection, useRecord } from "@/mock/hooks";
 import { CLOSEOUT_MANUAL, SECURITY_STATUS, SIGNATORY_LABEL } from "@/mock/modules/contracts/config";
-import { allSignaturesDone, closeoutAutoChecks, currentSecurity, milestoneProgress, milestoneTotal, paymentTotals, securityValidated, stageForContract } from "@/mock/modules/contracts/logic";
+import { allSignaturesDone, closeoutAutoChecks, currentSecurity, milestoneProgress, milestoneTotal, securityValidated, stageForContract } from "@/mock/modules/contracts/logic";
 import type { Award, Contract } from "@/mock/modules/contracts/types";
 import { contractWorkflow, protestBlocker } from "@/mock/modules/contracts/workflows";
 import { canSeeOffice, officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
 import { SPINE_BY_KEY } from "@/mock/spine";
-import { stateMeta } from "@/mock/workflow";
 
 interface ActivityRow {
   id: string;
@@ -153,7 +151,7 @@ function KeyDates({ contract, award }: { contract: Contract; award?: Award }) {
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
       {items.map((item) => (
         <div key={item.label} className={cn("rounded-lg border px-3 py-2", item.value ? "border-slate-200 bg-white" : "border-dashed border-slate-300 bg-slate-50/60")}>
-          <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{item.label}</dt>
+          <dt className="text-[13px] text-slate-500">{item.label}</dt>
           <dd className={cn("mt-0.5 text-sm font-medium", item.value ? "text-slate-900" : "text-slate-400")}>{item.value ? formatDate(item.value) : "Not yet"}</dd>
           {item.hint && item.value ? <dd className="text-xs text-slate-500">{item.hint}</dd> : null}
         </div>
@@ -167,7 +165,7 @@ function RelatedLink({ label, reference, href }: { label: string; reference: str
     <li className="flex items-center justify-between gap-3 py-2 text-sm">
       <span className="text-slate-500">{label}</span>
       {href ? (
-        <Link href={href} className="inline-flex items-center gap-1 text-right font-medium text-brand-700 hover:underline">
+        <Link href={href} className="inline-flex items-center gap-1 text-right font-medium text-slate-700 transition-colors hover:text-slate-900">
           {reference} <ArrowRight className="size-3.5 shrink-0" aria-hidden />
         </Link>
       ) : (
@@ -217,11 +215,6 @@ function ContractDetail() {
   const requested = tab ?? searchParams.get("tab") ?? "overview";
   const activeTab = TAB_IDS.includes(requested) ? requested : "overview";
   const gates = gatesFor(current);
-  const security = currentSecurity(current);
-  const totals = paymentTotals(current);
-  const version = current.versions.find((item) => item.current);
-  const meta = stateMeta(contractWorkflow, current.status);
-  const progress = milestoneProgress(current);
 
   function onDone(toStatus: string) {
     const actor = actorOf(sessionUser);
@@ -250,16 +243,6 @@ function ContractDetail() {
     );
   }
 
-  const keyFacts: DescriptionItem[] = [
-    { label: "Contract amount", value: <span className="font-semibold">{formatMoney(current.amount)}</span>, hint: version ? `Version ${version.version} — ${version.basis}` : "Version 1 is created at signature" },
-    ...(compareAmounts(current.amount, current.originalAmount) !== 0 ? [{ label: "Original amount", value: formatMoney(current.originalAmount) }] : []),
-    { label: "Approved Budget for the Contract", value: formatMoney(current.abc) },
-    { label: "Contract time", value: `${current.contractDays} calendar days`, hint: `${progress.accepted} of ${progress.total} milestones accepted` },
-    { label: "Performance security", value: security ? SECURITY_STATUS[security.status].label : "Not yet posted", hint: security ? `${security.referenceNo} · ${formatMoney(security.amount)}` : undefined },
-    { label: "Paid per Accounting records", value: formatMoney(totals.paid), hint: `${formatMoney(totals.inProcess)} in process` },
-    { label: "Supplier rating", value: current.rating ? `${current.rating.overall} / 5` : "Not yet rated" },
-  ];
-
   const tabs = [
     { id: "overview", label: "Overview" },
     { id: "signatures", label: "Signatures" },
@@ -280,7 +263,6 @@ function ContractDetail() {
         title={current.title}
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Contracts", href: routes.contracts }, { label: current.number }]}
         badges={<WorkflowStatusBadge workflow={contractWorkflow} status={current.status} size="md" />}
-        description={meta.description}
         meta={
           <>
             <MetaItem icon={Hash}>
@@ -292,26 +274,12 @@ function ContractDetail() {
             <MetaItem icon={CalendarDays}>{periodText(current)}</MetaItem>
           </>
         }
-        actions={
-          canAny(AWARD_PERMISSIONS) ? (
-            <LinkButton href={routes.award(current.awardId)} variant="secondary" icon={AwardIcon}>
-              Award {current.noaNo}
-            </LinkButton>
-          ) : undefined
-        }
       />
 
-      <Card title="Procurement lifecycle" description={`${current.activityRef} · key dates and traceability from proposal to contract`} icon={Route}>
-        <div className="space-y-5">
-          <LifecycleStepper stage={stageForContract(current)} />
-          <KeyDates contract={current} award={award} />
-          {spine ? (
-            <div className="overflow-x-auto pb-1 scroll-thin">
-              <TraceabilityChain projectKey={spine.key} />
-            </div>
-          ) : null}
-        </div>
-      </Card>
+      <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-5">
+        <LifecycleStepper stage={stageForContract(current)} />
+        <KeyDates contract={current} award={award} />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
@@ -343,7 +311,7 @@ function ContractDetail() {
                   <HistoryTimeline history={current.history} workflow={contractWorkflow} />
                   {can("audit.trail.view") ? (
                     <div className="border-t border-slate-100 pt-4">
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Audit events</p>
+                      <p className="mb-2 text-xs font-medium text-slate-500">Audit events</p>
                       <AuditTrailPanel entityType="contracts" entityId={current.id} />
                     </div>
                   ) : null}
@@ -358,11 +326,7 @@ function ContractDetail() {
             {gates ? <GateList title={gates.title} items={gates.items} /> : null}
           </WorkflowCard>
 
-          <Card title="Key facts">
-            <DescriptionList columns={1} items={keyFacts} />
-          </Card>
-
-          <Card title="Related records">
+          <Card title="Linked records">
             <ul className="divide-y divide-slate-100">
               <RelatedLink label="Award / NOA" reference={current.noaNo} href={canAny(AWARD_PERMISSIONS) ? routes.award(current.awardId) : undefined} />
               <RelatedLink label="Procurement activity" reference={current.activityRef} href={activity || spine ? routes.activity(current.activityId) : undefined} />

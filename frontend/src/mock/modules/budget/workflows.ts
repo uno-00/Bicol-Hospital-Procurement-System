@@ -154,9 +154,9 @@ export const allocationWorkflow = defineWorkflow<Allocation>({
   collection: "allocations",
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Being prepared by the Planning Unit. Amounts are not yet in force." },
-    for_confirmation: { label: "For confirmation", tone: "warning", description: "Awaiting confirmation by the Budget Officer against the fund's unallocated balance." },
+    for_confirmation: { label: "For confirmation", tone: "info", description: "Awaiting confirmation by the Budget Officer against the fund's unallocated balance." },
     confirmed: { label: "Confirmed", tone: "success", description: "In force. The division may prepare its Final PPMP and WFP within these amounts." },
-    revision: { label: "Under revision", tone: "violet", description: "Opened for revision with a recorded reason. The last confirmed amounts stay in force until the revision is confirmed." },
+    revision: { label: "Under revision", tone: "warning", description: "Opened for revision with a recorded reason. The last confirmed amounts stay in force until the revision is confirmed." },
   },
   actions: [
     {
@@ -329,7 +329,7 @@ export const finalAppWorkflow = defineWorkflow<FinalApp>({
   collection: "finalApps",
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Consolidated by the BAC Secretariat from approved Final PPMPs; under BAC review." },
-    for_approval: { label: "For HoPE approval", tone: "warning", description: "Reviewed by the BAC and awaiting approval by the Head of Procuring Entity." },
+    for_approval: { label: "For HoPE approval", tone: "info", description: "Reviewed by the BAC and awaiting approval by the Head of Procuring Entity." },
     approved: { label: "Approved", tone: "info", description: "Approved by the HoPE. The BAC Secretariat locks it to make it the version of record." },
     locked: { label: "Locked", tone: "success", terminal: true, description: "Immutable version. Changes are made through a new controlled version; this one is never edited." },
   },
@@ -410,7 +410,7 @@ export const cafWorkflow = defineWorkflow<Caf>({
   entityLabel: "CAF",
   collection: "cafs",
   states: {
-    prepared: { label: "Prepared", tone: "warning", description: "Prepared from an approved Purchase Request. Awaiting issue by the Budget Officer." },
+    prepared: { label: "Prepared", tone: "info", description: "Prepared from an approved Purchase Request. Awaiting issue by the Budget Officer." },
     issued: { label: "Issued", tone: "success", description: "Numbered and issued. The certified amount is locked and procurement may proceed." },
     superseded: { label: "Superseded", tone: "neutral", terminal: true, description: "Replaced through the authorised process. This certificate is kept unchanged for the record." },
   },

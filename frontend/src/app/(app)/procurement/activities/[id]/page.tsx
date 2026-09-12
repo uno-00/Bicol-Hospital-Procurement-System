@@ -2,25 +2,25 @@
 
 import { Suspense, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Briefcase, Building2, CalendarClock, Hash, Scale, Wallet } from "lucide-react";
+import { ArrowLeft, Briefcase } from "lucide-react";
 import { AccessDenied, FullPageLoader, RequirePermission } from "@/components/access/guards";
-import { Badge, MockBadge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DescriptionList, Money } from "@/components/ui/data-display";
+import { Money, RefCode } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
-import { LifecycleStepper, TraceabilityChain } from "@/components/workflow/lifecycle";
+import { LifecycleStepper } from "@/components/workflow/lifecycle";
+import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { CalendarTab } from "@/features/procurement/activity-calendar";
 import { ClarificationsTab } from "@/features/procurement/activity-clarifications";
 import { downstreamLinks, effectiveStage, type LinkedRecordLite } from "@/features/procurement/activity-logic";
 import { ModeDecisionTab } from "@/features/procurement/activity-mode";
-import { ActivityRelatedCard, OverviewTab } from "@/features/procurement/activity-overview";
+import { ActivityLinkedRecords, OverviewTab } from "@/features/procurement/activity-overview";
 import { ActivityStatusCard } from "@/features/procurement/activity-panel";
 import { PostingsTab } from "@/features/procurement/activity-postings";
 import { ACTIVITY_VIEW_PERMISSIONS } from "@/features/procurement/permissions";
@@ -81,10 +81,10 @@ function ActivityContent() {
   const requested = searchParams.get("tab");
   const activeTab = tab ?? (requested && tabIds.includes(requested) ? requested : "overview");
   const links = downstreamLinks(activity, { openings, evaluations, awards, contracts });
-  const opening = links.find((link) => link.key === "opening");
   const linkedPrs = prs.filter((pr) => activity.prIds.includes(pr.id));
   const pendingQuestions = activity.clarifications.filter((item) => item.status === "pending").length;
   const closed = ["closed", "cancelled"].includes(activity.status);
+  const modeDecided = Boolean(activity.mode.decidedCode && activity.modeLabel);
 
   const tabs = [
     { id: "overview", label: "Overview" },
@@ -101,116 +101,66 @@ function ActivityContent() {
       <PageHeader
         title={activity.title}
         breadcrumbs={[{ label: "Procurement" }, { label: "Procurement activities", href: routes.activities }, { label: activity.referenceNo }]}
-        badges={
-          <>
-            <WorkflowStatusBadge workflow={activityDetailWorkflow} status={activity.status} size="md" />
-            <Badge tone={activity.mode.decidedCode ? "neutral" : "warning"}>{activity.mode.decidedCode ? activity.modeLabel : "Mode decision pending"}</Badge>
-          </>
-        }
+        badges={<WorkflowStatusBadge workflow={activityDetailWorkflow} status={activity.status} size="md" />}
         meta={
           <>
-            <MetaItem icon={Hash}>{activity.referenceNo}</MetaItem>
-            <MetaItem icon={Building2}>{officeName(activity.officeId)}</MetaItem>
-            <MetaItem icon={Wallet}>
+            <MetaItem>
+              <RefCode>{activity.referenceNo}</RefCode>
+            </MetaItem>
+            <MetaItem>{officeName(activity.officeId)}</MetaItem>
+            <MetaItem>
               ABC <Money value={activity.abc} className="font-medium text-slate-800" />
             </MetaItem>
-            {activity.bidDeadline ? <MetaItem icon={CalendarClock}>Bid deadline {formatPlanned(activity.bidDeadline)}</MetaItem> : null}
-          </>
-        }
-        actions={
-          <>
-            <LinkButton href={routes.activities} variant="secondary" icon={ArrowLeft}>
-              All activities
-            </LinkButton>
-            {opening ? (
-              <LinkButton href={opening.href} iconRight={ArrowRight}>
-                Bid opening
-              </LinkButton>
-            ) : null}
+            {modeDecided ? <MetaItem>{activity.modeLabel}</MetaItem> : null}
+            {activity.bidDeadline ? <MetaItem>Bid deadline {formatPlanned(activity.bidDeadline)}</MetaItem> : null}
           </>
         }
       />
 
-      <Card title="Lifecycle" description="Where this procurement stands, and the records linked to it.">
-        <div className="space-y-5">
-          <LifecycleStepper stage={activity.status} interruptedAt={effectiveStage(activity)} />
-          {activity.projectKey ? <TraceabilityChain projectKey={activity.projectKey} /> : null}
-        </div>
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Tabs tabs={tabs} value={activeTab} onChange={setTab} />
-
-          {activeTab === "overview" ? <OverviewTab activity={activity} prs={prs} fundSource={linkedPrs[0]?.fundSource} /> : null}
-          {activeTab === "mode" && seesMode ? <ModeDecisionTab activity={activity} /> : null}
-          {activeTab === "calendar" ? <CalendarTab activity={activity} canManage={can("procurement.calendar.manage")} /> : null}
-          {activeTab === "postings" ? (
-            <PostingsTab activity={activity} canPublish={can("procurement.posting.publish")} canIssue={can("procurement.bulletin.issue")} canExtend={can("procurement.bulletin.extend_deadline")} />
-          ) : null}
-          {activeTab === "clarifications" ? <ClarificationsTab activity={activity} canRespond={can("procurement.clarification.respond")} /> : null}
-          {activeTab === "documents" ? (
-            <Card title="Documents" description="BAC resolutions, minutes, bidding documents, bulletins and posting evidence. Approved versions are never overwritten.">
-              <DocumentList
-                documents={activity.documents}
-                canUpload={!closed && can("document.version.upload")}
-                kinds={DOCUMENT_KINDS}
-                onUpload={(file, kind) =>
-                  patchActivity(
-                    current.id,
-                    { documents: [...current.documents, documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" })] },
-                    actorOf(sessionUser),
-                    `Uploaded ${file.name} to ${current.referenceNo}`,
-                    { historyAction: `Uploaded document: ${file.name}` },
-                  )
-                }
-              />
-            </Card>
-          ) : null}
-          {activeTab === "history" ? (
-            <div className="space-y-6">
-              <Card title="Activity history">
-                <HistoryTimeline history={activity.history} workflow={activityDetailWorkflow} />
-              </Card>
-              {can("audit.trail.view") ? (
-                <Card title="Audit events">
-                  <AuditTrailPanel entityType="procurementActivities" entityId={activity.id} />
-                </Card>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="space-y-6">
-          <ActivityStatusCard activity={activity} onShowMode={() => setTab(seesMode ? "mode" : "overview")} />
-
-          <Card title="Key facts" icon={Scale}>
-            <DescriptionList
-              columns={1}
-              items={[
-                { label: "Approved budget (ABC)", value: <Money value={activity.abc} className="font-semibold" /> },
-                { label: "Procurement mode", value: activity.mode.decidedCode ? activity.modeLabel : "Pending decision", hint: activity.mode.decidedAt ? `Decided by ${activity.mode.decidedByName}` : `Recommendation only: ${activity.mode.recommendation.label}` },
-                { label: "Bid deadline", value: formatPlanned(activity.bidDeadline) },
-                { label: "Opening of bids", value: formatPlanned(activity.openingAt) },
-                {
-                  label: "PhilGEPS reference",
-                  value: activity.philgepsRef ? (
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono">{activity.philgepsRef}</span>
-                      <MockBadge>Recorded by staff</MockBadge>
-                    </span>
-                  ) : (
-                    "Not yet recorded"
-                  ),
-                },
-                { label: "Bid bulletins", value: activity.bulletins.length === 0 ? "None issued" : `${activity.bulletins.length} issued` },
-              ]}
+      <RecordLayout
+        lifecycle={<LifecycleStepper stage={activity.status} interruptedAt={effectiveStage(activity)} />}
+        tabs={<Tabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        actions={<ActivityStatusCard activity={activity} links={links} onShowMode={seesMode ? () => setTab("mode") : undefined} />}
+        aside={<ActivityLinkedRecords activity={activity} links={links} cafs={cafs} />}
+      >
+        {activeTab === "overview" ? <OverviewTab activity={activity} prs={prs} fundSource={linkedPrs[0]?.fundSource} /> : null}
+        {activeTab === "mode" && seesMode ? <ModeDecisionTab activity={activity} /> : null}
+        {activeTab === "calendar" ? <CalendarTab activity={activity} canManage={can("procurement.calendar.manage")} /> : null}
+        {activeTab === "postings" ? (
+          <PostingsTab activity={activity} canPublish={can("procurement.posting.publish")} canIssue={can("procurement.bulletin.issue")} canExtend={can("procurement.bulletin.extend_deadline")} />
+        ) : null}
+        {activeTab === "clarifications" ? <ClarificationsTab activity={activity} canRespond={can("procurement.clarification.respond")} /> : null}
+        {activeTab === "documents" ? (
+          <Card title="Documents" description="Approved versions are never overwritten.">
+            <DocumentList
+              documents={activity.documents}
+              canUpload={!closed && can("document.version.upload")}
+              kinds={DOCUMENT_KINDS}
+              onUpload={(file, kind) =>
+                patchActivity(
+                  current.id,
+                  { documents: [...current.documents, documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" })] },
+                  actorOf(sessionUser),
+                  `Uploaded ${file.name} to ${current.referenceNo}`,
+                  { historyAction: `Uploaded document: ${file.name}` },
+                )
+              }
             />
           </Card>
-
-          <ActivityRelatedCard activity={activity} links={links} cafs={cafs} />
-        </div>
-      </div>
+        ) : null}
+        {activeTab === "history" ? (
+          <>
+            <Card title="Activity history">
+              <HistoryTimeline history={activity.history} workflow={activityDetailWorkflow} />
+            </Card>
+            {can("audit.trail.view") ? (
+              <Card title="Audit events">
+                <AuditTrailPanel entityType="procurementActivities" entityId={activity.id} />
+              </Card>
+            ) : null}
+          </>
+        ) : null}
+      </RecordLayout>
     </div>
   );
 }

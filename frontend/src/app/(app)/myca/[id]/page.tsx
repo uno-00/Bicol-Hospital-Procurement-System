@@ -1,45 +1,30 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import {
-  ArrowLeft,
-  Briefcase,
-  Building2,
-  CalendarRange,
-  ClipboardList,
-  ExternalLink,
-  FilePen,
-  FileText,
-  Hourglass,
-  Info,
-  ListOrdered,
-  NotebookText,
-  SearchX,
-  ShieldCheck,
-  Stamp,
-  UserRound,
-  Wallet,
-} from "lucide-react";
+import { ArrowLeft, ClipboardList, FilePen, FileText, Hourglass, Info, ListOrdered, SearchX, ShieldCheck, Stamp } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
-import { Badge, MockBadge, StatusBadge } from "@/components/ui/badge";
+import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DescriptionList, Money } from "@/components/ui/data-display";
+import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import type { PickedFile } from "@/components/ui/form";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
+import { TextLink } from "@/components/ui/text-link";
 import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { LifecycleStepper, TraceabilityChain } from "@/components/workflow/lifecycle";
-import { WorkflowPanel, WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { RecordLayout } from "@/components/workflow/record-layout";
+import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
+import { LinkedRecordList } from "@/features/bac/linked-records";
 import { MycaApplicabilityCard } from "@/features/bac/myca-applicability-card";
 import { MycaFormModal } from "@/features/bac/myca-form-modal";
 import { MycaGateCard } from "@/features/bac/myca-gate-card";
 import { MycaIssuanceModal } from "@/features/bac/myca-issuance-modal";
+import { NextStepCard } from "@/features/bac/next-step";
 import { useActivityDirectory } from "@/features/bac/use-activity-directory";
 import { useProposalLookup } from "@/features/bac/use-proposal-lookup";
 import { YearAmountsTable } from "@/features/bac/year-amounts-table";
@@ -53,7 +38,6 @@ import type { MycaRequest } from "@/mock/modules/bac/types";
 import { MYCA_EVIDENCE_KIND, mycaWorkflow } from "@/mock/modules/bac/workflows";
 import { canSeeOffice, officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
-import { STAGES } from "@/mock/spine";
 import type { DocumentRef, HistoryEntry } from "@/mock/types";
 
 const PROPONENT_DOCUMENT_KINDS = ["Cost estimate", "Implementation schedule", "Market study", "Technical assessment", "PPMP extract", "Supporting document"];
@@ -63,7 +47,7 @@ function lastAction(history: HistoryEntry[], code: string): HistoryEntry | undef
   return [...history].reverse().find((entry) => entry.actionCode === code);
 }
 
-function AuthorityEmpty({ status, canEnter, onEnter }: { status: string; canEnter: boolean; onEnter: () => void }) {
+function AuthorityEmpty({ status }: { status: string }) {
   const copy =
     status === "endorsed"
       ? {
@@ -77,18 +61,7 @@ function AuthorityEmpty({ status, canEnter, onEnter }: { status: string; canEnte
 
   return (
     <Card>
-      <EmptyState
-        icon={ShieldCheck}
-        title={copy.title}
-        description={copy.description}
-        action={
-          canEnter ? (
-            <Button icon={Stamp} onClick={onEnter}>
-              Enter issuance details
-            </Button>
-          ) : undefined
-        }
-      />
+      <EmptyState icon={ShieldCheck} title={copy.title} description={copy.description} />
     </Card>
   );
 }
@@ -163,32 +136,8 @@ function MycaDetail() {
     });
   }
 
-  const proposalValue = proposal ? (
-    canOpenProposal && proposal.id ? (
-      <Link href={routes.proposal(proposal.id)} className="font-medium text-brand-700 hover:underline">
-        {proposal.number}
-      </Link>
-    ) : (
-      proposal.number
-    )
-  ) : (
-    "Not linked"
-  );
-
-  const activityValue = activity ? (
-    <span className="flex flex-wrap items-center gap-2">
-      {canOpenActivity ? (
-        <Link href={routes.activity(activity.id)} className="font-medium text-brand-700 hover:underline">
-          {activity.ref}
-        </Link>
-      ) : (
-        <span className="font-medium">{activity.ref}</span>
-      )}
-      <StatusBadge label={STAGES[activity.stage].label} tone={STAGES[activity.stage].tone} />
-    </span>
-  ) : (
-    "Not yet in procurement"
-  );
+  const proposalValue = proposal ? canOpenProposal && proposal.id ? <TextLink href={routes.proposal(proposal.id)}>{proposal.number}</TextLink> : proposal.number : "Not linked";
+  const activityValue = activity ? canOpenActivity ? <TextLink href={routes.activity(activity.id)}>{activity.ref}</TextLink> : activity.ref : "Not yet in procurement";
 
   return (
     <div className="space-y-6">
@@ -196,23 +145,19 @@ function MycaDetail() {
         title={current.number}
         description={current.title}
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "BAC & MYCA" }, { label: "MYCA Requests", href: routes.myca }, { label: current.number }]}
-        badges={
-          <>
-            <WorkflowStatusBadge workflow={mycaWorkflow} status={current.status} size="md" />
-            <Badge tone="neutral" size="md">
-              {coverageLabel(current.startFiscalYear, current.endFiscalYear)}
-            </Badge>
-          </>
-        }
+        badges={<WorkflowStatusBadge workflow={mycaWorkflow} status={current.status} size="md" />}
         meta={
           <>
-            <MetaItem icon={Building2}>{officeName(current.officeId)}</MetaItem>
-            <MetaItem icon={Wallet}>
+            <MetaItem>{coverageLabel(current.startFiscalYear, current.endFiscalYear)}</MetaItem>
+            <MetaItem>{officeName(current.officeId)}</MetaItem>
+            <MetaItem>
               <Money value={current.totalCost} className="font-medium text-slate-800" />
             </MetaItem>
-            <MetaItem icon={UserRound}>Requested by {current.requestedByName}</MetaItem>
-            {activity ? <MetaItem icon={Briefcase}>{activity.ref}</MetaItem> : null}
-            {issuance ? <MetaItem icon={ShieldCheck}>{issuance.reference}</MetaItem> : null}
+            {issuance ? (
+              <MetaItem>
+                MYCA <RefCode>{issuance.reference}</RefCode>
+              </MetaItem>
+            ) : null}
           </>
         }
         actions={
@@ -224,7 +169,7 @@ function MycaDetail() {
                 </Button>
               ) : null}
               {canEnterIssuance ? (
-                <Button icon={Stamp} onClick={() => setEntering(true)}>
+                <Button variant={issuance ? "secondary" : "primary"} icon={Stamp} onClick={() => setEntering(true)}>
                   {issuance ? "Correct issuance details" : "Enter issuance details"}
                 </Button>
               ) : null}
@@ -247,7 +192,7 @@ function MycaDetail() {
 
       {current.status === "endorsed" ? (
         issuance ? (
-          <Alert tone="warning" icon={Stamp} title="Issuance details entered — not yet recorded">
+          <Alert tone="info" title="Issuance details entered — not yet recorded">
             Check them against the certified copy under Documents, then use “Record MYCA issuance” to complete the record.
           </Alert>
         ) : (
@@ -266,8 +211,9 @@ function MycaDetail() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+      <RecordLayout
+        lifecycle={activity ? <LifecycleStepper stage={activity.stage} /> : undefined}
+        tabs={
           <Tabs
             value={tab}
             onChange={setTab}
@@ -278,168 +224,115 @@ function MycaDetail() {
               { id: "history", label: "History", icon: ListOrdered, count: current.history.length },
             ]}
           />
-
-          {tab === "overview" ? (
-            <>
-              <Card title="Request details" icon={ClipboardList}>
-                <DescriptionList
-                  items={[
-                    { label: "Proponent office", value: officeName(current.officeId) },
-                    { label: "Category", value: current.category },
-                    { label: "Requested by", value: current.requestedByName },
-                    { label: "Fund source", value: current.fundSource },
-                    { label: "Fiscal years covered", value: coverageLabel(current.startFiscalYear, current.endFiscalYear), hint: `${current.yearlyAmounts.length} fiscal years` },
-                    { label: "Total contract cost", value: <Money value={current.totalCost} className="font-semibold" /> },
-                    { label: "Project proposal", value: proposalValue, hint: proposal?.title },
-                    { label: "Procurement activity", value: activityValue, hint: activity?.title },
-                    { label: "Submitted", value: current.submittedAt ? formatDateTime(current.submittedAt) : "Not yet submitted" },
-                    { label: "Endorsed", value: current.endorsedAt ? `${current.endorsedByName ?? "Division head"}, ${formatDateTime(current.endorsedAt)}` : "Not yet endorsed" },
-                  ]}
-                />
-              </Card>
-
-              <Card title="Amounts per fiscal year" description="How the contract cost is charged against the appropriations of each year." icon={Wallet}>
-                <YearAmountsTable rows={current.yearlyAmounts} total={current.totalCost} amountLabel="Requested" />
-              </Card>
-
-              <Card title="Justification" icon={FileText}>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{current.justification}</p>
-              </Card>
-
-              <MycaApplicabilityCard answers={current.applicability} />
-            </>
-          ) : null}
-
-          {tab === "authority" ? (
-            issuance ? (
-              <Card
-                title="Authority as issued by DBM"
-                description={`Entered by ${issuance.enteredByName} on ${formatDateTime(issuance.enteredAt)} from the certified copy.`}
-                icon={ShieldCheck}
-                actions={<MockBadge>Recorded by staff</MockBadge>}
-              >
-                <div className="space-y-5">
-                  {!recordedIssuance ? (
-                    <Alert tone="warning" title="Entered — not yet recorded">
-                      These details take effect once “Record MYCA issuance” is completed. Until then they can still be corrected.
-                    </Alert>
-                  ) : null}
-                  <DescriptionList
-                    items={[
-                      { label: "MYCA reference", value: <span className="font-mono">{issuance.reference}</span> },
-                      { label: "Issued by", value: issuance.issuedBy },
-                      { label: "Date of issue", value: formatDate(issuance.issuedOn) },
-                      {
-                        label: "Validity",
-                        value: `${formatDate(issuance.validFrom)} – ${formatDate(issuance.validTo)}`,
-                        hint: recordedIssuance ? <StatusBadge label={validity.label} tone={validity.tone} /> : undefined,
-                      },
-                      { label: "Projects covered", value: issuance.coveredProjects, span: 2 },
-                      ...(issuance.remarks ? [{ label: "Remarks", value: issuance.remarks, span: 2 as const }] : []),
-                    ]}
-                  />
-                  <section className="space-y-2">
-                    <h3 className="text-sm font-semibold text-slate-900">Amount authorised per fiscal year</h3>
-                    <YearAmountsTable rows={issuance.yearlyAmounts} total={sumYearAmounts(issuance.yearlyAmounts)} requested={current.yearlyAmounts} amountLabel="Authorised" />
-                  </section>
-                  <p className="flex items-start gap-1.5 text-xs text-slate-500">
-                    <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                    BPMS does not issue or transmit a MYCA. The Budget Section copied these details from the certified true copy kept under Documents.
-                  </p>
-                </div>
-              </Card>
+        }
+        actions={
+          <>
+            <NextStepCard workflow={mycaWorkflow} record={current} />
+            <MycaGateCard request={current} />
+          </>
+        }
+        aside={
+          <Card title="Linked records">
+            {projectKey ? (
+              <TraceabilityChain projectKey={projectKey} variant="list" />
             ) : (
-              <AuthorityEmpty status={current.status} canEnter={canEnterIssuance} onEnter={() => setEntering(true)} />
-            )
-          ) : null}
-
-          {tab === "documents" ? (
-            <Card title="Documents" description="Cost estimate, implementation schedule and other support, and the certified copy of the DBM-issued MYCA once received.">
-              <DocumentList
-                documents={current.documents}
-                canUpload={canUpload}
-                kinds={budgetUpload ? BUDGET_DOCUMENT_KINDS : PROPONENT_DOCUMENT_KINDS}
-                onUpload={upload}
-                emptyText="No documents attached yet."
+              <LinkedRecordList
+                records={[
+                  { label: "Project proposal", reference: proposal?.number, href: canOpenProposal && proposal?.id ? routes.proposal(proposal.id) : undefined },
+                  { label: "Procurement activity", reference: activity?.ref, href: canOpenActivity && activity ? routes.activity(activity.id) : undefined },
+                ]}
+              />
+            )}
+          </Card>
+        }
+      >
+        {tab === "overview" ? (
+          <>
+            <Card title="Request details">
+              <DescriptionList
+                items={[
+                  { label: "Proponent office", value: officeName(current.officeId) },
+                  { label: "Category", value: current.category },
+                  { label: "Requested by", value: current.requestedByName },
+                  { label: "Fund source", value: current.fundSource },
+                  { label: "Project proposal", value: proposalValue, hint: proposal?.title },
+                  { label: "Procurement activity", value: activityValue, hint: activity?.title },
+                  { label: "Submitted", value: current.submittedAt ? formatDateTime(current.submittedAt) : "Not yet submitted" },
+                  { label: "Endorsed", value: current.endorsedAt ? `${current.endorsedByName ?? "Division head"}, ${formatDateTime(current.endorsedAt)}` : "Not yet endorsed" },
+                ]}
               />
             </Card>
-          ) : null}
 
-          {tab === "history" ? (
-            <>
-              <Card title="History">
-                <HistoryTimeline history={current.history} workflow={mycaWorkflow} />
-              </Card>
-              {can("audit.trail.view") ? (
-                <Card title="Audit events">
-                  <AuditTrailPanel entityType="mycaRequests" entityId={current.id} />
-                </Card>
-              ) : null}
-            </>
-          ) : null}
+            <Card title="Amounts per fiscal year">
+              <YearAmountsTable rows={current.yearlyAmounts} total={current.totalCost} amountLabel="Requested" />
+            </Card>
 
-          {projectKey ? (
-            <Card title="Procurement context" description="The procurement this authority covers, and its linked records.">
+            <Card title="Justification">
+              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{current.justification}</p>
+            </Card>
+
+            <MycaApplicabilityCard answers={current.applicability} />
+          </>
+        ) : null}
+
+        {tab === "authority" ? (
+          issuance ? (
+            <Card title="Authority as issued by DBM" description={`Entered by ${issuance.enteredByName} on ${formatDateTime(issuance.enteredAt)} from the certified copy.`} actions={<MockBadge>Recorded by staff</MockBadge>}>
               <div className="space-y-5">
-                {activity ? <LifecycleStepper stage={activity.stage} /> : null}
-                <TraceabilityChain projectKey={projectKey} />
+                <DescriptionList
+                  items={[
+                    { label: "MYCA reference", value: <RefCode>{issuance.reference}</RefCode> },
+                    { label: "Issued by", value: issuance.issuedBy },
+                    { label: "Date of issue", value: formatDate(issuance.issuedOn) },
+                    {
+                      label: "Validity",
+                      value: `${formatDate(issuance.validFrom)} – ${formatDate(issuance.validTo)}`,
+                      hint: recordedIssuance ? <StatusBadge label={validity.label} tone={validity.tone} /> : "Takes effect once the issuance is recorded",
+                    },
+                    { label: "Projects covered", value: issuance.coveredProjects, span: 2 },
+                    ...(issuance.remarks ? [{ label: "Remarks", value: issuance.remarks, span: 2 as const }] : []),
+                  ]}
+                />
+                <section className="space-y-2">
+                  <h3 className="text-sm font-semibold text-slate-900">Amount authorised per fiscal year</h3>
+                  <YearAmountsTable rows={issuance.yearlyAmounts} total={sumYearAmounts(issuance.yearlyAmounts)} requested={current.yearlyAmounts} amountLabel="Authorised" />
+                </section>
+                <p className="flex items-start gap-1.5 text-xs text-slate-500">
+                  <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  BPMS does not issue or transmit a MYCA. The Budget Section copied these details from the certified true copy kept under Documents.
+                </p>
               </div>
             </Card>
-          ) : null}
-        </div>
+          ) : (
+            <AuthorityEmpty status={current.status} />
+          )
+        ) : null}
 
-        <div className="space-y-6">
-          <WorkflowPanel workflow={mycaWorkflow} record={current} />
-
-          <MycaGateCard request={current} />
-
-          <Card title="Key facts">
-            <DescriptionList
-              columns={1}
-              items={[
-                { label: "Reference", value: current.number },
-                { label: "Coverage", value: coverageLabel(current.startFiscalYear, current.endFiscalYear), hint: `${current.yearlyAmounts.length} fiscal years` },
-                { label: "Total contract cost", value: <Money value={current.totalCost} /> },
-                {
-                  label: "MYCA reference",
-                  value: issuance ? <span className="font-mono text-xs">{issuance.reference}</span> : "Not yet issued",
-                  hint: issuance && !recordedIssuance ? "Entered, not yet recorded" : undefined,
-                },
-                { label: "Authorised total", value: recordedIssuance ? <Money value={sumYearAmounts(recordedIssuance.yearlyAmounts)} /> : "—" },
-                {
-                  label: "Valid until",
-                  value: recordedIssuance ? formatDate(recordedIssuance.validTo) : "—",
-                  hint: recordedIssuance ? <StatusBadge label={validity.label} tone={validity.tone} /> : undefined,
-                },
-              ]}
+        {tab === "documents" ? (
+          <Card title="Documents" description="Supporting documents, and the certified copy of the DBM-issued MYCA once received.">
+            <DocumentList
+              documents={current.documents}
+              canUpload={canUpload}
+              kinds={budgetUpload ? BUDGET_DOCUMENT_KINDS : PROPONENT_DOCUMENT_KINDS}
+              onUpload={upload}
+              emptyText="No documents attached yet."
             />
           </Card>
+        ) : null}
 
-          <Card title="Related">
-            <ul className="space-y-2 text-sm">
-              {canOpenProposal && proposal?.id ? (
-                <li>
-                  <Link href={routes.proposal(proposal.id)} className="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline">
-                    <NotebookText className="size-4" aria-hidden /> Project proposal {proposal.number}
-                  </Link>
-                </li>
-              ) : null}
-              {canOpenActivity && activity ? (
-                <li>
-                  <Link href={routes.activity(activity.id)} className="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline">
-                    <ExternalLink className="size-4" aria-hidden /> Procurement activity {activity.ref}
-                  </Link>
-                </li>
-              ) : null}
-              <li>
-                <Link href={routes.myca} className="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline">
-                  <CalendarRange className="size-4" aria-hidden /> All MYCA requests
-                </Link>
-              </li>
-            </ul>
-          </Card>
-        </div>
-      </div>
+        {tab === "history" ? (
+          <>
+            <Card title="History">
+              <HistoryTimeline history={current.history} workflow={mycaWorkflow} />
+            </Card>
+            {can("audit.trail.view") ? (
+              <Card title="Audit events">
+                <AuditTrailPanel entityType="mycaRequests" entityId={current.id} />
+              </Card>
+            ) : null}
+          </>
+        ) : null}
+      </RecordLayout>
 
       <MycaFormModal open={editing} request={current} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
       <MycaIssuanceModal request={current} open={entering} onClose={() => setEntering(false)} />

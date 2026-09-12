@@ -12,6 +12,7 @@ export interface PageHeaderProps {
   description?: ReactNode;
   breadcrumbs?: Crumb[];
   actions?: ReactNode;
+  /** Status first, then any conditions; rendered at the start of the meta row, never beside the title. */
   badges?: ReactNode;
   meta?: ReactNode;
 }
@@ -24,7 +25,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
           <li key={`${crumb.label}-${index}`} className="flex items-center gap-1">
             {index > 0 ? <ChevronRight className="size-3 text-slate-400" aria-hidden /> : null}
             {crumb.href ? (
-              <Link href={crumb.href} className="rounded hover:text-brand-700 hover:underline">
+              <Link href={crumb.href} className="rounded hover:text-slate-900 hover:underline hover:underline-offset-2">
                 {crumb.label}
               </Link>
             ) : (
@@ -39,31 +40,31 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   );
 }
 
+/** Title alone on its row; status and facts in one meta row; actions drop below the title on phones. */
 export function PageHeader({ title, description, breadcrumbs, actions, badges, meta }: PageHeaderProps) {
+  const hasMeta = badges !== undefined || meta !== undefined;
+
   return (
     <div className="mb-6">
       {breadcrumbs && breadcrumbs.length > 0 ? <Breadcrumbs items={breadcrumbs} /> : null}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-            {badges}
-          </div>
-          {description !== undefined ? <p className="mt-1.5 max-w-3xl text-sm text-slate-500">{description}</p> : null}
-          {meta !== undefined ? <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">{meta}</div> : null}
+          <h1 className="text-xl/7 font-semibold tracking-tight text-balance text-slate-900 sm:text-2xl/8">{title}</h1>
+          {hasMeta ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-slate-600">
+              {badges}
+              {meta}
+            </div>
+          ) : null}
+          {description !== undefined ? <p className="mt-2 max-w-[68ch] text-sm text-pretty text-slate-600">{description}</p> : null}
         </div>
-        {actions !== undefined ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions !== undefined ? <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{actions}</div> : null}
       </div>
     </div>
   );
 }
 
-/** Small icon + text pair for PageHeader meta rows. */
-export function MetaItem({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string }>; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <Icon className="size-4 text-slate-400" />
-      {children}
-    </span>
-  );
+/** One fact in the PageHeader meta row. `icon` is accepted for compatibility but not shown. */
+export function MetaItem({ children }: { icon?: React.ComponentType<{ className?: string }>; children: ReactNode }) {
+  return <span className="inline-flex min-w-0 items-center gap-1">{children}</span>;
 }

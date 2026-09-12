@@ -1,6 +1,5 @@
 "use client";
 
-import { Fingerprint, Gavel, MessageSquareText, ScrollText, Users } from "lucide-react";
 import { AreaChartBasic, BarChartBasic } from "@/components/charts/charts";
 import { Badge, MockBadge } from "@/components/ui/badge";
 import type { Column, TableFilter } from "@/components/ui/data-table";
@@ -10,8 +9,6 @@ import { CHART_COLORS } from "@/components/ui/tone";
 import { formatDateTime } from "@/lib/format";
 import { ChartCard, KpiGrid, ReportSection, ReportTable } from "../components";
 import { AUDIT_SOURCES, type AuditResult, type AuditRow, type AuditSource } from "../compute/audit";
-
-const SOURCE_TONE: Record<AuditSource, "brand" | "violet" | "neutral"> = { audit: "brand", workflow: "violet", milestone: "neutral" };
 
 const COLUMNS: Column<AuditRow>[] = [
   { key: "at", header: "When", sortValue: (row) => row.at, cell: (row) => <span className="whitespace-nowrap text-xs text-slate-600">{formatDateTime(row.at)}</span> },
@@ -33,15 +30,15 @@ const COLUMNS: Column<AuditRow>[] = [
     cell: (row) => (
       <div className="min-w-56">
         <p className="text-slate-800">{row.summary}</p>
-        {row.action ? <code className="text-[11px] text-slate-500">{row.action}</code> : null}
+        {row.action ? <code className="text-xs text-slate-500">{row.action}</code> : null}
         {row.reason ? <p className="mt-1 rounded border-l-2 border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700">Reason: “{row.reason}”</p> : null}
       </div>
     ),
   },
-  { key: "record", header: "Record", sortValue: (row) => row.entityLabel, cell: (row) => <span className="whitespace-nowrap text-xs text-slate-700">{row.entityLabel}</span>, hideBelow: "md" },
-  { key: "office", header: "Office", sortValue: (row) => row.officeLabel, cell: (row) => <span className="text-xs text-slate-600">{row.officeLabel}</span>, hideBelow: "lg" },
-  { key: "source", header: "Source", sortValue: (row) => row.source, cell: (row) => <Badge tone={SOURCE_TONE[row.source]}>{AUDIT_SOURCES[row.source]}</Badge>, hideBelow: "sm" },
-  { key: "ip", header: "Address", cell: (row) => <span className="font-mono text-[11px] text-slate-500">{row.ipAddress || "—"}</span>, hideBelow: "lg" },
+  { key: "record", header: "Record", sortValue: (row) => row.entityLabel, cell: (row) => <span className="whitespace-nowrap text-xs tabular-nums text-slate-700">{row.entityLabel}</span>, hideBelow: "md" },
+  { key: "source", header: "Source", sortValue: (row) => row.source, cell: (row) => <Badge>{AUDIT_SOURCES[row.source]}</Badge>, hideBelow: "sm" },
+  { key: "office", header: "Office", sortValue: (row) => row.officeLabel, cell: (row) => <span className="text-xs text-slate-600">{row.officeLabel}</span>, hideBelow: "xl" },
+  { key: "ip", header: "Address", cell: (row) => <span className="font-mono text-xs text-slate-500">{row.ipAddress || "—"}</span>, hideBelow: "xl" },
 ];
 
 export function AuditView({ data }: { data: AuditResult }) {
@@ -55,27 +52,27 @@ export function AuditView({ data }: { data: AuditResult }) {
   return (
     <div className="space-y-6">
       <KpiGrid>
-        <StatCard label="Events in period" value={data.totals.events} icon={ScrollText} tone="brand" hint="Audit trail, workflow history and milestones" />
-        <StatCard label="Decisions and milestones" value={data.totals.decisions} icon={Gavel} tone="violet" hint="Workflow steps and recorded milestones" />
-        <StatCard label="Distinct actors" value={data.totals.actors} icon={Users} tone="info" hint="People who acted in the period" />
-        <StatCard label="With a recorded reason" value={data.totals.withReason} icon={MessageSquareText} tone="neutral" hint="Returns, rejections, overrides" />
+        <StatCard label="Events in period" value={data.totals.events} tone="neutral" hint="Audit trail, workflow history and milestones" />
+        <StatCard label="Decisions and milestones" value={data.totals.decisions} tone="neutral" hint="Workflow steps and recorded milestones" />
+        <StatCard label="Distinct actors" value={data.totals.actors} tone="neutral" hint="People who acted in the period" />
+        <StatCard label="With a recorded reason" value={data.totals.withReason} tone="neutral" hint="Returns, rejections, overrides" />
       </KpiGrid>
 
-      <Alert tone="info" icon={Fingerprint} title={<span className="flex flex-wrap items-center gap-2">Integrity and completeness <MockBadge>Verification pending</MockBadge></span>}>
+      <Alert variant="provisional" title={<span className="flex flex-wrap items-center gap-2">Integrity and completeness <MockBadge>Verification pending</MockBadge></span>}>
         The audit trail is append-only and hash-chained, and the chain is verified before an export is released. Procurement milestones are shown from the recorded dates where a module&apos;s own workflow history is not yet
         available.
       </Alert>
 
       <div className="grid gap-6 lg:grid-cols-5">
         <ChartCard className="lg:col-span-3" title="Activity over the period" description="Number of recorded events per week or month.">
-          <AreaChartBasic data={data.volume} xKey="period" series={[{ key: "events", label: "Events", color: CHART_COLORS.brand }]} height={260} />
+          <AreaChartBasic data={data.volume} xKey="period" series={[{ key: "events", label: "Events" }]} height={260} />
         </ChartCard>
         <ChartCard
           className="lg:col-span-2"
           title="Events by module"
-          legend={data.byModule.map((item) => ({ label: item.module, value: String(item.events), color: CHART_COLORS.brand }))}
+          legend={data.byModule.map((item) => ({ label: item.module, value: String(item.events), color: CHART_COLORS.series }))}
         >
-          <BarChartBasic data={data.byModule} xKey="module" series={[{ key: "events", label: "Events", color: CHART_COLORS.brand }]} horizontal height={Math.max(160, data.byModule.length * 40)} />
+          <BarChartBasic data={data.byModule} xKey="module" series={[{ key: "events", label: "Events" }]} horizontal height={Math.max(160, data.byModule.length * 40)} />
         </ChartCard>
       </div>
 

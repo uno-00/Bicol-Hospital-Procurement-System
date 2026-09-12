@@ -139,8 +139,7 @@ export function ObserversPanel({ opening, editable }: { opening: BidOpening; edi
   return (
     <Card
       title="Observers"
-      description="Invited observers who signed in for the opening. Observer requirements are pending BRHMC confirmation; their absence does not block the opening."
-      icon={Eye}
+      description="Their absence does not block the opening. Observer requirements are pending BRHMC confirmation."
       padded={false}
       actions={
         editable ? (
@@ -161,7 +160,7 @@ export function ObserversPanel({ opening, editable }: { opening: BidOpening; edi
                 <p className="text-sm font-medium text-slate-900">{observer.name}</p>
                 <p className="text-xs text-slate-500">{observer.organization}</p>
               </div>
-              <Badge tone={observer.kind === "coa" ? "info" : observer.kind === "cso" ? "brand" : "neutral"}>{OBSERVER_KIND_LABELS[observer.kind]}</Badge>
+              <Badge tone="neutral">{OBSERVER_KIND_LABELS[observer.kind]}</Badge>
               <span className="w-full text-xs text-slate-500 sm:w-auto">
                 Signed in {formatDateTime(observer.signedInAt)} · recorded by {observer.recordedBy}
               </span>

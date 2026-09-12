@@ -1,5 +1,5 @@
 import type { ScopeType, Tone } from "@/mock/types";
-import { ADMIN_FORBIDDEN_PERMISSIONS } from "./permission-catalog";
+import { ADMIN_FORBIDDEN_PERMISSIONS, PERMISSIONS } from "./permission-catalog";
 
 /**
  * Provisional role bundles derived from docs/10 §15 — NOT the approved BRHMC
@@ -30,6 +30,9 @@ interface RoleSeed extends Omit<RoleDef, "permissions"> {
   grants: string[];
 }
 
+/** Every staff permission in the catalogue. Portal permissions belong to supplier accounts, not staff. */
+const ALL_STAFF_PERMISSIONS = PERMISSIONS.filter((permission) => permission.module !== "portal").map((permission) => permission.code);
+
 const SEEDS: RoleSeed[] = [
   {
     code: "end_user",
@@ -37,7 +40,7 @@ const SEEDS: RoleSeed[] = [
     description: "Prepares project proposals and planning documents, raises purchase requests from approved plan items, and rates supplier performance.",
     scope: "own_office",
     isPlatformAdmin: false,
-    tone: "brand",
+    tone: "neutral",
     grants: [
       "planning.budget_call.view", "planning.proposal.view", "planning.proposal.create", "planning.proposal.update",
       "planning.proposal.submit", "planning.hgdg.manage", "planning.market_scoping.manage", "planning.tor.manage",
@@ -54,7 +57,7 @@ const SEEDS: RoleSeed[] = [
     description: "Endorses, returns or rejects proposals and purchase requests of the division and prepares the division's Final PPMP.",
     scope: "own_and_descendants",
     isPlatformAdmin: false,
-    tone: "info",
+    tone: "neutral",
     grants: [
       "planning.budget_call.view", "planning.proposal.view", "planning.proposal.endorse", "planning.proposal.return",
       "planning.proposal.reject", "planning.ppmp.view", "planning.app.view", "budget.allocation.view", "budget.balance.view",
@@ -69,7 +72,7 @@ const SEEDS: RoleSeed[] = [
     description: "Runs the Budget Call, reviews proposals, consolidates PPMPs, generates BP202/WFP, runs project ranking and records funds.",
     scope: "agency_wide",
     isPlatformAdmin: false,
-    tone: "violet",
+    tone: "neutral",
     grants: [
       "planning.budget_call.view", "planning.budget_call.create", "planning.budget_call.open", "planning.budget_call.close",
       "planning.proposal.view", "planning.proposal.review", "planning.proposal.approve", "planning.proposal.return",
@@ -88,7 +91,7 @@ const SEEDS: RoleSeed[] = [
     description: "Confirms allocations, validates funding, approves Final PPMPs and issues the Certificate of Availability of Funds (CAF).",
     scope: "agency_wide",
     isPlatformAdmin: false,
-    tone: "success",
+    tone: "neutral",
     grants: [
       "budget.fund.view", "budget.allocation.view", "budget.allocation.confirm", "budget.allocation.revise",
       "budget.balance.view", "budget.validation.run", "budget.validation.view", "budget.final_ppmp.approve",
@@ -103,7 +106,7 @@ const SEEDS: RoleSeed[] = [
     description: "Administers procurement activities: APP consolidation, calendar, postings, bulletins, bid intake, supplier registration review and BAC records.",
     scope: "agency_wide",
     isPlatformAdmin: false,
-    tone: "brand",
+    tone: "neutral",
     grants: [
       "planning.app.view", "planning.app.generate", "planning.app.lock", "planning.ppmp.view", "procurement.pr.view",
       "procurement.activity.view", "procurement.activity.open", "procurement.activity.close", "procurement.activity.suspend",
@@ -129,7 +132,7 @@ const SEEDS: RoleSeed[] = [
     description: "Presides over BAC proceedings: approves the procurement mode, authorises bid opening, confirms eligibility, decides post-qualification and approves resolutions.",
     scope: "agency_wide",
     isPlatformAdmin: false,
-    tone: "violet",
+    tone: "neutral",
     grants: [
       "procurement.pr.view", "procurement.activity.view", "procurement.activity.cancel", "procurement.mode.view",
       "procurement.mode.approve", "procurement.calendar.view", "procurement.bulletin.view", "bidding.opportunity.view",
@@ -146,7 +149,7 @@ const SEEDS: RoleSeed[] = [
     description: "Participates in BAC proceedings, forms the opening quorum, confirms eligibility and drafts resolutions.",
     scope: "agency_wide",
     isPlatformAdmin: false,
-    tone: "violet",
+    tone: "neutral",
     grants: [
       "procurement.activity.view", "procurement.mode.view", "procurement.calendar.view", "bidding.opportunity.view",
       "bidding.submission.view_metadata", "bidding.opening.execute", "bidding.submission.access_after_opening",
@@ -160,7 +163,7 @@ const SEEDS: RoleSeed[] = [
     description: "Technical Working Group: market studies, completeness checks, technical and financial evaluation and post-qualification on assigned procurements.",
     scope: "assigned",
     isPlatformAdmin: false,
-    tone: "info",
+    tone: "neutral",
     grants: [
       "procurement.activity.view", "procurement.market_study.manage", "procurement.tor.manage", "bidding.opportunity.view",
       "bidding.submission.view_metadata", "bidding.submission.access_after_opening", "bidding.completeness.record",
@@ -174,7 +177,7 @@ const SEEDS: RoleSeed[] = [
     description: "Approves purchase requests for procurement, opens activity records, maintains the calendar, and administers contracts and implementation records.",
     scope: "agency_wide",
     isPlatformAdmin: false,
-    tone: "brand",
+    tone: "neutral",
     grants: [
       "procurement.pr.view", "procurement.pr.approve", "procurement.pr.return", "procurement.pr.reject",
       "procurement.market_study.manage", "procurement.tor.manage", "procurement.activity.view", "procurement.activity.open",
@@ -204,7 +207,7 @@ const SEEDS: RoleSeed[] = [
     description: "Tracks payment status of contracts as recorded by staff. Never a disbursement claim.",
     scope: "agency_wide",
     isPlatformAdmin: false,
-    tone: "success",
+    tone: "neutral",
     grants: [
       "budget.balance.view", "budget.caf.view", "budget.allocation.view", "contract.record.view", "contract.payment.track",
       "report.budget.run", "report.export.data",
@@ -216,7 +219,7 @@ const SEEDS: RoleSeed[] = [
     description: "Records deliveries and inspections and decides acceptance of deliverables on assigned contracts.",
     scope: "assigned",
     isPlatformAdmin: false,
-    tone: "warning",
+    tone: "neutral",
     grants: [
       "contract.record.view", "contract.delivery.record", "contract.inspection.record", "contract.acceptance.decide",
       "supplier.record.view", "document.version.upload", "report.operational.run",
@@ -228,7 +231,7 @@ const SEEDS: RoleSeed[] = [
     description: "Selects projects, approves the APP, approves awards, issues the Notice of Award, signs contracts and issues the Notice to Proceed.",
     scope: "agency_wide",
     isPlatformAdmin: false,
-    tone: "violet",
+    tone: "neutral",
     grants: [
       "planning.budget_call.view", "planning.proposal.view", "planning.ranking.view", "planning.selection.view",
       "planning.selection.record", "planning.app.view", "planning.app.approve", "planning.ppmp.view", "budget.fund.view",
@@ -288,6 +291,15 @@ const SEEDS: RoleSeed[] = [
       "audit.chain.verify", "document.quarantine.view", "document.quarantine.release", "document.retention.manage",
       "report.run_history.view",
     ],
+  },
+  {
+    code: "super_admin",
+    name: "Super Administrator",
+    description: "Holds every permission in the catalogue — planning, budget, procurement, bidding, award, contracts, suppliers, BAC and platform administration — for system-wide oversight.",
+    scope: "agency_wide",
+    isPlatformAdmin: false,
+    tone: "neutral",
+    grants: ALL_STAFF_PERMISSIONS,
   },
 ];
 

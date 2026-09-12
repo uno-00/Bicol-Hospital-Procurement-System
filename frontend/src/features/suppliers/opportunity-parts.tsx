@@ -1,6 +1,5 @@
-import { CalendarCheck, CalendarClock, Gavel, Megaphone, MessageSquareText, Users } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { DescriptionList, Money, Timeline, type TimelineItem } from "@/components/ui/data-display";
+import { CalendarClock, Gavel, Megaphone, MessageSquareText, Users } from "lucide-react";
+import { DescriptionList, Money, RefCode, Timeline, type TimelineItem } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import type { BidBulletin, PublishedClarification } from "@/mock/modules/suppliers/opportunities";
@@ -15,7 +14,7 @@ export function OpportunityFacts({ opportunity }: { opportunity: Opportunity }) 
       columns={2}
       items={[
         { label: "Procuring entity", value: "Bicol Regional Hospital and Medical Center" },
-        { label: "Reference no.", value: opportunity.reference },
+        { label: "Reference no.", value: <RefCode>{opportunity.reference}</RefCode> },
         { label: "Approved budget for the contract (ABC)", value: <Money value={opportunity.abc} className="font-semibold" /> },
         { label: "Mode of procurement", value: opportunity.modeLabel },
         { label: "Category", value: opportunity.category },
@@ -80,7 +79,7 @@ export function OpportunitySchedule({ opportunity }: { opportunity: Opportunity 
 
   const items = events
     .sort((a, b) => a.sortAt.localeCompare(b.sortAt))
-    .map((event) => ({ ...event, tone: isPastDemoNow(event.sortAt) ? ("success" as const) : ("brand" as const), meta: isPastDemoNow(event.sortAt) ? "Done" : "Upcoming" }));
+    .map((event) => ({ ...event, tone: isPastDemoNow(event.sortAt) ? ("success" as const) : ("neutral" as const), meta: isPastDemoNow(event.sortAt) ? "Done" : "Upcoming" }));
 
   return <Timeline items={items} emptyText="No schedule published yet." />;
 }
@@ -91,32 +90,33 @@ export function BulletinList({ bulletins }: { bulletins: BidBulletin[] }) {
   }
 
   return (
-    <ul className="space-y-4">
+    <ul className="divide-y divide-slate-100">
       {bulletins.map((bulletin) => (
-        <li key={bulletin.id} className="rounded-xl border border-slate-200 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <li key={bulletin.id} className="py-5 first:pt-0 last:pb-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <p className="text-sm font-semibold text-slate-900">
               {bulletin.number} — {bulletin.title}
             </p>
             <span className="text-xs text-slate-500">
-              {bulletin.reference ? `${bulletin.reference} · ` : ""}Issued {formatDateTime(bulletin.issuedAt)}
+              {bulletin.reference ? (
+                <>
+                  <RefCode>{bulletin.reference}</RefCode> ·{" "}
+                </>
+              ) : null}
+              Issued {formatDateTime(bulletin.issuedAt)}
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-600">{bulletin.summary}</p>
-          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-700">
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-700 marker:text-slate-400">
             {bulletin.changes.map((change) => (
               <li key={change}>{change}</li>
             ))}
           </ul>
           {bulletin.deadlineChange ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Badge tone="warning" icon={CalendarCheck}>
-                Deadline moved
-              </Badge>
-              <span className="text-xs text-slate-600">
-                {formatDateTime(bulletin.deadlineChange.from)} → <span className="font-semibold">{formatDateTime(bulletin.deadlineChange.to)}</span>
-              </span>
-            </div>
+            <p className="mt-3 text-xs text-slate-600">
+              <span className="font-medium text-slate-900">Deadline moved</span> from {formatDateTime(bulletin.deadlineChange.from)} to{" "}
+              <span className="font-semibold text-slate-900">{formatDateTime(bulletin.deadlineChange.to)}</span>
+            </p>
           ) : null}
         </li>
       ))}
@@ -130,12 +130,12 @@ export function PublishedClarificationList({ items }: { items: PublishedClarific
   }
 
   return (
-    <ul className="space-y-3">
+    <ul className="divide-y divide-slate-100">
       {items.map((item) => (
-        <li key={item.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+        <li key={item.id} className="py-4 text-sm first:pt-0 last:pb-0">
           <p className="font-medium text-slate-900">Q: {item.question}</p>
           <p className="mt-1 text-slate-700">A: {item.answer}</p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1.5 text-xs text-slate-500">
             {item.bulletinRef ? `Answered in ${item.bulletinRef}` : "Answered by the BAC Secretariat"}
             {item.answeredAt ? ` · ${formatDate(item.answeredAt)}` : ""}
           </p>
@@ -149,8 +149,8 @@ export function EligibilityRequirementList({ items }: { items: string[] }) {
   return (
     <ul className="space-y-2 text-sm text-slate-700">
       {items.map((item) => (
-        <li key={item} className="flex gap-2">
-          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-500" aria-hidden />
+        <li key={item} className="flex gap-2.5">
+          <span className="mt-2 size-1 shrink-0 rounded-full bg-slate-400" aria-hidden />
           <span>{item}</span>
         </li>
       ))}
@@ -158,12 +158,12 @@ export function EligibilityRequirementList({ items }: { items: string[] }) {
   );
 }
 
-/** Acceptable bid security forms with the amount for this ABC (sample percentages). */
+/** Acceptable bid security forms with the amount for this ABC (percentages pending validation). */
 export function BidSecurityTable({ abc }: { abc: string }) {
   return (
-    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+    <ul className="divide-y divide-slate-100 text-sm">
       {BID_SECURITY_FORMS.map((form) => (
-        <li key={form.code} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+        <li key={form.code} className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
           <span className="min-w-0">
             <span className="block font-medium text-slate-800">{form.label}</span>
             <span className="block text-xs text-slate-500">{form.description}</span>

@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, Info, Lock, Route } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Badge, MockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Alert } from "@/components/ui/feedback";
+import { HelpDisclosure } from "@/components/ui/feedback";
 import { cn } from "@/lib/cn";
 import { percentOf } from "@/lib/decimal";
 import { formatMoney, formatMoneyCompact } from "@/lib/format";
@@ -14,7 +13,6 @@ import type { Balance } from "@/mock/modules/budget/balances";
 import { LEDGER_TYPE_META, PENDING_VALIDATION_NOTE } from "@/mock/modules/budget/constants";
 import type { Fund, FundClassCode, LedgerEntryType } from "@/mock/modules/budget/types";
 import { useSession } from "@/mock/session";
-import type { Tone } from "@/mock/types";
 
 /** Marks a value BRHMC still has to confirm (legal references, numbering, chart of accounts). */
 export function PendingValue({ question, className }: { question?: string; className?: string }) {
@@ -31,20 +29,15 @@ export function PendingNote({ children, question, className }: { children?: Reac
       <MockBadge />
       <span>
         {children ?? PENDING_VALIDATION_NOTE}
-        {question ? <span className="text-slate-400"> · {question}</span> : null}
+        {question ? <span> · {question}</span> : null}
       </span>
     </p>
   );
 }
 
-const CLASS_TONE: Record<FundClassCode, Tone> = { MOOE: "brand", CO: "violet", RHI: "warning" };
-
-export function FundClassBadge({ code }: { code: FundClassCode | undefined }) {
-  if (!code) {
-    return <Badge tone="neutral">—</Badge>;
-  }
-
-  return <Badge tone={CLASS_TONE[code]}>{code}</Badge>;
+/** Fund class code (MOOE, CO, RHI): a category, shown as quiet text rather than a pill. */
+export function FundClassBadge({ code, className }: { code: FundClassCode | undefined; className?: string }) {
+  return <span className={cn("text-xs font-medium tabular-nums text-slate-600", className)}>{code ?? "—"}</span>;
 }
 
 export function fundTitle(funds: Fund[], fundId: string): string {
@@ -57,7 +50,7 @@ export function fundCode(funds: Fund[], fundId: string): FundClassCode | undefin
 
 export function AmountLockedBadge() {
   return (
-    <Badge tone="success" icon={Lock}>
+    <Badge tone="neutral" icon={Lock}>
       Amount locked
     </Badge>
   );
@@ -73,24 +66,30 @@ export function LedgerTypeBadge({ type }: { type: LedgerEntryType }) {
   );
 }
 
-export const BALANCE_COLORS = { committed: "#168375", reserved: "#38bdf8", available: "#d7f5ee" };
+/** Committed is the settled (accent) side; reserved a lighter accent; what is left stays slate. */
+export const BALANCE_COLORS = { committed: "#146a60", reserved: "#43bea9", available: "#e2e8f0" };
 
-/** Chart colours for the same buckets (the available track colour is too light for a chart mark). */
-export const BALANCE_CHART_COLORS = { committed: "#168375", reserved: "#38bdf8", available: "#7ad8c6", unallocated: "#cbd5e1" };
+/** Chart colours for the same buckets, plus the fund reserve not yet allocated to a division. */
+export const BALANCE_CHART_COLORS = { committed: "#146a60", reserved: "#43bea9", available: "#e2e8f0", unallocated: "#f1f5f9" };
 
 /** Committed + reserved over the allocated amount; the rest of the track is available. */
 export function BalanceBar({ balance, className, height = "h-2.5" }: { balance: Balance; className?: string; height?: string }) {
-  const committed = Math.max(0, percentOf(balance.committed, balance.allocated));
-  const reserved = Math.max(0, percentOf(balance.reserved, balance.allocated));
+  const committed = Math.min(100, Math.max(0, percentOf(balance.committed, balance.allocated)));
+  const reserved = Math.min(100 - committed, Math.max(0, percentOf(balance.reserved, balance.allocated)));
+  const used = committed + reserved;
 
   return (
     <div
-      className={cn("flex w-full overflow-hidden rounded-full bg-brand-50 ring-1 ring-inset ring-brand-100", height, className)}
+      className={cn("flex w-full overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200", height, className)}
       role="img"
       aria-label={`Committed ${formatMoney(balance.committed)}, reserved ${formatMoney(balance.reserved)}, available ${formatMoney(balance.available)}`}
     >
-      <span className="h-full" style={{ width: `${Math.min(100, committed)}%`, backgroundColor: BALANCE_COLORS.committed }} />
-      <span className="h-full" style={{ width: `${Math.min(100 - Math.min(100, committed), reserved)}%`, backgroundColor: BALANCE_COLORS.reserved }} />
+      {used > 0 ? (
+        <span className="flex h-full animate-grow-x overflow-hidden rounded-full" style={{ width: `${used}%` }}>
+          <span className="h-full" style={{ width: `${(committed / used) * 100}%`, backgroundColor: BALANCE_COLORS.committed }} />
+          <span className="h-full flex-1" style={{ backgroundColor: BALANCE_COLORS.reserved }} />
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -99,13 +98,13 @@ export function BalanceLegend({ className }: { className?: string }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600", className)}>
       <span className="inline-flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full" style={{ backgroundColor: BALANCE_COLORS.committed }} /> Committed (CAF issued)
+        <span className="size-2 rounded-full" style={{ backgroundColor: BALANCE_COLORS.committed }} /> Committed (CAF issued)
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full" style={{ backgroundColor: BALANCE_COLORS.reserved }} /> Reserved (PR approved)
+        <span className="size-2 rounded-full" style={{ backgroundColor: BALANCE_COLORS.reserved }} /> Reserved (PR approved)
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full ring-1 ring-inset ring-brand-200" style={{ backgroundColor: BALANCE_COLORS.available }} /> Available
+        <span className="size-2 rounded-full ring-1 ring-inset ring-slate-300" style={{ backgroundColor: BALANCE_COLORS.available }} /> Available
       </span>
     </div>
   );
@@ -130,7 +129,7 @@ export function BalanceFigures({ balance, compact = false }: { balance: Balance;
       </div>
       <div>
         <dt className="text-slate-500">Available</dt>
-        <dd className="font-semibold tabular-nums text-emerald-700">{format(balance.available)}</dd>
+        <dd className="font-semibold tabular-nums text-slate-900">{format(balance.available)}</dd>
       </div>
     </dl>
   );
@@ -141,38 +140,45 @@ export function utilisationPercent(balance: Balance): number {
   return Math.max(0, percentOf(balance.committed, balance.allocated) + percentOf(balance.reserved, balance.allocated));
 }
 
-/** A labelled link row for "Related records" cards. */
-export function RelatedLink({ label, reference, href }: { label: string; reference: string; href?: string }) {
+/** A related record's reference, linked: slate, underlined on hover (the same treatment as the traceability list). */
+export function RecordLink({ href, children, muted = false, className }: { href: string; children: ReactNode; muted?: boolean; className?: string }) {
   return (
-    <li className="flex items-center justify-between gap-3 py-2 text-sm">
+    <Link href={href} className={cn("rounded font-medium tabular-nums underline-offset-4 hover:underline", muted ? "text-slate-600 hover:text-slate-900" : "text-slate-900", className)}>
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * The rows of a "Linked records" card. Pass `continued` when the rows follow a
+ * <TraceabilityChain variant="list"/> in the same card, so they read as one list.
+ */
+export function LinkedList({ children, continued = false }: { children: ReactNode; continued?: boolean }) {
+  return <ul className={cn("divide-y divide-slate-100 text-sm", continued ? "-mb-2 mt-2 border-t border-slate-100" : "-my-2")}>{children}</ul>;
+}
+
+/** One labelled row of a "Linked records" list. */
+export function RelatedLink({ label, reference, href }: { label: string; reference: ReactNode; href?: string }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-2">
       <span className="text-slate-500">{label}</span>
-      {href ? (
-        <Link href={href} className="inline-flex items-center gap-1 text-right font-medium text-brand-700 hover:underline">
-          {reference} <ArrowRight className="size-3.5 shrink-0" aria-hidden />
-        </Link>
-      ) : (
-        <span className="text-right font-medium text-slate-900">{reference}</span>
-      )}
+      {href ? <RecordLink href={href}>{reference}</RecordLink> : <span className="text-right font-medium tabular-nums text-slate-900">{reference}</span>}
     </li>
   );
 }
 
 /** FR-BUD-009: the Supplemental APP route is not built until BRHMC confirms its rules. */
-export function SupplementalAppCard() {
+export function SupplementalAppCard({ className }: { className?: string }) {
   const { can } = useSession();
 
   return (
-    <Card title="Supplemental APP" description="Adding procurement after the Final APP is locked." icon={Route}>
-      <div className="space-y-4">
-        <Alert tone="info" icon={Info} title="Route pending BRHMC rules">
-          <p>
-            The legal trigger and the approval route for a Supplemental APP have not yet been confirmed by BRHMC (decision register item 12, question B5). Until they are, additions after lock are made through a
-            controlled Final APP revision consolidated from approved Final PPMPs.
-          </p>
-          <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-            <MockBadge /> Trigger conditions, approving authority and posting requirements.
-          </p>
-        </Alert>
+    <HelpDisclosure title="How procurement is added after the Final APP is locked" className={className}>
+      <div className="space-y-3">
+        <p>
+          The legal trigger and approval route for a Supplemental APP are awaiting BRHMC confirmation (decision register item 12, question B5). Until they are confirmed, additions after lock are made
+          through a controlled Final APP revision consolidated from approved Final PPMPs.
+        </p>
+        <PendingNote>Trigger conditions, approving authority and posting requirements.</PendingNote>
         {can("budget.supplemental_app.initiate") ? (
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" size="sm" disabled title="Available once BRHMC confirms the Supplemental APP rules">
@@ -182,6 +188,6 @@ export function SupplementalAppCard() {
           </div>
         ) : null}
       </div>
-    </Card>
+    </HelpDisclosure>
   );
 }

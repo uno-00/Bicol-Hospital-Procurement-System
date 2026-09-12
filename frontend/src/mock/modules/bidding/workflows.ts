@@ -29,8 +29,8 @@ export const submissionWorkflow = defineWorkflow<BidSubmission>({
   entityLabel: "Bid submission",
   collection: "bidSubmissions",
   states: {
-    submitted: { label: "Sealed", tone: "brand", description: "Received with a receipt and hash. Contents are unreadable until the authorised opening." },
-    opened: { label: "Opened", tone: "violet", description: "Opened at the authorised opening; the amount was read and recorded." },
+    submitted: { label: "Sealed", tone: "info", description: "Received with a receipt and hash. Contents are unreadable until the authorised opening." },
+    opened: { label: "Opened", tone: "info", description: "Opened at the authorised opening; the amount was read and recorded." },
     responsive: { label: "Responsive", tone: "success", description: "Passed completeness and technical evaluation, within the ABC." },
     non_responsive: { label: "Non-responsive", tone: "danger", description: "Failed the technical evaluation on at least one specification." },
     disqualified: { label: "Disqualified", tone: "danger", description: "Incomplete, over the ABC, or post-disqualified — reason recorded." },
@@ -46,9 +46,9 @@ export const openingWorkflow = defineWorkflow<BidOpening>({
   entityLabel: "Bid opening",
   collection: "bidOpenings",
   states: {
-    scheduled: { label: "Scheduled", tone: "brand", description: "Sealed intake is open until the deadline. Submissions stay sealed; only their metadata is visible." },
-    intake_closed: { label: "Intake closed", tone: "warning", description: "The deadline has passed. Submissions are immutable and still sealed, awaiting the authorised opening." },
-    opened: { label: "Bids opened", tone: "violet", description: "Authorised opening completed. Amounts were read and recorded; evaluation continues under Evaluations.", terminal: true },
+    scheduled: { label: "Scheduled", tone: "info", description: "Sealed intake is open until the deadline. Submissions stay sealed; only their metadata is visible." },
+    intake_closed: { label: "Intake closed", tone: "info", description: "The deadline has passed. Submissions are immutable and still sealed, awaiting the authorised opening." },
+    opened: { label: "Bids opened", tone: "success", description: "Authorised opening completed. Amounts were read and recorded; evaluation continues under Evaluations.", terminal: true },
     failed: { label: "Failed — no bids", tone: "danger", description: "Declared a failed procurement at opening. All proceedings are preserved.", terminal: true },
   },
   actions: [
@@ -124,10 +124,10 @@ export const evaluationWorkflow = defineWorkflow<BidEvaluation>({
   collection: "bidEvaluations",
   states: {
     completeness: { label: "Completeness check", tone: "info", description: "Checking each opened bid for the required documents. Original supplier files are never altered." },
-    technical: { label: "Technical evaluation", tone: "violet", description: "The TWG records pass or fail against every specification, with notes." },
-    financial: { label: "Financial evaluation", tone: "violet", description: "The TWG records the calculated bid price, including arithmetic corrections." },
-    completed: { label: "Evaluation completed", tone: "warning", description: "Completed by the BAC Chairperson. The Bid Abstract and the ranking are recorded next." },
-    ranked: { label: "Ranked — post-qualification", tone: "success", description: "Ranking recorded (lowest calculated responsive bid first). Post-qualification proceeds in rank order." },
+    technical: { label: "Technical evaluation", tone: "info", description: "The TWG records pass or fail against every specification, with notes." },
+    financial: { label: "Financial evaluation", tone: "info", description: "The TWG records the calculated bid price, including arithmetic corrections." },
+    completed: { label: "Evaluation completed", tone: "info", description: "Completed by the BAC Chairperson. The Bid Abstract and the ranking are recorded next." },
+    ranked: { label: "Ranked — post-qualification", tone: "info", description: "Ranking recorded (lowest calculated responsive bid first). Post-qualification proceeds in rank order." },
     failed: { label: "Failed procurement", tone: "danger", description: "No bidder remained in contention. Declared failed with a recorded reason.", terminal: true },
   },
   actions: [
@@ -233,7 +233,7 @@ export const postQualWorkflow = defineWorkflow<PostQualification>({
   collection: "postQualifications",
   states: {
     in_progress: { label: "In progress", tone: "info", description: "The TWG is verifying legal, technical and financial documents and conducting site and stock verification." },
-    for_decision: { label: "Findings submitted", tone: "warning", description: "The TWG findings are with the BAC Chairperson for the pass or fail decision." },
+    for_decision: { label: "Findings submitted", tone: "info", description: "The TWG findings are with the BAC Chairperson for the pass or fail decision." },
     passed: { label: "Passed", tone: "success", description: "Post-qualified. The BAC may prepare its award recommendation, unless a protest is unresolved.", terminal: true },
     failed: { label: "Failed", tone: "danger", description: "Post-disqualified with a recorded reason. The next-ranked bidder is post-qualified.", terminal: true },
   },
@@ -306,7 +306,7 @@ export const protestWorkflow = defineWorkflow<BidProtest>({
   collection: "bidProtests",
   states: {
     filed: { label: "Filed", tone: "warning", description: "Recorded by the BAC Secretariat. The award recommendation for this activity is blocked." },
-    under_review: { label: "Under review", tone: "violet", description: "Taken up for review. Award steps for this activity remain suspended." },
+    under_review: { label: "Under review", tone: "info", description: "Taken up for review. Award steps for this activity remain suspended." },
     resolved: { label: "Resolved", tone: "success", description: "Decision recorded with its basis. This protest no longer blocks the award.", terminal: true },
   },
   actions: [

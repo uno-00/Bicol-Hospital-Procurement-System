@@ -281,28 +281,28 @@ export function useActivityStages(): Map<string, ActivityStage> {
 function statusFor(stage: ActivityStage, deadlinePassed: boolean): { label: string; tone: Tone; phase: OpportunityPhase } {
   switch (stage) {
     case "posted":
-      return deadlinePassed ? { label: "Closed — awaiting opening", tone: "violet", phase: "closed" } : { label: "Open — bidding documents available", tone: "brand", phase: "open" };
+      return deadlinePassed ? { label: "Closed — awaiting opening", tone: "info", phase: "closed" } : { label: "Open — bidding documents available", tone: "info", phase: "open" };
     case "receiving":
-      return deadlinePassed ? { label: "Closed — awaiting opening", tone: "violet", phase: "closed" } : { label: "Open — accepting bids", tone: "brand", phase: "open" };
+      return deadlinePassed ? { label: "Closed — awaiting opening", tone: "info", phase: "closed" } : { label: "Open — accepting bids", tone: "info", phase: "open" };
     case "opened":
     case "evaluating":
     case "post_qualifying":
-      return { label: "Closed — under evaluation", tone: "violet", phase: "closed" };
+      return { label: "Closed — under evaluation", tone: "info", phase: "closed" };
     case "recommended":
     case "hope_approved":
-      return { label: "Closed — award under review", tone: "warning", phase: "closed" };
+      return { label: "Closed — award under review", tone: "info", phase: "closed" };
     case "noa_issued":
     case "contracted":
     case "ntp_issued":
       return { label: "Awarded", tone: "success", phase: "awarded" };
     case "closed":
-      return { label: "Completed", tone: "neutral", phase: "awarded" };
+      return { label: "Completed", tone: "success", phase: "awarded" };
     case "failed":
       return { label: "Failed — no award", tone: "danger", phase: "failed" };
     case "cancelled":
       return { label: "Cancelled", tone: "danger", phase: "failed" };
     case "suspended":
-      return { label: "Suspended — on hold", tone: "warning", phase: "on_hold" };
+      return { label: "Suspended — on hold", tone: "danger", phase: "on_hold" };
     default:
       return { label: "Not yet open", tone: "neutral", phase: "closed" };
   }

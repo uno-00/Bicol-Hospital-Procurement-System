@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Save, Send } from "lucide-react";
-import { StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -62,7 +61,7 @@ import {
   type TorDraft,
   type WfpDraft,
 } from "./proposal-editors";
-import { CompletenessChecklist, sectionState } from "./proposal-views";
+import { CompletenessChecklist } from "./proposal-views";
 import { addPlanningRecord, historyItem, readCollection } from "./store-ops";
 
 const STEPS = [
@@ -318,7 +317,7 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
                   Every part is complete. Submit now to send it to your Division Head, or save it as a draft.
                 </Alert>
               ) : (
-                <Alert tone="warning" title="Not ready to submit yet">
+                <Alert tone="info" title="Not ready to submit yet">
                   You can save the draft now. Complete the parts marked in the checklist, then submit from the proposal page before {call.title} closes.
                 </Alert>
               )}
@@ -326,13 +325,6 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
           </Card>
           <Card title="Submission checklist">
             <CompletenessChecklist items={completeness} onSelect={jumpTo} />
-            <div className="mt-4 flex flex-wrap gap-1.5 border-t border-slate-100 pt-4">
-              {completeness.map((item) => {
-                const state = sectionState(item);
-
-                return <StatusBadge key={item.key} label={`${item.label}: ${state.label}`} tone={state.tone} />;
-              })}
-            </div>
           </Card>
         </div>
       ) : null}

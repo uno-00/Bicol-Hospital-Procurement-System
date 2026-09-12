@@ -11,10 +11,10 @@ export type ChangeType = "unchanged" | "increased" | "decreased" | "added" | "dr
 
 export const CHANGE_TYPES: Record<ChangeType, { label: string; tone: Tone }> = {
   unchanged: { label: "Unchanged", tone: "neutral" },
-  increased: { label: "Increased", tone: "warning" },
-  decreased: { label: "Decreased", tone: "info" },
-  added: { label: "Added at Final PPMP", tone: "brand" },
-  dropped: { label: "Dropped", tone: "danger" },
+  increased: { label: "Increased", tone: "neutral" },
+  decreased: { label: "Decreased", tone: "neutral" },
+  added: { label: "Added at Final PPMP", tone: "neutral" },
+  dropped: { label: "Dropped", tone: "neutral" },
 };
 
 export interface VarianceRow {

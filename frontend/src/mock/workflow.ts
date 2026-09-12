@@ -64,11 +64,26 @@ export interface ActorContext {
   isPlatformAdmin: boolean;
 }
 
+/** Why an action is not available: who you are (permission, admin, scope) or what state the record is in (sod, gate). */
+export type BlockReason = "permission" | "admin" | "scope" | "sod" | "gate";
+
 export interface ActionAvailability<R extends MockRecord = MockRecord> {
   action: WorkflowActionDef<R>;
   permitted: boolean;
   reasons: string[];
+  /** The kind of each blocker in `reasons` (same order). Empty when permitted. */
+  blockedBy: BlockReason[];
   stepUp: boolean;
+}
+
+/**
+ * True when the action is blocked only by who the actor is (missing permission,
+ * platform-admin rule or office scope). Such actions are hidden rather than listed:
+ * this person can never take them here. Gate and segregation-of-duties blocks stay
+ * visible because they explain what the record is waiting on.
+ */
+export function isOutOfReach<R extends MockRecord>(availability: ActionAvailability<R>): boolean {
+  return availability.blockedBy.some((kind) => kind === "permission" || kind === "admin" || kind === "scope");
 }
 
 export function defineWorkflow<R extends MockRecord>(definition: WorkflowDef<R>): WorkflowDef<R> {
@@ -92,15 +107,19 @@ export function evaluateActions<R extends MockRecord>(
     .filter((action) => action.from.includes(record.status))
     .map((action) => {
       const reasons: string[] = [];
+      const blockedBy: BlockReason[] = [];
 
       if (!actor.permissions.includes(action.permission)) {
         reasons.push(`Requires the permission “${permissionLabel(action.permission)}”.`);
+        blockedBy.push("permission");
       } else if (actor.isPlatformAdmin && ADMIN_FORBIDDEN_PERMISSIONS.has(action.permission)) {
         reasons.push("Platform administrators cannot exercise procurement authority.");
+        blockedBy.push("admin");
       }
 
       if (!canSeeOffice(actor, record.officeId)) {
         reasons.push("This record is outside your office scope.");
+        blockedBy.push("scope");
       }
 
       for (const prior of action.forbidSameActorAs ?? []) {
@@ -108,6 +127,7 @@ export function evaluateActions<R extends MockRecord>(
 
         if (conflict) {
           reasons.push(`Segregation of duties: you already performed “${actionLabel(definition, prior)}” on this record.`);
+          blockedBy.push("sod");
           break;
         }
       }
@@ -116,12 +136,14 @@ export function evaluateActions<R extends MockRecord>(
 
       if (blocked) {
         reasons.push(blocked);
+        blockedBy.push("gate");
       }
 
       return {
         action,
         permitted: reasons.length === 0,
         reasons,
+        blockedBy,
         stepUp: STEP_UP_PERMISSIONS.has(action.permission),
       };
     });

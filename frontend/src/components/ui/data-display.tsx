@@ -20,8 +20,8 @@ export function DescriptionList({ items, columns = 2, className }: { items: Desc
     <dl className={cn("grid grid-cols-1 gap-x-6 gap-y-5", COLUMN_CLASSES[columns], className)}>
       {items.map((item) => (
         <div key={item.label} className={SPAN_CLASSES[item.span ?? 1]}>
-          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{item.label}</dt>
-          <dd className="mt-1 text-sm text-slate-900">{item.value ?? "—"}</dd>
+          <dt className="text-[13px] text-slate-500">{item.label}</dt>
+          <dd className="mt-0.5 text-sm text-slate-900">{item.value ?? "—"}</dd>
           {item.hint ? <p className="mt-0.5 text-xs text-slate-500">{item.hint}</p> : null}
         </div>
       ))}
@@ -33,19 +33,19 @@ export function Money({ value, compact = false, className }: { value: string | n
   return <span className={cn("tabular-nums", className)}>{compact ? formatMoneyCompact(value) : formatMoney(value)}</span>;
 }
 
-const AVATAR_COLORS = ["bg-brand-100 text-brand-800", "bg-sky-100 text-sky-800", "bg-violet-100 text-violet-800", "bg-amber-100 text-amber-800", "bg-emerald-100 text-emerald-800", "bg-rose-100 text-rose-800"];
+/** Human-facing record number (PR, CAF, NOA…): the sans face with tabular figures, never mono. */
+export function RefCode({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cn("whitespace-nowrap tabular-nums", className)}>{children}</span>;
+}
 
 export function Avatar({ name, size = "md", className }: { name: string; size?: "xs" | "sm" | "md" | "lg"; className?: string }) {
-  let hash = 0;
-
-  for (let index = 0; index < name.length; index += 1) {
-    hash = (hash + name.charCodeAt(index)) % AVATAR_COLORS.length;
-  }
-
   const sizes = { xs: "size-6 text-[10px]", sm: "size-8 text-xs", md: "size-9 text-sm", lg: "size-12 text-base" };
 
   return (
-    <span className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold", sizes[size], AVATAR_COLORS[hash], className)} aria-hidden>
+    <span
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-600 ring-1 ring-inset ring-slate-200", sizes[size], className)}
+      aria-hidden
+    >
       {initials(name)}
     </span>
   );
@@ -117,7 +117,7 @@ export function Stepper({ steps, current, failed = false, className }: { steps: 
                 "relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
                 done && "bg-brand-600 text-white",
                 active && !failed && "bg-white text-brand-700 ring-2 ring-brand-600",
-                active && failed && "bg-rose-600 text-white",
+                active && failed && "bg-red-600 text-white",
                 !done && !active && "bg-white text-slate-400 ring-1 ring-slate-300",
               )}
               aria-current={active ? "step" : undefined}
@@ -125,8 +125,8 @@ export function Stepper({ steps, current, failed = false, className }: { steps: 
               {done ? <Check className="size-4" aria-hidden /> : index + 1}
             </span>
             <span className="min-w-0 md:px-1">
-              <span className={cn("block text-xs font-semibold", active ? (failed ? "text-rose-700" : "text-brand-800") : done ? "text-slate-800" : "text-slate-500")}>{step.label}</span>
-              {step.description ? <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{step.description}</span> : null}
+              <span className={cn("block text-xs font-semibold", active ? (failed ? "text-red-700" : "text-brand-800") : done ? "text-slate-800" : "text-slate-500")}>{step.label}</span>
+              {step.description ? <span className="mt-0.5 block text-xs leading-snug text-slate-500">{step.description}</span> : null}
             </span>
           </li>
         );
@@ -137,9 +137,9 @@ export function Stepper({ steps, current, failed = false, className }: { steps: 
 
 export function KeyFigure({ label, value, tone = "neutral", className }: { label: string; value: ReactNode; tone?: Tone; className?: string }) {
   return (
-    <div className={cn("rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3", className)}>
+    <div className={cn("rounded-md bg-slate-50 px-3 py-2.5", className)}>
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={cn("mt-0.5 text-lg font-semibold tabular-nums", tone === "danger" ? "text-rose-700" : tone === "success" ? "text-emerald-700" : tone === "warning" ? "text-amber-700" : "text-slate-900")}>{value}</p>
+      <p className={cn("mt-0.5 text-lg font-semibold tabular-nums", tone === "danger" ? "text-red-700" : tone === "success" ? "text-brand-700" : tone === "warning" ? "text-amber-700" : "text-slate-900")}>{value}</p>
     </div>
   );
 }

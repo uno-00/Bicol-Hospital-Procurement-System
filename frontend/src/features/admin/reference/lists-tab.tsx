@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
-import { Alert, EmptyState } from "@/components/ui/feedback";
+import { EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
@@ -187,6 +187,16 @@ export function ListsTab({ initialListId }: { initialListId: string | null }) {
         </div>
       ),
     },
+    {
+      key: "state",
+      header: "Status",
+      sortValue: (item) => referenceItemState(item),
+      cell: (item) => {
+        const meta = ITEM_STATE_META[referenceItemState(item)];
+
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
+    },
     ...list.metaColumns.map(
       (column): Column<ReferenceItem> => ({
         key: `meta-${column.key}`,
@@ -200,22 +210,12 @@ export function ListsTab({ initialListId }: { initialListId: string | null }) {
       key: "effective",
       header: "Effective",
       sortValue: (item) => item.effectiveFrom,
-      hideBelow: "lg",
+      hideBelow: "xl",
       cell: (item) => (
         <span className="whitespace-nowrap text-xs text-slate-600">
           {formatDate(item.effectiveFrom)} – {item.effectiveTo ? formatDate(item.effectiveTo) : "open"}
         </span>
       ),
-    },
-    {
-      key: "state",
-      header: "Status",
-      sortValue: (item) => referenceItemState(item),
-      cell: (item) => {
-        const meta = ITEM_STATE_META[referenceItemState(item)];
-
-        return <StatusBadge label={meta.label} tone={meta.tone} />;
-      },
     },
     {
       key: "actions",
@@ -241,24 +241,25 @@ export function ListsTab({ initialListId }: { initialListId: string | null }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-4">
-      <nav aria-label="Controlled lists" className="space-y-1 lg:col-span-1">
+      <nav aria-label="Controlled lists" className="space-y-0.5 lg:col-span-1">
         {lists.map((item) => {
           const active = item.items.filter((entry) => referenceItemState(entry) === "active").length;
+          const current = item.id === list.id;
 
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => setSelectedId(item.id)}
-              aria-current={item.id === list.id ? "true" : undefined}
+              aria-current={current ? "true" : undefined}
               className={cn(
-                "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
-                item.id === list.id ? "bg-brand-50 font-semibold text-brand-800 ring-1 ring-inset ring-brand-200" : "text-slate-700 hover:bg-white hover:shadow-sm",
+                "flex w-full items-center justify-between gap-2 rounded-md px-3 py-2.5 text-left text-sm transition-colors",
+                current ? "bg-slate-100 font-semibold text-slate-900" : "text-slate-700 hover:bg-slate-100/70 hover:text-slate-900",
               )}
             >
               <span className="min-w-0">
                 <span className="block truncate">{item.name}</span>
-                <code className="block truncate text-[11px] font-normal text-slate-500">{item.code}</code>
+                <code className="block truncate text-xs font-normal text-slate-500">{item.code}</code>
               </span>
               <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600 ring-1 ring-slate-200">{active}</span>
             </button>
@@ -287,7 +288,7 @@ export function ListsTab({ initialListId }: { initialListId: string | null }) {
                 <DecisionTag code={list.openDecision} />
               </>
             ) : null}
-            <span className="text-slate-400">· Last change {formatDateTime(list.updatedAt)}</span>
+            <span className="text-slate-500">· Last change {formatDateTime(list.updatedAt)}</span>
           </div>
         </Card>
 
@@ -306,7 +307,7 @@ export function ListsTab({ initialListId }: { initialListId: string | null }) {
           caption={list.name}
         />
 
-        <Alert tone="neutral">To change a label, end-date the item and add a new one. Records that already use the old item keep it, so their meaning never changes.</Alert>
+        <p className="text-xs text-slate-500">To change a label, end-date the item and add a new one. Records that already use the old item keep it, so their meaning never changes.</p>
       </div>
 
       <AddItemModal list={list} open={addOpen} onClose={() => setAddOpen(false)} />

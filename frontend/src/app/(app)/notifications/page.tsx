@@ -15,6 +15,28 @@ import { formatDateTime, formatLabel, formatRelative } from "@/lib/format";
 import { markNotificationRead, markNotificationsRead } from "@/mock/actions";
 import { useNotificationsFor } from "@/mock/hooks";
 import { useSession } from "@/mock/session";
+import type { Tone } from "@/mock/types";
+
+/** Short module names, as in the navigation. */
+const MODULE_NAMES: Record<string, string> = {
+  planning: "Planning",
+  budget: "Budget",
+  procurement: "Procurement",
+  bidding: "Bidding & Evaluation",
+  award: "Award & Contracts",
+  contracts: "Award & Contracts",
+  bac: "BAC & MYCA",
+  myca: "BAC & MYCA",
+  suppliers: "Suppliers",
+  reports: "Reports",
+  admin: "Administration",
+  platform: "System",
+};
+
+/** Unread marker: slate for updates, teal for a completed step, amber or red only when the news needs attention. */
+function unreadDot(tone: Tone): string {
+  return tone === "neutral" || tone === "brand" ? TONE_DOT.info : TONE_DOT[tone];
+}
 
 function NotificationsContent() {
   const router = useRouter();
@@ -53,7 +75,7 @@ function NotificationsContent() {
           onChange={setFilter}
         />
       </div>
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         {shown.length === 0 ? (
           <EmptyState icon={Bell} title={filter === "unread" ? "You're all caught up" : "No notifications yet"} description="New notifications appear here as records move through their workflow." />
         ) : (
@@ -72,18 +94,21 @@ function NotificationsContent() {
                         router.push(safeInternalPath(item.href));
                       }
                     }}
-                    className={cn("flex w-full gap-4 px-5 py-4 text-left hover:bg-slate-50", isUnread && "bg-brand-50/30")}
+                    className="row-link flex w-full gap-3 px-5 py-4 text-left"
                   >
-                    <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", isUnread ? TONE_DOT[item.tone] : "bg-slate-200")} aria-hidden />
+                    <span className={cn("mt-[7px] size-2 shrink-0 rounded-full", isUnread ? unreadDot(item.tone) : "bg-transparent")} aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className={cn("text-sm", isUnread ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>{item.title}</span>
-                        <span className="text-xs text-slate-400" title={formatDateTime(item.at)}>
-                          {formatRelative(item.at)}
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <span className={cn("text-sm", isUnread ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>
+                          {isUnread ? <span className="sr-only">Unread: </span> : null}
+                          {item.title}
                         </span>
+                        <time dateTime={item.at} title={formatDateTime(item.at)} className="shrink-0 whitespace-nowrap text-xs text-slate-500">
+                          {formatRelative(item.at)}
+                        </time>
                       </span>
                       <span className="mt-1 block text-sm text-slate-600">{item.body}</span>
-                      <span className="mt-1.5 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">{formatLabel(item.module)}</span>
+                      <span className="mt-1.5 block text-xs text-slate-500">{MODULE_NAMES[item.module] ?? formatLabel(item.module)}</span>
                     </span>
                   </button>
                 </li>

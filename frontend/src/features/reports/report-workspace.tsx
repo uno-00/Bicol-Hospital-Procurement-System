@@ -1,17 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Download, FileSpreadsheet, Filter, History, Info, LockKeyhole, Play, Printer, RotateCcw, ShieldCheck } from "lucide-react";
+import { Download, FileSpreadsheet, Info, LockKeyhole, Play, Printer, RotateCcw, ShieldCheck } from "lucide-react";
 import { Badge, MockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DescriptionList } from "@/components/ui/data-display";
+import { DescriptionList, RefCode } from "@/components/ui/data-display";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
-import { PageHeader } from "@/components/ui/page-header";
+import { MetaItem, PageHeader } from "@/components/ui/page-header";
+import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
 import { formatDateTime } from "@/lib/format";
@@ -172,7 +172,7 @@ export function ReportWorkspace({ definition }: { definition: ReportDefinition }
         </Button>
       ) : null}
       {!canCsv && !canPdf ? (
-        <Badge tone="neutral" icon={Info} title="Exporting needs the permission to export reports">
+        <Badge icon={Info} title="Exporting needs the permission to export reports">
           View only — your role cannot export
         </Badge>
       ) : null}
@@ -186,15 +186,14 @@ export function ReportWorkspace({ definition }: { definition: ReportDefinition }
       <div className="print:hidden">
         <PageHeader
           title={definition.title}
-          description={definition.description}
+          description={definition.summary}
           breadcrumbs={[{ label: "Reports", href: routes.reports }, { label: definition.title }]}
-          badges={
+          badges={definition.slug === "red-flags" ? <MockBadge>{SAMPLE_RULES_LABEL}</MockBadge> : undefined}
+          meta={
             <>
-              <Badge tone="brand" icon={Icon}>
-                {categoryLabel(definition.category)}
-              </Badge>
-              {definition.slug === "red-flags" ? <MockBadge>{SAMPLE_RULES_LABEL}</MockBadge> : null}
-              {definition.stepUpExport ? <Badge tone="violet" icon={LockKeyhole}>Exports need identity re-confirmation</Badge> : null}
+              <MetaItem>{categoryLabel(definition.category)}</MetaItem>
+              <MetaItem>{definition.requirement}</MetaItem>
+              {definition.stepUpExport ? <MetaItem>Exports need identity re-confirmation</MetaItem> : null}
             </>
           }
           actions={exportActions}
@@ -218,12 +217,11 @@ export function ReportWorkspace({ definition }: { definition: ReportDefinition }
       <Card
         className="no-print"
         title="Filters"
-        description="Choose what to include, then run the report. Results only include records within your scope."
-        icon={Filter}
+        description="Results only include records within your scope."
         footer={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-1.5 text-xs text-slate-500">
-              <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
+              <ShieldCheck className="size-3.5 shrink-0 text-slate-400" aria-hidden />
               Your scope: {scopeLabel(signedIn)} · every run and export is recorded in the report run history.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -303,7 +301,7 @@ export function ReportWorkspace({ definition }: { definition: ReportDefinition }
             title="Ready to run"
             description={
               <>
-                {definition.summary} Set the filters above and select <strong>Run report</strong>. The run is recorded with your name, the filters and the number of rows.
+                Set the filters above and select <strong>Run report</strong>. The run is recorded with your name, the filters and the number of rows.
                 {fromLink ? " The filters were loaded from a previous run." : ""}
               </>
             }
@@ -316,17 +314,17 @@ export function ReportWorkspace({ definition }: { definition: ReportDefinition }
         </Card>
       ) : (
         <>
-          <div className="no-print flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 shadow-card">
-            <span className="font-medium text-slate-900">{applied.run.number}</span>
+          <div className="no-print flex animate-fade-in flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+            <RefCode className="font-medium text-slate-900">{applied.run.number}</RefCode>
             <span>{formatDateTime(applied.run.runAt)}</span>
             <span>
               {applied.run.rowCount} row{applied.run.rowCount === 1 ? "" : "s"}
             </span>
             <span>{filterSummary(applied.filters, definition)}</span>
             {can("report.run_history.view") ? (
-              <Link href={`${routes.reportHistory}?run=${applied.run.id}`} className="ml-auto inline-flex items-center gap-1 font-medium text-brand-700 hover:underline">
-                <History className="size-4" aria-hidden /> View in run history
-              </Link>
+              <TextLink href={`${routes.reportHistory}?run=${applied.run.id}`} arrow className="ml-auto">
+                View in run history
+              </TextLink>
             ) : null}
           </div>
 
@@ -340,10 +338,11 @@ export function ReportWorkspace({ definition }: { definition: ReportDefinition }
         </>
       )}
 
-      <Card title="About this report" icon={Info} className="break-inside-avoid">
+      <Card title="About this report" className="break-inside-avoid">
         <DescriptionList
           columns={2}
           items={[
+            { label: "What it shows", value: definition.description, span: 2 },
             { label: "Requirement", value: definition.requirement },
             { label: "Intended for", value: definition.audience },
             { label: "Data sources", value: definition.sources.join(" · ") },

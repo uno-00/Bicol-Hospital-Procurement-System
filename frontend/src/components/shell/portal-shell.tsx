@@ -110,7 +110,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors",
-                  active ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800",
+                  active ? "border-brand-600 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800",
                 )}
               >
                 <Icon className="size-4" aria-hidden />
@@ -126,7 +126,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
             {notice.body}
           </Alert>
         ) : null}
-        {children}
+        <div key={pathname} className="animate-page-in">
+          {children}
+        </div>
       </main>
     </div>
   );

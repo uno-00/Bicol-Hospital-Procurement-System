@@ -1,13 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
 import { ChartLegend } from "@/components/charts/charts";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column, type DataTableProps } from "@/components/ui/data-table";
 import { cn } from "@/lib/cn";
 
-/** Row of KPI tiles at the top of a report. */
+/** Row of key figures at the top of a report (renders as one flat strip). */
 export function KpiGrid({ children }: { children: ReactNode }) {
   return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
 }
@@ -16,20 +15,18 @@ export function KpiGrid({ children }: { children: ReactNode }) {
 export function ChartCard({
   title,
   description,
-  icon,
   legend,
   children,
   className,
 }: {
   title: string;
   description?: ReactNode;
-  icon?: LucideIcon;
   legend?: Array<{ label: string; value?: string; color?: string }>;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <Card title={title} description={description} icon={icon} className={cn("min-w-0 break-inside-avoid", className)}>
+    <Card title={title} description={description} className={cn("min-w-0 break-inside-avoid", className)}>
       {children}
       {legend && legend.length > 0 ? (
         <div className="mt-4 border-t border-slate-100 pt-4">
@@ -91,8 +88,8 @@ export function ReportSection({ title, description, actions, children }: { title
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-          {description ? <p className="mt-0.5 text-sm text-slate-500">{description}</p> : null}
+          <h2 className="text-[15px]/6 font-semibold text-slate-900">{title}</h2>
+          {description ? <p className="mt-0.5 text-[13px]/5 text-slate-500">{description}</p> : null}
         </div>
         {actions ? <div className="no-print flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

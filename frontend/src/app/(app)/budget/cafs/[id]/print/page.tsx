@@ -57,16 +57,11 @@ function CafPrint() {
           description="Printable Certificate of Availability of Funds for signature."
           breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "CAF", href: routes.cafs }, { label: caf.number ?? caf.prNo, href: routes.caf(caf.id) }, { label: "Print" }]}
           actions={
-            <>
-              <LinkButton href={routes.caf(caf.id)} variant="secondary" icon={ArrowLeft}>
-                Back to CAF
-              </LinkButton>
-              {printable ? (
-                <Button icon={Printer} onClick={() => window.print()}>
-                  Print
-                </Button>
-              ) : null}
-            </>
+            printable ? (
+              <Button icon={Printer} onClick={() => window.print()}>
+                Print
+              </Button>
+            ) : undefined
           }
         />
       </div>

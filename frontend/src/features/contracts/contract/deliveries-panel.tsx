@@ -4,9 +4,10 @@ import { useState } from "react";
 import { CheckCircle2, ClipboardCheck, FileText, PackagePlus, Truck, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { KeyFigure } from "@/components/ui/data-display";
-import { Alert, EmptyState } from "@/components/ui/feedback";
+import { Alert, EmptyState, HelpDisclosure } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
@@ -35,7 +36,7 @@ function milestoneTitleOf(contract: Contract, delivery: Delivery): string {
   return contract.milestones.find((milestone) => milestone.id === delivery.milestoneId)?.title ?? "Deliverable";
 }
 
-function DeliveryCard({
+function DeliveryItem({
   contract,
   delivery,
   canInspect,
@@ -58,62 +59,69 @@ function DeliveryCard({
   const inspection = delivery.inspection;
   const acceptance = delivery.acceptance;
   const conforming = inspection?.result === "conforming";
+  const inspectNow = state === "for_inspection" && canInspect;
+  const decideNow = state === "awaiting_decision" && canDecide;
 
   return (
-    <li className="rounded-lg border border-slate-200 p-4">
+    <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{milestoneTitleOf(contract, delivery)}</p>
+          <p className="text-xs text-slate-500">{milestoneTitleOf(contract, delivery)}</p>
           <p className="font-medium text-slate-900">{delivery.description}</p>
           <p className="mt-0.5 text-xs text-slate-500">
-            DR {delivery.drNo} · {delivery.quantity} · delivered {formatDate(delivery.deliveredAt)} · received by {delivery.receivedByName}
+            DR <span className="tabular-nums">{delivery.drNo}</span> · {delivery.quantity} · delivered {formatDate(delivery.deliveredAt)} · received by {delivery.receivedByName}
           </p>
-          {replaced ? <p className="mt-0.5 text-xs text-amber-700">Replacement for rejected delivery DR {replaced.drNo}</p> : null}
+          {replaced ? <p className="mt-0.5 text-xs text-slate-600">Replacement for rejected delivery DR {replaced.drNo}</p> : null}
         </div>
         <StatusBadge label={meta.label} tone={meta.tone} />
       </div>
 
-      {inspection ? (
-        <div className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium text-slate-800">
-              {inspection.iarNo} · inspected {formatDate(inspection.inspectedAt)} by {inspection.inspectorName}
-            </span>
-            <StatusBadge label={conforming ? "Conforming" : "Deficient"} tone={conforming ? "success" : "danger"} />
-          </div>
-          <p className="mt-1 text-xs text-slate-600">{inspection.findings}</p>
+      {inspection || acceptance ? (
+        <div className="mt-3 space-y-1.5 border-l-2 border-slate-200 pl-3">
+          {inspection ? (
+            <>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span className="font-medium text-slate-800">
+                  <span className="tabular-nums">{inspection.iarNo}</span> · inspected {formatDate(inspection.inspectedAt)} by {inspection.inspectorName}
+                </span>
+                <StatusBadge label={conforming ? "Conforming" : "Deficient"} tone={conforming ? "success" : "danger"} />
+              </div>
+              <p className="text-xs text-slate-600">{inspection.findings}</p>
+            </>
+          ) : null}
+          {acceptance ? (
+            <p className={cn("text-xs", acceptance.decision === "accepted" ? "text-slate-600" : "text-red-700")}>
+              {acceptance.decision === "accepted" ? "Accepted" : "Rejected"} {formatDateTime(acceptance.decidedAt)} by {acceptance.decidedByName}.
+              {acceptance.reason ? <span className="mt-0.5 block">“{acceptance.reason}”</span> : null}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
-      {acceptance ? (
-        <div className={cn("mt-2 rounded-md px-3 py-2 text-xs", acceptance.decision === "accepted" ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900")}>
-          {acceptance.decision === "accepted" ? "Accepted" : "Rejected"} {formatDateTime(acceptance.decidedAt)} by {acceptance.decidedByName}.
-          {acceptance.reason ? <span className="mt-1 block">“{acceptance.reason}”</span> : null}
+      {inspectNow || decideNow || inspection ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {inspectNow ? (
+            <Button size="sm" icon={ClipboardCheck} onClick={onInspect}>
+              Record inspection
+            </Button>
+          ) : null}
+          {decideNow ? (
+            <>
+              <Button size="sm" icon={CheckCircle2} disabled={!conforming} title={conforming ? undefined : "A deficient deliverable cannot be accepted"} onClick={() => onDecide("accepted")}>
+                Accept
+              </Button>
+              <Button size="sm" variant="danger-outline" icon={XCircle} onClick={() => onDecide("rejected")}>
+                Reject
+              </Button>
+            </>
+          ) : null}
+          {inspection ? (
+            <Button size="sm" variant="ghost" icon={FileText} onClick={onView}>
+              View IAR
+            </Button>
+          ) : null}
         </div>
       ) : null}
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        {state === "for_inspection" && canInspect ? (
-          <Button size="sm" icon={ClipboardCheck} onClick={onInspect}>
-            Record inspection
-          </Button>
-        ) : null}
-        {state === "awaiting_decision" && canDecide ? (
-          <>
-            <Button size="sm" variant="success" icon={CheckCircle2} disabled={!conforming} title={conforming ? undefined : "A deficient deliverable cannot be accepted"} onClick={() => onDecide("accepted")}>
-              Accept
-            </Button>
-            <Button size="sm" variant="danger" icon={XCircle} onClick={() => onDecide("rejected")}>
-              Reject
-            </Button>
-          </>
-        ) : null}
-        {inspection ? (
-          <Button size="sm" variant="ghost" icon={FileText} onClick={onView}>
-            View IAR
-          </Button>
-        ) : null}
-      </div>
     </li>
   );
 }
@@ -196,50 +204,54 @@ export function DeliveriesPanel({ contract }: { contract: Contract }) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KeyFigure label="For inspection" value={count("for_inspection")} tone={count("for_inspection") > 0 ? "warning" : "neutral"} />
-        <KeyFigure label="Decision pending" value={count("awaiting_decision")} />
-        <KeyFigure label="Accepted" value={count("accepted")} tone="success" />
-        <KeyFigure label="Rejected" value={count("rejected")} tone={count("rejected") > 0 ? "danger" : "neutral"} />
-      </div>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-sm text-slate-600">
-          Every delivery is inspected and recorded on an Inspection and Acceptance Report (IAR) before it is accepted or rejected. A rejected delivery is replaced by a new delivery; the
-          rejection is never overwritten.
-        </p>
-        {open && can("contract.delivery.record") ? (
-          <Button size="sm" icon={PackagePlus} onClick={() => setRecordOpen(true)}>
+    <Card
+      title="Deliveries and inspection"
+      actions={
+        open && can("contract.delivery.record") ? (
+          <Button size="sm" variant="secondary" icon={PackagePlus} onClick={() => setRecordOpen(true)}>
             Record delivery
           </Button>
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <KeyFigure label="For inspection" value={count("for_inspection")} />
+          <KeyFigure label="Decision pending" value={count("awaiting_decision")} />
+          <KeyFigure label="Accepted" value={count("accepted")} />
+          <KeyFigure label="Rejected" value={count("rejected")} tone={count("rejected") > 0 ? "danger" : "neutral"} />
+        </div>
+
+        {BEFORE_IMPLEMENTATION.has(contract.status) ? (
+          <Alert tone="info" title="Deliveries open when implementation starts">
+            Implementation starts after the supplier&apos;s receipt of the Notice to Proceed is recorded.
+          </Alert>
         ) : null}
+
+        {deliveries.length === 0 ? (
+          <EmptyState icon={Truck} title="No deliveries recorded yet" description="Deliveries received against the milestones appear here with their inspection and acceptance." compact />
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {deliveries.map((delivery) => (
+              <DeliveryItem
+                key={delivery.id}
+                contract={contract}
+                delivery={delivery}
+                canInspect={open && can("contract.inspection.record")}
+                canDecide={open && can("contract.acceptance.decide")}
+                onInspect={() => setInspecting(delivery)}
+                onDecide={(decision) => setDeciding({ delivery, decision })}
+                onView={() => setViewing(delivery)}
+              />
+            ))}
+          </ul>
+        )}
+
+        <HelpDisclosure title="How deliveries are inspected and accepted">
+          Every delivery is inspected and recorded on an Inspection and Acceptance Report (IAR) before it is accepted or rejected. A rejected delivery is replaced by a new delivery; the rejection
+          is never overwritten.
+        </HelpDisclosure>
       </div>
-
-      {BEFORE_IMPLEMENTATION.has(contract.status) ? (
-        <Alert tone="info" title="Deliveries open when implementation starts">
-          Implementation starts after the supplier&apos;s receipt of the Notice to Proceed is recorded.
-        </Alert>
-      ) : null}
-
-      {deliveries.length === 0 ? (
-        <EmptyState icon={Truck} title="No deliveries recorded yet" description="Deliveries received against the milestones appear here with their inspection and acceptance." compact />
-      ) : (
-        <ul className="space-y-3">
-          {deliveries.map((delivery) => (
-            <DeliveryCard
-              key={delivery.id}
-              contract={contract}
-              delivery={delivery}
-              canInspect={open && can("contract.inspection.record")}
-              canDecide={open && can("contract.acceptance.decide")}
-              onInspect={() => setInspecting(delivery)}
-              onDecide={(decision) => setDeciding({ delivery, decision })}
-              onView={() => setViewing(delivery)}
-            />
-          ))}
-        </ul>
-      )}
 
       {recordOpen ? <RecordDeliveryModal contract={contract} onClose={() => setRecordOpen(false)} /> : null}
       {inspecting ? (
@@ -264,7 +276,7 @@ export function DeliveriesPanel({ contract }: { contract: Contract }) {
         reasonLabel="Reason for rejection"
         onConfirm={({ reason }) => (deciding ? decide(deciding.delivery, deciding.decision, reason) : undefined)}
       />
-    </div>
+    </Card>
   );
 }
 
@@ -333,7 +345,7 @@ function RecordDeliveryModal({ contract, onClose }: { contract: Contract; onClos
       href: `${routes.contract(contract.id)}?tab=deliveries`,
       module: "contracts",
       recipientRoleCodes: ["inspection_officer"],
-      tone: "warning",
+      tone: "info",
     });
     toast.success("Delivery recorded", "The inspection officer has been notified.");
     onClose();
@@ -479,9 +491,9 @@ function InspectionModal({
       }
     >
       <div className="space-y-4">
-        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-sm text-slate-700">
+        <p className="text-sm text-slate-600">
           {delivery.description} · {delivery.quantity} · delivered {formatDate(delivery.deliveredAt)} · received by {delivery.receivedByName}
-        </div>
+        </p>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="IAR no." htmlFor="iar-no" required error={errors.iar}>
             <Input id="iar-no" value={iarNo} invalid={Boolean(errors.iar)} onChange={(event) => setIarNo(event.target.value)} />

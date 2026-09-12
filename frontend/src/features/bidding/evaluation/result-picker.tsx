@@ -24,11 +24,9 @@ export function ResultPicker({ value, onChange, label }: { value: ItemResult; on
             aria-checked={selected}
             onClick={() => onChange(option.id)}
             className={cn(
-              "rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50",
-              selected && option.id === "pass" && "bg-emerald-600 text-white shadow-sm",
-              selected && option.id === "fail" && "bg-rose-600 text-white shadow-sm",
-              selected && option.id === "pending" && "bg-white text-slate-900 shadow-sm",
-              !selected && "text-slate-600 hover:text-slate-900",
+              "rounded-md px-2.5 py-1 text-xs font-medium transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600",
+              selected ? "bg-white shadow-sm" : "text-slate-600 hover:text-slate-900",
+              selected && (option.id === "fail" ? "text-red-700" : "text-slate-900"),
             )}
           >
             {option.label}

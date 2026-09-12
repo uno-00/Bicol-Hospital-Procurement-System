@@ -70,7 +70,7 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
 
   return (
     <div className="space-y-6">
-      <Card title="Answered clarifications" icon={MessageSquareText} description="Published to every prospective bidder. The names of those who asked are never shown.">
+      <Card title="Answered clarifications" description="Published to every prospective bidder. The names of those who asked are never shown.">
         <PublishedClarificationList items={opportunity.detail.publishedClarifications} />
       </Card>
 
@@ -94,7 +94,7 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
                 </div>
                 <p className="font-medium text-slate-900">{item.question}</p>
                 {item.answer ? (
-                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-700">
+                  <p className="border-l-2 border-slate-200 pl-3 text-slate-700">
                     {item.answer}
                     <span className="mt-1 block text-xs text-slate-500">
                       {item.bulletinRef ? `Answered in ${item.bulletinRef}` : "Answered by the BAC Secretariat"}
@@ -110,7 +110,6 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
 
       <Card
         title="Ask a clarification"
-        icon={Send}
         description={
           cutoff ? (
             <span className="inline-flex flex-wrap items-center gap-1.5">

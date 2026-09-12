@@ -117,7 +117,7 @@ export function prNextStep(pr: PurchaseRequest, caf: CafInfo, activity: Procurem
     case "submitted":
       return { label: "Awaiting division endorsement", tone: "info", detail: "The division head reviews the request against the approved PPMP item." };
     case "endorsed":
-      return { label: "Awaiting Procurement Unit approval", tone: "violet", detail: "The Procurement Unit checks completeness before approving." };
+      return { label: "Awaiting Procurement Unit approval", tone: "info", detail: "The Procurement Unit checks completeness before approving." };
     case "returned":
       return { label: "Returned for correction", tone: "warning", detail: "Make the corrections noted in the return reason, then resubmit." };
     case "rejected":
@@ -132,7 +132,7 @@ export function prNextStep(pr: PurchaseRequest, caf: CafInfo, activity: Procurem
       }
 
       if (activity) {
-        return { label: `Procurement activity ${activity.referenceNo}`, tone: "brand", detail: "Procurement is under way. Follow the activity for the mode decision, calendar and bids." };
+        return { label: `Procurement activity ${activity.referenceNo}`, tone: "info", detail: "Procurement is under way. Follow the activity for the mode decision, calendar and bids." };
       }
 
       if (caf.state === "issued") {
@@ -141,7 +141,7 @@ export function prNextStep(pr: PurchaseRequest, caf: CafInfo, activity: Procurem
 
       return {
         label: "Approved — awaiting CAF",
-        tone: "warning",
+        tone: "info",
         detail: caf.state === "prepared" ? "The Budget Section has prepared the CAF; it is not yet issued." : "The Budget Section has been asked to issue the Certificate of Availability of Funds.",
       };
   }

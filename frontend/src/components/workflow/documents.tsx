@@ -15,18 +15,18 @@ import { formatDate } from "@/lib/format";
 
 const STATUS: Record<DocumentStatus, { label: string; tone: Tone }> = {
   approved: { label: "Approved", tone: "success" },
-  pending_review: { label: "Pending review", tone: "warning" },
+  pending_review: { label: "Pending review", tone: "info" },
   draft: { label: "Draft", tone: "neutral" },
   superseded: { label: "Superseded", tone: "neutral" },
   quarantined: { label: "Quarantined", tone: "danger" },
   rejected: { label: "Rejected", tone: "danger" },
 };
 
+/** The file type is told by the icon's shape; colour is kept for status. */
 function FileIcon({ type }: { type: DocumentRef["fileType"] }) {
-  if (type === "xlsx") return <FileSpreadsheet className="size-5 text-emerald-600" aria-hidden />;
-  if (type === "jpg" || type === "png") return <FileImage className="size-5 text-sky-600" aria-hidden />;
+  const Icon = type === "xlsx" ? FileSpreadsheet : type === "jpg" || type === "png" ? FileImage : FileText;
 
-  return <FileText className="size-5 text-rose-600" aria-hidden />;
+  return <Icon className="size-5 shrink-0 text-slate-400" aria-hidden />;
 }
 
 export function ExpiryBadge({ expiresAt }: { expiresAt?: string }) {
@@ -86,14 +86,15 @@ export function DocumentList({
       {documents.length === 0 ? (
         <EmptyState icon={FileText} title={emptyText} compact />
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-slate-100">
           {documents.map((document) => (
-            <li key={document.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <li key={document.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
               <FileIcon type={document.fileType} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-slate-900">{document.name}</p>
                 <p className="text-xs text-slate-500">
-                  {document.kind} · v{document.version} · {document.sizeKb.toLocaleString()} KB · {document.uploadedBy}, {formatDate(document.uploadedAt)}
+                  {document.kind} · <span className="tabular-nums">v{document.version}</span> · <span className="tabular-nums">{document.sizeKb.toLocaleString()} KB</span> · {document.uploadedBy},{" "}
+                  {formatDate(document.uploadedAt)}
                 </p>
               </div>
               <ExpiryBadge expiresAt={document.expiresAt} />

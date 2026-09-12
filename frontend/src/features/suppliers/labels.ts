@@ -24,8 +24,8 @@ export const PARTICIPATION_META = Object.fromEntries(
 ) as Record<ParticipationStatus, { label: string; tone: Tone }>;
 
 export const SUBMISSION_META: Record<BidSubmissionRecord["status"], { label: string; tone: Tone }> = {
-  submitted: { label: "Sealed", tone: "brand" },
-  opened: { label: "Opened", tone: "violet" },
+  submitted: { label: "Sealed", tone: "info" },
+  opened: { label: "Opened", tone: "info" },
   responsive: { label: "Responsive", tone: "success" },
   non_responsive: { label: "Non-responsive", tone: "danger" },
   disqualified: { label: "Disqualified", tone: "danger" },

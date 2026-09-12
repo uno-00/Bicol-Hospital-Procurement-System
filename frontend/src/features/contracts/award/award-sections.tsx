@@ -1,17 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { FileSignature, Globe, Inbox, MailCheck } from "lucide-react";
+import { FileSignature, Globe, MailCheck } from "lucide-react";
 import { Can } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DescriptionList, Money } from "@/components/ui/data-display";
+import { Card } from "@/components/ui/card";
+import { DescriptionList, Money, type DescriptionItem } from "@/components/ui/data-display";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
+import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
+import { cn } from "@/lib/cn";
 import { compareAmounts, percentOf, subtractAmounts } from "@/lib/decimal";
 import { formatDate, formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { nowIso, updateRecord } from "@/mock/actions";
@@ -22,7 +25,7 @@ import type { Award } from "@/mock/modules/contracts/types";
 import { actorOf, useSession } from "@/mock/session";
 import { NoaLetter } from "../letters";
 import { PrintableSheet, PrintButton } from "../print";
-import { HonestyNote, notFuture } from "../shared";
+import { notFuture } from "../shared";
 
 /** Anyone who takes part in the award step may open the award pages. */
 export const AWARD_PERMISSIONS = ["award.decision.view", "award.recommendation.prepare", "award.conflict_check.record", "award.noa.issue"];
@@ -34,63 +37,65 @@ export function resolutionSeq(resolutionNo: string): string | undefined {
 export function RecommendationPanel({ award }: { award: Award }) {
   const { can } = useSession();
   const savings = savingsOf(award.abc, award.amount);
+  const supplier = supplierName(award.supplierId);
+
+  const items: DescriptionItem[] = [
+    { label: "Recommended bidder", value: can("supplier.record.view") ? <TextLink href={routes.supplier(award.supplierId)}>{supplier}</TextLink> : supplier },
+    { label: "Calculated bid", value: <Money value={award.amount} className="font-semibold" /> },
+    { label: "Approved Budget for the Contract", value: <Money value={award.abc} /> },
+    {
+      label: "Savings vs ABC",
+      value: (
+        <span className="tabular-nums">
+          {formatMoney(savings.amount)} ({formatPercent(savings.percent)})
+        </span>
+      ),
+    },
+    { label: "Mode of procurement", value: award.modeLabel },
+    { label: "Fund source", value: award.fundSource },
+    { label: "BAC resolution", value: `${award.bacResolutionNo}, ${formatDate(award.bacResolutionDate)}` },
+    { label: "Recommendation recorded", value: `${award.recommendedByName}, ${formatDateTime(award.recommendedAt)}` },
+    { label: "Bid opening", value: award.openingDate ? formatDateTime(award.openingDate) : "—" },
+    { label: "Post-qualification", value: `Completed ${formatDate(award.postQualification.completedAt)} · ${award.postQualification.leadName}` },
+  ];
+
+  if (award.approvedAt) {
+    items.push({
+      label: "HoPE decision",
+      value: `Approved by ${award.approvedByName}, ${formatDateTime(award.approvedAt)}`,
+      hint: award.decisionNote ?? "Approved as recommended by the BAC.",
+    });
+  }
+
+  if (award.protest.status !== "pending") {
+    items.push({
+      label: "Protest or motion for reconsideration",
+      value: award.protest.status === "resolved" ? `Resolved ${formatDate(award.protest.resolvedAt)}` : "None recorded",
+      hint: award.protest.status === "resolved" ? award.protest.summary : undefined,
+    });
+  }
+
+  items.push(
+    { label: "Recommendation", value: <span className="leading-relaxed">{award.recommendation}</span>, span: 2 },
+    { label: "Post-qualification result", value: <span className="leading-relaxed">{award.postQualification.summary}</span>, span: 2 },
+  );
 
   return (
-    <div className="space-y-5">
-      {award.status === "declined" ? (
-        <Alert tone="danger" title={`Not approved by ${award.declinedByName ?? "the HoPE"} on ${formatDate(award.declinedAt)}`}>
-          {award.declineReason}
-        </Alert>
-      ) : null}
-      {award.approvedAt ? (
-        <Alert tone="success" title={`Approved by ${award.approvedByName} on ${formatDateTime(award.approvedAt)}`}>
-          {award.decisionNote ?? "Approved as recommended by the BAC."}
-        </Alert>
-      ) : null}
-      {award.protest.status === "pending" ? (
-        <Alert tone="danger" title="Protest pending">
-          {award.protest.summary ?? "An unresolved protest suspends the award decision."}
-        </Alert>
-      ) : award.protest.status === "resolved" ? (
-        <Alert tone="info" title={`Protest resolved ${formatDate(award.protest.resolvedAt)}`}>
-          {award.protest.summary}
-        </Alert>
-      ) : (
-        <Alert tone="neutral" title="No protest or motion for reconsideration recorded for this procurement." />
-      )}
-
-      <DescriptionList
-        columns={2}
-        items={[
-          {
-            label: "Recommended bidder",
-            value: can("supplier.record.view") ? (
-              <Link href={routes.supplier(award.supplierId)} className="font-medium text-brand-700 hover:underline">
-                {supplierName(award.supplierId)}
-              </Link>
-            ) : (
-              supplierName(award.supplierId)
-            ),
-          },
-          { label: "Calculated bid", value: <Money value={award.amount} className="font-semibold" /> },
-          { label: "Approved Budget for the Contract", value: <Money value={award.abc} /> },
-          { label: "Savings vs ABC", value: <span className="text-emerald-700">{formatMoney(savings.amount)} ({formatPercent(savings.percent)})</span> },
-          { label: "Mode of procurement", value: award.modeLabel },
-          { label: "Fund source", value: award.fundSource },
-          { label: "BAC resolution", value: `${award.bacResolutionNo}, ${formatDate(award.bacResolutionDate)}` },
-          { label: "Recommendation recorded", value: `${award.recommendedByName}, ${formatDateTime(award.recommendedAt)}` },
-          { label: "Bid opening", value: award.openingDate ? formatDateTime(award.openingDate) : "—" },
-          { label: "Post-qualification", value: `Completed ${formatDate(award.postQualification.completedAt)} · ${award.postQualification.leadName}` },
-        ]}
-      />
-
-      <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Recommendation</p>
-        <p className="mt-1.5 text-sm leading-relaxed text-slate-800">{award.recommendation}</p>
-        <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Post-qualification result</p>
-        <p className="mt-1.5 text-sm leading-relaxed text-slate-800">{award.postQualification.summary}</p>
+    <Card>
+      <div className="space-y-5">
+        {award.status === "declined" ? (
+          <Alert tone="danger" title={`Not approved by ${award.declinedByName ?? "the HoPE"} on ${formatDate(award.declinedAt)}`}>
+            {award.declineReason}
+          </Alert>
+        ) : null}
+        {award.protest.status === "pending" ? (
+          <Alert tone="warning" title="Protest pending">
+            {award.protest.summary ?? "An unresolved protest suspends the award decision."}
+          </Alert>
+        ) : null}
+        <DescriptionList columns={2} items={items} />
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -98,21 +103,33 @@ export function BidComparison({ award }: { award: Award }) {
   const ranked = [...award.bids].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-600">
+    <Card padded={false} className="overflow-hidden">
+      <p className="px-4 py-3.5 text-sm text-slate-600">
         Amounts are shown because the bids were opened at the authorised opening on {award.openingDate ? formatDateTime(award.openingDate) : "the scheduled date"}. Calculated amounts include the
         BAC&apos;s arithmetic corrections.
       </p>
-      <div className="overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
-        <table className="min-w-full divide-y divide-slate-100 text-sm">
-          <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <div className="overflow-x-auto border-t border-slate-100 scroll-thin">
+        <table className="min-w-full text-sm">
+          <thead className={THEAD_CLASS}>
             <tr>
-              <th className="px-4 py-2.5">Rank</th>
-              <th className="px-4 py-2.5">Bidder</th>
-              <th className="px-4 py-2.5 text-right">As read</th>
-              <th className="px-4 py-2.5 text-right">Calculated</th>
-              <th className="px-4 py-2.5">Against the ABC</th>
-              <th className="px-4 py-2.5">Result</th>
+              <th scope="col" className={TH_CLASS}>
+                Rank
+              </th>
+              <th scope="col" className={TH_CLASS}>
+                Bidder
+              </th>
+              <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                As read
+              </th>
+              <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                Calculated
+              </th>
+              <th scope="col" className={TH_CLASS}>
+                Against the ABC
+              </th>
+              <th scope="col" className={TH_CLASS}>
+                Result
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -121,20 +138,20 @@ export function BidComparison({ award }: { award: Award }) {
               const corrected = compareAmounts(bid.bidAmount, bid.calculatedAmount) !== 0;
 
               return (
-                <tr key={bid.supplierId} className={bid.outcome === "recommended" ? "bg-emerald-50/40" : undefined}>
-                  <td className="px-4 py-3 font-semibold tabular-nums text-slate-900">{bid.rank ?? "—"}</td>
+                <tr key={bid.supplierId}>
+                  <td className="px-4 py-3 font-medium tabular-nums text-slate-900">{bid.rank ?? "—"}</td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-slate-900">{supplierName(bid.supplierId)}</p>
                     {bid.note ? <p className="text-xs text-slate-500">{bid.note}</p> : null}
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatMoney(bid.bidAmount)}</td>
-                  <td className="px-4 py-3 text-right font-medium tabular-nums">
+                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-700">{formatMoney(bid.bidAmount)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-900">
                     {formatMoney(bid.calculatedAmount)}
-                    {corrected ? <span className="block text-xs font-normal text-amber-700">Corrected {formatMoney(subtractAmounts(bid.calculatedAmount, bid.bidAmount))}</span> : null}
+                    {corrected ? <span className="block text-xs font-normal text-slate-500">Corrected {formatMoney(subtractAmounts(bid.calculatedAmount, bid.bidAmount))}</span> : null}
                   </td>
                   <td className="min-w-44 px-4 py-3">
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                      <div className={bid.outcome === "recommended" ? "h-full rounded-full bg-emerald-500" : "h-full rounded-full bg-slate-400"} style={{ width: `${Math.min(100, share)}%` }} />
+                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+                      <div className="h-full animate-grow-x rounded-full bg-slate-400" style={{ width: `${Math.min(100, share)}%` }} />
                     </div>
                     <p className="mt-1 text-xs tabular-nums text-slate-500">{formatPercent(share)} of the ABC</p>
                   </td>
@@ -145,12 +162,12 @@ export function BidComparison({ award }: { award: Award }) {
               );
             })}
           </tbody>
-          <tfoot className="bg-slate-50/80 text-sm">
+          <tfoot className="border-t border-slate-200 bg-slate-50/70">
             <tr>
               <td className="px-4 py-2.5" />
               <td className="px-4 py-2.5 font-medium text-slate-700">Approved Budget for the Contract</td>
               <td className="px-4 py-2.5" />
-              <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-slate-900">{formatMoney(award.abc)}</td>
+              <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-slate-900">{formatMoney(award.abc)}</td>
               <td className="px-4 py-2.5 text-xs text-slate-500" colSpan={2}>
                 Ceiling — no award above the ABC
               </td>
@@ -158,7 +175,7 @@ export function BidComparison({ award }: { award: Award }) {
           </tfoot>
         </table>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -168,20 +185,22 @@ export function NoaPanel({ award }: { award: Award }) {
 
   if (award.status === "recommended" || award.status === "declined") {
     return (
-      <EmptyState
-        icon={FileSignature}
-        title={award.status === "declined" ? "No Notice of Award" : "Notice of Award not yet available"}
-        description={award.status === "declined" ? "The award was not approved, so no Notice of Award is issued." : "The Notice of Award is generated after the HoPE approves the award."}
-        compact
-      />
+      <Card>
+        <EmptyState
+          icon={FileSignature}
+          title={award.status === "declined" ? "No Notice of Award" : "Notice of Award not yet available"}
+          description={award.status === "declined" ? "The award was not approved, so no Notice of Award is issued." : "The Notice of Award is generated after the HoPE approves the award."}
+          compact
+        />
+      </Card>
     );
   }
 
   if (award.status === "approved") {
     return (
       <div className="space-y-4">
-        <Alert tone="info" title="Draft preview">
-          The NOA number and date are assigned when the HoPE issues the Notice from the Decision panel.
+        <Alert variant="provisional" title="Draft preview">
+          The NOA number and date are assigned when the HoPE issues the Notice.
         </Alert>
         <PrintableSheet watermark="Draft">
           <NoaLetter award={award} />
@@ -192,46 +211,50 @@ export function NoaPanel({ award }: { award: Award }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-sm text-slate-600">
-          <p className="font-semibold text-slate-900">{award.noaNo}</p>
-          <p>
-            Issued {formatDateTime(award.noaIssuedAt)} by {award.noaIssuedByName}
-          </p>
+      <Card>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="text-sm text-slate-600">
+              <p className="font-semibold tabular-nums text-slate-900">{award.noaNo}</p>
+              <p>
+                Issued {formatDateTime(award.noaIssuedAt)} by {award.noaIssuedByName}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {!award.noaReceivedAt ? (
+                <Can anyOf={["award.resolution.record", "award.noa.issue"]}>
+                  <Button size="sm" variant="secondary" icon={MailCheck} onClick={() => setReceiptOpen(true)}>
+                    Record supplier&apos;s receipt
+                  </Button>
+                </Can>
+              ) : null}
+              {!award.philgepsNotice ? (
+                <Can anyOf={["award.resolution.record"]}>
+                  <Button size="sm" variant="secondary" icon={Globe} onClick={() => setPostingOpen(true)}>
+                    Record PhilGEPS posting
+                  </Button>
+                </Can>
+              ) : null}
+              <PrintButton label="Print NOA" />
+            </div>
+          </div>
+          <DescriptionList
+            columns={2}
+            items={[
+              {
+                label: "Supplier's receipt (conforme)",
+                value: award.noaReceivedAt ? `${award.noaReceivedBy}, ${formatDate(award.noaReceivedAt)}` : "Not yet recorded",
+                hint: TRACKED_ONLY,
+              },
+              {
+                label: "PhilGEPS award notice",
+                value: award.philgepsNotice ? `${award.philgepsNotice.reference}, ${formatDate(award.philgepsNotice.recordedAt)}` : "Not yet recorded",
+                hint: TRACKED_ONLY,
+              },
+            ]}
+          />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {!award.noaReceivedAt ? (
-            <Can anyOf={["award.resolution.record", "award.noa.issue"]}>
-              <Button size="sm" variant="secondary" icon={MailCheck} onClick={() => setReceiptOpen(true)}>
-                Record supplier&apos;s receipt
-              </Button>
-            </Can>
-          ) : null}
-          {!award.philgepsNotice ? (
-            <Can anyOf={["award.resolution.record"]}>
-              <Button size="sm" variant="secondary" icon={Globe} onClick={() => setPostingOpen(true)}>
-                Record PhilGEPS posting
-              </Button>
-            </Can>
-          ) : null}
-          <PrintButton label="Print NOA" />
-        </div>
-      </div>
-      <ul className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
-        <li className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-slate-700">
-            Supplier&apos;s receipt (conforme):{" "}
-            <span className="font-medium text-slate-900">{award.noaReceivedAt ? `${award.noaReceivedBy}, ${formatDate(award.noaReceivedAt)}` : "Not yet recorded"}</span>
-          </span>
-          <HonestyNote badge="Tracked">{TRACKED_ONLY}</HonestyNote>
-        </li>
-        <li className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-slate-700">
-            PhilGEPS award notice: <span className="font-medium text-slate-900">{award.philgepsNotice ? `${award.philgepsNotice.reference}, ${formatDate(award.philgepsNotice.recordedAt)}` : "Not yet recorded"}</span>
-          </span>
-          <HonestyNote badge="Tracked">{TRACKED_ONLY}</HonestyNote>
-        </li>
-      </ul>
+      </Card>
       <PrintableSheet>
         <NoaLetter award={award} />
       </PrintableSheet>
@@ -336,7 +359,7 @@ function PostingModal({ award, onClose }: { award: Award; onClose: () => void })
       }
     >
       <div className="space-y-4">
-        <Alert tone="warning" icon={Inbox} title={TRACKED_ONLY}>
+        <Alert tone="info" title={TRACKED_ONLY}>
           The system does not connect to PhilGEPS. This only records the reference that staff obtained after posting.
         </Alert>
         <Field label="PhilGEPS reference" required error={error}>

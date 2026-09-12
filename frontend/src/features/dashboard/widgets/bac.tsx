@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarClock, MapPin, ShieldCheck, Stamp } from "lucide-react";
+import { CalendarClock, ShieldCheck, Stamp } from "lucide-react";
 import { Badge, MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
+import { TextLink } from "@/components/ui/text-link";
 import { routes } from "@/config/routes";
 import { useActivityDirectory } from "@/features/bac/use-activity-directory";
 import type { DashboardWidget } from "@/features/dashboard/types";
+import { CardSummary, DateBlock, ROW_LINK } from "@/features/dashboard/ui";
 import { cn } from "@/lib/cn";
 import { sumAmounts } from "@/lib/decimal";
 import { formatDate, formatDateTime, formatMoneyCompact, formatTime } from "@/lib/format";
@@ -23,8 +25,6 @@ import { useSession } from "@/mock/session";
 
 /** Dashboard cards contributed by the BAC & MYCA module (owned by that module). */
 
-const MONTH = new Intl.DateTimeFormat("en-PH", { month: "short", timeZone: "Asia/Manila" });
-const DAY = new Intl.DateTimeFormat("en-PH", { day: "numeric", timeZone: "Asia/Manila" });
 const UPCOMING_LIMIT = 5;
 
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
@@ -38,22 +38,6 @@ function whenLabel(value: string): string {
   if (days === 1) return "Tomorrow";
 
   return `In ${days} days`;
-}
-
-function ViewAll({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-      {label} <ArrowRight className="size-4" aria-hidden />
-    </Link>
-  );
-}
-
-function FooterLink({ href, children }: { href: string; children: string }) {
-  return (
-    <Link href={href} className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline">
-      {children} <ArrowRight className="size-3.5" aria-hidden />
-    </Link>
-  );
 }
 
 /** BAC Chairperson: resolutions submitted for approval, oldest first. */
@@ -75,15 +59,18 @@ function ResolutionsAwaitingApproval() {
   return (
     <Card
       title="Resolutions awaiting approval"
-      description="Submitted to the BAC Chairperson. The person who drafted or submitted a resolution cannot approve it."
-      icon={Stamp}
+      description="The person who drafted or submitted a resolution cannot approve it."
       padded={false}
-      actions={<ViewAll href={routes.bacResolutions} label="All resolutions" />}
+      actions={
+        <TextLink href={routes.bacResolutions} arrow>
+          All resolutions
+        </TextLink>
+      }
       footer={
         minutes.length > 0 ? (
-          <FooterLink href={minutes.length === 1 ? meetingHref(minutes[0].id) : routes.bacMeetings}>
+          <TextLink href={minutes.length === 1 ? meetingHref(minutes[0].id) : routes.bacMeetings} arrow>
             {`${minutes.length} set${minutes.length === 1 ? "" : "s"} of minutes also awaiting your approval`}
-          </FooterLink>
+          </TextLink>
         ) : undefined
       }
     >
@@ -93,13 +80,12 @@ function ResolutionsAwaitingApproval() {
         <ul className="divide-y divide-slate-100">
           {items.map((resolution) => {
             const activity = resolution.activityId ? activities.get(resolution.activityId) : undefined;
-            const type = RESOLUTION_TYPE_META[resolution.type];
 
             return (
               <li key={resolution.id}>
-                <Link href={routes.bacResolution(resolution.id)} className="flex flex-wrap items-start gap-x-4 gap-y-1.5 px-5 py-3.5 hover:bg-slate-50">
+                <Link href={routes.bacResolution(resolution.id)} className="row-link flex flex-wrap items-start gap-x-4 gap-y-1.5 px-5 py-3">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-medium text-slate-500">
+                    <span className="block text-xs tabular-nums text-slate-500">
                       BAC Resolution No. {resolution.seq}
                       {activity ? ` · ${activity.ref}` : ""}
                     </span>
@@ -109,7 +95,7 @@ function ResolutionsAwaitingApproval() {
                       {resolution.submittedAt ? ` · submitted ${formatDateTime(resolution.submittedAt)}` : ""}
                     </span>
                   </span>
-                  <Badge tone={type.tone}>{type.label}</Badge>
+                  <Badge>{RESOLUTION_TYPE_META[resolution.type].label}</Badge>
                 </Link>
               </li>
             );
@@ -138,17 +124,20 @@ function UpcomingBacMeetings() {
   return (
     <Card
       title="Upcoming BAC meetings"
-      description="Scheduled proceedings from today onwards. Attendance is recorded on the day."
-      icon={CalendarClock}
+      description="Attendance is recorded on the day."
       padded={false}
-      actions={<ViewAll href={routes.bacMeetings} label="All meetings" />}
+      actions={
+        <TextLink href={routes.bacMeetings} arrow>
+          All meetings
+        </TextLink>
+      }
       footer={
         toPrepare.length > 0 || upcoming.length > shown.length ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             {toPrepare.length > 0 ? (
-              <FooterLink href={toPrepare.length === 1 ? meetingHref(toPrepare[0].id) : routes.bacMeetings}>
+              <TextLink href={toPrepare.length === 1 ? meetingHref(toPrepare[0].id) : routes.bacMeetings} arrow>
                 {`${toPrepare.length} ${plural(toPrepare.length, "meeting")} held — minutes still to prepare`}
-              </FooterLink>
+              </TextLink>
             ) : (
               <span />
             )}
@@ -163,30 +152,21 @@ function UpcomingBacMeetings() {
         <ul className="divide-y divide-slate-100">
           {shown.map((meeting) => {
             const days = daysFromToday(meeting.scheduledAt);
-            const date = toDate(meeting.scheduledAt);
             const refs = meeting.activityIds.map((id) => activities.get(id)?.ref ?? id).join(", ");
-            const type = MEETING_TYPE_META[meeting.type];
 
             return (
               <li key={meeting.id}>
-                <Link href={meetingHref(meeting.id)} className="flex gap-3 px-5 py-3 hover:bg-slate-50">
-                  <span className={cn("flex w-12 shrink-0 flex-col items-center rounded-lg py-1.5 text-center", days <= 1 ? "bg-brand-50" : "bg-slate-100")}>
-                    <span className="text-[10px] font-semibold uppercase text-slate-500">{MONTH.format(date)}</span>
-                    <span className="text-lg font-semibold leading-none text-slate-900">{DAY.format(date)}</span>
-                  </span>
-                  <span className="min-w-0 flex-1 space-y-1">
+                <Link href={meetingHref(meeting.id)} className="row-link flex gap-4 px-5 py-3">
+                  <DateBlock date={toDate(meeting.scheduledAt)} />
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-slate-900">{meeting.title}</span>
-                    <span className={cn("block text-xs font-medium", days <= 1 ? "text-brand-700" : "text-slate-500")}>
+                    <span className={cn("block text-xs tabular-nums", days <= 1 ? "font-medium text-slate-700" : "text-slate-500")}>
                       {whenLabel(meeting.scheduledAt)} · {formatTime(meeting.scheduledAt)}
                       {refs ? ` · ${refs}` : ""}
                     </span>
-                    <span className="flex items-center gap-1 text-xs text-slate-500">
-                      <MapPin className="size-3 shrink-0" aria-hidden />
-                      <span className="truncate">{meeting.venue}</span>
+                    <span className="block truncate text-xs text-slate-500">
+                      {MEETING_TYPE_META[meeting.type].label} · {meeting.venue}
                     </span>
-                  </span>
-                  <span className="hidden shrink-0 self-start sm:block">
-                    <Badge tone={type.tone}>{type.label}</Badge>
                   </span>
                 </Link>
               </li>
@@ -217,29 +197,26 @@ function MycaRecords() {
   return (
     <Card
       title="MYCA records"
-      description="Authorities issued by DBM outside BPMS, as recorded by the Budget Section from the certified copy."
-      icon={ShieldCheck}
+      description="Issued by DBM outside BPMS; recorded by the Budget Section from the certified copy."
       padded={false}
-      actions={<ViewAll href={routes.myca} label="MYCA register" />}
+      actions={
+        <TextLink href={routes.myca} arrow>
+          MYCA register
+        </TextLink>
+      }
     >
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-slate-100 px-5 py-4">
-        <span className="text-3xl font-semibold tabular-nums text-slate-900">{recorded.length}</span>
-        <span className="text-sm text-slate-500">
-          recorded {plural(recorded.length, "authority", "authorities")} · {formatMoneyCompact(authorised)} authorised
-        </span>
-        <span className="ml-auto">
-          <MockBadge>Recorded by staff</MockBadge>
-        </span>
-      </div>
+      <CardSummary value={recorded.length} aside={<MockBadge>Recorded by staff</MockBadge>}>
+        recorded {plural(recorded.length, "authority", "authorities")} · {formatMoneyCompact(authorised)} authorised
+      </CardSummary>
       {awaiting.length === 0 && recorded.length === 0 ? (
         <EmptyState icon={ShieldCheck} title="No MYCA records yet" description="Endorsed requests and recorded authorities appear here." compact />
       ) : (
         <ul className="divide-y divide-slate-100">
           {awaiting.map((request) => (
             <li key={request.id}>
-              <Link href={routes.mycaRequest(request.id)} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3 hover:bg-slate-50">
+              <Link href={routes.mycaRequest(request.id)} className={ROW_LINK}>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-xs text-slate-500">
+                  <span className="block text-xs tabular-nums text-slate-500">
                     {request.number} · {coverageLabel(request.startFiscalYear, request.endFiscalYear)}
                   </span>
                   <span className="block truncate text-sm font-medium text-slate-900">{request.title}</span>
@@ -247,7 +224,7 @@ function MycaRecords() {
                     Endorsed {formatDate(request.endorsedAt)} · {formatMoneyCompact(request.totalCost)}
                   </span>
                 </span>
-                <StatusBadge label={request.issuance ? "Details entered — record issuance" : "Awaiting DBM issuance"} tone="warning" />
+                <StatusBadge label={request.issuance ? "Details entered — record issuance" : "Awaiting DBM issuance"} tone="info" />
               </Link>
             </li>
           ))}
@@ -256,9 +233,9 @@ function MycaRecords() {
 
             return (
               <li key={request.id}>
-                <Link href={routes.mycaRequest(request.id)} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3 hover:bg-slate-50">
+                <Link href={routes.mycaRequest(request.id)} className={ROW_LINK}>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-mono text-xs text-slate-500">
+                    <span className="block text-xs tabular-nums text-slate-500">
                       {request.issuance?.reference} · {coverageLabel(request.startFiscalYear, request.endFiscalYear)}
                     </span>
                     <span className="block truncate text-sm font-medium text-slate-900">{request.title}</span>
@@ -278,7 +255,7 @@ function MycaRecords() {
 }
 
 export const bacWidgets: DashboardWidget[] = [
-  { id: "bac-resolutions-awaiting-approval", title: "Resolutions awaiting approval", anyPermission: ["bac.resolution.approve"], size: "half", order: 70, Component: ResolutionsAwaitingApproval },
-  { id: "bac-upcoming-meetings", title: "Upcoming BAC meetings", anyPermission: ["bac.activity.record"], size: "half", order: 71, Component: UpcomingBacMeetings },
-  { id: "myca-records", title: "MYCA records", anyPermission: ["myca.record.manage"], size: "half", order: 72, Component: MycaRecords },
+  { id: "bac-resolutions-awaiting-approval", title: "Resolutions awaiting approval", anyPermission: ["bac.resolution.approve"], column: "main", order: 70, Component: ResolutionsAwaitingApproval },
+  { id: "bac-upcoming-meetings", title: "Upcoming BAC meetings", anyPermission: ["bac.activity.record"], column: "side", order: 71, Component: UpcomingBacMeetings },
+  { id: "myca-records", title: "MYCA records", anyPermission: ["myca.record.manage"], column: "main", order: 72, Component: MycaRecords },
 ];

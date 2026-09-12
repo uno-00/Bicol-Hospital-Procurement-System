@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { ArrowRight, Building2, CalendarClock, Search, Wallet } from "lucide-react";
+import { ArrowRight, Building2 } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -28,7 +28,7 @@ export default function PublicOpportunitiesPage() {
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         title="Bid opportunities"
-        description="Procurement opportunities of the Bicol Regional Hospital and Medical Center. Sign in to the supplier portal to join an opportunity, ask clarifications and submit a sealed bid."
+        description="Sign in to the supplier portal to join an opportunity, ask clarifications and submit a sealed bid."
         breadcrumbs={[{ label: "BRHMC Procurement", href: routes.publicOpportunities }, { label: "Bid opportunities" }]}
         actions={
           <>
@@ -43,9 +43,9 @@ export default function PublicOpportunitiesPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Open opportunities" value={open.length} icon={Search} tone="brand" hint="Accepting participants" />
-        <StatCard label="Closing within 7 days" value={closingSoon.length} icon={CalendarClock} tone={closingSoon.length > 0 ? "warning" : "neutral"} hint="Deadline for bids" />
-        <StatCard label="Combined ABC of open opportunities" value={formatMoneyCompact(openValue)} icon={Wallet} tone="info" hint="Approved budgets for the contracts" />
+        <StatCard label="Open opportunities" value={open.length} tone="neutral" hint="Accepting participants" />
+        <StatCard label="Closing within 7 days" value={closingSoon.length} tone="warning" hint="Deadline for bids" />
+        <StatCard label="Combined ABC of open opportunities" value={formatMoneyCompact(openValue)} tone="neutral" hint="Approved budgets for the contracts" />
       </div>
 
       <OpportunityTable

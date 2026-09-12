@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, ClipboardCheck, Gauge, Gavel } from "lucide-react";
+import { Gavel } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Money } from "@/components/ui/data-display";
@@ -63,7 +63,7 @@ function EvaluationsContent() {
       sortValue: (row) => row.evaluation.activityRef,
       cell: (row) => (
         <div className="min-w-64 max-w-md">
-          <p className="font-mono text-xs text-slate-500">{row.evaluation.activityRef}</p>
+          <p className="text-xs tabular-nums text-slate-500">{row.evaluation.activityRef}</p>
           <p className="font-medium text-slate-900">{row.evaluation.title}</p>
           <p className="text-xs text-slate-500">
             {officeName(row.evaluation.officeId, true)} · opened {formatDate(row.evaluation.openedAt)}
@@ -105,9 +105,9 @@ function EvaluationsContent() {
             <p className="text-xs text-slate-500">{supplierName(row.evaluation.ranking[0].supplierId)}</p>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">After ranking</span>
+          <span className="text-xs text-slate-500">After ranking</span>
         ),
-      hideBelow: "lg",
+      hideBelow: "xl",
     },
     {
       key: "postqual",
@@ -121,21 +121,21 @@ function EvaluationsContent() {
             </p>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-xs text-slate-500">—</span>
         ),
     },
     {
       key: "flags",
       header: "Flags",
       cell: (row) => (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           {row.protests > 0 ? (
             <Badge tone="warning" icon={Gavel}>
               {row.protests} protest{row.protests === 1 ? "" : "s"}
             </Badge>
           ) : null}
-          {row.assigned && ACTIVE_STAGES.includes(row.evaluation.status) ? <Badge tone="brand">Assigned to you</Badge> : null}
-          {row.evaluation.dueAt && ACTIVE_STAGES.includes(row.evaluation.status) ? <CountdownChip target={row.evaluation.dueAt} passedLabel="Overdue" /> : null}
+          {row.assigned && ACTIVE_STAGES.includes(row.evaluation.status) ? <Badge tone="neutral">Assigned to you</Badge> : null}
+          {row.evaluation.dueAt && ACTIVE_STAGES.includes(row.evaluation.status) ? <CountdownChip target={row.evaluation.dueAt} passedLabel="Overdue" passedTone="warning" /> : null}
         </div>
       ),
       hideBelow: "md",
@@ -162,10 +162,10 @@ function EvaluationsContent() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Under evaluation" value={underEvaluation} icon={Gauge} tone="violet" hint="Completeness, technical or financial" />
-        <StatCard label="Awaiting abstract or ranking" value={awaitingRanking} icon={ClipboardCheck} tone="warning" hint="BAC Secretariat and Chairperson" />
-        <StatCard label="Post-qualifications active" value={activePostQual} icon={Award} tone="info" hint="In progress or awaiting decision" />
-        <StatCard label="Protests pending" value={pendingProtests} icon={Gavel} tone="danger" hint="Blocking award recommendations" href={routes.protests} />
+        <StatCard label="Under evaluation" value={underEvaluation} hint="Completeness, technical or financial" />
+        <StatCard label="Awaiting abstract or ranking" value={awaitingRanking} hint="BAC Secretariat and Chairperson" />
+        <StatCard label="Post-qualifications active" value={activePostQual} hint="In progress or awaiting decision" />
+        <StatCard label="Protests pending" value={pendingProtests} tone="warning" hint="Blocking award recommendations" href={routes.protests} />
       </div>
 
       <DataTable

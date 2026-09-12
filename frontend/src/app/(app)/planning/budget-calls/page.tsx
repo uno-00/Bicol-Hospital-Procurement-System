@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, CalendarPlus, CalendarRange, CheckCircle2, FileText, Inbox } from "lucide-react";
+import { CalendarClock, CalendarPlus } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { routes } from "@/config/routes";
 import { BudgetCallFormModal } from "@/features/planning/budget-call-form";
 import { BUDGET_CALL_VIEW } from "@/features/planning/permissions";
+import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { daysFromToday } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
@@ -59,24 +60,38 @@ function BudgetCallsContent() {
       sortValue: (row) => row.call.number,
       cell: (row) => (
         <div className="min-w-56">
-          <p className="font-mono text-xs text-slate-500">{row.call.number}</p>
+          <p className="text-xs tabular-nums text-slate-500">{row.call.number}</p>
           <p className="font-medium text-slate-900">{row.call.title}</p>
         </div>
       ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (row) => ["open", "draft", "closed"].indexOf(row.call.status),
+      cell: (row) => {
+        const meta = stateMeta(budgetCallWorkflow, row.call.status);
+
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
     },
     { key: "fy", header: "Fiscal year", sortValue: (row) => row.call.fiscalYear, cell: (row) => <span className="tabular-nums">FY {row.call.fiscalYear}</span> },
     {
       key: "window",
       header: "Submission window",
       sortValue: (row) => row.call.opensOn,
-      cell: (row) => (
-        <div className="whitespace-nowrap">
-          <p className="text-slate-800">
-            {formatDate(row.call.opensOn)} – {formatDate(row.call.closesOn)}
-          </p>
-          {row.call.status === "open" ? <p className="text-xs font-medium text-brand-700">Closes in {Math.max(0, daysFromToday(row.call.closesOn))} days</p> : null}
-        </div>
-      ),
+      cell: (row) => {
+        const daysLeft = Math.max(0, daysFromToday(row.call.closesOn));
+
+        return (
+          <div className="whitespace-nowrap">
+            <p className="text-slate-800">
+              {formatDate(row.call.opensOn)} – {formatDate(row.call.closesOn)}
+            </p>
+            {row.call.status === "open" ? <p className={cn("text-xs", daysLeft <= 7 ? "font-medium text-amber-700" : "text-slate-500")}>Closes in {daysLeft} days</p> : null}
+          </div>
+        );
+      },
       hideBelow: "md",
     },
     {
@@ -93,16 +108,6 @@ function BudgetCallsContent() {
         </div>
       ),
     },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (row) => ["open", "draft", "closed"].indexOf(row.call.status),
-      cell: (row) => {
-        const meta = stateMeta(budgetCallWorkflow, row.call.status);
-
-        return <StatusBadge label={meta.label} tone={meta.tone} />;
-      },
-    },
   ];
 
   const filters: TableFilter<Row>[] = [
@@ -113,7 +118,7 @@ function BudgetCallsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Budget Calls"
-        description="Each Budget Call opens the planning cycle for a fiscal year: proponents submit project proposals within its window."
+        description="Each Budget Call opens a fiscal year's planning cycle and its window for project proposals."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "Budget Calls" }]}
         actions={
           can("planning.budget_call.create") ? (
@@ -128,14 +133,13 @@ function BudgetCallsContent() {
         <StatCard
           label="Open call"
           value={openCall ? `FY ${openCall.fiscalYear}` : "None"}
-          icon={CalendarRange}
-          tone={openCall ? "success" : "neutral"}
+          tone="neutral"
           hint={openCall ? `Closes ${formatDate(openCall.closesOn)} · ${Math.max(0, daysFromToday(openCall.closesOn))} days left` : "No call is accepting proposals"}
           href={openCall ? routes.budgetCall(openCall.id) : undefined}
         />
-        <StatCard label="Proposals in the open call" value={openProposals.length} icon={FileText} tone="brand" hint={`${openProposals.filter((proposal) => proposal.status === "draft").length} still in draft`} href={routes.proposals} />
-        <StatCard label="Awaiting endorsement" value={openProposals.filter((proposal) => proposal.status === "submitted").length} icon={Inbox} tone="info" hint="Submitted to the Division Heads" />
-        <StatCard label="Approved so far" value={openProposals.filter((proposal) => proposal.status === "approved").length} icon={CheckCircle2} tone="success" hint={`${openProposals.filter((proposal) => proposal.status === "endorsed").length} endorsed, awaiting approval`} />
+        <StatCard label="Proposals in the open call" value={openProposals.length} tone="neutral" hint={`${openProposals.filter((proposal) => proposal.status === "draft").length} still in draft`} href={routes.proposals} />
+        <StatCard label="Awaiting endorsement" value={openProposals.filter((proposal) => proposal.status === "submitted").length} tone="neutral" hint="Submitted to the Division Heads" />
+        <StatCard label="Approved so far" value={openProposals.filter((proposal) => proposal.status === "approved").length} tone="neutral" hint={`${openProposals.filter((proposal) => proposal.status === "endorsed").length} endorsed, awaiting approval`} />
       </div>
 
       <DataTable
@@ -154,7 +158,7 @@ function BudgetCallsContent() {
 
       {!openCall ? (
         <p className="flex items-center gap-2 text-sm text-slate-500">
-          <CalendarClock className="size-4" aria-hidden />
+          <CalendarClock className="size-4 text-slate-400" aria-hidden />
           Proposals can only be prepared while a Budget Call is open.
         </p>
       ) : null}

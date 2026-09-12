@@ -93,7 +93,7 @@ function ConfirmDialogBody({
     >
       <div className="space-y-4">
         {tone === "danger" ? (
-          <div className="flex items-start gap-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+          <div className="flex items-start gap-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>This action is recorded permanently and cannot be undone. Corrections are made by a new, superseding record.</span>
           </div>
@@ -115,13 +115,13 @@ function ConfirmDialogBody({
           </Field>
         ) : null}
         {stepUp ? (
-          <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
             <div className="flex items-start gap-3">
-              <Fingerprint className="mt-0.5 size-5 shrink-0 text-violet-600" aria-hidden />
+              <Fingerprint className="mt-0.5 size-5 shrink-0 text-slate-600" aria-hidden />
               <div className="flex-1 space-y-3">
                 <div>
-                  <p className="text-sm font-semibold text-violet-900">Confirm it&apos;s you</p>
-                  <p className="text-xs text-violet-800">This is a high-risk action. Re-enter your password to continue.</p>
+                  <p className="text-sm font-semibold text-slate-900">Confirm it&apos;s you</p>
+                  <p className="text-xs text-slate-800">This is a high-risk action. Re-enter your password to continue.</p>
                 </div>
                 <Input
                   type="password"
@@ -143,7 +143,7 @@ function ConfirmDialogBody({
           </div>
         ) : null}
         {error ? (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
             {error}
           </p>
         ) : null}

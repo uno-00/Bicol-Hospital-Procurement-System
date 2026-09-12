@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FilePlus2, Hourglass, Landmark, PieChart, Wallet } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Money } from "@/components/ui/data-display";
+import { Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
+import { ProgressBar } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { Segmented } from "@/components/ui/tabs";
@@ -34,28 +35,9 @@ const COLUMNS: Column<FundRow>[] = [
     sortValue: (row) => row.fund.number,
     cell: (row) => (
       <div className="min-w-64 max-w-md">
-        <p className="font-mono text-xs text-slate-500">{row.fund.number}</p>
+        <RefCode className="block text-xs text-slate-500">{row.fund.number}</RefCode>
         <p className="font-medium text-slate-900">{row.fund.title}</p>
         <p className="text-xs text-slate-500">{row.fund.source}</p>
-      </div>
-    ),
-  },
-  { key: "class", header: "Class", sortValue: (row) => row.fund.classCode, cell: (row) => <FundClassBadge code={row.fund.classCode} /> },
-  { key: "year", header: "FY", sortValue: (row) => row.fund.fiscalYear, cell: (row) => <span className="text-slate-600">{row.fund.fiscalYear}</span>, hideBelow: "md" },
-  { key: "amount", header: "Appropriation", align: "right", sortValue: (row) => Number(row.fund.amount), cell: (row) => <Money value={row.fund.amount} className="whitespace-nowrap font-medium text-slate-900" /> },
-  { key: "allocated", header: "Allocated", align: "right", sortValue: (row) => Number(row.drawn), cell: (row) => <Money value={row.drawn} className="whitespace-nowrap" /> },
-  { key: "remaining", header: "Remaining", align: "right", sortValue: (row) => Number(row.remaining), cell: (row) => <Money value={row.remaining} className="whitespace-nowrap font-medium text-emerald-700" /> },
-  {
-    key: "share",
-    header: "Distributed",
-    hideBelow: "lg",
-    sortValue: (row) => row.share,
-    cell: (row) => (
-      <div className="w-32">
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, row.share)}%` }} />
-        </div>
-        <p className="mt-1 text-xs text-slate-500">{formatPercent(row.share, 0)}</p>
       </div>
     ),
   },
@@ -67,12 +49,29 @@ const COLUMNS: Column<FundRow>[] = [
       const meta = stateMeta(fundWorkflow, row.fund.status);
 
       return (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <StatusBadge label={meta.label} tone={meta.tone} />
-          {row.fund.awaitingEnactment ? <Badge tone="warning">Awaiting enactment</Badge> : null}
+          {row.fund.awaitingEnactment ? <Badge tone="neutral">Awaiting enactment</Badge> : null}
         </div>
       );
     },
+  },
+  { key: "class", header: "Class", sortValue: (row) => row.fund.classCode, cell: (row) => <FundClassBadge code={row.fund.classCode} /> },
+  { key: "year", header: "FY", sortValue: (row) => row.fund.fiscalYear, cell: (row) => <span className="tabular-nums text-slate-600">{row.fund.fiscalYear}</span>, hideBelow: "md" },
+  { key: "amount", header: "Appropriation", align: "right", sortValue: (row) => Number(row.fund.amount), cell: (row) => <Money value={row.fund.amount} className="whitespace-nowrap font-medium text-slate-900" /> },
+  { key: "allocated", header: "Allocated", align: "right", hideBelow: "xl", sortValue: (row) => Number(row.drawn), cell: (row) => <Money value={row.drawn} className="whitespace-nowrap" /> },
+  { key: "remaining", header: "Remaining", align: "right", sortValue: (row) => Number(row.remaining), cell: (row) => <Money value={row.remaining} className="whitespace-nowrap font-medium text-slate-900" /> },
+  {
+    key: "share",
+    header: "Distributed",
+    hideBelow: "xl",
+    sortValue: (row) => row.share,
+    cell: (row) => (
+      <div className="w-32">
+        <ProgressBar value={Math.min(100, row.share)} label={`${formatPercent(row.share, 0)} distributed`} />
+        <p className="mt-1 text-xs tabular-nums text-slate-500">{formatPercent(row.share, 0)}</p>
+      </div>
+    ),
   },
 ];
 
@@ -116,7 +115,7 @@ function FundsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Funds and appropriations"
-        description="Appropriations and income authorities recorded with their legal basis. Divisions can only be allocated what a recorded fund still holds."
+        description="Appropriations and income authorities recorded with their legal basis, from which divisions are allocated."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "Funds & GAA" }]}
         actions={
           <>
@@ -131,10 +130,10 @@ function FundsContent() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Appropriations recorded" value={formatMoneyCompact(appropriation)} icon={Landmark} tone="brand" hint={`${recorded.length} fund${recorded.length === 1 ? "" : "s"} · ${yearLabel}`} />
-        <StatCard label="Allocated to divisions" value={formatMoneyCompact(allocated)} icon={PieChart} tone="violet" hint={`${formatPercent(percentOf(allocated, appropriation), 0)} of recorded funds`} href={routes.allocations} />
-        <StatCard label="Unallocated reserve" value={formatMoneyCompact(unallocated)} icon={Wallet} tone="success" hint="Available for new allocations" />
-        <StatCard label="Drafts not yet recorded" value={drafts.length} icon={Hourglass} tone="warning" hint={drafts.length > 0 ? `${formatMoneyCompact(sumAmounts(drafts.map((row) => row.fund.amount)))} awaiting enactment or authority` : "Nothing pending"} />
+        <StatCard label="Appropriations recorded" value={formatMoneyCompact(appropriation)} hint={`${recorded.length} fund${recorded.length === 1 ? "" : "s"} · ${yearLabel}`} />
+        <StatCard label="Allocated to divisions" value={formatMoneyCompact(allocated)} hint={`${formatPercent(percentOf(allocated, appropriation), 0)} of recorded funds`} href={routes.allocations} />
+        <StatCard label="Unallocated reserve" value={formatMoneyCompact(unallocated)} hint="Available for new allocations" />
+        <StatCard label="Drafts not yet recorded" value={drafts.length} hint={drafts.length > 0 ? `${formatMoneyCompact(sumAmounts(drafts.map((row) => row.fund.amount)))} awaiting enactment or authority` : "Nothing pending"} />
       </div>
 
       <DataTable

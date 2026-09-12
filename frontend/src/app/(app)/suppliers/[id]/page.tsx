@@ -3,20 +3,21 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useRef, useState } from "react";
-import { Building2, CalendarDays, Eye, FileText, Globe, Hash, IdCard, Lock, Mail, MapPin, Phone, ShieldCheck, Star, UserCheck, UserRound } from "lucide-react";
+import { Building2, Eye, Lock, Star, UserRound } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
-import { DescriptionList, KeyFigure, Timeline, type TimelineItem } from "@/components/ui/data-display";
+import { DataTable, THEAD_CLASS, TH_CLASS, type Column, type TableFilter } from "@/components/ui/data-table";
+import { DescriptionList, KeyFigure, RefCode, Timeline, type TimelineItem } from "@/components/ui/data-display";
 import { Alert, EmptyState, ProgressBar } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
+import { RecordLayout } from "@/components/workflow/record-layout";
 import { routes } from "@/config/routes";
 import { DocumentChecklist } from "@/features/suppliers/document-checklist";
-import { SampleChecklistNote, SampleValue } from "@/features/suppliers/disclosure";
+import { SampleChecklistNote } from "@/features/suppliers/disclosure";
 import { GateChecklist } from "@/features/suppliers/gate-checklist";
 import { PARTICIPATION_META, ratingLabel, shortHash, supplierStatusMeta } from "@/features/suppliers/labels";
 import { activeSubmission } from "@/features/suppliers/opportunities";
@@ -44,9 +45,11 @@ const TAB_PERMISSION: Record<string, string | null> = {
 };
 
 function ProfileTab({ profile }: { profile: SupplierProfile }) {
+  const account = SUPPLIER_ACCOUNTS.find((candidate) => candidate.supplierId === profile.id);
+
   return (
     <div className="space-y-6">
-      <Card title="Company identity" icon={Building2}>
+      <Card title="Company">
         <DescriptionList
           columns={3}
           items={[
@@ -54,33 +57,43 @@ function ProfileTab({ profile }: { profile: SupplierProfile }) {
             { label: "Trade name", value: profile.tradeName ?? "—" },
             { label: "Organization type", value: profile.organizationType },
             { label: "SEC / DTI / CDA registration", value: profile.secDtiNo },
-            { label: "TIN", value: profile.tin },
-            { label: "PhilGEPS registration", value: profile.philgepsRef },
+            { label: "TIN", value: <RefCode>{profile.tin}</RefCode> },
+            { label: "PhilGEPS registration", value: <RefCode>{profile.philgepsRef}</RefCode> },
             { label: "Year established", value: profile.yearEstablished },
-            { label: "Website", value: profile.website ?? "—" },
+            { label: "Category", value: profile.category },
+            { label: "Line of business", value: profile.lineOfBusiness, span: 3 },
+            { label: "Principal office", value: `${profile.address}, ${profile.city}, ${profile.province}`, span: 3 },
           ]}
         />
       </Card>
-      <Card title="Business" icon={FileText}>
+      <Card title="Contact">
         <DescriptionList
           columns={2}
           items={[
-            { label: "Category", value: profile.category },
-            { label: "Line of business", value: profile.lineOfBusiness },
-            { label: "Principal office", value: `${profile.address}, ${profile.city}, ${profile.province}`, span: 2 },
+            { label: "Authorised representative", value: profile.contactName, hint: profile.contactPosition },
+            { label: "Email", value: <span className="break-all">{profile.email}</span> },
+            { label: "Phone", value: profile.phone },
+            { label: "Website", value: profile.website ?? "—" },
+            {
+              label: "Supplier portal account",
+              value: account ? `${account.email} (${account.name})` : `${profile.email} — activated once the registration is verified`,
+              hint: "Separate from staff accounts.",
+              span: 2,
+            },
           ]}
         />
       </Card>
-      <Card title="Registration" icon={UserCheck}>
+      <Card title="Registration">
         <DescriptionList
           columns={3}
           items={[
-            { label: "Registration no.", value: profile.number },
+            { label: "Registration no.", value: <RefCode>{profile.number}</RefCode> },
             { label: "Submitted", value: formatDateTime(profile.submittedAt) },
             { label: "Review started", value: formatDateTime(profile.reviewStartedAt) },
             { label: "Approved", value: formatDateTime(profile.approvedAt) },
             { label: "Resubmitted", value: formatDateTime(profile.resubmittedAt) },
             { label: "Profile version", value: `v${profile.profileVersion}` },
+            { label: "Last updated", value: formatDateTime(profile.updatedAt) },
           ]}
         />
       </Card>
@@ -99,15 +112,15 @@ function DocumentsTab({ profile }: { profile: SupplierProfile }) {
     <div className="space-y-6">
       <SampleChecklistNote />
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <KeyFigure label="Valid" value={`${readiness.valid.length + readiness.expiring.length} / ${readiness.total}`} tone="success" />
-        <KeyFigure label="Awaiting validation" value={readiness.pending.length} tone={readiness.pending.length > 0 ? "warning" : "neutral"} />
+        <KeyFigure label="Valid" value={`${readiness.valid.length + readiness.expiring.length} / ${readiness.total}`} />
+        <KeyFigure label="Awaiting validation" value={readiness.pending.length} />
         <KeyFigure label="Needs correction" value={readiness.needsCorrection.length} tone={readiness.needsCorrection.length > 0 ? "warning" : "neutral"} />
         <KeyFigure label="Expired" value={readiness.expired.length} tone={readiness.expired.length > 0 ? "danger" : "neutral"} />
         <KeyFigure label="Missing" value={readiness.missing.length} tone={readiness.missing.length > 0 ? "danger" : "neutral"} />
       </div>
       {can("supplier.document.validate") && profile.status === "pending" ? (
         <Alert tone="info" title="Start the review to validate documents">
-          Use <span className="font-medium">Start review</span> in the side panel. The supplier is told that the review has begun.
+          Use <span className="font-medium">Start review</span> under Next step. The supplier is told that the review has begun.
         </Alert>
       ) : null}
       {profile.status === "returned" ? (
@@ -121,7 +134,6 @@ function DocumentsTab({ profile }: { profile: SupplierProfile }) {
 }
 
 function EligibilityTab({ profile }: { profile: SupplierProfile }) {
-  const meta = supplierStatusMeta(profile.status);
   const blocker = participationBlocker(profile);
   const readiness = documentReadiness(profile);
   const events: TimelineItem[] = [...profile.history]
@@ -133,41 +145,29 @@ function EligibilityTab({ profile }: { profile: SupplierProfile }) {
       at: entry.at,
       tone: entry.toStatus === "approved" ? "success" : "danger",
       meta: `${entry.actorName}${entry.actorRole ? ` · ${entry.actorRole}` : ""}`,
-      description: entry.reason ? <blockquote className="rounded-lg border-l-2 border-slate-300 bg-slate-50 px-3 py-2 text-slate-700">“{entry.reason}”</blockquote> : entry.note,
+      description: entry.reason ? <blockquote className="rounded-r-md border-l-2 border-slate-300 bg-slate-50 px-3 py-2 text-slate-700">“{entry.reason}”</blockquote> : entry.note,
     }));
 
   return (
     <div className="space-y-6">
-      <Card title="Current standing" icon={ShieldCheck}>
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <StatusBadge label={meta.label} tone={meta.tone} size="md" />
-            {profile.status === "suspended" ? <span className="text-sm text-slate-600">Since {formatDate(profile.suspendedAt)}</span> : null}
-            {profile.status === "blacklisted" && profile.blacklistUntil ? (
-              <span className="text-sm text-slate-600">
-                Until <SampleValue question="A10">{formatDate(profile.blacklistUntil)}</SampleValue>
-              </span>
-            ) : null}
-          </div>
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Eligibility gate for new opportunities</p>
-            <GateChecklist
-              checks={[
-                { id: "approved", label: "Registration approved", passed: profile.status === "approved" || profile.status === "suspended" || profile.status === "blacklisted" },
-                { id: "standing", label: "Not suspended or blacklisted", passed: profile.status !== "suspended" && profile.status !== "blacklisted" },
-                {
-                  id: "documents",
-                  label: "Required documents present, current and not flagged",
-                  passed: readiness.missing.length + readiness.expired.length + readiness.needsCorrection.length === 0,
-                  detail: readiness.expired.length > 0 ? `Expired: ${readiness.expired.map((item) => item.requirement.shortLabel).join(", ")}` : undefined,
-                },
-              ]}
-            />
-            <p className={blocker ? "mt-3 text-sm text-rose-700" : "mt-3 text-sm text-emerald-700"}>{blocker ?? "The supplier may join open opportunities. Each opportunity still applies its own eligibility requirements."}</p>
-          </div>
-        </div>
+      <Card title="Eligibility for new opportunities">
+        <GateChecklist
+          checks={[
+            { id: "approved", label: "Registration approved", passed: profile.status === "approved" || profile.status === "suspended" || profile.status === "blacklisted" },
+            { id: "standing", label: "Not suspended or blacklisted", passed: profile.status !== "suspended" && profile.status !== "blacklisted" },
+            {
+              id: "documents",
+              label: "Required documents present, current and not flagged",
+              passed: readiness.missing.length + readiness.expired.length + readiness.needsCorrection.length === 0,
+              detail: readiness.expired.length > 0 ? `Expired: ${readiness.expired.map((item) => item.requirement.shortLabel).join(", ")}` : undefined,
+            },
+          ]}
+        />
+        <p className={blocker ? "mt-4 text-sm text-slate-800" : "mt-4 text-sm text-slate-600"}>
+          {blocker ?? "The supplier may join open opportunities. Each opportunity still applies its own eligibility requirements."}
+        </p>
       </Card>
-      <Card title="Eligibility history" description="Approval, suspensions, blacklisting and reinstatements, with the recorded reasons.">
+      <Card title="Eligibility history">
         <Timeline items={events} emptyText="No eligibility changes recorded." />
       </Card>
     </div>
@@ -209,17 +209,19 @@ function ParticipationTab({ profile }: { profile: SupplierProfile }) {
       cell: (row) => (
         <div className="min-w-60">
           <p className="font-medium text-slate-900">{row.project?.title ?? row.participation.activityRef}</p>
-          <p className="text-xs text-slate-500">{row.participation.activityRef}</p>
+          <p className="text-xs text-slate-500">
+            <RefCode>{row.participation.activityRef}</RefCode>
+          </p>
         </div>
       ),
     },
-    { key: "joined", header: "Joined", sortValue: (row) => row.participation.joinedAt, cell: (row) => <span className="whitespace-nowrap text-xs">{formatDate(row.participation.joinedAt)}</span>, hideBelow: "md" },
     {
       key: "status",
       header: "Status",
       sortValue: (row) => PARTICIPATION_META[row.status].label,
       cell: (row) => <StatusBadge label={PARTICIPATION_META[row.status].label} tone={PARTICIPATION_META[row.status].tone} />,
     },
+    { key: "joined", header: "Joined", sortValue: (row) => row.participation.joinedAt, cell: (row) => <span className="whitespace-nowrap text-xs">{formatDate(row.participation.joinedAt)}</span>, hideBelow: "md" },
     {
       key: "receipt",
       header: "Bid receipt",
@@ -230,17 +232,19 @@ function ParticipationTab({ profile }: { profile: SupplierProfile }) {
 
         return receiptNo ? (
           <div className="text-xs">
-            <p className="font-medium text-slate-800">{receiptNo}</p>
+            <p className="font-medium text-slate-800">
+              <RefCode>{receiptNo}</RefCode>
+            </p>
             <p className="text-slate-500">{formatDateTime(at)}</p>
-            <p className="font-mono text-[11px] text-slate-400">{shortHash(row.submission?.receiptHash ?? row.participation.receiptHash)}</p>
+            <p className="font-mono text-xs text-slate-500">{shortHash(row.submission?.receiptHash ?? row.participation.receiptHash)}</p>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">No bid</span>
+          <span className="text-xs text-slate-500">No bid</span>
         );
       },
       hideBelow: "lg",
     },
-    { key: "outcome", header: "Outcome", cell: (row) => <span className="text-xs text-slate-600">{row.participation.outcome ?? "—"}</span>, hideBelow: "md" },
+    { key: "outcome", header: "Outcome", cell: (row) => <span className="text-xs text-slate-600">{row.participation.outcome ?? "—"}</span>, hideBelow: "xl" },
   ];
 
   const filters: TableFilter<ParticipationRow>[] = [
@@ -257,7 +261,7 @@ function ParticipationTab({ profile }: { profile: SupplierProfile }) {
       <div className="grid gap-3 sm:grid-cols-4">
         <KeyFigure label="Opportunities joined" value={rows.length} />
         <KeyFigure label="Bids submitted" value={bids} />
-        <KeyFigure label="Awards" value={awarded} tone={awarded > 0 ? "success" : "neutral"} />
+        <KeyFigure label="Awards" value={awarded} />
         <KeyFigure label="Success rate" value={decided > 0 ? `${Math.round((awarded / decided) * 100)}%` : "—"} />
       </div>
       <DataTable
@@ -274,7 +278,7 @@ function ParticipationTab({ profile }: { profile: SupplierProfile }) {
         caption="Supplier participation"
       />
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
-        <Lock className="size-3.5" aria-hidden /> Bid contents stay sealed until the authorised opening. This view shows submission metadata only.
+        <Lock className="size-3.5 text-slate-400" aria-hidden /> Bid contents stay sealed until the authorised opening. This view shows submission metadata only.
       </p>
     </div>
   );
@@ -296,7 +300,7 @@ function PerformanceTab({ profile }: { profile: SupplierProfile }) {
   return (
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-3">
-        <KeyFigure label="Average rating" value={ratingLabel(average)} tone={average >= 4 ? "success" : average >= 3 ? "warning" : "danger"} />
+        <KeyFigure label="Average rating" value={ratingLabel(average)} tone={average < 3 ? "warning" : "neutral"} />
         <KeyFigure label="Contracts rated" value={ratings.length} />
         <KeyFigure label="Latest rating" value={formatDate(ratings[0].ratedAt)} />
       </div>
@@ -306,9 +310,11 @@ function PerformanceTab({ profile }: { profile: SupplierProfile }) {
           title={rating.projectTitle}
           description={`${rating.contractNo} · ${rating.period}`}
           actions={
-            <div className="flex items-center gap-2">
-              {rating.interim ? <Badge tone="info">Interim</Badge> : null}
-              <Badge tone={rating.overall >= 4 ? "success" : rating.overall >= 3 ? "warning" : "danger"}>{ratingLabel(rating.overall)}</Badge>
+            <div className="flex items-center gap-3">
+              {rating.interim ? <Badge>Interim</Badge> : null}
+              <Badge tone={rating.overall < 3 ? "warning" : "neutral"} size="md">
+                {ratingLabel(rating.overall)}
+              </Badge>
             </div>
           }
           footer={
@@ -317,7 +323,7 @@ function PerformanceTab({ profile }: { profile: SupplierProfile }) {
               {rating.contractId ? (
                 <>
                   {" · "}
-                  <Link href={routes.contract(rating.contractId)} className="font-medium text-brand-700 hover:underline">
+                  <Link href={routes.contract(rating.contractId)} className="text-link">
                     Open contract
                   </Link>
                 </>
@@ -334,7 +340,7 @@ function PerformanceTab({ profile }: { profile: SupplierProfile }) {
                 ["Responsiveness", rating.responsiveness],
               ] as const
             ).map(([label, value]) => (
-              <ProgressBar key={label} label={`${label} · ${value.toFixed(1)}`} value={value} max={5} tone={value >= 4 ? "success" : value >= 3 ? "warning" : "danger"} />
+              <ProgressBar key={label} label={`${label} · ${value.toFixed(1)}`} value={value} max={5} tone={value < 3 ? "warning" : "neutral"} />
             ))}
           </div>
           <p className="mt-4 text-sm text-slate-600">{rating.remarks}</p>
@@ -380,7 +386,6 @@ function OwnershipTab({ profile }: { profile: SupplierProfile }) {
     <Card
       title="Beneficial ownership declaration"
       description={`Declared ${formatDate(profile.beneficialOwnershipDeclaredAt)} · ${profile.beneficialOwners.length} person${profile.beneficialOwners.length === 1 ? "" : "s"} · ${total.toFixed(2)}% of ownership declared`}
-      icon={Lock}
       padded={false}
       footer={<p className="text-xs text-slate-500">Restricted information, encrypted at rest. Which fields are collected is pending confirmation by BRHMC and the Data Protection Officer (F3).</p>}
     >
@@ -388,11 +393,11 @@ function OwnershipTab({ profile }: { profile: SupplierProfile }) {
         <EmptyState icon={UserRound} title="No beneficial owners declared" compact />
       ) : (
         <div className="overflow-x-auto scroll-thin">
-          <table className="min-w-full divide-y divide-slate-100 text-sm">
-            <thead className="bg-slate-50/80">
+          <table className="min-w-full text-sm">
+            <thead className={THEAD_CLASS}>
               <tr>
                 {["Name", "Ownership", "Nature of control", "Position", "TIN", "Relationship to BRHMC officials"].map((header) => (
-                  <th key={header} scope="col" className="whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <th key={header} scope="col" className={`${TH_CLASS} text-left`}>
                     {header}
                   </th>
                 ))}
@@ -408,7 +413,7 @@ function OwnershipTab({ profile }: { profile: SupplierProfile }) {
                   <td className="px-4 py-3 tabular-nums">{Number(owner.ownershipPercent).toFixed(2)}%</td>
                   <td className="px-4 py-3">{owner.control}</td>
                   <td className="px-4 py-3">{owner.position}</td>
-                  <td className="px-4 py-3 font-mono text-xs">{owner.tinMasked}</td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">{owner.tinMasked}</td>
                   <td className="px-4 py-3">{owner.relationshipToBrhmc}</td>
                 </tr>
               ))}
@@ -420,11 +425,67 @@ function OwnershipTab({ profile }: { profile: SupplierProfile }) {
   );
 }
 
+interface LinkedRecord {
+  key: string;
+  label: string;
+  reference: string;
+  href: string;
+}
+
+/** Contracts from the performance ratings and the most recent procurements the supplier joined. */
+function linkedRecords(profile: SupplierProfile, participations: SupplierParticipation[]): LinkedRecord[] {
+  const records: LinkedRecord[] = [];
+  const contracts = new Set<string>();
+
+  for (const rating of profile.performance) {
+    if (rating.contractId && !contracts.has(rating.contractId)) {
+      contracts.add(rating.contractId);
+      records.push({ key: `contract-${rating.contractId}`, label: rating.projectTitle, reference: rating.contractNo, href: routes.contract(rating.contractId) });
+    }
+  }
+
+  const recent = participations
+    .filter((participation) => participation.supplierId === profile.id)
+    .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+    .slice(0, 5);
+
+  for (const participation of recent) {
+    records.push({
+      key: `activity-${participation.id}`,
+      label: spineByActivity(participation.activityId)?.title ?? "Procurement activity",
+      reference: participation.activityRef,
+      href: routes.activity(participation.activityId),
+    });
+  }
+
+  return records;
+}
+
+function LinkedRecordsCard({ items }: { items: LinkedRecord[] }) {
+  return (
+    <Card title="Linked records">
+      <ul className="divide-y divide-slate-100 text-sm" aria-label="Linked records">
+        {items.map((item) => (
+          <li key={item.key} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+            <span className="min-w-0 truncate text-slate-500" title={item.label}>
+              {item.label}
+            </span>
+            <Link href={item.href} className="shrink-0 rounded font-medium tabular-nums text-slate-900 underline-offset-4 hover:underline">
+              {item.reference}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function SupplierDetailContent() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
   const { user, can } = useSession();
   const profile = useRecord<SupplierProfile>("suppliers", id);
+  const participations = useCollection<SupplierParticipation>("supplierParticipations");
   const requested = params.get("tab") ?? "profile";
   const [tab, setTab] = useState(requested in TAB_PERMISSION ? requested : "profile");
   const readiness = useMemo(() => (profile ? documentReadiness(profile) : null), [profile]);
@@ -461,8 +522,9 @@ function SupplierDetailContent() {
   };
   const activeTab = allowed(tab) ? tab : "profile";
   const meta = supplierStatusMeta(profile.status);
-  const account = SUPPLIER_ACCOUNTS.find((candidate) => candidate.supplierId === profile.id);
-  const flagged = readiness.expired.length + readiness.missing.length + readiness.needsCorrection.length;
+  const blocking = readiness.expired.length + readiness.missing.length;
+  const flagged = blocking + readiness.needsCorrection.length;
+  const linked = linkedRecords(profile, can("supplier.participation.view") ? participations : []);
 
   const tabs = [
     { id: "profile", label: "Profile" },
@@ -479,106 +541,54 @@ function SupplierDetailContent() {
       <PageHeader
         title={profile.name}
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Supplier registry", href: routes.suppliers }, { label: profile.tradeName ?? profile.name }]}
-        badges={
-          <>
-            <StatusBadge label={meta.label} tone={meta.tone} size="md" />
-            <Badge tone="neutral">{profile.category}</Badge>
-          </>
-        }
-        description={profile.lineOfBusiness}
+        badges={<StatusBadge label={meta.label} tone={meta.tone} size="md" />}
         meta={
           <>
-            <MetaItem icon={Hash}>{profile.number}</MetaItem>
-            <MetaItem icon={IdCard}>TIN {profile.tin}</MetaItem>
-            <MetaItem icon={MapPin}>
+            <MetaItem>
+              <RefCode>{profile.number}</RefCode>
+            </MetaItem>
+            <MetaItem>{profile.category}</MetaItem>
+            <MetaItem>
+              TIN <RefCode>{profile.tin}</RefCode>
+            </MetaItem>
+            <MetaItem>
               {profile.city}, {profile.province}
             </MetaItem>
-            <MetaItem icon={CalendarDays}>{profile.approvedAt ? `Approved ${formatDate(profile.approvedAt)}` : `Submitted ${formatDate(profile.submittedAt)}`}</MetaItem>
+            <MetaItem>{profile.approvedAt ? `Approved ${formatDate(profile.approvedAt)}` : `Submitted ${formatDate(profile.submittedAt)}`}</MetaItem>
+            {flagged > 0 ? (
+              <MetaItem>
+                <span className={blocking > 0 ? "mr-0.5 size-1.5 shrink-0 rounded-full bg-red-500" : "mr-0.5 size-1.5 shrink-0 rounded-full bg-amber-500"} aria-hidden />
+                {pluralize(flagged, "document")} expired, missing or flagged
+              </MetaItem>
+            ) : null}
           </>
-        }
-        actions={
-          can("supplier.registration.review") ? (
-            <LinkButton href={routes.supplierRegistrations} variant="secondary" icon={UserCheck}>
-              Registration reviews
-            </LinkButton>
-          ) : undefined
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Tabs tabs={tabs} value={activeTab} onChange={setTab} />
-          {activeTab === "profile" ? <ProfileTab profile={profile} /> : null}
-          {activeTab === "documents" ? <DocumentsTab profile={profile} /> : null}
-          {activeTab === "eligibility" ? <EligibilityTab profile={profile} /> : null}
-          {activeTab === "participation" ? <ParticipationTab profile={profile} /> : null}
-          {activeTab === "performance" ? <PerformanceTab profile={profile} /> : null}
-          {activeTab === "ownership" ? <OwnershipTab profile={profile} /> : null}
-          {activeTab === "history" ? (
-            <div className="space-y-6">
-              <Card title="Workflow history" description="Every registration, validation and eligibility step, newest first.">
-                <HistoryTimeline history={profile.history} workflow={supplierRegistrationWorkflow} />
+      <RecordLayout
+        tabs={<Tabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        actions={<SupplierStatusPanel profile={profile} />}
+        aside={linked.length > 0 ? <LinkedRecordsCard items={linked} /> : undefined}
+      >
+        {activeTab === "profile" ? <ProfileTab profile={profile} /> : null}
+        {activeTab === "documents" ? <DocumentsTab profile={profile} /> : null}
+        {activeTab === "eligibility" ? <EligibilityTab profile={profile} /> : null}
+        {activeTab === "participation" ? <ParticipationTab profile={profile} /> : null}
+        {activeTab === "performance" ? <PerformanceTab profile={profile} /> : null}
+        {activeTab === "ownership" ? <OwnershipTab profile={profile} /> : null}
+        {activeTab === "history" ? (
+          <div className="space-y-6">
+            <Card title="Workflow history">
+              <HistoryTimeline history={profile.history} workflow={supplierRegistrationWorkflow} />
+            </Card>
+            {can("audit.trail.view") ? (
+              <Card title="Audit events">
+                <AuditTrailPanel entityType="suppliers" entityId={profile.id} />
               </Card>
-              {can("audit.trail.view") ? (
-                <Card title="Audit events">
-                  <AuditTrailPanel entityType="suppliers" entityId={profile.id} />
-                </Card>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="space-y-6">
-          <SupplierStatusPanel profile={profile} />
-          <Card title="Key facts">
-            <DescriptionList
-              columns={1}
-              items={[
-                { label: "PhilGEPS registration", value: profile.philgepsRef },
-                { label: "Organization", value: `${profile.organizationType} · est. ${profile.yearEstablished}` },
-                {
-                  label: "Documents",
-                  value: (
-                    <span className={flagged > 0 ? "text-rose-700" : "text-emerald-700"}>
-                      {readiness.valid.length + readiness.expiring.length} of {pluralize(readiness.total, "required document")} valid
-                    </span>
-                  ),
-                  hint: flagged > 0 ? `${flagged} expired, missing or flagged for correction` : readiness.pending.length > 0 ? `${readiness.pending.length} awaiting validation` : undefined,
-                },
-                { label: "Last updated", value: formatDateTime(profile.updatedAt) },
-              ]}
-            />
-          </Card>
-          <Card title="Contact" padded>
-            <ul className="space-y-2.5 text-sm text-slate-700">
-              <li className="flex items-start gap-2">
-                <UserRound className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
-                <span>
-                  {profile.contactName}
-                  <span className="block text-xs text-slate-500">{profile.contactPosition}</span>
-                </span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Mail className="size-4 shrink-0 text-slate-400" aria-hidden />
-                <span className="truncate">{profile.email}</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Phone className="size-4 shrink-0 text-slate-400" aria-hidden />
-                {profile.phone}
-              </li>
-              {profile.website ? (
-                <li className="flex items-center gap-2">
-                  <Globe className="size-4 shrink-0 text-slate-400" aria-hidden />
-                  {profile.website}
-                </li>
-              ) : null}
-            </ul>
-            <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
-              {account ? `Supplier portal account: ${account.email} (${account.name}). Separate from staff accounts.` : `Portal account ${profile.email} is activated once the registration is verified. Separate from staff accounts.`}
-            </p>
-          </Card>
-        </div>
-      </div>
+            ) : null}
+          </div>
+        ) : null}
+      </RecordLayout>
     </div>
   );
 }

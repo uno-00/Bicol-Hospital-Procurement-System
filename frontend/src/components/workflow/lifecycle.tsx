@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertOctagon, ArrowRight, Check, CircleDot } from "lucide-react";
+import { AlertOctagon, ChevronRight } from "lucide-react";
 import { Alert } from "@/components/ui/feedback";
 import { Stepper } from "@/components/ui/data-display";
 import { routes } from "@/config/routes";
@@ -48,15 +48,8 @@ interface ChainNode {
   current?: boolean;
 }
 
-/** The traceability spine for one project: every upstream and downstream record, linked. */
-export function TraceabilityChain({ projectKey, className }: { projectKey: string; className?: string }) {
-  const project = SPINE_BY_KEY.get(projectKey);
-
-  if (!project) {
-    return null;
-  }
-
-  const nodes: ChainNode[] = [
+function chainFor(project: SpineProject): ChainNode[] {
+  return [
     { label: "Project proposal", reference: project.proposalNo, href: routes.proposal(project.proposalId), done: true },
     { label: "Final PPMP item", reference: project.ppmpItemId.toUpperCase(), href: routes.finalPpmp, done: true },
     { label: "Final APP item", reference: project.appItemId.toUpperCase(), href: routes.finalApp, done: true },
@@ -66,39 +59,59 @@ export function TraceabilityChain({ projectKey, className }: { projectKey: strin
     { label: "Award / NOA", reference: project.noaNo, href: project.awardId ? routes.award(project.awardId) : undefined, done: reached(project, "noa_issued"), current: ["recommended", "hope_approved"].includes(project.stage) },
     { label: "Contract & NTP", reference: project.contractNo, href: project.contractId ? routes.contract(project.contractId) : undefined, done: reached(project, "ntp_issued"), current: ["noa_issued", "contracted"].includes(project.stage) },
   ];
+}
+
+function NodeReference({ node }: { node: ChainNode }) {
+  if (!node.reference) {
+    return <span className="text-slate-400">Not yet</span>;
+  }
+
+  const tone = node.current ? "font-medium text-brand-700" : "font-medium text-slate-900";
+
+  return node.href ? (
+    <Link href={node.href} className={cn("rounded tabular-nums underline-offset-4 hover:underline", tone)}>
+      {node.reference}
+    </Link>
+  ) : (
+    <span className={cn("tabular-nums", tone)}>{node.reference}</span>
+  );
+}
+
+/**
+ * The traceability spine for one project: every upstream and downstream record, linked.
+ * "inline" is a compact breadcrumb-like row; "list" is a label/reference list for a side card.
+ */
+export function TraceabilityChain({ projectKey, className, variant = "inline" }: { projectKey: string; className?: string; variant?: "inline" | "list" }) {
+  const project = SPINE_BY_KEY.get(projectKey);
+
+  if (!project) {
+    return null;
+  }
+
+  const nodes = chainFor(project);
+
+  if (variant === "list") {
+    return (
+      <ul className={cn("divide-y divide-slate-100 text-sm", className)} aria-label="Linked records">
+        {nodes.map((node) => (
+          <li key={node.label} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+            <span className="text-slate-500">{node.label}</span>
+            <NodeReference node={node} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
 
   return (
-    <ol className={cn("flex flex-wrap items-stretch gap-2", className)} aria-label="Traceability chain">
-      {nodes.map((node, index) => {
-        const body = (
-          <span
-            className={cn(
-              "flex h-full min-w-36 flex-col rounded-lg border px-3 py-2 text-left transition",
-              node.current ? "border-brand-400 bg-brand-50" : node.done ? "border-slate-200 bg-white" : "border-dashed border-slate-300 bg-slate-50/60",
-              node.href && "hover:border-brand-400 hover:shadow-sm",
-            )}
-          >
-            <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              {node.done && !node.current ? <Check className="size-3.5 text-emerald-600" aria-hidden /> : node.current ? <CircleDot className="size-3.5 text-brand-600" aria-hidden /> : null}
-              {node.label}
-            </span>
-            <span className={cn("mt-0.5 text-sm font-medium", node.reference ? "text-slate-900" : "text-slate-400")}>{node.reference ?? "Not yet"}</span>
-          </span>
-        );
-
-        return (
-          <li key={node.label} className="flex items-center gap-2">
-            {node.href && node.reference ? (
-              <Link href={node.href} className="h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50">
-                {body}
-              </Link>
-            ) : (
-              body
-            )}
-            {index < nodes.length - 1 ? <ArrowRight className="size-4 shrink-0 text-slate-300" aria-hidden /> : null}
-          </li>
-        );
-      })}
+    <ol className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm", className)} aria-label="Traceability chain">
+      {nodes.map((node, index) => (
+        <li key={node.label} className="flex items-center gap-1.5">
+          <span className="text-slate-500">{node.label}</span>
+          <NodeReference node={node} />
+          {index < nodes.length - 1 ? <ChevronRight className="size-3.5 shrink-0 text-slate-300" aria-hidden /> : null}
+        </li>
+      ))}
     </ol>
   );
 }

@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { BadgeCheck, CalendarClock, FileWarning, Users } from "lucide-react";
 import { BarChartBasic, DonutChart } from "@/components/charts/charts";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import type { Column, TableFilter } from "@/components/ui/data-table";
 import { Alert } from "@/components/ui/feedback";
 import { StatCard } from "@/components/ui/stat-card";
 import { Tabs } from "@/components/ui/tabs";
-import { CHART_COLORS } from "@/components/ui/tone";
 import { ExpiryBadge } from "@/components/workflow/documents";
 import { formatDate } from "@/lib/format";
 import { ChartCard, KpiGrid, PrintTable, ReportSection, ReportTable } from "../components";
@@ -51,18 +49,16 @@ const SUPPLIER_COLUMNS: Column<SupplierRow>[] = [
       </div>
     ),
   },
-  { key: "registration", header: "Registration", sortValue: (row) => row.registration, cell: (row) => <StatusBadge label={REGISTRATION_STATUS[row.registration].label} tone={REGISTRATION_STATUS[row.registration].tone} /> },
   { key: "compliance", header: "Compliance", sortValue: (row) => COMPLIANCE_ORDER.indexOf(row.compliance), cell: (row) => <StatusBadge label={COMPLIANCE_STATUS[row.compliance].label} tone={COMPLIANCE_STATUS[row.compliance].tone} /> },
-  { key: "documents", header: "Documents", cell: (row) => <span className="text-xs text-slate-600">{documentSummary(row)}</span>, hideBelow: "lg" },
-  { key: "nearest", header: "Next expiry", sortValue: (row) => row.nearestExpiry ?? "9999", cell: (row) => (row.nearestExpiry ? <ExpiryBadge expiresAt={row.nearestExpiry} /> : <span className="text-xs text-slate-400">—</span>), hideBelow: "md" },
+  { key: "registration", header: "Registration", sortValue: (row) => row.registration, cell: (row) => <StatusBadge label={REGISTRATION_STATUS[row.registration].label} tone={REGISTRATION_STATUS[row.registration].tone} /> },
+  { key: "documents", header: "Documents", cell: (row) => <span className="text-xs text-slate-600">{documentSummary(row)}</span>, hideBelow: "xl" },
+  { key: "nearest", header: "Next expiry", sortValue: (row) => row.nearestExpiry ?? "9999", cell: (row) => (row.nearestExpiry ? <ExpiryBadge expiresAt={row.nearestExpiry} /> : <span className="text-xs text-slate-500">—</span>), hideBelow: "md" },
   { key: "bids", header: "Bids", align: "right", sortValue: (row) => row.participations, cell: (row) => <span className="tabular-nums">{row.participations}</span> },
   { key: "awards", header: "Awards", align: "right", sortValue: (row) => row.awards, cell: (row) => <span className="tabular-nums">{row.awards}</span>, hideBelow: "sm" },
 ];
 
 const DOCUMENT_COLUMNS: Column<SupplierDocumentRow>[] = [
   { key: "document", header: "Document", sortValue: (row) => row.name, cell: (row) => <span className="font-medium text-slate-900">{row.name}</span> },
-  { key: "supplier", header: "Supplier", sortValue: (row) => row.supplierName, cell: (row) => row.supplierName, hideBelow: "md" },
-  { key: "expires", header: "Expires", sortValue: (row) => row.expiresAt ?? "9999", cell: (row) => <span className="whitespace-nowrap">{row.expiresAt ? formatDate(row.expiresAt) : "No expiry"}</span> },
   {
     key: "validity",
     header: "Validity",
@@ -70,6 +66,8 @@ const DOCUMENT_COLUMNS: Column<SupplierDocumentRow>[] = [
     cell: (row) =>
       row.validity === "expiring" || row.validity === "expired" ? <ExpiryBadge expiresAt={row.expiresAt ?? undefined} /> : <StatusBadge label={DOCUMENT_VALIDITY[row.validity].label} tone={DOCUMENT_VALIDITY[row.validity].tone} />,
   },
+  { key: "supplier", header: "Supplier", sortValue: (row) => row.supplierName, cell: (row) => row.supplierName, hideBelow: "md" },
+  { key: "expires", header: "Expires", sortValue: (row) => row.expiresAt ?? "9999", cell: (row) => <span className="whitespace-nowrap">{row.expiresAt ? formatDate(row.expiresAt) : "No expiry"}</span> },
 ];
 
 export function SuppliersView({ data }: { data: SupplierComplianceResult }) {
@@ -90,14 +88,14 @@ export function SuppliersView({ data }: { data: SupplierComplianceResult }) {
   return (
     <div className="space-y-6">
       <KpiGrid>
-        <StatCard label="Suppliers in view" value={data.totals.suppliers} icon={Users} tone="brand" hint={`${data.totals.approved} approved registrations`} />
-        <StatCard label="Fully compliant" value={data.totals.compliant} icon={BadgeCheck} tone="success" hint={`${data.totals.notEligible} suspended or blacklisted`} />
-        <StatCard label="Expiring within 30 days" value={data.totals.expiring} icon={CalendarClock} tone={data.totals.expiring > 0 ? "warning" : "success"} hint="Documents to renew soon" />
-        <StatCard label="Expired documents" value={data.totals.expired} icon={FileWarning} tone={data.totals.expired > 0 ? "danger" : "success"} hint={`${data.totals.pending} pending review or rejected`} />
+        <StatCard label="Suppliers in view" value={data.totals.suppliers} tone="neutral" hint={`${data.totals.approved} approved registrations`} />
+        <StatCard label="Fully compliant" value={data.totals.compliant} tone="neutral" hint={`${data.totals.notEligible} suspended or blacklisted`} />
+        <StatCard label="Expiring within 30 days" value={data.totals.expiring} tone={data.totals.expiring > 0 ? "warning" : "neutral"} hint="Documents to renew soon" />
+        <StatCard label="Expired documents" value={data.totals.expired} tone={data.totals.expired > 0 ? "danger" : "neutral"} hint={`${data.totals.pending} pending review or rejected`} />
       </KpiGrid>
 
       {data.source === "snapshot" ? (
-        <Alert tone="neutral" title="Document data source">
+        <Alert variant="provisional" title="Document data source">
           Compliance snapshot as at 11 Sep 2026 <MockBadge>Snapshot</MockBadge>. When the Supplier Management document register is populated, this report reads it
           instead. The 30-day expiry window is pending BRHMC confirmation.
         </Alert>
@@ -114,7 +112,7 @@ export function SuppliersView({ data }: { data: SupplierComplianceResult }) {
         </ChartCard>
         <ChartCard className="lg:col-span-3" title="Bid participation" description="Bids submitted in the selected period, by supplier.">
           {data.participation.length > 0 ? (
-            <BarChartBasic data={data.participation} xKey="supplier" series={[{ key: "bids", label: "Bids", color: CHART_COLORS.brand }]} horizontal height={Math.max(180, data.participation.length * 40)} />
+            <BarChartBasic data={data.participation} xKey="supplier" series={[{ key: "bids", label: "Bids" }]} horizontal height={Math.max(180, data.participation.length * 40)} />
           ) : (
             <p className="py-10 text-center text-sm text-slate-500">No bid participation in the selected period.</p>
           )}

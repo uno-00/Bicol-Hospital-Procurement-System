@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Lock, LogIn, Receipt, Send, Undo2, Users } from "lucide-react";
+import { Lock, LogIn, Receipt, Send, Undo2 } from "lucide-react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { RefCode } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
@@ -117,7 +118,7 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
   }
 
   return (
-    <Card title="Your participation" icon={Users}>
+    <Card title="Your participation">
       <div className="space-y-4">
         {participation && meta ? (
           <>
@@ -129,7 +130,7 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
                 <Fact label="Bidding documents fee">
                   {participation.docsFeeReceiptNo ? (
                     <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                      OR No. {participation.docsFeeReceiptNo} <MockBadge>Recorded by staff</MockBadge>
+                      OR No. <RefCode>{participation.docsFeeReceiptNo}</RefCode> <MockBadge>Recorded by staff</MockBadge>
                     </span>
                   ) : (
                     <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
@@ -139,7 +140,7 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
                 </Fact>
               )}
             </dl>
-            {participation.outcome ? <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{participation.outcome}</p> : null}
+            {participation.outcome ? <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">{participation.outcome}</p> : null}
           </>
         ) : (
           <p className="text-sm text-slate-600">
@@ -150,18 +151,20 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
         )}
 
         {submission ? (
-          <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-            <p className="flex items-center gap-2 text-sm font-semibold text-brand-900">
-              <Lock className="size-4" aria-hidden /> {submission.sealed ? "Sealed bid received" : "Bid opened"}
+          <div className="border-t border-slate-100 pt-4">
+            <p className="flex items-center gap-2 text-sm font-medium text-slate-900">
+              <Lock className="size-4 text-slate-400" aria-hidden /> {submission.sealed ? "Sealed bid received" : "Bid opened"}
             </p>
             <dl className="mt-3 space-y-1.5">
-              <Fact label="Receipt no.">{submission.receiptNo}</Fact>
+              <Fact label="Receipt no.">
+                <RefCode>{submission.receiptNo}</RefCode>
+              </Fact>
               <Fact label="Received">{formatDateTime(submission.submittedAt)}</Fact>
               <Fact label="Hash">
                 <span className="font-mono text-xs">{shortHash(submission.receiptHash)}</span>
               </Fact>
             </dl>
-            <p className="mt-3 text-xs text-slate-600">
+            <p className="mt-3 text-xs text-slate-500">
               {submission.sealed ? `Unreadable by anyone until the authorised opening on ${formatDateTime(opportunity.openingAt)}.` : "Opened at the authorised opening in the presence of the BAC and observers."}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -169,7 +172,7 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
                 View receipt
               </LinkButton>
               {canWithdraw ? (
-                <Button size="sm" variant="ghost" icon={Undo2} onClick={() => setWithdrawOpen(true)}>
+                <Button size="sm" variant="danger-outline" icon={Undo2} onClick={() => setWithdrawOpen(true)}>
                   Withdraw bid
                 </Button>
               ) : null}
@@ -179,7 +182,7 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
 
         {!participation && opportunity.joinable ? (
           <div className="space-y-3 border-t border-slate-100 pt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Eligibility check</p>
+            <p className="text-sm font-medium text-slate-900">Eligibility check</p>
             <GateChecklist checks={checks} />
             <Button className="w-full" icon={LogIn} disabled={!joinReady} onClick={() => setJoinOpen(true)}>
               Join opportunity

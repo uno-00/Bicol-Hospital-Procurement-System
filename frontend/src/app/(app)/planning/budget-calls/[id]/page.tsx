@@ -1,28 +1,29 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
-import { ArrowRight, BookOpenCheck, CalendarDays, CalendarRange, ClipboardList, FilePlus2, FileSpreadsheet, Hash, ListOrdered, Pencil, Send, UserRound } from "lucide-react";
+import { CalendarRange, FilePlus2, Pencil } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { DescriptionList, Money, Stepper } from "@/components/ui/data-display";
+import { Card, SectionHeader } from "@/components/ui/card";
+import { Money, RefCode, Stepper } from "@/components/ui/data-display";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { Alert, ProgressBar } from "@/components/ui/feedback";
+import { ProgressBar } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { TextLink } from "@/components/ui/text-link";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { DocumentList } from "@/components/workflow/documents";
+import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { BudgetCallFormModal } from "@/features/planning/budget-call-form";
 import { APP_VIEW, BP202_VIEW, BUDGET_CALL_VIEW, DBM_VIEW, PPMP_VIEW, RANKING_VIEW } from "@/features/planning/permissions";
 import { patchPlanningRecord } from "@/features/planning/store-ops";
-import { FyBadge, NotFoundCard, PlanningStatusCard } from "@/features/planning/ui";
-import { cn } from "@/lib/cn";
+import { LinkedRecordList, LinkedRef, NotFoundCard, NotYet, PlanningStatusCard } from "@/features/planning/ui";
 import { sumAmounts } from "@/lib/decimal";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { daysFromToday, toDate } from "@/mock/clock";
 import { useCollection, useRecord } from "@/mock/hooks";
@@ -45,6 +46,13 @@ const CYCLE = [
 ];
 
 const STATUS_ORDER = ["draft", "submitted", "endorsed", "approved", "returned", "rejected"];
+
+interface Output {
+  key: string;
+  label: string;
+  visible: boolean;
+  value: ReactNode;
+}
 
 function BudgetCallContent() {
   const params = useParams<{ id: string }>();
@@ -94,7 +102,10 @@ function BudgetCallContent() {
   const firstOpen = done.findIndex((value) => !value);
   const stage = call.status === "draft" ? 0 : firstOpen === -1 ? CYCLE.length : firstOpen;
   const windowDays = Math.max(1, Math.round((toDate(call.closesOn).getTime() - toDate(call.opensOn).getTime()) / 86_400_000));
+  const daysLeft = Math.max(0, daysFromToday(call.closesOn));
   const elapsed = Math.min(windowDays, Math.max(0, windowDays - daysFromToday(call.closesOn)));
+  const canStartProposal = call.status === "open" && can("planning.proposal.create");
+  const canEditCall = call.status === "draft" && can("planning.budget_call.create");
 
   const columns: Column<Proposal>[] = [
     {
@@ -103,13 +114,12 @@ function BudgetCallContent() {
       sortValue: (proposal) => proposal.number,
       cell: (proposal) => (
         <div className="min-w-56 max-w-md">
-          <p className="font-mono text-xs text-slate-500">{proposal.number}</p>
+          <p className="text-xs tabular-nums text-slate-500">{proposal.number}</p>
           <p className="font-medium text-slate-900">{proposal.title}</p>
           <p className="text-xs text-slate-500">{officeName(proposal.officeId, true)}</p>
         </div>
       ),
     },
-    { key: "amount", header: `FY ${fy} amount`, align: "right", sortValue: (proposal) => Number(fyAmount(proposal, fy)), cell: (proposal) => <Money value={fyAmount(proposal, fy)} className="whitespace-nowrap" /> },
     {
       key: "status",
       header: "Status",
@@ -120,28 +130,77 @@ function BudgetCallContent() {
         return <StatusBadge label={meta.label} tone={meta.tone} />;
       },
     },
+    { key: "amount", header: `FY ${fy} amount`, align: "right", sortValue: (proposal) => Number(fyAmount(proposal, fy)), cell: (proposal) => <Money value={fyAmount(proposal, fy)} className="whitespace-nowrap" /> },
   ];
 
-  const outputs = [
+  const outputs: Output[] = [
     {
       key: "ppmp",
-      icon: ClipboardList,
       label: "Indicative PPMP",
-      href: `${routes.indicativePpmp}?fy=${fy}`,
       visible: canAny(PPMP_VIEW),
-      detail: agencyPpmp ? `${ppmpLabel(agencyPpmp)} · ${stateMeta(ppmpWorkflow, agencyPpmp.status).label}` : divisionPpmps.length > 0 ? `${divisionPpmps.length} division PPMP(s) in progress` : "Not prepared yet",
+      value: agencyPpmp ? (
+        <LinkedRef href={routes.indicativePpmpDetail(agencyPpmp.id)} detail={stateMeta(ppmpWorkflow, agencyPpmp.status).label}>
+          {ppmpLabel(agencyPpmp)}
+        </LinkedRef>
+      ) : divisionPpmps.length > 0 ? (
+        <LinkedRef href={`${routes.indicativePpmp}?fy=${fy}`} detail="Agency-wide plan not prepared yet">
+          {divisionPpmps.length} division PPMP{divisionPpmps.length === 1 ? "" : "s"}
+        </LinkedRef>
+      ) : (
+        <NotYet>Not prepared yet</NotYet>
+      ),
     },
-    { key: "bp202", icon: FileSpreadsheet, label: "BP202 / WFP", href: `${routes.bp202}?fy=${fy}`, visible: canAny(BP202_VIEW), detail: bp202 ? `${bp202Label(bp202)} generated ${formatDate(bp202.generatedAt)}` : "Not generated yet" },
+    {
+      key: "bp202",
+      label: "BP202 / WFP",
+      visible: canAny(BP202_VIEW),
+      value: bp202 ? (
+        <LinkedRef href={`${routes.bp202}?fy=${fy}`} detail={`Generated ${formatDate(bp202.generatedAt)}`}>
+          {bp202Label(bp202)}
+        </LinkedRef>
+      ) : (
+        <NotYet>Not generated yet</NotYet>
+      ),
+    },
     {
       key: "ranking",
-      icon: ListOrdered,
-      label: "Ranking & HoPE selection",
-      href: fyRounds.length === 1 ? routes.rankingRound(fyRounds[0].id) : routes.ranking,
+      label: "Ranking round",
       visible: canAny(RANKING_VIEW),
-      detail: fyRounds.length > 0 ? fyRounds.map((round) => `${round.number} · ${stateMeta(rankingWorkflow, round.status).label}`).join("; ") : "No ranking round yet",
+      value:
+        fyRounds.length > 0 ? (
+          fyRounds.map((round) => (
+            <LinkedRef key={round.id} href={routes.rankingRound(round.id)} detail={stateMeta(rankingWorkflow, round.status).label}>
+              {round.number}
+            </LinkedRef>
+          ))
+        ) : (
+          <NotYet>No ranking round yet</NotYet>
+        ),
     },
-    { key: "app", icon: BookOpenCheck, label: "Indicative APP", href: app ? routes.indicativeAppDetail(app.id) : routes.indicativeApp, visible: canAny(APP_VIEW), detail: app ? `${appLabel(app)} · ${stateMeta(appWorkflow, app.status).label}` : "Not generated yet" },
-    { key: "dbm", icon: Send, label: "DBM submission package", href: dbm ? `${routes.dbmPackages}?id=${dbm.id}` : routes.dbmPackages, visible: canAny(DBM_VIEW), detail: dbm ? `${dbm.number} · ${stateMeta(dbmWorkflow, dbm.status).label}` : "Not created yet" },
+    {
+      key: "app",
+      label: "Indicative APP",
+      visible: canAny(APP_VIEW),
+      value: app ? (
+        <LinkedRef href={routes.indicativeAppDetail(app.id)} detail={stateMeta(appWorkflow, app.status).label}>
+          {appLabel(app)}
+        </LinkedRef>
+      ) : (
+        <NotYet>Not generated yet</NotYet>
+      ),
+    },
+    {
+      key: "dbm",
+      label: "DBM package",
+      visible: canAny(DBM_VIEW),
+      value: dbm ? (
+        <LinkedRef href={`${routes.dbmPackages}?id=${dbm.id}`} detail={stateMeta(dbmWorkflow, dbm.status).label}>
+          {dbm.number}
+        </LinkedRef>
+      ) : (
+        <NotYet>Not created yet</NotYet>
+      ),
+    },
   ].filter((item) => item.visible);
 
   return (
@@ -149,68 +208,79 @@ function BudgetCallContent() {
       <PageHeader
         title={call.title}
         breadcrumbs={[{ label: "Planning" }, { label: "Budget Calls", href: routes.budgetCalls }, { label: call.number }]}
-        badges={
-          <>
-            <WorkflowStatusBadge workflow={budgetCallWorkflow} status={call.status} size="md" />
-            <FyBadge fy={fy} />
-          </>
-        }
+        badges={<WorkflowStatusBadge workflow={budgetCallWorkflow} status={call.status} size="md" />}
         meta={
           <>
-            <MetaItem icon={Hash}>{call.number}</MetaItem>
-            <MetaItem icon={CalendarDays}>
+            <MetaItem>
+              <RefCode>{call.number}</RefCode>
+            </MetaItem>
+            <MetaItem>FY {fy}</MetaItem>
+            <MetaItem>
               {formatDate(call.opensOn)} – {formatDate(call.closesOn)}
             </MetaItem>
-            <MetaItem icon={UserRound}>Prepared by {call.createdByName}</MetaItem>
+            <MetaItem>Prepared by {call.createdByName}</MetaItem>
           </>
-        }
-        actions={
-          call.status === "open" && can("planning.proposal.create") ? (
-            <LinkButton href={routes.newProposal} icon={FilePlus2}>
-              New proposal
-            </LinkButton>
-          ) : undefined
         }
       />
 
-      <Card title={`FY ${fy} planning cycle`} description="Where this Budget Call stands, from the call to the DBM submission.">
-        <Stepper steps={CYCLE} current={stage} />
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          {call.status === "open" ? (
-            <Card title="Submission window" description={`Proposals are accepted until ${formatDate(call.closesOn)}.`}>
-              <ProgressBar value={elapsed} max={windowDays} tone={daysFromToday(call.closesOn) <= 7 ? "warning" : "brand"} label={`${Math.max(0, daysFromToday(call.closesOn))} days left of ${windowDays}`} showValue />
-            </Card>
-          ) : null}
-
-          <Card
-            title="Proposals by status"
-            description={agencyWide ? "All proposals received under this call." : "Proposals in your office scope under this call."}
-            actions={
-              <Link href={routes.proposals} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-                All proposals <ArrowRight className="size-4" aria-hidden />
-              </Link>
+      <RecordLayout
+        lifecycle={<Stepper steps={CYCLE} current={stage} />}
+        actions={
+          <PlanningStatusCard
+            workflow={budgetCallWorkflow}
+            record={call}
+            extraActions={
+              canStartProposal || canEditCall ? (
+                <>
+                  {canStartProposal ? (
+                    <LinkButton href={routes.newProposal} icon={FilePlus2}>
+                      New proposal
+                    </LinkButton>
+                  ) : null}
+                  {canEditCall ? (
+                    <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>
+                      Edit dates and instructions
+                    </Button>
+                  ) : null}
+                </>
+              ) : undefined
             }
           >
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {STATUS_ORDER.map((status) => {
-                const meta = stateMeta(proposalWorkflow, status);
-
-                return (
-                  <div key={status} className="rounded-lg border border-slate-200 px-4 py-3">
-                    <StatusBadge label={meta.label} tone={meta.tone} />
-                    <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{countOf(status)}</p>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="mt-4 text-sm text-slate-600">
-              Approved FY {fy} amount so far: <Money value={approvedAmount} className="font-semibold text-slate-900" />
-            </p>
-          </Card>
-
+            {call.status === "open" ? <ProgressBar value={elapsed} max={windowDays} tone={daysLeft <= 7 ? "warning" : "neutral"} label={`${daysLeft} days left of ${windowDays}`} showValue /> : null}
+            {call.status === "closed" && pendingReview > 0 ? (
+              <p className="text-sm text-slate-600">
+                Review continues: {pendingReview} proposal{pendingReview === 1 ? " is" : "s are"} still with the Division Heads or the Planning Unit.
+              </p>
+            ) : null}
+          </PlanningStatusCard>
+        }
+        aside={
+          outputs.length > 0 ? (
+            <Card title="Linked records">
+              <LinkedRecordList items={outputs.map((item) => ({ label: item.label, value: item.value }))} />
+            </Card>
+          ) : undefined
+        }
+      >
+        <section className="space-y-4">
+          <SectionHeader
+            title="Proposals"
+            description={
+              <>
+                {agencyWide ? "All proposals received under this call." : "Proposals in your office scope under this call."} Approved for FY {fy} so far: <Money value={approvedAmount} className="font-medium text-slate-700" />
+              </>
+            }
+            actions={
+              <TextLink href={routes.proposals} arrow>
+                All proposals
+              </TextLink>
+            }
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
+            {STATUS_ORDER.map((status) => (
+              <StatCard key={status} label={stateMeta(proposalWorkflow, status).label} value={countOf(status)} tone={status === "returned" ? "warning" : "neutral"} />
+            ))}
+          </div>
           <DataTable
             rows={callProposals}
             columns={columns}
@@ -225,106 +295,56 @@ function BudgetCallContent() {
             emptyDescription={call.status === "open" ? "Proposals appear here as proponents create them." : call.status === "draft" ? "Proponents can start once the call is opened." : undefined}
             caption={`Proposals under ${call.number}`}
           />
+        </section>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <Card title="Instructions to proponents">
-              <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">
-                {call.instructions.map((instruction) => (
-                  <li key={instruction}>{instruction}</li>
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card title="Instructions to proponents">
+            <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">
+              {call.instructions.map((instruction) => (
+                <li key={instruction}>{instruction}</li>
+              ))}
+            </ol>
+          </Card>
+          <Card title="Eligibility">
+            {call.eligibility.length === 0 ? (
+              <p className="text-sm text-slate-500">No eligibility rules recorded.</p>
+            ) : (
+              <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
+                {call.eligibility.map((rule) => (
+                  <li key={rule}>{rule}</li>
                 ))}
-              </ol>
-            </Card>
-            <Card title="Eligibility">
-              {call.eligibility.length === 0 ? (
-                <p className="text-sm text-slate-500">No eligibility rules recorded.</p>
-              ) : (
-                <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
-                  {call.eligibility.map((rule) => (
-                    <li key={rule}>{rule}</li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-
-          <Card title="Documents" description="The Budget Call memorandum, templates and advisories.">
-            <DocumentList
-              documents={call.documents}
-              canUpload={can("planning.budget_call.create") && can("document.version.upload")}
-              kinds={["Budget Call memorandum", "Template", "Advisory"]}
-              onUpload={(file, kind) =>
-                patchPlanningRecord<BudgetCall>(
-                  "budgetCalls",
-                  current.id,
-                  (record) => ({ documents: [...record.documents, documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" })] }),
-                  actorOf(sessionUser),
-                  `Uploaded ${file.name} to ${current.number}`,
-                  { historyAction: `Uploaded document: ${file.name}` },
-                )
-              }
-            />
-          </Card>
-
-          <Card title="History">
-            <HistoryTimeline history={call.history} workflow={budgetCallWorkflow} />
-          </Card>
-          {can("audit.trail.view") ? (
-            <Card title="Audit events (this session)">
-              <AuditTrailPanel entityType="budgetCalls" entityId={call.id} />
-            </Card>
-          ) : null}
-        </div>
-
-        <div className="space-y-6">
-          <PlanningStatusCard workflow={budgetCallWorkflow} record={call}>
-            {call.status === "draft" && can("planning.budget_call.create") ? (
-              <Button variant="secondary" size="sm" icon={Pencil} onClick={() => setEditing(true)}>
-                Edit dates and instructions
-              </Button>
-            ) : null}
-            {call.status === "closed" && pendingReview > 0 ? (
-              <Alert tone="info" title="Review continues">
-                {pendingReview} proposal{pendingReview === 1 ? " is" : "s are"} still with the Division Heads or the Planning Unit.
-              </Alert>
-            ) : null}
-          </PlanningStatusCard>
-
-          <Card title={`FY ${fy} planning outputs`} description="Shortcuts to the plans built from the approved proposals.">
-            <ul className="space-y-1">
-              {outputs.map((item) => {
-                const Icon = item.icon;
-
-                return (
-                  <li key={item.key}>
-                    <Link href={item.href} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
-                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                        <Icon className="size-4" aria-hidden />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-slate-900">{item.label}</span>
-                        <span className="block text-xs text-slate-500">{item.detail}</span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-
-          <Card title="Key facts">
-            <DescriptionList
-              columns={1}
-              items={[
-                { label: "Fiscal year", value: `FY ${fy}` },
-                { label: "Opened", value: formatDateTime(call.openedAt), hint: call.status === "draft" ? `Planned for ${formatDate(call.opensOn)}` : undefined },
-                { label: "Closing date", value: formatDate(call.closesOn), hint: call.status === "open" ? `${Math.max(0, daysFromToday(call.closesOn))} days left` : undefined },
-                { label: "Closed", value: formatDateTime(call.closedAt) },
-                { label: "Proposals", value: <span className={cn("tabular-nums")}>{callProposals.length}</span>, hint: agencyWide ? undefined : "In your office scope" },
-              ]}
-            />
+              </ul>
+            )}
           </Card>
         </div>
-      </div>
+
+        <Card title="Documents">
+          <DocumentList
+            documents={call.documents}
+            canUpload={can("planning.budget_call.create") && can("document.version.upload")}
+            kinds={["Budget Call memorandum", "Template", "Advisory"]}
+            onUpload={(file, kind) =>
+              patchPlanningRecord<BudgetCall>(
+                "budgetCalls",
+                current.id,
+                (record) => ({ documents: [...record.documents, documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" })] }),
+                actorOf(sessionUser),
+                `Uploaded ${file.name} to ${current.number}`,
+                { historyAction: `Uploaded document: ${file.name}` },
+              )
+            }
+          />
+        </Card>
+
+        <Card title="History">
+          <HistoryTimeline history={call.history} workflow={budgetCallWorkflow} />
+        </Card>
+        {can("audit.trail.view") ? (
+          <Card title="Audit events (this session)">
+            <AuditTrailPanel entityType="budgetCalls" entityId={call.id} />
+          </Card>
+        ) : null}
+      </RecordLayout>
 
       <BudgetCallFormModal open={editing} onClose={() => setEditing(false)} call={call} defaultFiscalYear={fy} />
     </div>

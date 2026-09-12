@@ -1,4 +1,6 @@
 import { TriangleAlert } from "lucide-react";
+import { TH_CLASS, THEAD_CLASS } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
 import { compareAmounts, percentOf } from "@/lib/decimal";
 import { formatMoney, formatPercent } from "@/lib/format";
 import { sumYearAmounts } from "@/mock/modules/bac/selectors";
@@ -12,21 +14,21 @@ export function YearAmountsTable({ rows, total, requested, amountLabel = "Amount
   return (
     <div className="space-y-2">
       <div className="overflow-x-auto rounded-lg border border-slate-200">
-        <table className="min-w-full divide-y divide-slate-100 text-sm">
-          <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <table className="min-w-full text-sm">
+          <thead className={THEAD_CLASS}>
             <tr>
-              <th scope="col" className="px-4 py-2.5 text-left">
+              <th scope="col" className={cn(TH_CLASS, "text-left")}>
                 Fiscal year
               </th>
               {requested ? (
-                <th scope="col" className="px-4 py-2.5 text-right">
+                <th scope="col" className={cn(TH_CLASS, "text-right")}>
                   Requested
                 </th>
               ) : null}
-              <th scope="col" className="px-4 py-2.5 text-right">
+              <th scope="col" className={cn(TH_CLASS, "text-right")}>
                 {amountLabel}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right">
+              <th scope="col" className={cn(TH_CLASS, "text-right")}>
                 Share
               </th>
             </tr>
@@ -41,7 +43,7 @@ export function YearAmountsTable({ rows, total, requested, amountLabel = "Amount
               </tr>
             ))}
           </tbody>
-          <tfoot className="bg-slate-50/80">
+          <tfoot className="border-t border-slate-200 bg-slate-50/70">
             <tr>
               <th scope="row" className="px-4 py-2.5 text-left text-sm font-semibold text-slate-900">
                 Total

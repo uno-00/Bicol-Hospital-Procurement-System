@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { History, Lock, Power, PowerOff, ToggleRight } from "lucide-react";
+import { History, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Alert } from "@/components/ui/feedback";
+import { HelpDisclosure } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -91,26 +91,26 @@ export function ModulesView() {
     <div className="space-y-6">
       <PageHeader
         title="Modules"
-        description="Which parts of the system are switched on. A disabled module’s screens and actions are refused on the server, and its records are kept for when it returns."
+        description="Which parts of the system are switched on. A disabled module keeps its records for when it returns."
         breadcrumbs={adminCrumbs({ label: "Modules" })}
       />
 
-      <Alert tone="info" title="How switching works">
-        Core platform services are always on, and a module can only be switched off when no enabled module depends on it. Every change needs a reason and is recorded in the module history and the
-        audit trail (FR-PLT-004).
-      </Alert>
-
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Switched on" value={enabled} icon={Power} tone="success" hint={`of ${switches.length} modules and integrations`} />
-        <StatCard label="Switched off" value={switches.length - enabled} icon={PowerOff} tone="neutral" hint="Optional scope and unbuilt integrations" />
-        <StatCard label="Locked" value={switches.filter((item) => item.locked).length} icon={Lock} tone="warning" hint="Core services and missing integrations" />
+        <StatCard label="Switched on" value={enabled} tone="neutral" hint={`of ${switches.length} modules and integrations`} />
+        <StatCard label="Switched off" value={switches.length - enabled} tone="neutral" hint="Optional scope and unbuilt integrations" />
+        <StatCard label="Locked" value={switches.filter((item) => item.locked).length} tone="neutral" hint="Core services and missing integrations" />
       </div>
+
+      <HelpDisclosure title="How switching works">
+        Core platform services are always on, and a module can only be switched off when no enabled module depends on it. A disabled module’s screens and actions are refused on the server. Every
+        change needs a reason and is recorded in the module history and the audit trail (FR-PLT-004).
+      </HelpDisclosure>
 
       {GROUPS.map((group) => {
         const items = switches.filter((item) => item.group === group.id);
 
         return (
-          <Card key={group.id} title={group.title} description={group.description} icon={ToggleRight} padded={false}>
+          <Card key={group.id} title={group.title} description={group.description} padded={false}>
             <ul className="divide-y divide-slate-100">
               {items.map((item) => {
                 const blocker = blockerFor(item, switches);
@@ -119,12 +119,12 @@ export function ModulesView() {
                 return (
                   <li key={item.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start">
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <p className="text-sm font-semibold text-slate-900">{item.name}</p>
                         <Badge tone={on ? "success" : "neutral"} dot>
                           {on ? "On" : "Off"}
                         </Badge>
-                        <Badge tone="neutral">{item.phase}</Badge>
+                        <Badge>{item.phase}</Badge>
                         {item.decisionRef ? <DecisionTag code={item.decisionRef} /> : null}
                       </div>
                       <p className="mt-1 text-sm text-slate-600">{item.description}</p>
@@ -135,10 +135,10 @@ export function ModulesView() {
                         Last change {formatDateTime(item.changedAt)} by {item.changedByName}
                         {item.changeReason ? ` — “${item.changeReason}”` : ""}
                       </p>
-                      {blocker && !item.locked && canToggle ? <p className="mt-1 text-xs font-medium text-amber-700">{blocker}</p> : null}
+                      {blocker && !item.locked && canToggle ? <p className="mt-1 text-xs text-slate-600">{blocker}</p> : null}
                       {item.locked ? (
                         <p className="mt-1 inline-flex items-start gap-1 text-xs text-slate-500">
-                          <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                          <Lock className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
                           {item.lockedReason}
                         </p>
                       ) : null}

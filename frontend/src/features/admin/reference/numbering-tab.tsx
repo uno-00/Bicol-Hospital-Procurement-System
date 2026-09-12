@@ -1,29 +1,35 @@
 "use client";
 
 import { useState } from "react";
-import { Hash, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DescriptionList } from "@/components/ui/data-display";
-import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
-import { Alert } from "@/components/ui/feedback";
+import { DescriptionList, RefCode } from "@/components/ui/data-display";
+import { DataTable, TH_CLASS, THEAD_CLASS, type Column, type TableFilter } from "@/components/ui/data-table";
+import { HelpDisclosure } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
 import { Drawer, Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { HistoryTimeline } from "@/components/workflow/history";
+import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { useCollection } from "@/mock/hooks";
 import type { NumberingScheme } from "@/mock/modules/admin/types";
 import { actorOf, useSession } from "@/mock/session";
+import type { Tone } from "@/mock/types";
 import { numberPreview, renderSchemeNumber, templateError, TEMPLATE_TOKENS } from "../lib";
 import { updateAdminRecord } from "../store";
-import { RowButton } from "../ui";
+import { ROW_TITLE_HOVER, RowButton } from "../ui";
 
 const RESET_LABELS: Record<NumberingScheme["resetPeriod"], string> = {
   fiscal_year: "Every fiscal year",
   activity: "Per procurement activity",
   none: "Never",
 };
+
+function schemeStatus(status: NumberingScheme["status"]): { label: string; tone: Tone } {
+  return status === "active" ? { label: "Active", tone: "success" } : { label: "Suspended", tone: "danger" };
+}
 
 function EditFormatModal({ scheme, open, onClose }: { scheme: NumberingScheme; open: boolean; onClose: () => void }) {
   if (!open) {
@@ -98,16 +104,18 @@ function EditFormatBody({ scheme, onClose }: { scheme: NumberingScheme; onClose:
         <Field label="Prefix" htmlFor="scheme-prefix" error={errors.prefix}>
           <Input id="scheme-prefix" className="font-mono" value={prefix} invalid={Boolean(errors.prefix)} onChange={(event) => setPrefix(event.target.value)} />
         </Field>
-        <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-sm sm:grid-cols-2">
+        <dl className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4 text-sm sm:grid-cols-2">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Next number today</p>
-            <p className="mt-1 font-mono text-slate-800">{current.next}</p>
+            <dt className="text-[13px] text-slate-500">Next number today</dt>
+            <dd className="mt-0.5 text-slate-800">
+              <RefCode>{current.next}</RefCode>
+            </dd>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Next number after the change</p>
-            <p className="mt-1 font-mono font-semibold text-brand-800">{preview?.next ?? "—"}</p>
+            <dt className="text-[13px] text-slate-500">Next number after the change</dt>
+            <dd className="mt-0.5 font-semibold text-slate-900">{preview ? <RefCode>{preview.next}</RefCode> : "—"}</dd>
           </div>
-        </div>
+        </dl>
         <Field label="Reason" htmlFor="scheme-reason" required error={errors.reason}>
           <Input id="scheme-reason" value={reason} invalid={Boolean(errors.reason)} onChange={(event) => setReason(event.target.value)} placeholder="e.g. Match the approved form (B1)" />
         </Field>
@@ -132,14 +140,23 @@ export function NumberingTab({ initialSchemeId }: { initialSchemeId: string | nu
       sortValue: (scheme) => scheme.name,
       cell: (scheme) => (
         <RowButton onClick={() => setOpenId(scheme.id)} className="min-w-56">
-          <span className="block font-medium text-slate-900 group-hover:text-brand-700 group-hover:underline">{scheme.name}</span>
+          <span className={cn("block font-medium text-slate-900", ROW_TITLE_HOVER)}>{scheme.name}</span>
           <code className="text-xs text-slate-500">{scheme.code}</code>
         </RowButton>
       ),
     },
-    { key: "module", header: "Module", sortValue: (scheme) => scheme.moduleLabel, hideBelow: "lg", cell: (scheme) => scheme.moduleLabel },
-    { key: "format", header: "Format", hideBelow: "md", cell: (scheme) => <code className="whitespace-nowrap text-xs text-slate-700">{scheme.formatTemplate}</code> },
-    { key: "reset", header: "Restarts", sortValue: (scheme) => RESET_LABELS[scheme.resetPeriod], hideBelow: "lg", cell: (scheme) => <span className="whitespace-nowrap text-slate-600">{RESET_LABELS[scheme.resetPeriod]}</span> },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (scheme) => scheme.status,
+      cell: (scheme) => <StatusBadge label={schemeStatus(scheme.status).label} tone={schemeStatus(scheme.status).tone} />,
+    },
+    {
+      key: "next",
+      header: "Next number",
+      cell: (scheme) =>
+        scheme.status === "active" ? <RefCode className="font-medium text-slate-900">{numberPreview(scheme).next}</RefCode> : <span className="text-xs text-slate-500">Not issuing</span>,
+    },
     {
       key: "last",
       header: "Last issued",
@@ -147,21 +164,12 @@ export function NumberingTab({ initialSchemeId }: { initialSchemeId: string | nu
       cell: (scheme) => {
         const preview = numberPreview(scheme);
 
-        return preview.last ? <span className="whitespace-nowrap font-mono text-xs text-slate-600">{preview.last}</span> : <span className="text-xs text-slate-400">None yet</span>;
+        return preview.last ? <RefCode className="text-slate-600">{preview.last}</RefCode> : <span className="text-xs text-slate-500">None yet</span>;
       },
     },
-    {
-      key: "next",
-      header: "Next number",
-      cell: (scheme) =>
-        scheme.status === "active" ? <span className="whitespace-nowrap font-mono text-sm font-semibold text-brand-800">{numberPreview(scheme).next}</span> : <span className="text-xs text-slate-400">Not issuing</span>,
-    },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (scheme) => scheme.status,
-      cell: (scheme) => <StatusBadge label={scheme.status === "active" ? "Active" : "Suspended"} tone={scheme.status === "active" ? "success" : "neutral"} />,
-    },
+    { key: "format", header: "Format", hideBelow: "lg", cell: (scheme) => <code className="whitespace-nowrap text-xs text-slate-700">{scheme.formatTemplate}</code> },
+    { key: "module", header: "Module", sortValue: (scheme) => scheme.moduleLabel, hideBelow: "xl", cell: (scheme) => scheme.moduleLabel },
+    { key: "reset", header: "Restarts", sortValue: (scheme) => RESET_LABELS[scheme.resetPeriod], hideBelow: "xl", cell: (scheme) => <span className="whitespace-nowrap text-slate-600">{RESET_LABELS[scheme.resetPeriod]}</span> },
   ];
 
   const modules = Array.from(new Set(schemes.map((scheme) => scheme.moduleLabel))).sort();
@@ -180,10 +188,10 @@ export function NumberingTab({ initialSchemeId }: { initialSchemeId: string | nu
 
   return (
     <div className="space-y-4">
-      <Alert tone="info" icon={Hash}>
+      <HelpDisclosure title="How numbers are issued">
         Numbers are issued by the server inside the same transaction that creates the record, so two people can never receive the same number (FR-PLT-005). The preview shows what the next record
         would receive; nothing is reserved by looking.
-      </Alert>
+      </HelpDisclosure>
 
       <DataTable
         rows={schemes}
@@ -207,8 +215,8 @@ export function NumberingTab({ initialSchemeId }: { initialSchemeId: string | nu
                 { label: "Format", value: <code className="text-sm">{open.formatTemplate}</code> },
                 { label: "Prefix", value: open.prefix ? <code className="text-sm">{open.prefix}</code> : "—" },
                 { label: "Restarts", value: RESET_LABELS[open.resetPeriod] },
-                { label: "Status", value: <StatusBadge label={open.status === "active" ? "Active" : "Suspended"} tone={open.status === "active" ? "success" : "neutral"} /> },
-                { label: "Next number", value: open.status === "active" ? <span className="font-mono font-semibold text-brand-800">{numberPreview(open).next}</span> : "Not issuing" },
+                { label: "Status", value: <StatusBadge label={schemeStatus(open.status).label} tone={schemeStatus(open.status).tone} /> },
+                { label: "Next number", value: open.status === "active" ? <RefCode className="font-semibold">{numberPreview(open).next}</RefCode> : "Not issuing" },
                 { label: "Last change", value: formatDateTime(open.updatedAt) },
                 ...(open.note ? [{ label: "Note", value: open.note, span: 2 as const }] : []),
               ]}
@@ -227,15 +235,15 @@ export function NumberingTab({ initialSchemeId }: { initialSchemeId: string | nu
               ) : (
                 <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
                   <table className="min-w-full divide-y divide-slate-100 text-sm">
-                    <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <thead className={THEAD_CLASS}>
                       <tr>
-                        <th scope="col" className="px-3 py-2">
+                        <th scope="col" className={TH_CLASS}>
                           {open.resetPeriod === "fiscal_year" ? "Fiscal year" : open.resetPeriod === "activity" ? "Activity" : "Scope"}
                         </th>
-                        <th scope="col" className="px-3 py-2">
+                        <th scope="col" className={TH_CLASS}>
                           Last issued
                         </th>
-                        <th scope="col" className="px-3 py-2">
+                        <th scope="col" className={TH_CLASS}>
                           Next
                         </th>
                       </tr>
@@ -245,13 +253,15 @@ export function NumberingTab({ initialSchemeId }: { initialSchemeId: string | nu
                         const preview = numberPreview(open, counter.scopeKey);
 
                         return (
-                          <tr key={counter.scopeKey}>
-                            <td className="px-3 py-2 font-mono text-xs text-slate-700">{counter.scopeKey}</td>
-                            <td className="px-3 py-2">
-                              <span className="font-mono text-xs text-slate-700">{preview.last ?? "—"}</span>
-                              <span className="block text-[11px] text-slate-500">{counter.lastIssuedAt ? formatDateTime(counter.lastIssuedAt) : ""}</span>
+                          <tr key={counter.scopeKey} className="align-top">
+                            <td className="px-4 py-2 tabular-nums text-slate-700">{counter.scopeKey}</td>
+                            <td className="px-4 py-2">
+                              <RefCode className="text-slate-700">{preview.last ?? "—"}</RefCode>
+                              <span className="block text-xs text-slate-500">{counter.lastIssuedAt ? formatDateTime(counter.lastIssuedAt) : ""}</span>
                             </td>
-                            <td className="px-3 py-2 font-mono text-xs font-semibold text-brand-800">{preview.next}</td>
+                            <td className="px-4 py-2">
+                              <RefCode className="font-medium text-slate-900">{preview.next}</RefCode>
+                            </td>
                           </tr>
                         );
                       })}

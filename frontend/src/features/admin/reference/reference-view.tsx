@@ -2,7 +2,6 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { CalendarDays, Hash, ListTree } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { useSession } from "@/mock/session";
@@ -18,9 +17,9 @@ export function ReferenceDataView() {
   const [chosen, setChosen] = useState<string | null>(null);
 
   const tabs = [
-    ...(can("policy.reference.manage") ? [{ id: "lists", label: "Controlled lists", icon: ListTree }] : []),
-    ...(can("policy.numbering.manage") ? [{ id: "numbering", label: "Numbering schemes", icon: Hash }] : []),
-    ...(can("policy.calendar.manage") ? [{ id: "calendar", label: "Holiday calendar", icon: CalendarDays }] : []),
+    ...(can("policy.reference.manage") ? [{ id: "lists", label: "Controlled lists" }] : []),
+    ...(can("policy.numbering.manage") ? [{ id: "numbering", label: "Numbering schemes" }] : []),
+    ...(can("policy.calendar.manage") ? [{ id: "calendar", label: "Holiday calendar" }] : []),
   ];
   const requested = searchParams.get("tab");
   const tab = chosen ?? tabs.find((item) => item.id === requested)?.id ?? tabs[0]?.id ?? "lists";
@@ -29,7 +28,7 @@ export function ReferenceDataView() {
     <div className="space-y-6">
       <PageHeader
         title="Reference data"
-        description="Controlled lists, business numbering and the working calendar the workflows rely on. Entries are effective-dated and end-dated — never deleted — so older records keep their meaning."
+        description="Controlled lists, numbering schemes and the working calendar. Entries are end-dated, never deleted."
         breadcrumbs={adminCrumbs({ label: "Reference data" })}
       />
       <Tabs tabs={tabs} value={tab} onChange={setChosen} />

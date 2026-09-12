@@ -3,30 +3,32 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Building2, ClipboardCheck, Hash, ListChecks, Trash2, UserRound, Wallet } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Trash2 } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
 import { Badge } from "@/components/ui/badge";
 import { IconButton, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DescriptionList, Money } from "@/components/ui/data-display";
-import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
+import { Money, RefCode } from "@/components/ui/data-display";
+import { DataTable, THEAD_CLASS, TH_CLASS, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert, EmptyState, ProgressBar } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
+import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { afterPpmpApproved, removePpmpItem } from "@/features/budget/effects";
 import type { PurchaseRequestLite } from "@/features/budget/external";
 import { FINAL_PPMP_VIEW_PERMISSIONS } from "@/features/budget/permissions";
 import { BudgetStatusCard } from "@/features/budget/status-card";
-import { FundClassBadge, RelatedLink, fundCode } from "@/features/budget/ui";
+import { FundClassBadge, LinkedList, RecordLink, RelatedLink, fundCode } from "@/features/budget/ui";
 import { useBudgetData } from "@/features/budget/use-budget";
+import { cn } from "@/lib/cn";
 import { compareAmounts, percentOf, subtractAmounts } from "@/lib/decimal";
-import { formatDateTime, formatMoney, formatPercent } from "@/lib/format";
+import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { newId, nowIso, updateRecord } from "@/mock/actions";
 import { useCollection } from "@/mock/hooks";
 import { allocatedInForce, itemsTotal } from "@/mock/modules/budget/balances";
@@ -146,14 +148,14 @@ function PpmpDetail() {
 
         return (
           <div className="whitespace-nowrap">
-            <p className="font-mono text-xs font-medium text-slate-900">{row.id.toUpperCase()}</p>
+            <RefCode className="block text-xs font-medium text-slate-900">{row.id.toUpperCase()}</RefCode>
             {pr ? (
               can("procurement.pr.view") ? (
-                <Link href={routes.purchaseRequest(pr.prId)} onClick={(event) => event.stopPropagation()} className="text-xs text-brand-700 hover:underline">
+                <RecordLink href={routes.purchaseRequest(pr.prId)} muted className="text-xs">
                   {pr.prNo}
-                </Link>
+                </RecordLink>
               ) : (
-                <span className="text-xs text-slate-500">{pr.prNo}</span>
+                <RefCode className="text-xs text-slate-500">{pr.prNo}</RefCode>
               )
             ) : null}
           </div>
@@ -170,11 +172,7 @@ function PpmpDetail() {
           <p className="text-xs text-slate-500">
             {officeName(row.officeId, true)} · {row.category}
           </p>
-          {previous && !previousIds.has(row.id) ? (
-            <Badge tone="violet" className="mt-1">
-              New in this revision
-            </Badge>
-          ) : null}
+          {previous && !previousIds.has(row.id) ? <p className="mt-1 text-xs font-medium text-slate-600">New in this revision</p> : null}
         </div>
       ),
     },
@@ -183,7 +181,7 @@ function PpmpDetail() {
       header: "Quantity",
       hideBelow: "lg",
       cell: (row) => (
-        <span className="whitespace-nowrap text-xs text-slate-600">
+        <span className="whitespace-nowrap text-xs tabular-nums text-slate-600">
           {row.quantity.toLocaleString()} {row.unit} × {formatMoney(row.unitCost)}
         </span>
       ),
@@ -200,7 +198,7 @@ function PpmpDetail() {
             align: "right" as const,
             cell: (row: PpmpItem) =>
               prFor(row) ? (
-                <span className="text-[11px] text-slate-400" title="This line already carries a Purchase Request">
+                <span className="text-xs text-slate-500" title="This line already carries a Purchase Request">
                   Has PR
                 </span>
               ) : (
@@ -244,28 +242,37 @@ function PpmpDetail() {
     { id: "history", label: "History", count: ppmp.history.length },
   ];
 
+  const linkRows = [
+    annual && can("budget.allocation.view") ? <RelatedLink key="allocation" label="Division allocation" reference={annual.number} href={allocationHref(annual.id)} /> : null,
+    appOfRecord && can("planning.app.view") ? <RelatedLink key="app" label="Final APP of record" reference={appOfRecord.number} href={routes.finalAppDetail(appOfRecord.id)} /> : null,
+    can("budget.balance.view") ? <RelatedLink key="ledger" label="Balances" reference="Ledger" href={routes.ledger} /> : null,
+  ].filter((row) => row !== null);
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={ppmp.title}
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "Final PPMP / WFP", href: routes.finalPpmp }, { label: ppmp.number }]}
-        badges={
-          <>
-            <WorkflowStatusBadge workflow={finalPpmpWorkflow} status={ppmp.status} size="md" />
-            {ppmp.version > 1 ? <Badge tone="violet">Revision {ppmp.version}</Badge> : null}
-            {isCurrentPpmp(ppmp) ? <Badge tone="brand">Current version</Badge> : null}
-            {ppmp.supersededById ? <Badge tone="neutral">Superseded</Badge> : null}
-          </>
-        }
+        badges={<WorkflowStatusBadge workflow={finalPpmpWorkflow} status={ppmp.status} size="md" />}
         meta={
           <>
-            <MetaItem icon={Hash}>{ppmp.number}</MetaItem>
-            <MetaItem icon={Building2}>{officeName(ppmp.officeId)}</MetaItem>
-            <MetaItem icon={UserRound}>Prepared by {ppmp.preparedByName}</MetaItem>
-            <MetaItem icon={ListChecks}>{ppmp.items.length} items</MetaItem>
-            <MetaItem icon={Wallet}>
+            <MetaItem>
+              <RefCode>{ppmp.number}</RefCode>
+            </MetaItem>
+            <MetaItem>{ppmp.version > 1 ? `Revision ${ppmp.version}` : "Original"}</MetaItem>
+            {isCurrentPpmp(ppmp) ? <MetaItem>Current version</MetaItem> : null}
+            {ppmp.supersededById ? <MetaItem>Superseded</MetaItem> : null}
+            <MetaItem>{officeName(ppmp.officeId)}</MetaItem>
+            <MetaItem>FY {ppmp.fiscalYear}</MetaItem>
+            <MetaItem>Prepared by {ppmp.preparedByName}</MetaItem>
+            <MetaItem>
               <Money value={total} className="font-medium text-slate-800" />
             </MetaItem>
+            {ppmp.approvedById ? (
+              <MetaItem>
+                Approved {formatDate(ppmp.approvedAt)} by {userName(ppmp.approvedById)}
+              </MetaItem>
+            ) : null}
           </>
         }
       />
@@ -278,72 +285,102 @@ function PpmpDetail() {
       {successor ? (
         <Alert tone="neutral" title={`Superseded by ${successor.number}`}>
           This version is kept unchanged for the record.{" "}
-          <Link href={routes.finalPpmpDetail(successor.id)} className="font-medium text-brand-700 hover:underline">
+          <Link href={routes.finalPpmpDetail(successor.id)} className="text-link">
             Open the current version
           </Link>
         </Alert>
       ) : null}
       {ppmp.revisionNote ? (
-        <Alert tone="violet" title={previous ? `Controlled revision of ${previous.number}` : "Revision note"}>
+        <Alert tone="info" title={previous ? `Controlled revision of ${previous.number}` : "Revision note"}>
           {ppmp.revisionNote}
         </Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Card title="Total against the allocation" description="Compared with the division's confirmed allocation in force, per fund." icon={Wallet}>
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className={over ? "text-2xl font-semibold tabular-nums text-rose-700" : "text-2xl font-semibold tabular-nums text-slate-900"}>{formatMoney(total)}</p>
-                  <p className="text-sm text-slate-500">of {formatMoney(allocated)} allocated</p>
+      <RecordLayout
+        tabs={<Tabs tabs={tabs} value={tab} onChange={setTab} />}
+        actions={<BudgetStatusCard workflow={finalPpmpWorkflow} record={ppmp} onDone={handleDone} />}
+        aside={
+          linkRows.length > 0 || versions.length > 1 ? (
+            <Card title="Linked records">
+              {linkRows.length > 0 ? <LinkedList>{linkRows}</LinkedList> : null}
+              {versions.length > 1 ? (
+                <div className={cn(linkRows.length > 0 && "mt-4 border-t border-slate-100 pt-4")}>
+                  <p className="text-xs font-medium text-slate-500">Versions</p>
+                  <ul className="mt-2 space-y-2">
+                    {versions.map((version) => (
+                      <li key={version.id} className="flex items-center justify-between gap-2 text-sm">
+                        {version.id === ppmp.id ? (
+                          <span className="font-medium tabular-nums text-slate-900">
+                            {version.number} <span className="font-normal text-slate-500">(this version)</span>
+                          </span>
+                        ) : (
+                          <RecordLink href={routes.finalPpmpDetail(version.id)}>{version.number}</RecordLink>
+                        )}
+                        <span className="flex items-center gap-2">
+                          {isCurrentPpmp(version) ? <Badge tone="neutral">Current</Badge> : null}
+                          <WorkflowStatusBadge workflow={finalPpmpWorkflow} status={version.status} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <p className={over ? "text-sm font-medium text-rose-700" : "text-sm font-medium text-emerald-700"}>
-                  {over ? `${formatMoney(subtractAmounts(total, allocated))} over` : `${formatMoney(subtractAmounts(allocated, total))} headroom`}
-                </p>
+              ) : null}
+            </Card>
+          ) : undefined
+        }
+      >
+        {tab === "items" ? (
+          <>
+            <Card title="Total against the allocation">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <p className={over ? "text-2xl font-semibold tabular-nums text-red-700" : "text-2xl font-semibold tabular-nums text-slate-900"}>{formatMoney(total)}</p>
+                    <p className="text-sm text-slate-500">of {formatMoney(allocated)} allocated</p>
+                  </div>
+                  <p className={over ? "text-sm font-medium tabular-nums text-red-700" : "text-sm tabular-nums text-slate-600"}>
+                    {over ? `${formatMoney(subtractAmounts(total, allocated))} over` : `${formatMoney(subtractAmounts(allocated, total))} headroom`}
+                  </p>
+                </div>
+                <ProgressBar value={Math.min(100, percentOf(total, allocated))} tone={over ? "danger" : "neutral"} />
+                <div className="overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
+                  <table className="min-w-full divide-y divide-slate-100 text-sm">
+                    <thead className={THEAD_CLASS}>
+                      <tr>
+                        <th className={TH_CLASS}>Fund</th>
+                        <th className={cn(TH_CLASS, "text-right")}>Items</th>
+                        <th className={cn(TH_CLASS, "text-right")}>Allocation</th>
+                        <th className={cn(TH_CLASS, "text-right")}>Difference</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {fundRows.map((row) => {
+                        const difference = subtractAmounts(row.allocated, row.planned);
+                        const short = compareAmounts(difference, "0") < 0;
+
+                        return (
+                          <tr key={row.fund.id}>
+                            <td className="px-4 py-2.5">
+                              <span className="flex items-center gap-2">
+                                <FundClassBadge code={row.fund.classCode} className="w-10 shrink-0" />
+                                <span className="text-slate-700">{row.fund.title}</span>
+                              </span>
+                            </td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(row.planned)}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(row.allocated)}</td>
+                            <td className={short ? "px-4 py-2.5 text-right font-semibold tabular-nums text-red-700" : "px-4 py-2.5 text-right tabular-nums text-slate-700"}>
+                              {short ? `${formatMoney(subtractAmounts(row.planned, row.allocated))} over` : formatMoney(difference)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-slate-500">{formatPercent(percentOf(total, allocated), 1)} of the allocation is planned. Approval needs every fund line within the division&apos;s allocation.</p>
               </div>
-              <ProgressBar value={Math.min(100, percentOf(total, allocated))} tone={over ? "danger" : "brand"} />
-              <div className="overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
-                <table className="min-w-full divide-y divide-slate-100 text-sm">
-                  <thead className="bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th className="px-4 py-2 text-left font-semibold">Fund</th>
-                      <th className="px-4 py-2 text-right font-semibold">Items</th>
-                      <th className="px-4 py-2 text-right font-semibold">Allocation</th>
-                      <th className="px-4 py-2 text-right font-semibold">Difference</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {fundRows.map((row) => {
-                      const difference = subtractAmounts(row.allocated, row.planned);
-                      const short = compareAmounts(difference, "0") < 0;
+            </Card>
 
-                      return (
-                        <tr key={row.fund.id}>
-                          <td className="px-4 py-2.5">
-                            <span className="flex items-center gap-2">
-                              <FundClassBadge code={row.fund.classCode} />
-                              <span className="text-slate-700">{row.fund.title}</span>
-                            </span>
-                          </td>
-                          <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(row.planned)}</td>
-                          <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(row.allocated)}</td>
-                          <td className={short ? "px-4 py-2.5 text-right font-semibold tabular-nums text-rose-700" : "px-4 py-2.5 text-right tabular-nums text-emerald-700"}>
-                            {short ? `${formatMoney(subtractAmounts(row.planned, row.allocated))} over` : formatMoney(difference)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <p className="text-xs text-slate-500">{formatPercent(percentOf(total, allocated), 1)} of the allocation is planned. Approval needs every fund line within the division&apos;s allocation.</p>
-            </div>
-          </Card>
-
-          <Tabs tabs={tabs} value={tab} onChange={setTab} />
-
-          {tab === "items" ? (
             <DataTable
               rows={ppmp.items}
               columns={columns}
@@ -357,78 +394,34 @@ function PpmpDetail() {
               emptyDescription="Add the division's procurement lines before submitting for budget approval."
               caption="Final PPMP items"
             />
-          ) : null}
+          </>
+        ) : null}
 
-          {tab === "documents" ? (
-            <Card title="Documents" description="Signed plan, Work and Financial Plan and justifications.">
-              <DocumentList
-                documents={ppmp.documents}
-                canUpload={ppmp.status !== "approved" && (can("budget.final_ppmp.manage") || can("document.version.upload"))}
-                kinds={DOCUMENT_KINDS}
-                onUpload={uploadDocument}
-                emptyText="No documents attached yet."
-              />
-            </Card>
-          ) : null}
-
-          {tab === "history" ? (
-            <div className="space-y-6">
-              <Card title="Plan history">
-                <HistoryTimeline history={ppmp.history} workflow={finalPpmpWorkflow} />
-              </Card>
-              {can("audit.trail.view") ? (
-                <Card title="Audit events">
-                  <AuditTrailPanel entityType="finalPpmps" entityId={ppmp.id} />
-                </Card>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          <BudgetStatusCard workflow={finalPpmpWorkflow} record={ppmp} onDone={handleDone} />
-
-          <Card title="Key facts">
-            <DescriptionList
-              columns={1}
-              items={[
-                { label: "Fiscal year", value: `FY ${ppmp.fiscalYear}` },
-                { label: "Version", value: ppmp.version > 1 ? `Revision ${ppmp.version}` : "Original" },
-                { label: "Prepared by", value: ppmp.preparedByName },
-                { label: "Approved", value: ppmp.approvedById ? `${userName(ppmp.approvedById)}, ${formatDateTime(ppmp.approvedAt)}` : "Not yet approved" },
-              ]}
+        {tab === "documents" ? (
+          <Card title="Documents">
+            <DocumentList
+              documents={ppmp.documents}
+              canUpload={ppmp.status !== "approved" && (can("budget.final_ppmp.manage") || can("document.version.upload"))}
+              kinds={DOCUMENT_KINDS}
+              onUpload={uploadDocument}
+              emptyText="No documents attached yet."
             />
           </Card>
+        ) : null}
 
-          <Card title="Versions">
-            <ul className="space-y-2">
-              {versions.map((version) => (
-                <li key={version.id} className="flex items-center justify-between gap-2 text-sm">
-                  {version.id === ppmp.id ? (
-                    <span className="font-medium text-slate-900">{version.number}</span>
-                  ) : (
-                    <Link href={routes.finalPpmpDetail(version.id)} className="font-medium text-brand-700 hover:underline">
-                      {version.number}
-                    </Link>
-                  )}
-                  <span className="flex items-center gap-1.5">
-                    {isCurrentPpmp(version) ? <Badge tone="brand">Current</Badge> : null}
-                    <WorkflowStatusBadge workflow={finalPpmpWorkflow} status={version.status} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-
-          <Card title="Related">
-            <ul className="divide-y divide-slate-100">
-              {annual && can("budget.allocation.view") ? <RelatedLink label="Division allocation" reference={annual.number} href={allocationHref(annual.id)} /> : null}
-              {appOfRecord && can("planning.app.view") ? <RelatedLink label="Final APP of record" reference={appOfRecord.number} href={routes.finalAppDetail(appOfRecord.id)} /> : null}
-              {can("budget.balance.view") ? <RelatedLink label="Balances" reference="Ledger" href={routes.ledger} /> : null}
-            </ul>
-          </Card>
-        </div>
-      </div>
+        {tab === "history" ? (
+          <>
+            <Card title="Plan history">
+              <HistoryTimeline history={ppmp.history} workflow={finalPpmpWorkflow} />
+            </Card>
+            {can("audit.trail.view") ? (
+              <Card title="Audit events">
+                <AuditTrailPanel entityType="finalPpmps" entityId={ppmp.id} />
+              </Card>
+            ) : null}
+          </>
+        ) : null}
+      </RecordLayout>
 
       <ConfirmDialog
         open={removing !== null}

@@ -23,7 +23,7 @@ export const twgAssignmentWorkflow = defineWorkflow<TwgAssignment>({
   entityLabel: "TWG assignment",
   collection: "twgAssignments",
   states: {
-    pending_coi: { label: "Declarations pending", tone: "warning", description: "Assigned to the activity. Every member must sign a conflict-of-interest declaration before the TWG starts work." },
+    pending_coi: { label: "Declarations pending", tone: "info", description: "Assigned to the activity. Every member must sign a conflict-of-interest declaration before the TWG starts work." },
     active: { label: "Active", tone: "success", description: "All members declared no conflict of interest. The TWG may review, evaluate and post-qualify for this activity." },
     released: { label: "Released", tone: "neutral", terminal: true, description: "The assignment ended when the procurement reached award or closed. Its records are kept for audit." },
   },
@@ -79,8 +79,8 @@ export const meetingWorkflow = defineWorkflow<BacMeeting>({
   collection: "bacMeetings",
   states: {
     scheduled: { label: "Scheduled", tone: "info", description: "Notice issued. On the day, record attendance, then record the meeting as held." },
-    held: { label: "Held — minutes pending", tone: "brand", description: "Attendance and quorum recorded. The BAC Secretariat prepares the minutes." },
-    minutes_draft: { label: "Minutes for approval", tone: "warning", description: "Draft minutes circulated for approval by the BAC Chairperson." },
+    held: { label: "Held — minutes pending", tone: "info", description: "Attendance and quorum recorded. The BAC Secretariat prepares the minutes." },
+    minutes_draft: { label: "Minutes for approval", tone: "info", description: "Draft minutes circulated for approval by the BAC Chairperson." },
     minutes_approved: { label: "Minutes approved", tone: "success", terminal: true, description: "Minutes approved and kept as the official record of the proceeding." },
     cancelled: { label: "Cancelled", tone: "danger", terminal: true, description: "The meeting did not take place. The reason is kept in the history." },
   },
@@ -185,8 +185,8 @@ export const resolutionWorkflow = defineWorkflow<BacResolution>({
   collection: "bacResolutions",
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Being drafted by the BAC Secretariat or a BAC member." },
-    for_approval: { label: "For approval", tone: "warning", description: "Submitted to the BAC Chairperson for approval." },
-    returned: { label: "Returned", tone: "danger", description: "Returned for revision with a recorded reason. Revise the text and resubmit." },
+    for_approval: { label: "For approval", tone: "info", description: "Submitted to the BAC Chairperson for approval." },
+    returned: { label: "Returned", tone: "warning", description: "Returned for revision with a recorded reason. Revise the text and resubmit." },
     approved: { label: "Approved", tone: "success", terminal: true, description: "Approved by the BAC Chairperson. The approved text is never overwritten; corrections need a new resolution." },
   },
   actions: [
@@ -251,7 +251,7 @@ export const mycaWorkflow = defineWorkflow<MycaRequest>({
     draft: { label: "Draft", tone: "neutral", description: "Being prepared by the proponent office." },
     submitted: { label: "For endorsement", tone: "info", description: "Awaiting endorsement by the division head." },
     returned: { label: "Returned", tone: "warning", description: "Returned to the proponent for correction with a recorded reason." },
-    endorsed: { label: "Endorsed — awaiting DBM", tone: "brand", description: "Endorsed and forwarded to DBM through the Budget Section outside BPMS. Waiting for the issued MYCA to be recorded." },
+    endorsed: { label: "Endorsed — awaiting DBM", tone: "info", description: "Endorsed and forwarded to DBM through the Budget Section outside BPMS. Waiting for the issued MYCA to be recorded." },
     rejected: { label: "Rejected", tone: "danger", terminal: true, description: "Not endorsed. The reason is kept in the history." },
     issued_recorded: { label: "Issued — recorded", tone: "success", terminal: true, description: "Issued by DBM outside BPMS and recorded by staff from the official copy. Used by the MYCA gate at procurement." },
   },

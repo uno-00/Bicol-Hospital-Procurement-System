@@ -103,7 +103,7 @@ export function openActivityFromPr(input: {
     title: "Procurement mode decision requested",
     body: `${referenceNo} — ${pr.title}. System recommendation: ${recommendation.label} (recommendation only).`,
     href: routes.activity(id),
-    tone: "warning",
+    tone: "info",
     module: "procurement",
     recipientRoleCodes: ["bac_chair"],
   });

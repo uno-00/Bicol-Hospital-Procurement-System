@@ -8,9 +8,10 @@ import { buttonClasses } from "@/components/ui/button";
 import { permissionLabel } from "@/mock/access/permission-catalog";
 import { useSession } from "@/mock/session";
 
+/** Appears only after 300 ms, so quick loads don't flash a spinner. */
 export function FullPageLoader({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-sm text-slate-500" aria-busy="true">
+    <div className="flex min-h-[60vh] animate-[fade-in_200ms_ease-out_300ms_both] flex-col items-center justify-center gap-3 text-sm text-slate-500" aria-busy="true">
       <Loader2 className="size-6 animate-spin text-brand-600" aria-hidden />
       {label}
     </div>
@@ -41,7 +42,7 @@ export function AccessDenied({ required = [], title = "You don't have access to 
 
   return (
     <div className="mx-auto max-w-xl py-16 text-center">
-      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-red-50 text-red-600">
         <ShieldX className="size-7" aria-hidden />
       </span>
       <h1 className="mt-4 text-xl font-semibold text-slate-900">{title}</h1>
@@ -54,8 +55,8 @@ export function AccessDenied({ required = [], title = "You don't have access to 
         This page needs a permission your role does not include. The system checks this on the server too, so the page cannot be opened another way.
       </p>
       {required.length > 0 ? (
-        <div className="mx-auto mt-5 max-w-md rounded-xl border border-slate-200 bg-white p-4 text-left">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Requires one of</p>
+        <div className="mx-auto mt-5 max-w-md rounded-lg border border-slate-200 bg-white p-4 text-left">
+          <p className="text-[13px] font-medium text-slate-500">Requires one of</p>
           <ul className="mt-2 space-y-1.5 text-sm">
             {required.map((code) => (
               <li key={code} className="flex flex-col">

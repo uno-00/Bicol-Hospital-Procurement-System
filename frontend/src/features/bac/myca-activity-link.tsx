@@ -43,7 +43,7 @@ export function MycaActivityStatus({ activityId }: { activityId: string }) {
       <span className="font-medium text-slate-700">MYCA</span>
       {request ? (
         can("myca.request.view") ? (
-          <Link href={routes.mycaRequest(request.id)} className="font-medium text-brand-700 hover:underline">
+          <Link href={routes.mycaRequest(request.id)} className="rounded font-medium tabular-nums text-slate-600 hover:text-slate-900">
             {request.number}
           </Link>
         ) : (

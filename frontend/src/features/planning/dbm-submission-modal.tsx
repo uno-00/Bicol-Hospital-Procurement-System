@@ -94,7 +94,7 @@ function Body({ pkg, onClose }: { pkg: DbmPackage; onClose: () => void }) {
       }
     >
       <div className="space-y-4">
-        <Alert tone="warning" title="Submitted outside BPMS">
+        <Alert tone="info" title="Submitted outside BPMS">
           <p>BPMS does not transmit anything to DBM. Staff submit the package through the official channel, then enter the details from the acknowledgement here. This record cannot be changed afterwards.</p>
           <p className="mt-2">
             <MockBadge>Recorded by staff</MockBadge>
@@ -121,7 +121,7 @@ function Body({ pkg, onClose }: { pkg: DbmPackage; onClose: () => void }) {
           {file ? <FileChip file={file} onRemove={() => setFile(null)} /> : <FileDrop onPick={setFile} hint="PDF or image of the acknowledgement" />}
         </Field>
         {errors.form ? (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
             {errors.form}
           </p>
         ) : null}

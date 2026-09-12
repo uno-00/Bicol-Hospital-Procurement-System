@@ -17,11 +17,11 @@ export const DIVISION_CODES: Record<string, string> = {
 };
 
 export const DIVISION_COLORS: Record<string, string> = {
-  "off-medsvc": "#168375",
-  "off-nursing": "#0ea5e9",
-  "off-hopss": "#8b5cf6",
-  "off-finance": "#f59e0b",
-  "off-omcc": "#10b981",
+  "off-medsvc": "#146a60",
+  "off-nursing": "#22a28f",
+  "off-hopss": "#7ad8c6",
+  "off-finance": "#64748b",
+  "off-omcc": "#cbd5e1",
 };
 
 export const FUND_IDS = {
@@ -38,10 +38,11 @@ export const FUND_CLASS_LABELS: Record<FundClassCode, string> = {
 
 export const QUARTERS: Quarter[] = ["Q1", "Q2", "Q3", "Q4"];
 
+/** Ledger movement kinds are categories, not statuses, so they carry no colour. */
 export const LEDGER_TYPE_META: Record<LedgerEntryType, { label: string; tone: "info" | "success" | "warning" | "neutral"; description: string; effect: string }> = {
-  reservation: { label: "Reservation", tone: "info", description: "Amount held when the Purchase Request was approved.", effect: "Reserved +" },
-  commitment: { label: "Commitment", tone: "success", description: "Reservation converted into a commitment when the CAF was issued.", effect: "Reserved −, committed +" },
-  reversal: { label: "Reversal", tone: "warning", description: "Commitment returned to reservation because the CAF was superseded.", effect: "Committed −, reserved +" },
+  reservation: { label: "Reservation", tone: "neutral", description: "Amount held when the Purchase Request was approved.", effect: "Reserved +" },
+  commitment: { label: "Commitment", tone: "neutral", description: "Reservation converted into a commitment when the CAF was issued.", effect: "Reserved −, committed +" },
+  reversal: { label: "Reversal", tone: "neutral", description: "Commitment returned to reservation because the CAF was superseded.", effect: "Committed −, reserved +" },
   release: { label: "Release", tone: "neutral", description: "Commitment released back to the available balance.", effect: "Committed −, available +" },
 };
 

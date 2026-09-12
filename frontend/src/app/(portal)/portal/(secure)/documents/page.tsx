@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FolderOpen, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -32,12 +32,14 @@ function DocumentsContent() {
   const canUpload = portal.can("portal.document.upload") && profile.status !== "rejected" && profile.status !== "blacklisted";
   const blocker = profile.status === "returned" ? resubmitBlocker(profile) : null;
   const corrections = readiness.needsCorrection.length + readiness.expired.length + readiness.missing.length;
+  const expiring = readiness.expiring.length + readiness.pendingExpiring.length;
+  const expiredOrMissing = readiness.expired.length + readiness.missing.length;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Documents"
-        description="Your registration documents, their validity and validation status. Upload a new version when a document is renewed or corrected; earlier versions stay on record."
+        description="Upload a new version when a document is renewed or corrected; earlier versions stay on record."
         badges={<SampleChecklistNote compact />}
       />
 
@@ -63,15 +65,15 @@ function DocumentsContent() {
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <KeyFigure label="Valid" value={`${readiness.valid.length + readiness.expiring.length} / ${readiness.total}`} tone="success" />
-        <KeyFigure label="Expiring within 30 days" value={readiness.expiring.length + readiness.pendingExpiring.length} tone={readiness.expiring.length + readiness.pendingExpiring.length > 0 ? "warning" : "neutral"} />
+        <KeyFigure label="Valid" value={`${readiness.valid.length + readiness.expiring.length} / ${readiness.total}`} />
+        <KeyFigure label="Expiring within 30 days" value={expiring} tone={expiring > 0 ? "warning" : "neutral"} />
         <KeyFigure label="Awaiting validation" value={readiness.pending.length} />
         <KeyFigure label="Needs correction" value={readiness.needsCorrection.length} tone={readiness.needsCorrection.length > 0 ? "warning" : "neutral"} />
-        <KeyFigure label="Expired or missing" value={readiness.expired.length + readiness.missing.length} tone={readiness.expired.length + readiness.missing.length > 0 ? "danger" : "neutral"} />
+        <KeyFigure label="Expired or missing" value={expiredOrMissing} tone={expiredOrMissing > 0 ? "danger" : "neutral"} />
       </div>
 
       {profile.status === "returned" ? (
-        <Card title="Resubmit your registration" icon={Send}>
+        <Card title="Resubmit your registration">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="max-w-2xl text-sm text-slate-600">
               {blocker ?? "Every flagged item has a new version. Resubmit so the BAC Secretariat can review your registration again."}
@@ -83,12 +85,8 @@ function DocumentsContent() {
         </Card>
       ) : null}
 
-      <Card
-        title="Required documents"
-        description={corrections > 0 ? `${corrections} item${corrections === 1 ? " needs" : "s need"} your action.` : "All required documents are on file."}
-        icon={FolderOpen}
-      >
-        <DocumentChecklist profile={profile} mode="portal" canUpload={canUpload} canValidate={false} actor={portal.actor} />
+      <Card title="Required documents" description={corrections > 0 ? `${corrections} item${corrections === 1 ? " needs" : "s need"} your action.` : "All required documents are on file."} padded={false}>
+        <DocumentChecklist profile={profile} mode="portal" canUpload={canUpload} canValidate={false} actor={portal.actor} bordered={false} />
       </Card>
 
       <SampleChecklistNote />

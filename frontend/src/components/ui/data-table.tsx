@@ -16,7 +16,7 @@ export interface Column<T> {
   className?: string;
   headerClassName?: string;
   /** Hide on narrow screens. */
-  hideBelow?: "sm" | "md" | "lg";
+  hideBelow?: "sm" | "md" | "lg" | "xl";
 }
 
 export interface TableFilter<T> {
@@ -44,7 +44,11 @@ export interface DataTableProps<T> {
   caption?: string;
 }
 
-const HIDE = { sm: "hidden sm:table-cell", md: "hidden md:table-cell", lg: "hidden lg:table-cell" };
+const HIDE = { sm: "hidden sm:table-cell", md: "hidden md:table-cell", lg: "hidden lg:table-cell", xl: "hidden xl:table-cell" };
+
+/** Header styles shared with hand-built tables: sentence case, quiet, no letter-spacing. */
+export const THEAD_CLASS = "border-b border-slate-200 bg-slate-50/70 text-left text-xs font-medium text-slate-500";
+export const TH_CLASS = "h-9 whitespace-nowrap px-4 text-xs font-medium text-slate-500";
 const ALIGN = { left: "text-left", right: "text-right", center: "text-center" };
 
 export function DataTable<T>({
@@ -118,12 +122,12 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn("overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card", className)}>
+    <div className={cn("overflow-hidden rounded-lg border border-slate-200 bg-white", className)}>
       {searchText || filters.length > 0 || toolbar ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2.5">
           {searchText ? (
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
               <input
                 type="search"
                 value={query}
@@ -133,7 +137,7 @@ export function DataTable<T>({
                 }}
                 placeholder={searchPlaceholder}
                 aria-label="Search table"
-                className={cn(INPUT_BASE, "pl-9")}
+                className={cn(INPUT_BASE, "h-8 py-1 pl-8 text-[13px]")}
               />
             </div>
           ) : null}
@@ -146,7 +150,7 @@ export function DataTable<T>({
                 setFilterValues((values) => ({ ...values, [filter.key]: event.target.value }));
                 setPage(1);
               }}
-              className={cn(INPUT_BASE, "min-w-40 py-2 pr-8 sm:w-auto")}
+              className={cn(INPUT_BASE, "h-8 truncate py-1 pr-8 text-[13px] sm:w-44")}
             >
               <option value="">{filter.label}: All</option>
               {filter.options.map((option) => (
@@ -176,22 +180,22 @@ export function DataTable<T>({
       <div className="relative overflow-x-auto scroll-thin">
         <table className="min-w-full divide-y divide-slate-100 text-sm">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead className="bg-slate-50/80">
+          <thead className="bg-slate-50/70">
             <tr>
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
-                  className={cn("whitespace-nowrap px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500", ALIGN[column.align ?? "left"], column.hideBelow && HIDE[column.hideBelow], column.headerClassName)}
+                  className={cn(TH_CLASS, ALIGN[column.align ?? "left"], column.hideBelow && HIDE[column.hideBelow], column.headerClassName)}
                   aria-sort={sort?.key === column.key ? (sort.direction === "asc" ? "ascending" : "descending") : undefined}
                 >
                   {column.sortValue ? (
-                    <button type="button" onClick={() => toggleSort(column.key)} className="inline-flex items-center gap-1 uppercase hover:text-slate-800">
+                    <button type="button" onClick={() => toggleSort(column.key)} className="group/sort inline-flex items-center gap-1 rounded hover:text-slate-800">
                       {column.header}
                       {sort?.key === column.key ? (
-                        sort.direction === "asc" ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />
+                        sort.direction === "asc" ? <ArrowUp className="size-3.5 text-slate-700" /> : <ArrowDown className="size-3.5 text-slate-700" />
                       ) : (
-                        <ArrowUpDown className="size-3.5 opacity-40" />
+                        <ArrowUpDown className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-50 group-focus-visible/sort:opacity-50" />
                       )}
                     </button>
                   ) : (
@@ -230,10 +234,10 @@ export function DataTable<T>({
                         : undefined
                     }
                     tabIndex={href ? 0 : undefined}
-                    className={cn("transition-colors", href && "cursor-pointer hover:bg-brand-50/40 focus-visible:bg-brand-50/60 focus-visible:outline-none")}
+                    className={cn(href && "row-link cursor-pointer")}
                   >
                     {columns.map((column) => (
-                      <td key={column.key} className={cn("px-4 py-3 align-middle text-slate-700", ALIGN[column.align ?? "left"], column.hideBelow && HIDE[column.hideBelow], column.className)}>
+                      <td key={column.key} className={cn("px-4 py-2.5 align-middle text-slate-700", ALIGN[column.align ?? "left"], column.hideBelow && HIDE[column.hideBelow], column.className)}>
                         {column.cell(row)}
                       </td>
                     ))}
@@ -257,7 +261,7 @@ export function DataTable<T>({
               type="button"
               onClick={() => setPage(Math.max(1, currentPage - 1))}
               disabled={currentPage === 1}
-              className="inline-flex size-8 items-center justify-center rounded-lg ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:opacity-40"
+              className="inline-flex size-8 items-center justify-center rounded-md ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:opacity-40"
               aria-label="Previous page"
             >
               <ChevronLeft className="size-4" />
@@ -269,7 +273,7 @@ export function DataTable<T>({
               type="button"
               onClick={() => setPage(Math.min(pageCount, currentPage + 1))}
               disabled={currentPage === pageCount}
-              className="inline-flex size-8 items-center justify-center rounded-lg ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:opacity-40"
+              className="inline-flex size-8 items-center justify-center rounded-md ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:opacity-40"
               aria-label="Next page"
             >
               <ChevronRight className="size-4" />

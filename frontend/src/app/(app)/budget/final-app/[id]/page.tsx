@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, BookCheck, CalendarDays, Hash, ListChecks, Lock, Wallet } from "lucide-react";
+import { ArrowLeft, BookCheck, Lock } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
-import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DescriptionList, Money } from "@/components/ui/data-display";
+import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
@@ -16,15 +15,16 @@ import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
+import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { afterAppLocked } from "@/features/budget/effects";
 import { FINAL_APP_VIEW_PERMISSIONS } from "@/features/budget/permissions";
 import { BudgetStatusCard } from "@/features/budget/status-card";
-import { FundClassBadge, SupplementalAppCard, fundCode } from "@/features/budget/ui";
+import { FundClassBadge, LinkedList, RecordLink, RelatedLink, SupplementalAppCard, fundCode } from "@/features/budget/ui";
 import { useBudgetData } from "@/features/budget/use-budget";
 import { compareAmounts, sumAmounts } from "@/lib/decimal";
-import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { newId, nowIso, updateRecord } from "@/mock/actions";
 import { QUARTERS } from "@/mock/modules/budget/constants";
 import { appChanges, type AppChange } from "@/mock/modules/budget/selectors";
@@ -37,7 +37,6 @@ import { SPINE_BY_KEY } from "@/mock/spine";
 
 const DOCUMENT_KINDS = ["Approved APP", "Draft APP", "BAC resolution", "Supporting document"];
 
-const CHANGE_TONE: Record<AppChange["kind"], "success" | "warning" | "danger"> = { added: "success", changed: "warning", removed: "danger" };
 const CHANGE_LABEL: Record<AppChange["kind"], string> = { added: "Added", changed: "Changed", removed: "Removed" };
 
 function AppDetail() {
@@ -82,6 +81,11 @@ function AppDetail() {
     .filter((row) => compareAmounts(row.amount, "0") > 0);
   const returnReason = app.status === "draft" ? [...app.history].reverse().find((entry) => entry.actionCode === "return")?.reason : undefined;
   const canSeePpmp = canAny(["planning.ppmp.view", "budget.final_ppmp.manage", "budget.final_ppmp.approve"]);
+  const milestone = app.lockedAt
+    ? `Locked ${formatDate(app.lockedAt)} by ${userName(app.lockedById)}`
+    : app.approvedAt
+      ? `Approved ${formatDate(app.approvedAt)} by ${userName(app.approvedById)}`
+      : `Consolidated ${formatDate(app.createdAt)} by ${userName(app.preparedById)}`;
 
   function handleDone(toStatus: string) {
     if (toStatus !== "locked") {
@@ -110,8 +114,8 @@ function AppDetail() {
       sortValue: (row) => row.id,
       cell: (row) => (
         <div className="whitespace-nowrap">
-          <p className="font-mono text-xs font-medium text-slate-900">{row.id.toUpperCase()}</p>
-          <p className="font-mono text-[11px] text-slate-500">{row.ppmpItemId.toUpperCase()}</p>
+          <RefCode className="block text-xs font-medium text-slate-900">{row.id.toUpperCase()}</RefCode>
+          <RefCode className="block text-xs text-slate-500">{row.ppmpItemId.toUpperCase()}</RefCode>
         </div>
       ),
     },
@@ -132,20 +136,16 @@ function AppDetail() {
                 <>
                   {" · "}
                   {can("procurement.pr.view") ? (
-                    <Link href={routes.purchaseRequest(project.prId)} onClick={(event) => event.stopPropagation()} className="text-brand-700 hover:underline">
+                    <RecordLink href={routes.purchaseRequest(project.prId)} muted>
                       {project.prNo}
-                    </Link>
+                    </RecordLink>
                   ) : (
-                    project.prNo
+                    <RefCode>{project.prNo}</RefCode>
                   )}
                 </>
               ) : null}
             </p>
-            {change ? (
-              <Badge tone={CHANGE_TONE[change.kind]} className="mt-1">
-                {change.kind === "added" ? "New in this version" : change.detail}
-              </Badge>
-            ) : null}
+            {change ? <p className="mt-1 text-xs font-medium text-slate-600">{change.kind === "added" ? "New in this version" : change.detail}</p> : null}
           </div>
         );
       },
@@ -182,32 +182,30 @@ function AppDetail() {
       <PageHeader
         title={`${app.title} — version ${app.version}`}
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "Final APP", href: routes.finalApp }, { label: app.number }]}
-        badges={
-          <>
-            <WorkflowStatusBadge workflow={finalAppWorkflow} status={app.status} size="md" />
-            {isRecord ? <Badge tone="brand">Version of record</Badge> : null}
-            {successor ? <Badge tone="neutral">Superseded</Badge> : null}
-          </>
-        }
+        badges={<WorkflowStatusBadge workflow={finalAppWorkflow} status={app.status} size="md" />}
         meta={
           <>
-            <MetaItem icon={Hash}>{app.number}</MetaItem>
-            <MetaItem icon={ListChecks}>{app.items.length} lines</MetaItem>
-            <MetaItem icon={Wallet}>
+            <MetaItem>
+              <RefCode>{app.number}</RefCode>
+            </MetaItem>
+            {isRecord ? <MetaItem>Version of record</MetaItem> : null}
+            {successor ? <MetaItem>Superseded</MetaItem> : null}
+            <MetaItem>FY {app.fiscalYear}</MetaItem>
+            <MetaItem>
               Total ABC <Money value={total} className="font-medium text-slate-800" />
             </MetaItem>
-            <MetaItem icon={CalendarDays}>{app.lockedAt ? `Locked ${formatDate(app.lockedAt)}` : app.approvedAt ? `Approved ${formatDate(app.approvedAt)}` : `Consolidated ${formatDate(app.createdAt)}`}</MetaItem>
+            <MetaItem>{milestone}</MetaItem>
           </>
         }
       />
 
       {app.status === "locked" ? (
-        <Alert tone={successor ? "neutral" : "success"} icon={Lock} title={successor ? `Superseded by ${successor.number}` : "Locked — read-only"}>
-          Locked on {formatDateTime(app.lockedAt)} by {userName(app.lockedById)}. This version is never edited; changes are made through a new controlled version consolidated from approved Final PPMPs.
+        <Alert tone="info" icon={Lock} title={successor ? `Superseded by ${successor.number}` : "Locked — read-only"}>
+          This version is never edited; changes are made through a new controlled version consolidated from approved Final PPMPs.
           {successor ? (
             <>
               {" "}
-              <Link href={routes.finalAppDetail(successor.id)} className="font-medium text-brand-700 hover:underline">
+              <Link href={routes.finalAppDetail(successor.id)} className="text-link">
                 Open {successor.number}
               </Link>
             </>
@@ -220,16 +218,32 @@ function AppDetail() {
         </Alert>
       ) : null}
       {app.revisionNote ? (
-        <Alert tone="violet" title={previous ? `Controlled revision of ${previous.number}` : "What this version changes"}>
+        <Alert tone="info" title={previous ? `Controlled revision of ${previous.number}` : "What this version changes"}>
           {app.revisionNote}
         </Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Tabs tabs={tabs} value={tab} onChange={setTab} />
-
-          {tab === "items" ? (
+      <RecordLayout
+        tabs={<Tabs tabs={tabs} value={tab} onChange={setTab} />}
+        actions={<BudgetStatusCard workflow={finalAppWorkflow} record={app} onDone={handleDone} />}
+        aside={
+          previous || successor ? (
+            <Card title="Linked records">
+              <LinkedList>
+                {previous ? <RelatedLink label="Previous version" reference={previous.number} href={routes.finalAppDetail(previous.id)} /> : null}
+                {successor ? <RelatedLink label="Superseded by" reference={successor.number} href={routes.finalAppDetail(successor.id)} /> : null}
+              </LinkedList>
+            </Card>
+          ) : undefined
+        }
+      >
+        {tab === "items" ? (
+          <>
+            {fundTotals.length > 0 ? (
+              <Card title="By fund source">
+                <DescriptionList columns={3} items={fundTotals.map((row) => ({ label: row.fund.title, value: <Money value={row.amount} className="font-medium" /> }))} />
+              </Card>
+            ) : null}
             <DataTable
               rows={app.items}
               columns={columns}
@@ -242,111 +256,89 @@ function AppDetail() {
               emptyTitle="No items in this version"
               caption="Final APP items"
             />
-          ) : null}
+          </>
+        ) : null}
 
-          {tab === "changes" ? (
-            <Card title={`Changes from ${previous?.number ?? "the previous version"}`} padded={false}>
-              {changes.length === 0 ? (
-                <EmptyState title="No line changed" description="The lines, amounts, schedule and modes are the same as the previous version." compact />
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {changes.map((change) => (
-                    <li key={`${change.kind}-${change.id}`} className="flex flex-wrap items-start gap-3 px-5 py-3">
-                      <Badge tone={CHANGE_TONE[change.kind]}>{CHANGE_LABEL[change.kind]}</Badge>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-mono text-xs text-slate-500">{change.id.toUpperCase()}</p>
-                        <p className="text-sm font-medium text-slate-900">{change.description}</p>
-                        <p className="text-xs text-slate-600">{change.detail}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          ) : null}
-
-          {tab === "sources" ? (
-            <Card title="Source Final PPMPs" description="Every line comes unchanged from these approved plans." padded={false}>
+        {tab === "changes" ? (
+          <Card title={`Changes from ${previous?.number ?? "the previous version"}`} padded={false}>
+            {changes.length === 0 ? (
+              <EmptyState title="No line changed" description="The lines, amounts, schedule and modes are the same as the previous version." compact />
+            ) : (
               <ul className="divide-y divide-slate-100">
-                {sources.map((ppmp) => (
-                  <li key={ppmp.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                {changes.map((change) => (
+                  <li key={`${change.kind}-${change.id}`} className="flex items-start gap-3 px-5 py-3">
+                    <span className="w-16 shrink-0 pt-px text-xs font-medium text-slate-600">{CHANGE_LABEL[change.kind]}</span>
+                    <div className="min-w-0 flex-1">
+                      <RefCode className="block text-xs text-slate-500">{change.id.toUpperCase()}</RefCode>
+                      <p className="text-sm font-medium text-slate-900">{change.description}</p>
+                      <p className="text-xs text-slate-600">{change.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        ) : null}
+
+        {tab === "sources" ? (
+          <Card title="Source Final PPMPs" description="Every line comes unchanged from these approved plans." padded={false} className="overflow-hidden">
+            <ul className="divide-y divide-slate-100">
+              {sources.map((ppmp) => {
+                const body = (
+                  <>
                     <div className="min-w-0">
-                      {canSeePpmp ? (
-                        <Link href={routes.finalPpmpDetail(ppmp.id)} className="font-mono text-sm font-medium text-brand-700 hover:underline">
-                          {ppmp.number}
-                        </Link>
-                      ) : (
-                        <span className="font-mono text-sm font-medium text-slate-900">{ppmp.number}</span>
-                      )}
+                      <RefCode className="block text-sm font-medium text-slate-900">{ppmp.number}</RefCode>
                       <p className="text-xs text-slate-500">{officeName(ppmp.officeId)}</p>
                     </div>
                     <span className="text-sm tabular-nums text-slate-700">
                       {ppmp.items.length} lines · {formatMoney(sumAmounts(ppmp.items.map((entry) => entry.amount)))}
                     </span>
+                  </>
+                );
+
+                return (
+                  <li key={ppmp.id}>
+                    {canSeePpmp ? (
+                      <Link href={routes.finalPpmpDetail(ppmp.id)} className="row-link flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                        {body}
+                      </Link>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">{body}</div>
+                    )}
                   </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
-
-          {tab === "documents" ? (
-            <Card title="Documents" description="Approved APP, BAC resolutions and supporting papers.">
-              <DocumentList
-                documents={app.documents}
-                canUpload={app.status !== "locked" && (can("planning.app.generate") || can("document.version.upload"))}
-                kinds={DOCUMENT_KINDS}
-                onUpload={uploadDocument}
-                emptyText="No documents attached to this version yet."
-              />
-            </Card>
-          ) : null}
-
-          {tab === "history" ? (
-            <div className="space-y-6">
-              <Card title="Version history">
-                <HistoryTimeline history={app.history} workflow={finalAppWorkflow} />
-              </Card>
-              {can("audit.trail.view") ? (
-                <Card title="Audit events">
-                  <AuditTrailPanel entityType="finalApps" entityId={app.id} />
-                </Card>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          <BudgetStatusCard workflow={finalAppWorkflow} record={app} onDone={handleDone} />
-
-          <Card title="Key facts">
-            <DescriptionList
-              columns={1}
-              items={[
-                { label: "Fiscal year", value: `FY ${app.fiscalYear}` },
-                { label: "Consolidated by", value: `${userName(app.preparedById)}, ${formatDate(app.createdAt)}` },
-                { label: "Approved", value: app.approvedById ? `${userName(app.approvedById)}, ${formatDateTime(app.approvedAt)}` : "Pending HoPE approval" },
-                { label: "Locked", value: app.lockedById ? `${userName(app.lockedById)}, ${formatDateTime(app.lockedAt)}` : "Not locked" },
-              ]}
-            />
-          </Card>
-
-          <Card title="By fund source">
-            <ul className="space-y-2.5">
-              {fundTotals.map((row) => (
-                <li key={row.fund.id} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <FundClassBadge code={row.fund.classCode} />
-                    <span className="truncate text-slate-600">{row.fund.title}</span>
-                  </span>
-                  <Money value={row.amount} className="shrink-0 font-medium text-slate-900" />
-                </li>
-              ))}
+                );
+              })}
             </ul>
           </Card>
+        ) : null}
 
-          <SupplementalAppCard />
-        </div>
-      </div>
+        {tab === "documents" ? (
+          <Card title="Documents">
+            <DocumentList
+              documents={app.documents}
+              canUpload={app.status !== "locked" && (can("planning.app.generate") || can("document.version.upload"))}
+              kinds={DOCUMENT_KINDS}
+              onUpload={uploadDocument}
+              emptyText="No documents attached to this version yet."
+            />
+          </Card>
+        ) : null}
+
+        {tab === "history" ? (
+          <>
+            <Card title="Version history">
+              <HistoryTimeline history={app.history} workflow={finalAppWorkflow} />
+            </Card>
+            {can("audit.trail.view") ? (
+              <Card title="Audit events">
+                <AuditTrailPanel entityType="finalApps" entityId={app.id} />
+              </Card>
+            ) : null}
+          </>
+        ) : null}
+
+        <SupplementalAppCard />
+      </RecordLayout>
     </div>
   );
 }

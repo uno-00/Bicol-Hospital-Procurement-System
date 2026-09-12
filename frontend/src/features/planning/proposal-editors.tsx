@@ -3,6 +3,7 @@
 import { Plus, Split, Trash2 } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
+import { DescriptionList } from "@/components/ui/data-display";
 import { Checkbox, Field, Input, MoneyInput, Select, Textarea, type SelectOption } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
 import { compareAmounts, isValidAmount, percentOf, subtractAmounts, sumAmounts } from "@/lib/decimal";
@@ -287,9 +288,9 @@ export function ItemsEditor({ value, onChange, errors = {}, fiscalYear }: { valu
           const amount = draftLineAmount(line);
 
           return (
-            <div key={line.id} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+            <div key={line.id} className="rounded-lg border border-slate-200 bg-slate-50/50 p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Line {index + 1}</span>
+                <span className="text-xs font-medium text-slate-500">Line {index + 1}</span>
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-slate-600">
                     Amount <span className="font-semibold tabular-nums text-slate-900">{amount ? formatMoney(amount) : "—"}</span>
@@ -314,7 +315,7 @@ export function ItemsEditor({ value, onChange, errors = {}, fiscalYear }: { valu
             </div>
           );
         })}
-        {errors.lineItems ? <p className="text-xs font-medium text-rose-600">{errors.lineItems}</p> : null}
+        {errors.lineItems ? <p className="text-xs font-medium text-red-600">{errors.lineItems}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="secondary" size="sm" icon={Plus} onClick={addLine}>
             Add line item
@@ -325,7 +326,7 @@ export function ItemsEditor({ value, onChange, errors = {}, fiscalYear }: { valu
         </div>
       </div>
 
-      <div className="space-y-4 rounded-xl border border-slate-200 p-4">
+      <div className="space-y-4 rounded-lg border border-slate-200 p-4">
         <Checkbox
           label="This project spans more than one fiscal year"
           description="Show how much is needed in each year. Multi-year projects need a Multi-Year Contractual Authority (MYCA)."
@@ -352,13 +353,13 @@ export function ItemsEditor({ value, onChange, errors = {}, fiscalYear }: { valu
                   Remove FY {value.yearAmounts[value.yearAmounts.length - 1]?.fiscalYear}
                 </Button>
               ) : null}
-              <span className={cn("ml-auto text-xs", compareAmounts(yearTotal, total) === 0 ? "text-emerald-700" : "text-amber-700")}>
+              <span className={cn("ml-auto text-xs tabular-nums", compareAmounts(yearTotal, total) === 0 ? "text-slate-500" : "text-amber-700")}>
                 Fiscal-year total {formatMoney(yearTotal)} · estimate {formatMoney(total)}
               </span>
             </div>
-            {errors.yearAmounts ? <p className="text-xs font-medium text-rose-600">{errors.yearAmounts}</p> : null}
+            {errors.yearAmounts ? <p className="text-xs font-medium text-red-600">{errors.yearAmounts}</p> : null}
             <Checkbox label="Requires a Multi-Year Contractual Authority (MYCA)" checked={value.requiresMyca} onChange={(event) => onChange({ ...value, requiresMyca: event.target.checked })} />
-            {errors.requiresMyca ? <p className="text-xs font-medium text-rose-600">{errors.requiresMyca}</p> : null}
+            {errors.requiresMyca ? <p className="text-xs font-medium text-red-600">{errors.requiresMyca}</p> : null}
           </div>
         ) : (
           <p className="text-sm text-slate-500">The whole estimate is charged to FY {fiscalYear}.</p>
@@ -383,7 +384,7 @@ function RatingPicker({ value, onChange, label }: { value: number | null; onChan
           aria-checked={value === rating.value}
           title={rating.label}
           onClick={() => onChange(rating.value)}
-          className={cn("min-w-8 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition", value === rating.value ? "bg-white text-brand-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}
+          className={cn("min-w-8 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition", value === rating.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}
         >
           {rating.value}
         </button>
@@ -405,7 +406,7 @@ export function HgdgEditor({ value, onChange, errors = {} }: { value: HgdgDraft;
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-slate-700">
-            Design checklist<span className="ml-0.5 text-rose-600">*</span>
+            Design checklist<span className="ml-0.5 text-red-600">*</span>
           </p>
           <span className="text-xs text-slate-500">
             {rated} of {HGDG_ELEMENTS.length} rated · 0 not done, 1 partly done, 2 fully done
@@ -415,7 +416,7 @@ export function HgdgEditor({ value, onChange, errors = {} }: { value: HgdgDraft;
           {HGDG_ELEMENTS.map((element, index) => (
             <li key={element} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
               <span className="min-w-0 flex-1 text-sm text-slate-700">
-                <span className="mr-2 tabular-nums text-slate-400">{index + 1}.</span>
+                <span className="mr-2 tabular-nums text-slate-500">{index + 1}.</span>
                 {element}
               </span>
               <RatingPicker
@@ -426,7 +427,7 @@ export function HgdgEditor({ value, onChange, errors = {} }: { value: HgdgDraft;
             </li>
           ))}
         </ol>
-        {errors.scores ? <p className="mt-1.5 text-xs font-medium text-rose-600">{errors.scores}</p> : null}
+        {errors.scores ? <p className="mt-1.5 text-xs font-medium text-red-600">{errors.scores}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-700">
         <span>
@@ -472,7 +473,7 @@ export function MarketEditor({ value, onChange, errors = {}, estimate }: { value
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-slate-700">
-            Indicative quotations<span className="ml-0.5 text-rose-600">*</span>
+            Indicative quotations<span className="ml-0.5 text-red-600">*</span>
           </p>
           <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
             At least {MIN_QUOTATIONS} from different suppliers, no older than {QUOTATION_VALIDITY_DAYS} days <PendingValidation />
@@ -480,7 +481,7 @@ export function MarketEditor({ value, onChange, errors = {}, estimate }: { value
         </div>
         {value.quotations.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">No quotations yet. Add the quotations you received.</p> : null}
         {value.quotations.map((quotation, index) => (
-          <div key={quotation.id} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-start">
+          <div key={quotation.id} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/50 p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-start">
             <Field label="Supplier" htmlFor={`q-sup-${quotation.id}`} error={errors[`q.${index}.supplierId`]}>
               <Select id={`q-sup-${quotation.id}`} value={quotation.supplierId} options={SUPPLIER_OPTIONS} placeholder="Choose a supplier" invalid={Boolean(errors[`q.${index}.supplierId`])} onChange={(event) => update(index, { supplierId: event.target.value })} />
             </Field>
@@ -496,36 +497,34 @@ export function MarketEditor({ value, onChange, errors = {}, estimate }: { value
             <IconButton icon={Trash2} label={`Remove quotation ${index + 1}`} size="sm" className="sm:mt-7" onClick={() => onChange({ ...value, quotations: value.quotations.filter((_, position) => position !== index) })} />
           </div>
         ))}
-        {errors.quotations ? <p className="text-xs font-medium text-rose-600">{errors.quotations}</p> : null}
+        {errors.quotations ? <p className="text-xs font-medium text-red-600">{errors.quotations}</p> : null}
         <Button variant="secondary" size="sm" icon={Plus} onClick={add}>
           Add quotation
         </Button>
       </div>
 
       {stats ? (
-        <div className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-4">
-          <div>
-            <p className="text-xs text-slate-500">Lowest</p>
-            <p className="font-semibold tabular-nums text-slate-900">{formatMoney(stats.lowest)}</p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Average</p>
-            <p className="font-semibold tabular-nums text-slate-900">{formatMoney(stats.average)}</p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Highest</p>
-            <p className="font-semibold tabular-nums text-slate-900">{formatMoney(stats.highest)}</p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Your estimate</p>
-            <p className="font-semibold tabular-nums text-slate-900">{formatMoney(estimate)}</p>
-            {difference !== null ? (
-              <p className={cn("text-xs", Math.abs(difference) > 10 ? "text-amber-700" : "text-slate-500")}>
-                {difference === 0 ? "Equal to the average" : `${Math.abs(difference).toFixed(1)}% ${difference > 0 ? "above" : "below"} the average`}
-              </p>
-            ) : null}
-          </div>
-        </div>
+        <DescriptionList
+          columns={4}
+          items={[
+            { label: "Lowest", value: <span className="font-semibold tabular-nums">{formatMoney(stats.lowest)}</span> },
+            { label: "Average", value: <span className="font-semibold tabular-nums">{formatMoney(stats.average)}</span> },
+            { label: "Highest", value: <span className="font-semibold tabular-nums">{formatMoney(stats.highest)}</span> },
+            {
+              label: "Your estimate",
+              value: (
+                <>
+                  <span className="block font-semibold tabular-nums">{formatMoney(estimate)}</span>
+                  {difference !== null ? (
+                    <span className={cn("block text-xs", Math.abs(difference) > 10 ? "text-amber-700" : "text-slate-500")}>
+                      {difference === 0 ? "Equal to the average" : `${Math.abs(difference).toFixed(1)}% ${difference > 0 ? "above" : "below"} the average`}
+                    </span>
+                  ) : null}
+                </>
+              ),
+            },
+          ]}
+        />
       ) : null}
 
       <Field label="Notes" htmlFor="ms-notes" hint="Optional — e.g. how the estimate was set from the quotations.">
@@ -583,7 +582,6 @@ export function WfpEditor({
   targetQuarter: Quarter | "";
 }) {
   const total = sumAmounts(value.quarters.map((amount) => (isValidAmount(amount) ? amount : "0")));
-  const matches = compareAmounts(total, fiscalYearAmount) === 0;
 
   return (
     <div className="space-y-5">
@@ -591,7 +589,7 @@ export function WfpEditor({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-slate-700">
             Quarterly obligation schedule, FY {fiscalYear}
-            <span className="ml-0.5 text-rose-600">*</span>
+            <span className="ml-0.5 text-red-600">*</span>
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="ghost" size="xs" icon={Split} onClick={() => onChange({ ...value, quarters: quarterSplit(fiscalYearAmount, "even") })}>
@@ -616,10 +614,10 @@ export function WfpEditor({
             </Field>
           ))}
         </div>
-        <p className={cn("mt-2 text-xs", matches ? "text-emerald-700" : "text-slate-500")}>
+        <p className="mt-2 text-xs tabular-nums text-slate-500">
           Quarters total {formatMoney(total)} · FY {fiscalYear} amount {formatMoney(fiscalYearAmount)}
         </p>
-        {errors.quarters ? <p className="mt-1 text-xs font-medium text-rose-600">{errors.quarters}</p> : null}
+        {errors.quarters ? <p className="mt-1 text-xs font-medium text-red-600">{errors.quarters}</p> : null}
       </div>
       <Field label="Physical targets" htmlFor="wfp-targets" required error={errors.physicalTargets} hint="What will be delivered, installed or accepted, and by when.">
         <Textarea id="wfp-targets" rows={3} value={value.physicalTargets} invalid={Boolean(errors.physicalTargets)} onChange={(event) => onChange({ ...value, physicalTargets: event.target.value })} />

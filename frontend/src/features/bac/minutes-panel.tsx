@@ -76,7 +76,7 @@ export function MinutesPanel({ meeting, editable }: { meeting: BacMeeting; edita
             rows={16}
             value={text}
             invalid={error !== null}
-            className="font-mono text-[13px] leading-relaxed"
+            className="leading-relaxed"
             onChange={(event) => {
               setText(event.target.value);
               setError(null);
@@ -104,11 +104,11 @@ export function MinutesPanel({ meeting, editable }: { meeting: BacMeeting; edita
           {meeting.minutesApprovedAt ? ` on ${formatDateTime(meeting.minutesApprovedAt)}` : ""}. The signed copy is kept under Documents.
         </Alert>
       ) : meeting.status === "minutes_draft" ? (
-        <Alert tone="warning" title="Draft circulated for approval">
+        <Alert tone="info" title="Draft circulated for approval">
           The BAC Chairperson approves the minutes or returns them for revision.
         </Alert>
       ) : null}
-      <article className="whitespace-pre-line rounded-xl border border-slate-200 bg-white px-5 py-4 font-serif text-[15px] leading-relaxed text-slate-800">{meeting.minutes.text}</article>
+      <article className="whitespace-pre-line rounded-lg border border-slate-200 bg-white px-5 py-4 font-serif text-[15px] leading-relaxed text-slate-800">{meeting.minutes.text}</article>
       <p className="text-xs text-slate-500">
         Prepared by {meeting.minutes.preparedByName}, {formatDateTime(meeting.minutes.preparedAt)}
       </p>

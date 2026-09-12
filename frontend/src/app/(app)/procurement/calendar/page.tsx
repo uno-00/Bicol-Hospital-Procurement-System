@@ -58,7 +58,7 @@ function MonthGrid({ month, rows }: { month: string; rows: AgendaRow[] }) {
   return (
     <div className="overflow-x-auto scroll-thin">
       <div className="min-w-[720px]">
-        <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/80 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/80 text-center text-xs font-medium text-slate-500">
           {WEEKDAYS.map((day) => (
             <div key={day} className="py-2">
               {day}
@@ -76,10 +76,10 @@ function MonthGrid({ month, rows }: { month: string; rows: AgendaRow[] }) {
               const today = date === DEMO_TODAY;
 
               return (
-                <div key={date} className={cn("min-h-28 border-r border-slate-100 p-1.5 last:border-r-0", today && "bg-brand-50/40")}>
+                <div key={date} className={cn("min-h-28 border-r border-slate-100 p-1.5 last:border-r-0", today && "bg-slate-50")}>
                   <div className="mb-1 flex items-center justify-between px-0.5">
                     <span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-semibold", today ? "bg-brand-600 text-white" : "text-slate-600")}>{Number(date.slice(8))}</span>
-                    {today ? <span className="text-[10px] font-semibold uppercase text-brand-700">Today</span> : null}
+                    {today ? <span className="text-xs font-medium text-brand-700">Today</span> : null}
                   </div>
                   <ul className="space-y-1">
                     {events.slice(0, MAX_CHIPS).map((row) => (

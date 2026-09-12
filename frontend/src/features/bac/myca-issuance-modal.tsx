@@ -122,7 +122,7 @@ function Body({ request, onClose }: { request: MycaRequest; onClose: () => void 
       }
     >
       <div className="space-y-4">
-        <Alert tone="warning" title="Issued outside BPMS">
+        <Alert tone="info" title="Issued outside BPMS">
           <p>BPMS does not issue or transmit a MYCA. Copy the details from the certified true copy of the authority issued by DBM.</p>
           <p className="mt-2">
             <MockBadge>Recorded by staff — issued outside the system</MockBadge>
@@ -149,7 +149,7 @@ function Body({ request, onClose }: { request: MycaRequest; onClose: () => void 
         </div>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-700">
-            Amount authorised per fiscal year<span className="ml-0.5 text-rose-600">*</span>
+            Amount authorised per fiscal year<span className="ml-0.5 text-red-600">*</span>
           </legend>
           <div className="grid gap-3 sm:grid-cols-3">
             {years.map((year) => (
@@ -161,7 +161,7 @@ function Body({ request, onClose }: { request: MycaRequest; onClose: () => void 
           <p className="text-xs text-slate-500">
             Authorised total <span className="font-semibold tabular-nums text-slate-800">{formatMoney(total)}</span> · requested {formatMoney(request.totalCost)}
           </p>
-          {errors.amounts ? <p className="text-xs font-medium text-rose-600">{errors.amounts}</p> : null}
+          {errors.amounts ? <p className="text-xs font-medium text-red-600">{errors.amounts}</p> : null}
         </fieldset>
         <Field label="Projects covered" htmlFor="iss-covered" required error={errors.coveredProjects}>
           <Textarea id="iss-covered" rows={2} value={coveredProjects} invalid={Boolean(errors.coveredProjects)} onChange={(event) => setCoveredProjects(event.target.value)} />

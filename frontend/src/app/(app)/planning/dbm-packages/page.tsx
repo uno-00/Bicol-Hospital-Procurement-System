@@ -2,25 +2,27 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, CircleDashed, FilePlus2, PackageCheck, Send, ShieldCheck } from "lucide-react";
+import { CheckCircle2, CircleDashed, FilePlus2, Send } from "lucide-react";
 import { FullPageLoader, RequirePermission } from "@/components/access/guards";
 import { Badge, MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DescriptionList } from "@/components/ui/data-display";
+import { DescriptionList, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { Alert, EmptyState } from "@/components/ui/feedback";
+import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
+import { TextLink } from "@/components/ui/text-link";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { DocumentList } from "@/components/workflow/documents";
+import { RecordLayout } from "@/components/workflow/record-layout";
+import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { DbmSubmissionModal } from "@/features/planning/dbm-submission-modal";
 import { BP202_VIEW, DBM_VIEW } from "@/features/planning/permissions";
 import { NewDbmPackageModal } from "@/features/planning/plan-dialogs";
 import { patchPlanningRecord } from "@/features/planning/store-ops";
-import { FyBadge, PlanningStatusCard, RecordedByStaff, RecordLink } from "@/features/planning/ui";
-import { cn } from "@/lib/cn";
+import { LinkedRecordList, LinkedRef, PlanningStatusCard, RecordedByStaff } from "@/features/planning/ui";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { useCollection } from "@/mock/hooks";
@@ -67,45 +69,13 @@ function DbmContent() {
       sortValue: (pkg) => pkg.number,
       cell: (pkg) => (
         <div className="min-w-52">
-          <p className="flex items-center gap-2 font-mono text-xs text-slate-500">
+          <p className="flex items-center gap-2 text-xs tabular-nums text-slate-500">
             {pkg.number}
             {pkg.id === active?.id ? <Badge tone="brand">Viewing</Badge> : null}
           </p>
           <p className="font-medium text-slate-900">{pkg.title}</p>
         </div>
       ),
-    },
-    { key: "fy", header: "FY", sortValue: (pkg) => pkg.fiscalYear, cell: (pkg) => <span className="tabular-nums">{pkg.fiscalYear}</span> },
-    {
-      key: "components",
-      header: "Components",
-      cell: (pkg) => {
-        if (pkg.components) {
-          return <span className="text-xs text-slate-600">{[pkg.components.ppmpLabel, pkg.components.bp202Label, pkg.components.appLabel].join(" · ")}</span>;
-        }
-
-        const ready = dbmReadiness(pkg.fiscalYear, ppmps, bp202s, apps).items.filter((item) => item.ok).length;
-
-        return <span className="text-xs text-slate-600">{ready} of 3 ready</span>;
-      },
-      hideBelow: "md",
-    },
-    {
-      key: "submission",
-      header: "External submission",
-      sortValue: (pkg) => pkg.submission?.submittedOn ?? "",
-      cell: (pkg) =>
-        pkg.submission ? (
-          <div className="space-y-1">
-            <p className="font-mono text-xs text-slate-700">{pkg.submission.externalRef}</p>
-            <p className="flex items-center gap-1.5 text-xs text-slate-500">
-              {formatDate(pkg.submission.submittedOn)} <MockBadge>Recorded by staff</MockBadge>
-            </p>
-          </div>
-        ) : (
-          <span className="text-xs text-slate-400">Not yet submitted</span>
-        ),
-      hideBelow: "lg",
     },
     {
       key: "status",
@@ -117,13 +87,45 @@ function DbmContent() {
         return <StatusBadge label={meta.label} tone={meta.tone} />;
       },
     },
+    { key: "fy", header: "FY", sortValue: (pkg) => pkg.fiscalYear, cell: (pkg) => <span className="tabular-nums">{pkg.fiscalYear}</span> },
+    {
+      key: "components",
+      header: "Components",
+      cell: (pkg) => {
+        if (pkg.components) {
+          return <span className="text-xs tabular-nums text-slate-600">{[pkg.components.ppmpLabel, pkg.components.bp202Label, pkg.components.appLabel].join(" · ")}</span>;
+        }
+
+        const ready = dbmReadiness(pkg.fiscalYear, ppmps, bp202s, apps).items.filter((item) => item.ok).length;
+
+        return <span className="text-xs text-slate-600">{ready} of 3 ready</span>;
+      },
+      hideBelow: "xl",
+    },
+    {
+      key: "submission",
+      header: "External submission",
+      sortValue: (pkg) => pkg.submission?.submittedOn ?? "",
+      cell: (pkg) =>
+        pkg.submission ? (
+          <div className="space-y-1">
+            <p className="text-xs tabular-nums text-slate-700">{pkg.submission.externalRef}</p>
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              {formatDate(pkg.submission.submittedOn)} <MockBadge>Recorded by staff</MockBadge>
+            </p>
+          </div>
+        ) : (
+          <span className="text-xs text-slate-500">Not yet submitted</span>
+        ),
+      hideBelow: "lg",
+    },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="DBM Submission"
-        description="The package of the agency-wide Indicative PPMP, the BP202 and WFP, and the locked Indicative APP. Staff submit it to DBM through the official channel; BPMS records the reference only."
+        description="Staff submit each package to DBM through the official channel; BPMS records the reference only."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "DBM Submission" }]}
         actions={
           can("planning.dbm_package.prepare") ? (
@@ -135,14 +137,13 @@ function DbmContent() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Preparing" value={count("preparing")} icon={CircleDashed} tone="neutral" hint="Components still being completed" />
-        <StatCard label="Ready for submission" value={count("ready")} icon={PackageCheck} tone="info" hint="Staff submit outside BPMS" />
-        <StatCard label="Submissions recorded" value={count("submission_recorded")} icon={Send} tone="success" hint="References entered by staff" />
+        <StatCard label="Preparing" value={count("preparing")} tone="neutral" hint="Components still being completed" />
+        <StatCard label="Ready for submission" value={count("ready")} tone="neutral" hint="Staff submit outside BPMS" />
+        <StatCard label="Submissions recorded" value={count("submission_recorded")} tone="neutral" hint="References entered by staff" />
         <StatCard
           label="Latest submission"
           value={latestRecorded ? `FY ${latestRecorded.fiscalYear}` : "—"}
-          icon={ShieldCheck}
-          tone="brand"
+          tone="neutral"
           hint={latestRecorded?.submission ? `${latestRecorded.submission.externalRef} · ${formatDate(latestRecorded.submission.submittedOn)}` : "None recorded yet"}
         />
       </div>
@@ -161,50 +162,69 @@ function DbmContent() {
       />
 
       {active && readiness ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="min-w-0 space-y-6 lg:col-span-2">
-            <Card
-              title={`${active.number} — package contents`}
-              description={active.components ? `Frozen on ${formatDateTime(active.readyAt)} by ${active.readyByName}.` : "Live readiness of the components for this fiscal year."}
-              actions={<FyBadge fy={active.fiscalYear} />}
-            >
+        <section className="space-y-5 border-t border-slate-200 pt-6" aria-label={active.title}>
+          <div>
+            <h2 className="text-lg/7 font-semibold tracking-tight text-slate-900">{active.title}</h2>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-slate-600">
+              <WorkflowStatusBadge workflow={dbmWorkflow} status={active.status} />
+              <RefCode>{active.number}</RefCode>
+              <span>FY {active.fiscalYear}</span>
+              <span>Prepared by {active.createdByName}</span>
+            </div>
+            <p className="mt-2 max-w-[68ch] text-sm text-slate-600">{active.purpose}</p>
+          </div>
+
+          <RecordLayout
+            actions={
+              <PlanningStatusCard
+                workflow={dbmWorkflow}
+                record={active}
+                skip={["record_submission"]}
+                extraActions={
+                  active.status === "ready" && can("planning.dbm_package.record_submission") ? (
+                    <Button icon={Send} onClick={() => setRecording(true)}>
+                      Record external submission
+                    </Button>
+                  ) : undefined
+                }
+              />
+            }
+          >
+            <Card title="Package contents" description={active.components ? `Frozen on ${formatDateTime(active.readyAt)} by ${active.readyByName}.` : "Live readiness of the components for this fiscal year."}>
               {active.components ? (
-                <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
-                  <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                    <span className="text-slate-600">Indicative PPMP (agency-wide)</span>
-                    <RecordLink href={routes.indicativePpmpDetail(active.components.ppmpId)}>{active.components.ppmpLabel}</RecordLink>
-                  </li>
-                  <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                    <span className="text-slate-600">BP202 and Work and Financial Plan</span>
-                    {canAny(BP202_VIEW) ? <RecordLink href={`${routes.bp202}?fy=${active.fiscalYear}`}>{active.components.bp202Label}</RecordLink> : <span className="font-medium text-slate-800">{active.components.bp202Label}</span>}
-                  </li>
-                  <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                    <span className="text-slate-600">Indicative APP (locked)</span>
-                    <RecordLink href={routes.indicativeAppDetail(active.components.appId)}>{active.components.appLabel}</RecordLink>
-                  </li>
-                </ul>
+                <LinkedRecordList
+                  items={[
+                    { label: "Indicative PPMP (agency-wide)", value: <LinkedRef href={routes.indicativePpmpDetail(active.components.ppmpId)}>{active.components.ppmpLabel}</LinkedRef> },
+                    { label: "BP202 and Work and Financial Plan", value: <LinkedRef href={canAny(BP202_VIEW) ? `${routes.bp202}?fy=${active.fiscalYear}` : undefined}>{active.components.bp202Label}</LinkedRef> },
+                    { label: "Indicative APP (locked)", value: <LinkedRef href={routes.indicativeAppDetail(active.components.appId)}>{active.components.appLabel}</LinkedRef> },
+                  ]}
+                />
               ) : (
-                <ul className="space-y-2">
+                <ul className="divide-y divide-slate-100">
                   {readiness.items.map((item) => (
-                    <li key={item.key} className="flex items-start gap-3 rounded-lg border border-slate-200 px-4 py-3">
-                      {item.ok ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden /> : <CircleDashed className="mt-0.5 size-5 shrink-0 text-amber-500" aria-hidden />}
+                    <li key={item.key} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                      {item.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden /> : <CircleDashed className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />}
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium text-slate-900">{item.label}</span>
-                        <span className={cn("block text-xs", item.ok ? "text-slate-500" : "text-amber-800")}>{item.detail}</span>
+                        <span className="block text-xs text-slate-500">{item.detail}</span>
                       </span>
-                      {item.href ? <RecordLink href={item.href}>Open</RecordLink> : null}
+                      {item.href ? <TextLink href={item.href}>Open</TextLink> : null}
                     </li>
                   ))}
                 </ul>
               )}
             </Card>
 
-            <Card title="External submission" actions={<RecordedByStaff />}>
+            <Card
+              title="External submission"
+              actions={<RecordedByStaff />}
+              footer={<p className="text-xs text-slate-500">BPMS does not transmit anything to DBM. The status only reflects what staff recorded from the acknowledgement.</p>}
+            >
               {active.submission ? (
                 <DescriptionList
                   columns={2}
                   items={[
-                    { label: "External reference", value: <span className="font-mono">{active.submission.externalRef}</span> },
+                    { label: "External reference", value: <RefCode>{active.submission.externalRef}</RefCode> },
                     { label: "Date submitted", value: formatDate(active.submission.submittedOn) },
                     { label: "Channel", value: active.submission.channel, span: 2 },
                     { label: "Received or acknowledged by", value: active.submission.receivedBy, span: 2 },
@@ -213,20 +233,10 @@ function DbmContent() {
                   ]}
                 />
               ) : active.status === "ready" ? (
-                <div className="space-y-4">
-                  <Alert tone="info" title="Ready for submission">
-                    Staff submit the frozen package to DBM through the official channel, then record the reference and date here from the acknowledgement.
-                  </Alert>
-                  {can("planning.dbm_package.record_submission") ? (
-                    <Button icon={Send} onClick={() => setRecording(true)}>
-                      Record external submission
-                    </Button>
-                  ) : null}
-                </div>
+                <p className="text-sm text-slate-600">Staff submit the frozen package to DBM through the official channel, then record the reference and date here from the acknowledgement.</p>
               ) : (
                 <EmptyState icon={Send} title="Not ready for submission" description="Mark the package ready once every component is complete." compact />
               )}
-              <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">BPMS does not transmit anything to DBM. The status only reflects what staff recorded from the acknowledgement.</p>
             </Card>
 
             <Card title="Documents" description="Transmittal letter, forms and the acknowledgement.">
@@ -255,24 +265,8 @@ function DbmContent() {
                 <AuditTrailPanel entityType="dbmPackages" entityId={active.id} />
               </Card>
             ) : null}
-          </div>
-
-          <div className="space-y-6">
-            <PlanningStatusCard workflow={dbmWorkflow} record={active} />
-            <Card title="About this package">
-              <p className="text-sm text-slate-600">{active.purpose}</p>
-              <DescriptionList
-                className="mt-4"
-                columns={1}
-                items={[
-                  { label: "Prepared by", value: active.createdByName },
-                  { label: "Created", value: formatDate(active.createdAt) },
-                  { label: "Marked ready", value: formatDateTime(active.readyAt), hint: active.readyByName },
-                ]}
-              />
-            </Card>
-          </div>
-        </div>
+          </RecordLayout>
+        </section>
       ) : null}
 
       {active ? <DbmSubmissionModal key={active.id} pkg={active} open={recording} onClose={() => setRecording(false)} /> : null}

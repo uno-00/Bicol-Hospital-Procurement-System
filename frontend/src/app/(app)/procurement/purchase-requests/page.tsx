@@ -1,10 +1,10 @@
 "use client";
 
-import { ClipboardList, FilePlus2, Hourglass, PencilLine, ShoppingCart } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
-import { Money } from "@/components/ui/data-display";
+import { Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -58,15 +58,12 @@ function PurchaseRequestsContent() {
       sortValue: (row) => row.pr.number,
       cell: (row) => (
         <div className="min-w-64 max-w-md">
-          <p className="font-mono text-xs text-slate-500">{row.pr.number}</p>
+          <RefCode className="text-xs text-slate-500">{row.pr.number}</RefCode>
           <p className="font-medium text-slate-900">{row.pr.title}</p>
           <p className="text-xs text-slate-500">Requested by {row.pr.requestedByName}</p>
         </div>
       ),
     },
-    { key: "office", header: "Office", sortValue: (row) => officeName(row.pr.officeId, true), cell: (row) => officeName(row.pr.officeId, true), hideBelow: "md" },
-    { key: "ppmp", header: "PPMP item", sortValue: (row) => row.pr.ppmpItemRef, cell: (row) => <span className="whitespace-nowrap font-mono text-xs text-slate-600">{row.pr.ppmpItemRef}</span>, hideBelow: "lg" },
-    { key: "total", header: "Amount", align: "right", sortValue: (row) => Number(row.pr.total), cell: (row) => <Money value={row.pr.total} className="whitespace-nowrap font-medium text-slate-900" /> },
     {
       key: "status",
       header: "Status",
@@ -82,12 +79,15 @@ function PurchaseRequestsContent() {
         );
       },
     },
+    { key: "total", header: "Amount", align: "right", sortValue: (row) => Number(row.pr.total), cell: (row) => <Money value={row.pr.total} className="whitespace-nowrap font-medium text-slate-900" /> },
+    { key: "office", header: "Office", sortValue: (row) => officeName(row.pr.officeId, true), cell: (row) => officeName(row.pr.officeId, true), hideBelow: "xl" },
+    { key: "ppmp", header: "PPMP item", sortValue: (row) => row.pr.ppmpItemRef, cell: (row) => <RefCode className="text-xs text-slate-600">{row.pr.ppmpItemRef}</RefCode>, hideBelow: "xl" },
     {
       key: "updated",
       header: "Last updated",
       sortValue: (row) => row.pr.updatedAt,
       cell: (row) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDate(row.pr.updatedAt)}</span>,
-      hideBelow: "md",
+      hideBelow: "xl",
     },
   ];
 
@@ -109,7 +109,7 @@ function PurchaseRequestsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Purchase requests"
-        description="Requests raised from approved Final PPMP items. Each is endorsed by the division head and approved by the Procurement Unit before the Budget Section certifies the funds."
+        description="Requests raised from approved Final PPMP items, reviewed by the division head and the Procurement Unit."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Procurement" }, { label: "Purchase requests" }]}
         actions={
           can("procurement.pr.create") ? (
@@ -121,10 +121,10 @@ function PurchaseRequestsContent() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Being prepared" value={inPreparation.length} icon={PencilLine} tone="neutral" hint="Drafts and returned requests" />
-        <StatCard label="Under review" value={underReview.length} icon={ClipboardList} tone="info" hint="Awaiting endorsement or approval" />
-        <StatCard label="Approved — awaiting CAF" value={awaitingCaf.length} icon={Hourglass} tone="warning" hint="With the Budget Section" />
-        <StatCard label="Approved requests" value={approved.length} icon={ShoppingCart} tone="success" hint={<Money value={sumAmounts(approved.map((row) => row.pr.total))} />} />
+        <StatCard label="Being prepared" value={inPreparation.length} tone="neutral" hint="Drafts and returned requests" />
+        <StatCard label="Under review" value={underReview.length} tone="neutral" hint="Awaiting endorsement or approval" />
+        <StatCard label="Approved — awaiting CAF" value={awaitingCaf.length} tone="neutral" hint="With the Budget Section" />
+        <StatCard label="Approved requests" value={approved.length} tone="neutral" hint={<Money value={sumAmounts(approved.map((row) => row.pr.total))} />} />
       </div>
 
       <DataTable

@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { CalendarDays, ClipboardList, FileText, ListOrdered, MapPin, NotebookPen, SearchX, Users } from "lucide-react";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { ClipboardList, FileText, ListOrdered, NotebookPen, SearchX, Users } from "lucide-react";
+import { StatusBadge } from "@/components/ui/badge";
 import { DescriptionList } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
 import { Tabs } from "@/components/ui/tabs";
+import { TextLink } from "@/components/ui/text-link";
 import { DocumentList } from "@/components/workflow/documents";
 import { HistoryTimeline } from "@/components/workflow/history";
-import { WorkflowActions, WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { formatDateTime, formatTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -26,6 +26,7 @@ import { STAGES } from "@/mock/spine";
 import { AttendancePanel } from "./attendance-panel";
 import { MinutesPanel } from "./minutes-panel";
 import { MycaActivityStatus } from "./myca-activity-link";
+import { NextStepSection } from "./next-step";
 import { useActivityDirectory } from "./use-activity-directory";
 
 const DOCUMENT_KINDS = ["Notice of meeting", "Attendance sheet", "Minutes (signed copy)", "Meeting material", "TWG report", "Abstract of bids"];
@@ -57,25 +58,16 @@ function Body({ meeting }: { meeting: BacMeeting }) {
 
   return (
     <div className="space-y-5">
-      <div className="space-y-3 rounded-xl border border-slate-200 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <WorkflowStatusBadge workflow={meetingWorkflow} status={meeting.status} size="md" />
-          <Badge tone={MEETING_TYPE_META[meeting.type].tone}>{MEETING_TYPE_META[meeting.type].label}</Badge>
-        </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600">
-          <span className="inline-flex items-center gap-1.5">
-            <CalendarDays className="size-4 text-slate-400" aria-hidden />
-            {formatDateTime(meeting.scheduledAt)}
-            {meeting.endsAt ? ` – ${formatTime(meeting.endsAt)}` : ""}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <MapPin className="size-4 text-slate-400" aria-hidden />
-            {meeting.venue}
-          </span>
-        </div>
-        <p className="text-xs text-slate-500">{meetingWorkflow.states[meeting.status]?.description}</p>
-        <WorkflowActions workflow={meetingWorkflow} record={meeting} size="sm" />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-slate-600">
+        <WorkflowStatusBadge workflow={meetingWorkflow} status={meeting.status} size="md" />
+        <span className="tabular-nums">
+          {formatDateTime(meeting.scheduledAt)}
+          {meeting.endsAt ? ` – ${formatTime(meeting.endsAt)}` : ""}
+        </span>
+        <span>{meeting.venue}</span>
       </div>
+
+      <NextStepSection workflow={meetingWorkflow} record={meeting} />
 
       <Tabs
         value={tab}
@@ -90,11 +82,14 @@ function Body({ meeting }: { meeting: BacMeeting }) {
       />
 
       {tab === "overview" ? (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <DescriptionList
             items={[
-              { label: "Reference", value: meeting.number },
               { label: "Committee", value: committee?.name ?? "—" },
+              {
+                label: "Quorum",
+                value: quorum.recorded ? `${quorum.present} of ${quorum.voting} voting members present (${quorum.met ? "met" : "not met"})` : "Not yet recorded",
+              },
               {
                 label: "Procurement activity",
                 span: 2,
@@ -102,15 +97,13 @@ function Body({ meeting }: { meeting: BacMeeting }) {
                   meeting.activityIds.length === 0 ? (
                     "—"
                   ) : (
-                    <ul className="space-y-1.5">
+                    <ul className="space-y-2">
                       {meeting.activityIds.map((id) => {
                         const activity = activities.get(id);
 
                         return (
-                          <li key={id} className="flex flex-wrap items-center gap-2">
-                            <Link href={routes.activity(id)} className="font-medium text-brand-700 hover:underline">
-                              {activity?.ref ?? id}
-                            </Link>
+                          <li key={id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <TextLink href={routes.activity(id)}>{activity?.ref ?? id}</TextLink>
                             <span className="text-slate-600">{activity?.title}</span>
                             {activity ? <StatusBadge label={STAGES[activity.stage].label} tone={STAGES[activity.stage].tone} /> : null}
                             <MycaActivityStatus activityId={id} />
@@ -121,20 +114,17 @@ function Body({ meeting }: { meeting: BacMeeting }) {
                   ),
               },
               {
-                label: "Quorum",
-                value: quorum.recorded ? `${quorum.present} of ${quorum.voting} voting members present (${quorum.met ? "met" : "not met"})` : "Not yet recorded",
-              },
-              {
                 label: "Resolutions",
+                span: 2,
                 value:
                   related.length === 0 ? (
                     "—"
                   ) : (
-                    <span className="flex flex-col gap-1">
+                    <span className="flex flex-col items-start gap-1">
                       {related.map((resolution) => (
-                        <Link key={resolution.id} href={routes.bacResolution(resolution.id)} className="font-medium text-brand-700 hover:underline">
+                        <TextLink key={resolution.id} href={routes.bacResolution(resolution.id)}>
                           BAC Resolution No. {resolution.seq}
-                        </Link>
+                        </TextLink>
                       ))}
                     </span>
                   ),
@@ -142,11 +132,10 @@ function Body({ meeting }: { meeting: BacMeeting }) {
             ]}
           />
           <section>
-            <h3 className="mb-2 text-sm font-semibold text-slate-900">Agenda</h3>
-            <ol className="space-y-2">
-              {meeting.agenda.map((item, index) => (
-                <li key={item} className="flex gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">{index + 1}</span>
+            <h3 className="text-sm font-semibold text-slate-900">Agenda</h3>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-700 marker:text-slate-500">
+              {meeting.agenda.map((item) => (
+                <li key={item} className="pl-1">
                   {item}
                 </li>
               ))}

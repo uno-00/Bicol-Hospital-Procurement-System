@@ -160,7 +160,7 @@ function Body({ committee, onClose }: { committee: BacCommittee; onClose: () => 
           <div>
             <p className="mb-2 text-sm font-medium text-slate-700">Members under the new Office Order</p>
             <MemberEditor kind={committee.kind} members={members} onChange={setMembers} since={effectiveFrom} errors={errors.composition} />
-            {errors.noChange ? <p className="mt-2 text-xs font-medium text-rose-600">{errors.noChange}</p> : null}
+            {errors.noChange ? <p className="mt-2 text-xs font-medium text-red-600">{errors.noChange}</p> : null}
           </div>
           <Field label="Signed Office Order (optional)">{file ? <FileChip file={file} onRemove={() => setFile(null)} /> : <FileDrop onPick={setFile} hint="PDF scan of the signed Office Order" />}</Field>
         </div>
@@ -170,12 +170,12 @@ function Body({ committee, onClose }: { committee: BacCommittee; onClose: () => 
             The version in force (Office Order No. {latest.officeOrderNo}) ends on {formatDate(addDays(effectiveFrom, -1))}. Meetings and resolutions dated before then keep using it.
             {effectiveFrom > DEMO_TODAY ? ` Until ${formatDate(effectiveFrom)}, Office Order No. ${base.officeOrderNo} stays in force.` : ""}
           </Alert>
-          <div className="rounded-xl border border-slate-200 p-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Changes</p>
+          <div className="rounded-lg border border-slate-200 p-4">
+            <p className="mb-2 text-[13px] font-medium text-slate-500">Changes</p>
             <CompositionChangeList changes={changes} />
           </div>
-          <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-600">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Reason</p>
+          <div className="rounded-lg border border-slate-200 p-4 text-sm text-slate-600">
+            <p className="mb-1 text-[13px] font-medium text-slate-500">Reason</p>
             {reason.trim()}
           </div>
           {file ? <FileChip file={file} /> : null}

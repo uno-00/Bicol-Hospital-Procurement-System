@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { CalendarClock, Lock, Search, Users } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import type { Column, TableFilter } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
@@ -54,7 +54,7 @@ function OpportunitiesContent() {
       cell: (row) => {
         const status = mine.get(row.activityId);
 
-        return status ? <StatusBadge label={PARTICIPATION_META[status].label} tone={PARTICIPATION_META[status].tone} /> : <span className="text-xs text-slate-400">Not joined</span>;
+        return status ? <StatusBadge label={PARTICIPATION_META[status].label} tone={PARTICIPATION_META[status].tone} /> : <span className="text-xs text-slate-500">Not joined</span>;
       },
       hideBelow: "lg",
     },
@@ -74,17 +74,13 @@ function OpportunitiesContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Opportunities"
-        description="Open and recently closed BRHMC procurement opportunities. Open one to see the scope, schedule, requirements, bid bulletins and clarifications, and to join or submit a sealed bid."
-        breadcrumbs={[{ label: "Dashboard", href: routes.portal }, { label: "Opportunities" }]}
-      />
+      <PageHeader title="Opportunities" description="Open and recently closed BRHMC procurement opportunities." breadcrumbs={[{ label: "Dashboard", href: routes.portal }, { label: "Opportunities" }]} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Open now" value={open.length} icon={Search} tone="brand" hint="Accepting participants" />
-        <StatCard label="Closing within 7 days" value={closingSoon.length} icon={CalendarClock} tone={closingSoon.length > 0 ? "warning" : "neutral"} hint="Deadline for bids" />
-        <StatCard label="Joined, still open" value={joinedOpen.length} icon={Users} tone="info" hint="Your active participations" />
-        <StatCard label="Your sealed bids" value={sealed.length} icon={Lock} tone="violet" hint="Awaiting the authorised opening" href={portal.can("portal.bid.view_own_receipt") ? routes.portalSubmissions : undefined} />
+        <StatCard label="Open now" value={open.length} tone="neutral" hint="Accepting participants" />
+        <StatCard label="Closing within 7 days" value={closingSoon.length} tone="warning" hint="Deadline for bids" />
+        <StatCard label="Joined, still open" value={joinedOpen.length} tone="neutral" hint="Your active participations" />
+        <StatCard label="Your sealed bids" value={sealed.length} tone="neutral" hint="Awaiting the authorised opening" href={portal.can("portal.bid.view_own_receipt") ? routes.portalSubmissions : undefined} />
       </div>
 
       <OpportunityTable
@@ -98,7 +94,7 @@ function OpportunitiesContent() {
       />
 
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
-        <CalendarClock className="size-3.5" aria-hidden />
+        <CalendarClock className="size-3.5 text-slate-400" aria-hidden />
         Dates and deadlines are shown in Philippine Standard Time. Closed opportunities stay listed for 120 days after posting.
       </p>
     </div>

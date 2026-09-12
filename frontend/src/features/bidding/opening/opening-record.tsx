@@ -1,15 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { FileClock, FileSignature, Printer } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { FileClock, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DescriptionList, Money } from "@/components/ui/data-display";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/feedback";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
 import { percentOf } from "@/lib/decimal";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -135,7 +136,6 @@ export function OpeningRecord({ opening, canSupersede }: { opening: BidOpening; 
       <Card
         title={`Bid Opening record — version ${opening.recordVersion ?? 1}`}
         description="Amounts as read at the opening, in order of submission."
-        icon={FileSignature}
         padded={false}
         actions={
           <>
@@ -152,15 +152,29 @@ export function OpeningRecord({ opening, canSupersede }: { opening: BidOpening; 
       >
         <div className="overflow-x-auto scroll-thin">
           <table className="min-w-full divide-y divide-slate-100 text-sm">
-            <thead className="bg-slate-50/80">
-              <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th scope="col" className="px-4 py-2.5">#</th>
-                <th scope="col" className="px-4 py-2.5">Bidder</th>
-                <th scope="col" className="px-4 py-2.5">Receipt</th>
-                <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Bid security</th>
-                <th scope="col" className="px-4 py-2.5 text-right">Amount as read</th>
-                <th scope="col" className="hidden px-4 py-2.5 text-right sm:table-cell">% of ABC</th>
-                <th scope="col" className="hidden px-4 py-2.5 lg:table-cell">Remarks</th>
+            <thead className={THEAD_CLASS}>
+              <tr>
+                <th scope="col" className={TH_CLASS}>
+                  #
+                </th>
+                <th scope="col" className={TH_CLASS}>
+                  Bidder
+                </th>
+                <th scope="col" className={TH_CLASS}>
+                  Receipt
+                </th>
+                <th scope="col" className={cn(TH_CLASS, "hidden md:table-cell")}>
+                  Bid security
+                </th>
+                <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                  Amount as read
+                </th>
+                <th scope="col" className={cn(TH_CLASS, "hidden text-right sm:table-cell")}>
+                  % of ABC
+                </th>
+                <th scope="col" className={cn(TH_CLASS, "hidden lg:table-cell")}>
+                  Remarks
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -168,7 +182,7 @@ export function OpeningRecord({ opening, canSupersede }: { opening: BidOpening; 
                 <tr key={reading.submissionId}>
                   <td className="px-4 py-3 text-slate-500 tabular-nums">{index + 1}</td>
                   <td className="px-4 py-3 font-medium text-slate-900">{supplierName(reading.supplierId)}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-700">{reading.receiptNo}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-700">{reading.receiptNo}</td>
                   <td className="hidden px-4 py-3 text-xs text-slate-600 md:table-cell">
                     {reading.bidSecurity ? `${reading.bidSecurity.form}${reading.bidSecurity.form.toLowerCase().includes("declaration") ? "" : ` · ${formatMoney(reading.bidSecurity.amount)}`}` : "Not required"}
                   </td>
@@ -198,17 +212,17 @@ export function OpeningRecord({ opening, canSupersede }: { opening: BidOpening; 
       </Card>
 
       {(opening.supersessions ?? []).length > 0 ? (
-        <Card title="Supersession history" description="Every correction is a new version with its reason; earlier versions are preserved." icon={FileClock}>
-          <ul className="space-y-3">
+        <Card title="Supersession history" description="Every correction is a new version with its reason; earlier versions are preserved.">
+          <ul className="divide-y divide-slate-100">
             {(opening.supersessions ?? []).map((item) => (
-              <li key={item.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+              <li key={item.id} className="py-3 text-sm first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge tone="violet">Version {item.version}</Badge>
+                  <span className="font-medium text-slate-900">Version {item.version}</span>
                   <span className="text-xs text-slate-500">
                     {formatDateTime(item.at)} · {item.by}
                   </span>
                 </div>
-                <p className="mt-2 text-slate-700">“{item.reason}”</p>
+                <p className="mt-1 text-slate-700">“{item.reason}”</p>
               </li>
             ))}
           </ul>

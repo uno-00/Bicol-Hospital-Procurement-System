@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertOctagon, CalendarClock, LockKeyhole, LockKeyholeOpen } from "lucide-react";
+import { LockKeyhole, LockKeyholeOpen } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Money } from "@/components/ui/data-display";
@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { routes } from "@/config/routes";
 import { OPENING_VIEW_PERMISSIONS } from "@/features/bidding/permissions";
-import { CountdownChip, QuorumChip } from "@/features/bidding/ui";
+import { CountdownChip, QuorumChip, SEALED_TOOLTIP } from "@/features/bidding/ui";
 import { formatDateTime } from "@/lib/format";
 import { DEMO_TODAY, toDate } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
@@ -59,7 +59,7 @@ function OpeningsContent() {
       sortValue: (row) => row.opening.activityRef,
       cell: (row) => (
         <div className="min-w-64 max-w-md">
-          <p className="font-mono text-xs text-slate-500">{row.opening.activityRef}</p>
+          <p className="text-xs tabular-nums text-slate-500">{row.opening.activityRef}</p>
           <p className="font-medium text-slate-900">{row.opening.title}</p>
           <p className="text-xs text-slate-500">
             {officeName(row.opening.officeId, true)} · {row.opening.modeLabel}
@@ -67,7 +67,16 @@ function OpeningsContent() {
         </div>
       ),
     },
-    { key: "abc", header: "ABC", align: "right", sortValue: (row) => Number(row.opening.abc), cell: (row) => <Money value={row.opening.abc} className="whitespace-nowrap" />, hideBelow: "lg" },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (row) => row.opening.status,
+      cell: (row) => {
+        const meta = stateMeta(openingWorkflow, row.opening.status);
+
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
+    },
     {
       key: "deadline",
       header: "Bid deadline",
@@ -87,28 +96,19 @@ function OpeningsContent() {
       sortValue: (row) => row.active,
       cell: (row) =>
         row.active === 0 ? (
-          <span className="text-xs text-slate-400">None</span>
+          <span className="text-xs text-slate-500">None</span>
         ) : row.sealed > 0 ? (
-          <Badge tone="brand" icon={LockKeyhole} title="Sealed — unreadable until the authorised opening">
+          <Badge tone="neutral" icon={LockKeyhole} title={SEALED_TOOLTIP}>
             {row.sealed} sealed
           </Badge>
         ) : (
-          <Badge tone="violet" icon={LockKeyholeOpen}>
+          <Badge tone="neutral" icon={LockKeyholeOpen}>
             {row.active} opened
           </Badge>
         ),
     },
     { key: "quorum", header: "Quorum", cell: (row) => <QuorumChip opening={row.opening} />, hideBelow: "lg" },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (row) => row.opening.status,
-      cell: (row) => {
-        const meta = stateMeta(openingWorkflow, row.opening.status);
-
-        return <StatusBadge label={meta.label} tone={meta.tone} />;
-      },
-    },
+    { key: "abc", header: "ABC", align: "right", sortValue: (row) => Number(row.opening.abc), cell: (row) => <Money value={row.opening.abc} className="whitespace-nowrap" />, hideBelow: "xl" },
   ];
 
   const modes = Array.from(new Set(rows.map((row) => row.opening.modeLabel)));
@@ -129,15 +129,15 @@ function OpeningsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Bid openings"
-        description="Sealed bid intake and authorised openings. Before an opening, only submission metadata is visible — amounts stay sealed for everyone, administrators included."
+        description="Sealed bid intake and authorised openings; amounts stay sealed for everyone, administrators included, until the opening."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Bidding & Evaluation" }, { label: "Bid openings" }]}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Upcoming openings" value={upcoming.length} icon={CalendarClock} tone="brand" hint="Intake open or awaiting opening" />
-        <StatCard label="Sealed bids held" value={sealedHeld} icon={LockKeyhole} tone="violet" hint="Metadata only — amounts sealed" />
-        <StatCard label="Opened this month" value={openedThisMonth} icon={LockKeyholeOpen} tone="success" hint={MONTH.format(toDate(DEMO_TODAY))} />
-        <StatCard label="Failed at opening" value={failed} icon={AlertOctagon} tone="danger" hint="No bids received" />
+        <StatCard label="Upcoming openings" value={upcoming.length} hint="Intake open or awaiting opening" />
+        <StatCard label="Sealed bids held" value={sealedHeld} hint="Metadata only — amounts sealed" />
+        <StatCard label="Opened this month" value={openedThisMonth} hint={MONTH.format(toDate(DEMO_TODAY))} />
+        <StatCard label="Failed at opening" value={failed} tone="danger" hint="No bids received" />
       </div>
 
       <DataTable

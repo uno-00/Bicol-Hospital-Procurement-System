@@ -208,7 +208,7 @@ function NewDraftBody({ policy, onClose }: { policy: Policy; onClose: () => void
           <Textarea id="draft-note" rows={3} value={form.changeNote} invalid={Boolean(errors.changeNote)} onChange={(event) => set("changeNote", event.target.value)} placeholder="e.g. Quorum raised to a majority of members as requested by the BAC Chairperson." />
         </Field>
         {form.validation === "mock" ? (
-          <Alert tone="warning" className="sm:col-span-2">
+          <Alert variant="provisional" className="sm:col-span-2">
             Values in this version stay pending BRHMC confirmation. Replacing them later is another new version — never an edit to an active one.
           </Alert>
         ) : null}

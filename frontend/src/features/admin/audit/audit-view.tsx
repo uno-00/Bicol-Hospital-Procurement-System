@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, FileClock, Loader2, ShieldAlert, ShieldCheck, ShieldX, Users, X } from "lucide-react";
+import { Download, Loader2, ShieldCheck, ShieldX, X } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { Drawer, Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
 import { formatDateTime, formatLabel, formatNumber } from "@/lib/format";
 import { newId, nowIso, recordAudit } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
@@ -23,7 +24,7 @@ import { canSeeOffice, officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
 import type { AuditEvent, Tone } from "@/mock/types";
 import { adminCrumbs, auditModuleOf, canonicalEvent, downloadText, manilaDate, pseudoHash, toCsv, verifyAuditChain, type ChainResult } from "../lib";
-import { RowButton, ValuesTable } from "../ui";
+import { ROW_TITLE_HOVER, RowButton, ValuesTable } from "../ui";
 
 interface AuditRow {
   event: AuditEvent;
@@ -33,9 +34,9 @@ interface AuditRow {
 }
 
 const OUTCOME_META: Record<AuditRow["outcome"], { label: string; tone: Tone }> = {
-  success: { label: "Recorded", tone: "success" },
+  success: { label: "Recorded", tone: "neutral" },
   denied: { label: "Denied", tone: "danger" },
-  failed: { label: "Failed", tone: "warning" },
+  failed: { label: "Failed", tone: "danger" },
 };
 
 const SECURITY_ACTIONS = ["identity.session.sign_in_failed", "identity.access.denied", "identity.user.locked"];
@@ -113,7 +114,7 @@ function VerifyBody({ onClose, events }: { onClose: () => void; events: AuditEve
         </p>
         {status === "running" ? (
           <p className="flex items-center gap-2 text-sm text-slate-600">
-            <Loader2 className="size-4 animate-spin text-brand-600" aria-hidden /> Recomputing {formatNumber(events.length)} event hashes…
+            <Loader2 className="size-4 animate-spin text-slate-400" aria-hidden /> Recomputing {formatNumber(events.length)} event hashes…
           </p>
         ) : null}
         {status === "done" && result ? (
@@ -165,9 +166,9 @@ function EventDrawer({ row, previous, onClose }: { row: AuditRow | null; previou
     <Drawer open={row !== null} onClose={onClose} width="lg" title={event?.summary ?? ""} description={event ? `${formatDateTime(event.at)} · ${event.actorName}` : undefined}>
       {event && row ? (
         <div className="space-y-6">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <StatusBadge label={OUTCOME_META[row.outcome].label} tone={OUTCOME_META[row.outcome].tone} />
-            <Badge tone="neutral">{row.module}</Badge>
+            <Badge>{row.module}</Badge>
             <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">{event.action}</code>
           </div>
 
@@ -187,22 +188,22 @@ function EventDrawer({ row, previous, onClose }: { row: AuditRow | null; previou
 
           <section className="grid gap-4 sm:grid-cols-2">
             <div>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Before</h3>
+              <h3 className="mb-2 text-[13px] font-medium text-slate-700">Before</h3>
               <ValuesTable values={detail?.before} emptyText={detail ? "No earlier value — the record was created." : "Not captured for this event."} />
             </div>
             <div>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">After</h3>
+              <h3 className="mb-2 text-[13px] font-medium text-slate-700">After</h3>
               <ValuesTable values={detail?.after} emptyText={detail ? "No stored value change." : "Not captured for this event."} />
             </div>
           </section>
           {!detail ? <p className="text-xs text-slate-500">Field-level before and after values were not captured for this event. The summary above and the record’s own history describe the change.</p> : null}
 
           <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Chain link</h3>
+            <h3 className="text-[13px] font-medium text-slate-700">Chain link</h3>
             <p className="text-xs text-slate-600">Event fingerprint</p>
-            <code className="block break-all text-[11px] text-slate-800">{pseudoHash(canonicalEvent(event))}</code>
+            <code className="block break-all text-xs text-slate-800">{pseudoHash(canonicalEvent(event))}</code>
             <p className="text-xs text-slate-600">Previous event fingerprint</p>
-            <code className="block break-all text-[11px] text-slate-800">{previous ? pseudoHash(canonicalEvent(previous)) : "0".repeat(64)}</code>
+            <code className="block break-all text-xs text-slate-800">{previous ? pseudoHash(canonicalEvent(previous)) : "0".repeat(64)}</code>
             <p className="text-xs text-slate-500">Fingerprints of the canonical event record. “Verify chain integrity” recomputes the full SHA-256 chain and checks it against the last checkpoint (ADR-014).</p>
           </section>
 
@@ -322,7 +323,7 @@ export function AuditView() {
       sortValue: (row) => row.event.summary,
       cell: (row) => (
         <RowButton onClick={() => setSelectedId(row.event.id)} className="min-w-72 max-w-xl">
-          <span className="block text-slate-900 group-hover:text-brand-700 group-hover:underline">{row.event.summary}</span>
+          <span className={cn("block text-slate-900", ROW_TITLE_HOVER)}>{row.event.summary}</span>
           <span className="block text-xs text-slate-500">
             <code>{row.event.action}</code>
             {row.event.reason ? ` · “${row.event.reason}”` : ""}
@@ -330,13 +331,13 @@ export function AuditView() {
         </RowButton>
       ),
     },
+    { key: "outcome", header: "Outcome", sortValue: (row) => row.outcome, cell: (row) => <StatusBadge label={OUTCOME_META[row.outcome].label} tone={OUTCOME_META[row.outcome].tone} /> },
     { key: "actor", header: "Actor", sortValue: (row) => row.event.actorName, cell: (row) => <span className="whitespace-nowrap text-slate-700">{row.event.actorName}</span> },
-    { key: "module", header: "Module", sortValue: (row) => row.module, hideBelow: "lg", cell: (row) => <span className="whitespace-nowrap text-slate-600">{row.module}</span> },
     {
       key: "record",
       header: "Record",
       sortValue: (row) => row.event.entityLabel ?? row.event.entityId,
-      hideBelow: "md",
+      hideBelow: "xl",
       cell: (row) => (
         <div className="max-w-56">
           <p className="truncate text-slate-700">{row.event.entityLabel ?? row.event.entityId}</p>
@@ -344,14 +345,14 @@ export function AuditView() {
         </div>
       ),
     },
-    { key: "outcome", header: "Outcome", sortValue: (row) => row.outcome, cell: (row) => <StatusBadge label={OUTCOME_META[row.outcome].label} tone={OUTCOME_META[row.outcome].tone} /> },
+    { key: "module", header: "Module", sortValue: (row) => row.module, hideBelow: "xl", cell: (row) => <span className="whitespace-nowrap text-slate-600">{row.module}</span> },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Audit trail"
-        description="Append-only record of every material action: who did what, to which record, when and why. Nobody can edit or delete an entry."
+        description="Append-only record of every material action. Nobody can edit or delete an entry."
         breadcrumbs={adminCrumbs({ label: "Audit trail" })}
         actions={
           <>
@@ -370,10 +371,10 @@ export function AuditView() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Events" value={formatNumber(rows.length)} icon={FileClock} tone="brand" hint={hasFilter ? `${formatNumber(filtered.length)} match the filters` : "All modules"} />
-        <StatCard label="Today" value={formatNumber(todayCount)} icon={FileClock} tone="info" hint="Since midnight, Manila time" />
-        <StatCard label="Security events" value={formatNumber(securityCount)} icon={ShieldAlert} tone="warning" hint="Failed sign-ins, lockouts, denials" />
-        <StatCard label="People recorded" value={formatNumber(actors.length)} icon={Users} tone="violet" hint="Distinct actors" />
+        <StatCard label="Events" value={formatNumber(rows.length)} tone="neutral" hint={hasFilter ? `${formatNumber(filtered.length)} match the filters` : "All modules"} />
+        <StatCard label="Today" value={formatNumber(todayCount)} tone="neutral" hint="Since midnight, Manila time" />
+        <StatCard label="Security events" value={formatNumber(securityCount)} tone="warning" hint="Failed sign-ins, lockouts, denials" />
+        <StatCard label="People recorded" value={formatNumber(actors.length)} tone="neutral" hint="Distinct actors" />
       </div>
 
       <Card title="Search the audit trail" padded>

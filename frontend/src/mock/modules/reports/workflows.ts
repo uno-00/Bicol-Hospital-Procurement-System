@@ -15,13 +15,13 @@ export const reportRunWorkflow = defineWorkflow<ReportRun>({
   states: {
     completed: {
       label: "Viewed on screen",
-      tone: "info",
+      tone: "neutral",
       description: "The report was generated on screen for the user's scope. Nothing left the system.",
       terminal: true,
     },
     exported: {
       label: "Exported",
-      tone: "brand",
+      tone: "neutral",
       description: "The report was generated and exported to a file (CSV) or printed to PDF. The export itself is recorded.",
       terminal: true,
     },

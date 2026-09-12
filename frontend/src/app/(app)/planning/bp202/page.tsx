@@ -2,14 +2,13 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarRange, FileSpreadsheet, Landmark, Layers, RefreshCw, Wallet } from "lucide-react";
+import { FileSpreadsheet, RefreshCw } from "lucide-react";
 import { FullPageLoader, RequirePermission } from "@/components/access/guards";
-import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DescriptionList, Money } from "@/components/ui/data-display";
-import { DataTable, type Column } from "@/components/ui/data-table";
+import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
+import { DataTable, TH_CLASS, THEAD_CLASS, type Column } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -20,6 +19,7 @@ import { routes } from "@/config/routes";
 import { BP202_VIEW } from "@/features/planning/permissions";
 import { addPlanningRecord, historyItem, patchPlanningRecord, readCollection } from "@/features/planning/store-ops";
 import { FySwitcher, RecordLink } from "@/features/planning/ui";
+import { cn } from "@/lib/cn";
 import { sumAmounts } from "@/lib/decimal";
 import { formatDateTime, formatMoney, formatMoneyCompact } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -108,14 +108,14 @@ function Bp202Content() {
   }
 
   const bp202Columns: Column<Bp202Line>[] = [
-    { key: "no", header: "#", sortValue: (line) => line.lineNo, cell: (line) => <span className="tabular-nums text-slate-400">{line.lineNo}</span> },
+    { key: "no", header: "#", sortValue: (line) => line.lineNo, cell: (line) => <span className="tabular-nums text-slate-500">{line.lineNo}</span> },
     {
       key: "item",
       header: "Project",
       sortValue: (line) => line.description,
       cell: (line) => (
         <div className="min-w-56 max-w-sm">
-          <RecordLink href={routes.proposal(line.proposalId)} className="font-mono text-xs">
+          <RecordLink href={routes.proposal(line.proposalId)} muted className="text-xs">
             {line.proposalNo}
           </RecordLink>
           <p className="font-medium text-slate-900">{line.description}</p>
@@ -130,9 +130,9 @@ function Bp202Content() {
       header: "Class",
       sortValue: (line) => line.expenseClass,
       cell: (line) => (
-        <div className="flex flex-col items-start gap-1">
-          <Badge tone={line.expenseClass === "CO" ? "violet" : "info"}>{line.expenseClass}</Badge>
-          {line.requiresMyca ? <Badge tone="warning">MYCA</Badge> : null}
+        <div className="flex flex-col items-start gap-0.5 text-slate-600">
+          <span>{line.expenseClass}</span>
+          {line.requiresMyca ? <span className="text-xs text-slate-500">MYCA</span> : null}
         </div>
       ),
     },
@@ -150,14 +150,14 @@ function Bp202Content() {
   ];
 
   const wfpColumns: Column<WfpLine>[] = [
-    { key: "no", header: "#", sortValue: (line) => line.lineNo, cell: (line) => <span className="tabular-nums text-slate-400">{line.lineNo}</span> },
+    { key: "no", header: "#", sortValue: (line) => line.lineNo, cell: (line) => <span className="tabular-nums text-slate-500">{line.lineNo}</span> },
     {
       key: "item",
       header: "Project and physical targets",
       sortValue: (line) => line.description,
       cell: (line) => (
         <div className="min-w-56 max-w-sm">
-          <RecordLink href={routes.proposal(line.proposalId)} className="font-mono text-xs">
+          <RecordLink href={routes.proposal(line.proposalId)} muted className="text-xs">
             {line.proposalNo}
           </RecordLink>
           <p className="font-medium text-slate-900">{line.description}</p>
@@ -179,7 +179,7 @@ function Bp202Content() {
     <div className="space-y-6">
       <PageHeader
         title="BP202 and Work and Financial Plan"
-        description="The agency budget proposal (BP Form 202) and the quarterly Work and Financial Plan, generated from the consolidated agency-wide Indicative PPMP."
+        description="BP Form 202 and the quarterly Work and Financial Plan, generated from the agency-wide Indicative PPMP."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "BP202 / WFP" }]}
         actions={
           can("planning.bp202.generate") ? (
@@ -221,10 +221,10 @@ function Bp202Content() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label={`FY ${activeFy} total`} value={formatMoneyCompact(current.totals.total)} icon={Wallet} tone="brand" hint={formatMoney(current.totals.total)} />
-            <StatCard label="Maintenance and Other Operating Expenses" value={formatMoneyCompact(current.totals.mooe)} icon={Layers} tone="info" hint={`${current.bp202Lines.filter((line) => line.expenseClass === "MOOE").length} lines`} />
-            <StatCard label="Capital Outlay" value={formatMoneyCompact(current.totals.co)} icon={Landmark} tone="violet" hint={`${current.bp202Lines.filter((line) => line.expenseClass === "CO").length} lines`} />
-            <StatCard label="Later-year commitments" value={formatMoneyCompact(laterYears)} icon={CalendarRange} tone="warning" hint="Multi-year projects after this year" />
+            <StatCard label={`FY ${activeFy} total`} value={formatMoneyCompact(current.totals.total)} tone="neutral" hint={formatMoney(current.totals.total)} />
+            <StatCard label="Maintenance and Other Operating Expenses" value={formatMoneyCompact(current.totals.mooe)} tone="neutral" hint={`${current.bp202Lines.filter((line) => line.expenseClass === "MOOE").length} lines`} />
+            <StatCard label="Capital Outlay" value={formatMoneyCompact(current.totals.co)} tone="neutral" hint={`${current.bp202Lines.filter((line) => line.expenseClass === "CO").length} lines`} />
+            <StatCard label="Later-year commitments" value={formatMoneyCompact(laterYears)} tone="neutral" hint="Multi-year projects after this year" />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-3">
@@ -232,19 +232,29 @@ function Bp202Content() {
               <Card title="Totals per fiscal year" description="Every year a line is charged to, including the later years of multi-year projects." padded={false}>
                 <div className="overflow-x-auto scroll-thin">
                   <table className="min-w-full divide-y divide-slate-100 text-sm">
-                    <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <thead className={THEAD_CLASS}>
                       <tr>
-                        <th scope="col" className="px-4 py-2.5 text-left">Fiscal year</th>
-                        <th scope="col" className="px-4 py-2.5 text-right">Lines</th>
-                        <th scope="col" className="px-4 py-2.5 text-right">MOOE</th>
-                        <th scope="col" className="px-4 py-2.5 text-right">CO</th>
-                        <th scope="col" className="px-4 py-2.5 text-right">Total</th>
+                        <th scope="col" className={cn(TH_CLASS, "text-left")}>
+                          Fiscal year
+                        </th>
+                        <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                          Lines
+                        </th>
+                        <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                          MOOE
+                        </th>
+                        <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                          CO
+                        </th>
+                        <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                          Total
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {yearTotals.map((row) => (
-                        <tr key={row.year} className={row.year === activeFy ? "bg-brand-50/40" : undefined}>
-                          <td className="px-4 py-2.5 font-medium text-slate-800">
+                        <tr key={row.year}>
+                          <td className="whitespace-nowrap px-4 py-2.5 font-medium text-slate-800">
                             FY {row.year}
                             {row.year === activeFy ? <span className="ml-2 text-xs font-normal text-slate-500">budget year</span> : null}
                           </td>
@@ -286,12 +296,9 @@ function Bp202Content() {
 
               {tab === "wfp" ? (
                 <div className="space-y-4">
-                  <div className="grid gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4">
                     {QUARTERS.map((quarter, index) => (
-                      <div key={quarter} className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                        <p className="text-xs font-medium text-slate-500">{quarter} obligations</p>
-                        <p className="mt-0.5 font-semibold tabular-nums text-slate-900">{formatMoney(quarterTotals[index])}</p>
-                      </div>
+                      <StatCard key={quarter} label={`${quarter} obligations`} value={formatMoney(quarterTotals[index])} tone="neutral" />
                     ))}
                   </div>
                   <DataTable
@@ -320,8 +327,7 @@ function Bp202Content() {
                 <DescriptionList
                   columns={1}
                   items={[
-                    { label: "Reference", value: bp202Label(current) },
-                    { label: "Status", value: <StatusBadge label={current.status === "generated" ? "Current" : "Superseded"} tone={current.status === "generated" ? "success" : "neutral"} /> },
+                    { label: "Reference", value: <RefCode className="font-medium">{bp202Label(current)}</RefCode>, hint: current.status === "generated" ? "Current version" : "Superseded" },
                     {
                       label: "Generated from",
                       value: <RecordLink href={routes.indicativePpmpDetail(current.sourcePpmpId)}>{`${current.sourcePpmpNumber} · v${current.sourcePpmpVersion}`}</RecordLink>,
@@ -330,22 +336,24 @@ function Bp202Content() {
                     { label: "Generated", value: formatDateTime(current.generatedAt), hint: current.generatedByName },
                   ]}
                 />
-              </Card>
-
-              <Card title="Versions">
-                <ul className="space-y-2 text-sm">
-                  {versions.map((pkg) => (
-                    <li key={pkg.id} className="flex items-center justify-between gap-3">
-                      <span className="text-slate-800">
-                        {bp202Label(pkg)}
-                        <span className="block text-xs text-slate-500">
-                          from {pkg.sourcePpmpNumber} · v{pkg.sourcePpmpVersion}
-                        </span>
-                      </span>
-                      <StatusBadge label={pkg.status === "generated" ? "Current" : "Superseded"} tone={pkg.status === "generated" ? "success" : "neutral"} />
-                    </li>
-                  ))}
-                </ul>
+                {versions.length > 1 ? (
+                  <div className="mt-5 border-t border-slate-100 pt-4">
+                    <p className="text-[13px] text-slate-500">Versions</p>
+                    <ul className="mt-2 divide-y divide-slate-100 text-sm">
+                      {versions.map((pkg) => (
+                        <li key={pkg.id} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                          <span className="min-w-0">
+                            <span className="block font-medium tabular-nums text-slate-900">{bp202Label(pkg)}</span>
+                            <span className="block text-xs tabular-nums text-slate-500">
+                              from {pkg.sourcePpmpNumber} · v{pkg.sourcePpmpVersion}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-xs text-slate-500">{pkg.status === "generated" ? "Current" : "Superseded"}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </Card>
             </div>
           </div>

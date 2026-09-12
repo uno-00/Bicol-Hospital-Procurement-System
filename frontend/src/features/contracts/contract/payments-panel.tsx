@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, Landmark, ReceiptText } from "lucide-react";
+import { Banknote, ReceiptText } from "lucide-react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { KeyFigure } from "@/components/ui/data-display";
-import { Alert, EmptyState, ProgressBar } from "@/components/ui/feedback";
+import { EmptyState, ProgressBar } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, MoneyInput, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
-import { cn } from "@/lib/cn";
 import { compareAmounts, fromCentavos, isValidAmount, percentOf, toCentavos } from "@/lib/decimal";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { addNotification, newId, nowIso } from "@/mock/actions";
@@ -19,7 +19,7 @@ import { PAYMENT_HONESTY, PAYMENT_ORDER, PAYMENT_STATUS } from "@/mock/modules/c
 import { acceptedDeliveriesWithoutPayment, paymentTotals } from "@/mock/modules/contracts/logic";
 import type { Contract, Delivery, PaymentEntry, PaymentStatus } from "@/mock/modules/contracts/types";
 import { useSession } from "@/mock/session";
-import { notFuture } from "../shared";
+import { HonestyNote, Subheading, notFuture } from "../shared";
 import { changeContract } from "./contract-ops";
 
 function nextStatus(status: PaymentStatus): PaymentStatus | undefined {
@@ -33,45 +33,32 @@ function deliverableOf(contract: Contract, deliveryId: string) {
   return { delivery, milestone };
 }
 
-function PaymentCard({ contract, payment, canUpdate, onUpdate }: { contract: Contract; payment: PaymentEntry; canUpdate: boolean; onUpdate: () => void }) {
+function PaymentItem({ contract, payment, canUpdate, onUpdate }: { contract: Contract; payment: PaymentEntry; canUpdate: boolean; onUpdate: () => void }) {
   const { delivery, milestone } = deliverableOf(contract, payment.deliveryId);
   const meta = PAYMENT_STATUS[payment.status];
-  const reached = PAYMENT_ORDER.indexOf(payment.status);
   const next = nextStatus(payment.status);
+  const references = [`Billing ${payment.billingRef}`, delivery ? `DR ${delivery.drNo}` : null, delivery?.inspection?.iarNo ?? null, payment.dvNo ?? null, payment.paidRef ?? null].filter(Boolean).join(" · ");
 
   return (
-    <li className="rounded-lg border border-slate-200 p-4">
+    <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium text-slate-900">{milestone?.title ?? "Deliverable"}</p>
-          <p className="text-xs text-slate-500">
-            Billing {payment.billingRef}
-            {delivery ? ` · DR ${delivery.drNo}` : ""}
-            {delivery?.inspection ? ` · ${delivery.inspection.iarNo}` : ""}
-            {payment.dvNo ? ` · ${payment.dvNo}` : ""}
-            {payment.paidRef ? ` · ${payment.paidRef}` : ""}
-          </p>
+          <p className="text-xs tabular-nums text-slate-500">{references}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="font-semibold tabular-nums text-slate-900">{formatMoney(payment.amount)}</span>
           <StatusBadge label={meta.label} tone={meta.tone} />
         </div>
       </div>
-      <ol className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-        {PAYMENT_ORDER.map((status, index) => (
-          <li key={status} className={cn("rounded-full px-2 py-0.5 ring-1 ring-inset", index <= reached ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-white text-slate-400 ring-slate-200")}>
-            {PAYMENT_STATUS[status].label}
-          </li>
-        ))}
-      </ol>
-      <ul className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
+      <ol className="mt-3 space-y-1.5 border-l-2 border-slate-100 pl-3 text-xs text-slate-600">
         {payment.updates.map((update) => (
           <li key={`${update.status}-${update.at}`}>
-            <span className="font-medium text-slate-800">{PAYMENT_STATUS[update.status].label}</span> · {formatDateTime(update.at)} · {update.byName}
+            <span className="font-medium text-slate-800">{PAYMENT_STATUS[update.status].label}</span> · <span className="tabular-nums">{formatDateTime(update.at)}</span> · {update.byName}
             {update.note ? <span className="block text-slate-500">{update.note}</span> : null}
           </li>
         ))}
-      </ul>
+      </ol>
       {canUpdate && next ? (
         <Button className="mt-3" size="sm" variant="secondary" onClick={onUpdate}>
           Update to “{PAYMENT_STATUS[next].label}”
@@ -93,75 +80,70 @@ export function PaymentsPanel({ contract }: { contract: Contract }) {
   const paidPercent = percentOf(totals.paid, contract.amount);
 
   return (
-    <div className="space-y-5">
-      <Alert
-        tone="neutral"
-        icon={Landmark}
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            Payment status <MockBadge>Recorded by Accounting</MockBadge>
-          </span>
-        }
-      >
-        {PAYMENT_HONESTY}. Entries mirror the Accounting Section&apos;s records of billing, disbursement vouchers and payment; the bank transaction happens outside the BPMS.
-      </Alert>
+    <Card title="Payment status">
+      <div className="space-y-6">
+        <HonestyNote badge="Recorded by Accounting">
+          The system does not disburse or confirm bank payment. Entries mirror the Accounting Section&apos;s records of billing, disbursement vouchers and payment.
+        </HonestyNote>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KeyFigure label="Contract amount" value={formatMoney(contract.amount)} />
-        <KeyFigure label="Paid per Accounting records" value={formatMoney(totals.paid)} tone="success" />
-        <KeyFigure label="In process" value={formatMoney(totals.inProcess)} tone={compareAmounts(totals.inProcess, "0") > 0 ? "warning" : "neutral"} />
-        <KeyFigure label="Not yet billed" value={formatMoney(totals.balance)} />
-      </div>
-      <ProgressBar value={paidPercent} tone={paidPercent >= 100 ? "success" : "brand"} label="Share of the contract recorded as paid" showValue />
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <KeyFigure label="Paid per Accounting records" value={formatMoney(totals.paid)} />
+            <KeyFigure label="In process" value={formatMoney(totals.inProcess)} />
+            <KeyFigure label="Not yet billed" value={formatMoney(totals.balance)} />
+          </div>
+          <ProgressBar value={paidPercent} tone={paidPercent >= 100 ? "success" : "brand"} label={`Share of the contract amount (${formatMoney(contract.amount)}) recorded as paid`} showValue />
+        </div>
 
-      <div className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Accepted deliverables awaiting billing</p>
-        {awaiting.length === 0 ? (
-          <p className="text-sm text-slate-500">No accepted deliverable is waiting for its billing to be recorded.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-            {awaiting.map((delivery) => {
-              const milestone = contract.milestones.find((item) => item.id === delivery.milestoneId);
+        <section className="space-y-2">
+          <Subheading>Accepted deliverables awaiting billing</Subheading>
+          {awaiting.length === 0 ? (
+            <p className="text-sm text-slate-500">No accepted deliverable is waiting for its billing to be recorded.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {awaiting.map((delivery) => {
+                const milestone = contract.milestones.find((item) => item.id === delivery.milestoneId);
 
-              return (
-                <li key={delivery.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900">{milestone?.title ?? delivery.description}</p>
-                    <p className="text-xs text-slate-500">
-                      DR {delivery.drNo} · {delivery.inspection?.iarNo ?? "IAR"} · accepted {formatDate(delivery.acceptance?.decidedAt)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm font-medium tabular-nums text-slate-900">{formatMoney(milestone?.amount)}</span>
-                    {canTrack ? (
-                      <Button size="sm" icon={ReceiptText} onClick={() => setBilling(delivery)}>
-                        Record billing
-                      </Button>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+                return (
+                  <li key={delivery.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-900">{milestone?.title ?? delivery.description}</p>
+                      <p className="text-xs text-slate-500">
+                        DR <span className="tabular-nums">{delivery.drNo}</span> · {delivery.inspection?.iarNo ?? "IAR"} · accepted {formatDate(delivery.acceptance?.decidedAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-medium tabular-nums text-slate-900">{formatMoney(milestone?.amount)}</span>
+                      {canTrack ? (
+                        <Button size="sm" icon={ReceiptText} onClick={() => setBilling(delivery)}>
+                          Record billing
+                        </Button>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-      <div className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Payment status by billing</p>
-        {payments.length === 0 ? (
-          <EmptyState icon={Banknote} title="No billing recorded yet" description="Accounting records the billing once a deliverable is accepted, then updates its status." compact />
-        ) : (
-          <ul className="space-y-3">
-            {payments.map((payment) => (
-              <PaymentCard key={payment.id} contract={contract} payment={payment} canUpdate={canTrack} onUpdate={() => setUpdating(payment)} />
-            ))}
-          </ul>
-        )}
+        <section className="space-y-3 border-t border-slate-100 pt-5">
+          <Subheading>By billing</Subheading>
+          {payments.length === 0 ? (
+            <EmptyState icon={Banknote} title="No billing recorded yet" description="Accounting records the billing once a deliverable is accepted, then updates its status." compact />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {payments.map((payment) => (
+                <PaymentItem key={payment.id} contract={contract} payment={payment} canUpdate={canTrack} onUpdate={() => setUpdating(payment)} />
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
 
       {billing ? <RecordBillingModal contract={contract} delivery={billing} balance={totals.balance} onClose={() => setBilling(null)} /> : null}
       {updating ? <UpdatePaymentModal contract={contract} payment={updating} onClose={() => setUpdating(null)} /> : null}
-    </div>
+    </Card>
   );
 }
 
@@ -362,7 +344,7 @@ function UpdatePaymentModal({ contract, payment, onClose }: { contract: Contract
                 label="Accounting's records show this payment"
                 description="You record a status from Accounting's records; the system does not disburse or confirm the bank transaction."
               />
-              {errors.confirmed ? <p className="mt-1 text-xs font-medium text-rose-600">{errors.confirmed}</p> : null}
+              {errors.confirmed ? <p className="mt-1 text-xs font-medium text-red-600">{errors.confirmed}</p> : null}
             </div>
           </>
         )}

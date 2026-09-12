@@ -160,7 +160,7 @@ function AllocationFormBody({ onClose, allocation, onSaved }: { onClose: () => v
     >
       <div className="space-y-4">
         {allocation?.status === "revision" ? (
-          <Alert tone="violet" title="Under revision">
+          <Alert tone="info" title="Under revision">
             {formatMoney(inForce)} stays in force until the revised amounts are confirmed.
           </Alert>
         ) : null}
@@ -200,7 +200,7 @@ function AllocationFormBody({ onClose, allocation, onSaved }: { onClose: () => v
           <Textarea id="alloc-purpose" rows={3} value={purpose} invalid={Boolean(errors.purpose)} onChange={(event) => setPurpose(event.target.value)} />
         </Field>
 
-        <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+        <div className="space-y-3 rounded-lg border border-slate-200 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-semibold text-slate-900">Fund lines</p>
             <p className="text-sm text-slate-600">
@@ -231,7 +231,7 @@ function AllocationFormBody({ onClose, allocation, onSaved }: { onClose: () => v
             </Field>
           ))}
           {errors.lines ? (
-            <p className="text-xs font-medium text-rose-600" role="alert">
+            <p className="text-xs font-medium text-red-600" role="alert">
               {errors.lines}
             </p>
           ) : null}

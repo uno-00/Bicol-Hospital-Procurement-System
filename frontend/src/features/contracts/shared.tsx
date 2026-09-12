@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { MockBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
@@ -12,7 +13,7 @@ import { getMockState } from "@/mock/store";
 import type { Tone } from "@/mock/types";
 
 export const DELIVERY_STATE: Record<DeliveryState, { label: string; tone: Tone }> = {
-  for_inspection: { label: "For inspection", tone: "warning" },
+  for_inspection: { label: "For inspection", tone: "info" },
   awaiting_decision: { label: "Inspected — decision pending", tone: "info" },
   accepted: { label: "Accepted", tone: "success" },
   rejected: { label: "Rejected", tone: "danger" },
@@ -20,10 +21,10 @@ export const DELIVERY_STATE: Record<DeliveryState, { label: string; tone: Tone }
 
 export const MILESTONE_STATE: Record<MilestoneState, { label: string; tone: Tone }> = {
   accepted: { label: "Accepted", tone: "success" },
-  for_inspection: { label: "Delivered — for inspection", tone: "warning" },
+  for_inspection: { label: "Delivered — for inspection", tone: "info" },
   awaiting_decision: { label: "Inspected — decision pending", tone: "info" },
-  replacement_due: { label: "Rejected — replacement due", tone: "danger" },
-  overdue: { label: "Overdue", tone: "danger" },
+  replacement_due: { label: "Rejected — replacement due", tone: "warning" },
+  overdue: { label: "Overdue", tone: "warning" },
   due_soon: { label: "Due within 14 days", tone: "warning" },
   upcoming: { label: "Upcoming", tone: "neutral" },
 };
@@ -46,6 +47,37 @@ export function HonestyNote({ badge = "Recorded only", children, className }: { 
       <span>{children}</span>
     </p>
   );
+}
+
+/** A condition in the page header's meta row that needs attention: a small amber or red dot and its label. */
+export function MetaCondition({ tone = "warning", children }: { tone?: "warning" | "danger"; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+      <span className={cn("size-1.5 shrink-0 rounded-full", tone === "danger" ? "bg-red-500" : "bg-amber-500")} aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+/** One row of the "Linked records" side card, styled like the traceability chain rows it sits under. */
+export function LinkedRow({ label, reference, href }: { label: string; reference: string; href?: string }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0">
+      <span className="shrink-0 text-slate-500">{label}</span>
+      {href ? (
+        <Link href={href} className="min-w-0 rounded text-right font-medium tabular-nums text-slate-900 underline-offset-4 hover:underline">
+          {reference}
+        </Link>
+      ) : (
+        <span className="min-w-0 text-right font-medium tabular-nums text-slate-900">{reference}</span>
+      )}
+    </li>
+  );
+}
+
+/** Heading of a group inside a card, in sentence case. */
+export function Subheading({ children, className }: { children: ReactNode; className?: string }) {
+  return <h3 className={cn("text-sm font-medium text-slate-900", className)}>{children}</h3>;
 }
 
 /** Validation helper for dates entered by staff: never in the future of the demo "today". */

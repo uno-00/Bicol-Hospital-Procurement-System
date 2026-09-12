@@ -270,7 +270,7 @@ function Body({ request, onClose, onSaved }: { request?: MycaRequest; onClose: (
               <>
                 {" "}
                 · total contract cost <span className="tabular-nums">{formatMoney(clean(totalCost))}</span> ·{" "}
-                <span className={cn("font-medium", balance === 0 ? "text-emerald-700" : balance < 0 ? "text-amber-700" : "text-rose-700")}>
+                <span className={cn("font-medium", balance === 0 ? "text-brand-700" : balance < 0 ? "text-amber-700" : "text-red-700")}>
                   {balance === 0
                     ? "matches the total"
                     : balance < 0
@@ -281,7 +281,7 @@ function Body({ request, onClose, onSaved }: { request?: MycaRequest; onClose: (
             ) : null}
           </p>
           {errors.amounts ? (
-            <p className="text-xs font-medium text-rose-600" role="alert">
+            <p className="text-xs font-medium text-red-600" role="alert">
               {errors.amounts}
             </p>
           ) : null}
@@ -318,7 +318,7 @@ function Body({ request, onClose, onSaved }: { request?: MycaRequest; onClose: (
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <StatusBadge label={required ? "MYCA required" : "MYCA not required"} tone={required ? "brand" : "neutral"} />
+            <StatusBadge label={required ? "MYCA required" : "MYCA not required"} />
             <span className="text-slate-600">
               {required
                 ? "The request can be submitted for endorsement once its supporting documents are attached."

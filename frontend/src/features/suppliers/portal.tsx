@@ -67,15 +67,13 @@ function PortalAccessDenied({ required, standing }: { required: string[]; standi
 
   return (
     <div className="mx-auto max-w-xl py-16 text-center">
-      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-        <ShieldX className="size-7" aria-hidden />
-      </span>
+      <ShieldX className="mx-auto size-8 text-slate-400" aria-hidden />
       <h1 className="mt-4 text-xl font-semibold text-slate-900">Not available for your account right now</h1>
       <p className="mt-2 text-sm text-slate-600">
         Your registration status is <span className="font-medium text-slate-800">{meta.label.toLowerCase()}</span>. This part of the portal opens when your company is approved and in good standing.
       </p>
-      <div className="mx-auto mt-5 max-w-md rounded-xl border border-slate-200 bg-white p-4 text-left">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Requires</p>
+      <div className="mx-auto mt-5 max-w-md rounded-lg border border-slate-200 bg-white p-4 text-left">
+        <p className="text-[13px] text-slate-500">Requires</p>
         <ul className="mt-2 space-y-1 text-sm text-slate-700">
           {required.map((code) => (
             <li key={code}>{permissionLabel(code)}</li>

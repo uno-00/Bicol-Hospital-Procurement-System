@@ -1,23 +1,27 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { BadgeCheck, Banknote, Briefcase, CircleSlash, ExternalLink, Hourglass, PencilLine, ShieldCheck, ShieldAlert } from "lucide-react";
-import { Badge, StatusBadge } from "@/components/ui/badge";
-import { Button, LinkButton } from "@/components/ui/button";
+import { Briefcase, PencilLine, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DescriptionList, Money } from "@/components/ui/data-display";
+import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
+import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
+import { TraceabilityChain } from "@/components/workflow/lifecycle";
 import { routes } from "@/config/routes";
 import { compareAmounts, fromCentavos, sumAmounts, toCentavos } from "@/lib/decimal";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { DEMO_TODAY } from "@/mock/clock";
 import type { ProcurementActivity, PurchaseRequest, TermsOfReference } from "@/mock/modules/procurement/types";
+import { prReadinessIssues, prWorkflow } from "@/mock/modules/procurement/workflows";
 import { actorOf, useSession } from "@/mock/session";
-import { STAGES } from "@/mock/spine";
+import { SPINE_BY_KEY } from "@/mock/spine";
+import { NextStepActions, type NextStepItem } from "./next-step";
 import {
   LineItemsEditor,
   MarketStudyEditor,
@@ -33,18 +37,26 @@ import {
   type LineDraft,
   type MarketDraft,
 } from "./pr-editors";
-import { lineTotal, type CafInfo } from "./pr-logic";
+import { lineTotal, ppmpItemById, prNextStep, type CafInfo } from "./pr-logic";
 import { patchPurchaseRequest } from "./store-ops";
-import { Prose } from "./ui";
+import { Prose, RelatedLink } from "./ui";
 
-/** Sections of the purchase request page: read views, edit dialogs and the funding card. */
+/** Sections of the purchase request page: read views, edit dialogs, the Next step card and linked records. */
+
+const TH_LEFT = `${TH_CLASS} text-left`;
+const TH_RIGHT = `${TH_CLASS} text-right`;
+
+function cafSummary(pr: PurchaseRequest, caf: CafInfo): string {
+  return caf.state === "issued" ? `Issued${caf.issuedAt ? ` ${formatDate(caf.issuedAt)}` : ""}` : caf.state === "prepared" ? "Prepared — not yet issued" : caf.state === "superseded" ? "Superseded — replacement pending" : pr.status === "approved" ? "Not yet issued" : "Not yet requested";
+}
 
 // ---------------------------------------------------------------------------
 // Details & items
 // ---------------------------------------------------------------------------
 
-export function PrItemsSection({ pr, remaining, canEdit }: { pr: PurchaseRequest; remaining: string; canEdit: boolean }) {
+export function PrItemsSection({ pr, caf, remaining, canEdit }: { pr: PurchaseRequest; caf: CafInfo; remaining: string; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
+  const item = ppmpItemById(pr.ppmpItemId);
 
   return (
     <div className="space-y-6">
@@ -63,31 +75,49 @@ export function PrItemsSection({ pr, remaining, canEdit }: { pr: PurchaseRequest
             { label: "Purpose", value: <Prose text={pr.purpose} />, span: 2 },
             { label: "Category", value: pr.category },
             { label: "Fund source", value: pr.fundSource },
-            { label: "Final PPMP item", value: <span className="font-mono text-xs">{pr.ppmpItemRef}</span>, hint: `${formatMoney(remaining)} not yet requested by other PRs` },
-            { label: "Final APP item", value: <span className="font-mono text-xs">{pr.appItemId.toUpperCase()}</span> },
-            { label: "Project proposal", value: pr.proposalNo ?? "—" },
+            { label: "Final PPMP item", value: <RefCode>{pr.ppmpItemRef}</RefCode>, hint: `${item ? `${item.schedule} · ` : ""}${formatMoney(remaining)} not yet requested by other PRs` },
+            { label: "Final APP item", value: <RefCode>{pr.appItemId.toUpperCase()}</RefCode> },
+            { label: "Project proposal", value: pr.proposalNo ? <RefCode>{pr.proposalNo}</RefCode> : "—" },
             { label: "Requested by", value: pr.requestedByName },
-            ...(pr.mycaRequired ? [{ label: "Multi-Year Contractual Authority", value: pr.mycaId ? pr.mycaId.toUpperCase() : "Required — not yet on record" }] : []),
+            ...(pr.mycaRequired ? [{ label: "Multi-Year Contractual Authority", value: pr.mycaId ? <RefCode>{pr.mycaId.toUpperCase()}</RefCode> : "Required — not yet on record" }] : []),
+            {
+              label: "Certificate of Availability of Funds",
+              value: caf.number ? <RefCode>{caf.number}</RefCode> : pr.status === "approved" ? "Awaiting issue by the Budget Section" : "Requested once the PR is approved",
+              hint: pr.status === "approved" || caf.state !== "none" ? cafSummary(pr, caf) : undefined,
+            },
+            { label: "Submitted", value: pr.submittedAt ? formatDateTime(pr.submittedAt) : "Not yet submitted" },
+            ...(pr.endorsedAt ? [{ label: "Endorsed", value: formatDateTime(pr.endorsedAt), hint: pr.endorsedByName }] : []),
+            ...(pr.approvedAt ? [{ label: "Approved", value: formatDateTime(pr.approvedAt), hint: pr.approvedByName }] : []),
           ]}
         />
       </Card>
 
-      <Card title="Line items" description={`${pr.lineItems.length} line${pr.lineItems.length === 1 ? "" : "s"}`} padded={false}>
+      <Card title="Line items" padded={false}>
         <div className="overflow-x-auto scroll-thin">
           <table className="min-w-full divide-y divide-slate-100 text-sm">
-            <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <thead className={THEAD_CLASS}>
               <tr>
-                <th scope="col" className="px-4 py-2.5 text-left">#</th>
-                <th scope="col" className="px-4 py-2.5 text-left">Item and specification</th>
-                <th scope="col" className="px-4 py-2.5 text-right">Quantity</th>
-                <th scope="col" className="px-4 py-2.5 text-right">Unit cost</th>
-                <th scope="col" className="px-4 py-2.5 text-right">Amount</th>
+                <th scope="col" className={TH_LEFT}>
+                  #
+                </th>
+                <th scope="col" className={TH_LEFT}>
+                  Item and specification
+                </th>
+                <th scope="col" className={TH_RIGHT}>
+                  Quantity
+                </th>
+                <th scope="col" className={TH_RIGHT}>
+                  Unit cost
+                </th>
+                <th scope="col" className={TH_RIGHT}>
+                  Amount
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {pr.lineItems.map((line, index) => (
                 <tr key={line.id}>
-                  <td className="px-4 py-3 align-top text-slate-500">{index + 1}</td>
+                  <td className="px-4 py-3 align-top tabular-nums text-slate-500">{index + 1}</td>
                   <td className="min-w-64 px-4 py-3 align-top">
                     <p className="font-medium text-slate-900">{line.description}</p>
                     {line.specification ? <p className="mt-0.5 text-xs text-slate-500">{line.specification}</p> : null}
@@ -106,7 +136,7 @@ export function PrItemsSection({ pr, remaining, canEdit }: { pr: PurchaseRequest
             </tbody>
             <tfoot>
               <tr className="bg-slate-50/60">
-                <td colSpan={4} className="px-4 py-3 text-right text-sm font-semibold text-slate-700">
+                <td colSpan={4} className="px-4 py-3 text-right text-sm font-medium text-slate-700">
                   Total
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-right text-base font-semibold text-slate-900">
@@ -198,7 +228,6 @@ export function PrMarketSection({ pr, canEdit, canSeeSuppliers }: { pr: Purchase
     <div className="space-y-6">
       <Card
         title="Market study"
-        description={pr.marketStudy.method}
         actions={
           canEdit ? (
             <Button size="sm" variant="secondary" icon={PencilLine} onClick={() => setEditing(true)}>
@@ -208,29 +237,23 @@ export function PrMarketSection({ pr, canEdit, canSeeSuppliers }: { pr: Purchase
         }
       >
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
-              <p className="text-xs font-medium text-slate-500">Quotations</p>
-              <p className="mt-0.5 flex items-center gap-2 text-lg font-semibold text-slate-900">
-                {quotes.length}
-                <Badge tone={quotes.length >= 3 ? "success" : "warning"}>{quotes.length >= 3 ? "Minimum met" : "Below the minimum of 3"}</Badge>
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
-              <p className="text-xs font-medium text-slate-500">Average quotation</p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">{average ? formatMoney(average) : "—"}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
-              <p className="text-xs font-medium text-slate-500">Lowest quotation</p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">{lowest ? formatMoney(lowest) : "—"}</p>
-            </div>
-          </div>
           <DescriptionList
             columns={3}
             items={[
+              { label: "Method", value: pr.marketStudy.method, span: 3 },
+              {
+                label: "Quotations",
+                value: (
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span className="tabular-nums">{quotes.length}</span>
+                    <Badge tone={quotes.length >= 3 ? "success" : "warning"}>{quotes.length >= 3 ? "Minimum met" : "Below the minimum of 3"}</Badge>
+                  </span>
+                ),
+              },
+              { label: "Average quotation", value: average ? <Money value={average} /> : "—" },
+              { label: "Lowest quotation", value: lowest ? <Money value={lowest} /> : "—" },
               { label: "Conducted by", value: pr.marketStudy.conductedByName || "—" },
               { label: "Conducted on", value: formatDate(pr.marketStudy.conductedOn) },
-              { label: "Estimated cost (PR total)", value: <Money value={pr.total} /> },
             ]}
           />
           {pr.marketStudy.notes ? <Prose text={pr.marketStudy.notes} /> : null}
@@ -243,12 +266,20 @@ export function PrMarketSection({ pr, canEdit, canSeeSuppliers }: { pr: Purchase
         ) : (
           <div className="overflow-x-auto scroll-thin">
             <table className="min-w-full divide-y divide-slate-100 text-sm">
-              <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <thead className={THEAD_CLASS}>
                 <tr>
-                  <th scope="col" className="px-4 py-2.5 text-left">Supplier</th>
-                  <th scope="col" className="px-4 py-2.5 text-left">Reference</th>
-                  <th scope="col" className="px-4 py-2.5 text-left">Date</th>
-                  <th scope="col" className="px-4 py-2.5 text-right">Amount</th>
+                  <th scope="col" className={TH_LEFT}>
+                    Supplier
+                  </th>
+                  <th scope="col" className={TH_LEFT}>
+                    Reference
+                  </th>
+                  <th scope="col" className={TH_LEFT}>
+                    Date
+                  </th>
+                  <th scope="col" className={TH_RIGHT}>
+                    Amount
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -256,15 +287,17 @@ export function PrMarketSection({ pr, canEdit, canSeeSuppliers }: { pr: Purchase
                   <tr key={quote.id}>
                     <td className="px-4 py-3">
                       {quote.supplierId && canSeeSuppliers ? (
-                        <Link href={routes.supplier(quote.supplierId)} className="font-medium text-brand-700 hover:underline">
-                          {quote.supplierName}
-                        </Link>
+                        <TextLink href={routes.supplier(quote.supplierId)}>{quote.supplierName}</TextLink>
                       ) : (
                         <span className="font-medium text-slate-900">{quote.supplierName}</span>
                       )}
-                      {lowest && compareAmounts(quote.amount, lowest) === 0 ? <Badge tone="success" className="ml-2">Lowest</Badge> : null}
+                      {lowest && compareAmounts(quote.amount, lowest) === 0 ? (
+                        <Badge tone="neutral" className="ml-2">
+                          Lowest
+                        </Badge>
+                      ) : null}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">{quote.reference}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">{quote.reference}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDate(quote.quotedOn)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-slate-900">
                       <Money value={quote.amount} />
@@ -371,12 +404,12 @@ export function PrTorSection({ pr, canEdit }: { pr: PurchaseRequest; canEdit: bo
       >
         <div className="space-y-5">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Scope of work</p>
+            <p className="text-[13px] text-slate-500">Scope of work</p>
             <Prose text={pr.tor.scope} className="mt-1" />
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Technical specifications</p>
-            <Prose text={pr.tor.specifications} className="mt-1 rounded-lg border border-slate-200 bg-slate-50/60 p-4" />
+            <p className="text-[13px] text-slate-500">Technical specifications</p>
+            <Prose text={pr.tor.specifications} className="mt-1" />
           </div>
           <DescriptionList
             columns={3}
@@ -446,92 +479,72 @@ function EditTorDialog({ pr, onClose }: { pr: PurchaseRequest; onClose: () => vo
 }
 
 // ---------------------------------------------------------------------------
-// Funding and procurement activity
+// Next step and linked records
 // ---------------------------------------------------------------------------
 
-export function PrFundingCard({
+/** What happens next on the request: review actions, the CAF, and opening the procurement activity. */
+export function PrNextStepCard({
   pr,
   caf,
   activity,
-  openBlocker,
   canOpen,
   onOpen,
 }: {
   pr: PurchaseRequest;
   caf: CafInfo;
   activity?: ProcurementActivity;
-  openBlocker: string | null;
   canOpen: boolean;
   onOpen: () => string | void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const cafLabel =
-    caf.state === "issued" ? `Issued${caf.issuedAt ? ` ${formatDate(caf.issuedAt)}` : ""}` : caf.state === "prepared" ? "Prepared — not yet issued" : caf.state === "superseded" ? "Superseded — replacement pending" : "Not yet requested";
+  const next = prNextStep(pr, caf, activity);
+  const openable = pr.status === "approved" && !activity && canOpen;
+  const after: NextStepItem[] = [];
+
+  if (openable) {
+    after.push(
+      caf.state === "issued"
+        ? {
+            key: "open-activity",
+            button: (
+              <Button icon={Briefcase} onClick={() => setConfirming(true)}>
+                Open procurement activity
+              </Button>
+            ),
+          }
+        : { key: "open-activity", waiting: { label: "Open procurement activity", reason: "Available once the Budget Section issues the CAF for this request." } },
+    );
+  }
 
   return (
-    <Card title="Funding and procurement" icon={Banknote}>
+    <Card title="Next step">
       <div className="space-y-4">
-        <DescriptionList
-          columns={1}
-          items={[
-            {
-              label: "Certificate of Availability of Funds",
-              value:
-                caf.number && caf.cafRecordId ? (
-                  <Link href={routes.caf(caf.cafRecordId)} className="font-medium text-brand-700 hover:underline">
-                    {caf.number}
-                  </Link>
-                ) : (
-                  (caf.number ?? (pr.status === "approved" ? "Awaiting issue by the Budget Section" : "Requested once the PR is approved"))
-                ),
-              hint: pr.status === "approved" || caf.state !== "none" ? cafLabel : undefined,
-            },
-            {
-              label: "Procurement activity",
-              value: activity ? (
-                <Link href={routes.activity(activity.id)} className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline">
-                  {activity.referenceNo} <ExternalLink className="size-3.5" aria-hidden />
-                </Link>
-              ) : (
-                "Not yet opened"
-              ),
-              hint: activity ? (
-                <StatusBadge label={STAGES[activity.status].label} tone={STAGES[activity.status].tone} className="mt-1" />
-              ) : undefined,
-            },
-          ]}
+        <div className="text-sm">
+          {pr.status === "approved" ? <p className="font-medium text-slate-900">{next.label}</p> : null}
+          <p className={pr.status === "approved" ? "mt-0.5 text-slate-600" : "text-slate-600"}>{next.detail}</p>
+        </div>
+
+        <NextStepActions
+          workflow={prWorkflow}
+          record={pr}
+          after={after}
+          describeWaiting={(item) =>
+            (item.action.code === "submit" || item.action.code === "resubmit") && item.blockedBy.includes("gate") ? (
+              <ul className="list-disc space-y-0.5 pl-4">
+                {prReadinessIssues(pr).map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            ) : undefined
+          }
         />
 
-        {pr.status === "approved" && !activity && caf.state !== "issued" ? (
-          <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            <Hourglass className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Approved — awaiting CAF. Procurement starts once the Budget Section certifies the funds.
-          </p>
-        ) : null}
-
-        {pr.status === "approved" && !activity && canOpen ? (
-          <div className="space-y-2 border-t border-slate-100 pt-4">
-            <Button icon={Briefcase} disabled={Boolean(openBlocker)} onClick={() => setConfirming(true)} className="w-full">
-              Open procurement activity
-            </Button>
-            {openBlocker ? (
-              <p className="flex items-start gap-2 text-xs text-slate-500">
-                <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
-                {openBlocker}
-              </p>
-            ) : (
-              <p className="flex items-start gap-2 text-xs text-slate-500">
-                <BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
-                Funds are certified. Opening the activity generates the system&apos;s mode recommendation and asks the BAC Chairperson for the decision.
-              </p>
-            )}
-          </div>
-        ) : null}
+        {openable && caf.state === "issued" ? <p className="text-xs text-slate-500">Opening the activity generates the system&apos;s mode recommendation and asks the BAC Chairperson for the decision.</p> : null}
 
         {activity ? (
-          <LinkButton href={routes.activity(activity.id)} variant="secondary" size="sm" icon={Briefcase}>
-            Go to the procurement activity
-          </LinkButton>
+          <TextLink href={routes.activity(activity.id)} arrow>
+            Open procurement activity
+          </TextLink>
         ) : null}
       </div>
 
@@ -543,6 +556,31 @@ export function PrFundingCard({
         confirmLabel="Open activity"
         onConfirm={() => onOpen()}
       />
+    </Card>
+  );
+}
+
+function NotYet() {
+  return <span className="font-normal text-slate-500">Not yet</span>;
+}
+
+/** The single "Linked records" card of a purchase request. */
+export function PrLinkedRecords({ pr, caf, activity }: { pr: PurchaseRequest; caf: CafInfo; activity?: ProcurementActivity }) {
+  const projectKey = pr.projectKey && SPINE_BY_KEY.has(pr.projectKey) ? pr.projectKey : undefined;
+
+  return (
+    <Card title="Linked records">
+      {projectKey ? (
+        <TraceabilityChain projectKey={projectKey} variant="list" />
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {pr.proposalNo ? <RelatedLink label="Project proposal" reference={pr.proposalNo} href={pr.proposalId ? routes.proposal(pr.proposalId) : undefined} /> : null}
+          <RelatedLink label="Final PPMP item" reference={pr.ppmpItemRef} href={routes.finalPpmp} />
+          <RelatedLink label="Final APP item" reference={pr.appItemId.toUpperCase()} href={routes.finalApp} />
+          <RelatedLink label="CAF" reference={caf.number ?? <NotYet />} href={caf.number && caf.cafRecordId ? routes.caf(caf.cafRecordId) : undefined} />
+          <RelatedLink label="Procurement activity" reference={activity?.referenceNo ?? <NotYet />} href={activity ? routes.activity(activity.id) : undefined} />
+        </ul>
+      )}
     </Card>
   );
 }

@@ -121,7 +121,7 @@ export function mycaGate(request: MycaRequest | undefined): MycaGateResult {
   }
 
   if (daysFromToday(request.issuance.validFrom) > 0) {
-    return { result: "blocked", label: "Blocked — not yet valid", tone: "warning", detail: `The recorded authority takes effect on ${formatDate(request.issuance.validFrom)}.` };
+    return { result: "blocked", label: "Blocked — not yet valid", tone: "danger", detail: `The recorded authority takes effect on ${formatDate(request.issuance.validFrom)}.` };
   }
 
   if (daysFromToday(request.issuance.validTo) < 0) {

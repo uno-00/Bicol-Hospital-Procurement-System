@@ -23,7 +23,7 @@ Open http://localhost:3000. For a faster, production-like run: `npm run build` t
 
 ## Accounts
 
-Every account uses the password **`password`**. Both sign-in pages list the accounts by role — click one to fill in the form, then press **Sign in**. To change role, sign out (profile menu) and pick another account.
+Every account uses the password **`password`**. Both sign-in pages have an account dropdown under the sign-in form — choose an account and press **Continue** (staff accounts are grouped by area of work, suppliers by registration status). The staff dropdown also works without JavaScript: it submits `/?as=<userId>`, which the middleware turns into a session cookie. To change role, sign out (profile menu) and choose another account.
 
 ### Hospital staff (one per role)
 

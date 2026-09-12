@@ -731,7 +731,7 @@ export const DBM_PACKAGES: DbmPackage[] = [
 /* Notifications and audit                                             */
 /* ------------------------------------------------------------------ */
 
-function notice(id: string, at: string, title: string, body: string, href: string, recipients: { roles?: string[]; users?: string[] }, tone: NotificationItem["tone"] = "brand"): NotificationItem {
+function notice(id: string, at: string, title: string, body: string, href: string, recipients: { roles?: string[]; users?: string[] }, tone: NotificationItem["tone"] = "info"): NotificationItem {
   return { id, at, title, body, href, tone, module: "planning", recipientRoleCodes: recipients.roles, recipientUserIds: recipients.users, readBy: [] };
 }
 

@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, CircleAlert, FileText, Layers, ListChecks, Paperclip, Save, Search, ScrollText, Store } from "lucide-react";
+import { CheckCircle2, CircleAlert, Layers, Save, Search } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { Badge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DescriptionList, Money } from "@/components/ui/data-display";
+import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, FileChip, FileDrop, Input, Textarea, type PickedFile } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
@@ -83,7 +83,7 @@ function PpmpPicker({ options, value, onSelect, error }: { options: PpmpOption[]
                 )}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-xs text-slate-500">{option.item.reference}</span>
+                  <span className="block text-xs tabular-nums text-slate-500">{option.item.reference}</span>
                   <span className="block text-sm font-medium text-slate-900">{option.item.title}</span>
                   <span className="mt-0.5 block text-xs text-slate-500">
                     {officeName(option.item.officeId, true)} · {option.item.category} · {option.item.schedule}
@@ -101,7 +101,7 @@ function PpmpPicker({ options, value, onSelect, error }: { options: PpmpOption[]
         {visible.length === 0 ? <li className="px-1 py-4 text-sm text-slate-500">No PPMP item matches “{query}”.</li> : null}
       </ul>
       {error ? (
-        <p className="text-xs font-medium text-rose-600" role="alert">
+        <p className="text-xs font-medium text-red-600" role="alert">
           {error}
         </p>
       ) : null}
@@ -241,13 +241,13 @@ function NewPurchaseRequestContent() {
     <div className="space-y-6">
       <PageHeader
         title="New purchase request"
-        description="Raise a request from an approved Final PPMP item. The PPMP item fixes the office, category and fund source; the total may not exceed what remains on the item."
+        description="Raise a request from an approved Final PPMP item; the total may not exceed what remains on it."
         breadcrumbs={[{ label: "Procurement" }, { label: "Purchase requests", href: routes.purchaseRequests }, { label: "New" }]}
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Card title="1. Final PPMP item" description="Only approved items of the offices in your scope are listed, with the amount not yet requested." icon={Layers}>
+          <Card title="1. Final PPMP item" description="Only approved items of the offices in your scope are listed. The item fixes the office, category and fund source.">
             <PpmpPicker options={options} value={itemId} onSelect={selectItem} error={attempted ? errors.item : null} />
             {selected ? (
               <DescriptionList
@@ -257,7 +257,7 @@ function NewPurchaseRequestContent() {
                   { label: "Office", value: officeName(selected.item.officeId) },
                   { label: "Category", value: selected.item.category },
                   { label: "Fund source", value: selected.item.fundSource },
-                  { label: "Final APP item", value: <span className="font-mono text-xs">{selected.item.appItemId.toUpperCase()}</span> },
+                  { label: "Final APP item", value: <RefCode>{selected.item.appItemId.toUpperCase()}</RefCode> },
                   { label: "Project proposal", value: selected.item.proposalNo },
                   { label: "Schedule", value: selected.item.schedule },
                 ]}
@@ -270,7 +270,7 @@ function NewPurchaseRequestContent() {
             ) : null}
           </Card>
 
-          <Card title="2. Request details" icon={FileText}>
+          <Card title="2. Request details">
             <div className="space-y-4">
               <Field label="Title" htmlFor="pr-title" required error={attempted ? errors.title : null}>
                 <Input
@@ -289,19 +289,19 @@ function NewPurchaseRequestContent() {
             </div>
           </Card>
 
-          <Card title="3. Line items" description="Quantities and estimated unit costs. The total is checked against the remaining PPMP amount as you type." icon={ListChecks}>
+          <Card title="3. Line items" description="The total is checked against the remaining PPMP amount as you type.">
             <LineItemsEditor lines={lines} onChange={setLines} errors={attempted ? lineErrors : {}} remaining={selected?.remaining} />
           </Card>
 
-          <Card title="4. Market study" description="Price quotations that support the estimated cost. Three or more are required before submission." icon={Store}>
+          <Card title="4. Market study" description="Three or more price quotations are required before submission.">
             <MarketStudyEditor market={market} onChange={setMarket} errors={attempted ? quoteErrors : {}} />
           </Card>
 
-          <Card title="5. Terms of Reference and technical specifications" icon={ScrollText}>
+          <Card title="5. Terms of Reference and technical specifications">
             <TorEditor tor={tor} onChange={setTor} />
           </Card>
 
-          <Card title="6. Attachments" description="Optional supporting documents, such as supplier quotations or a needs assessment." icon={Paperclip}>
+          <Card title="6. Attachments" description="Optional supporting documents, such as supplier quotations or a needs assessment.">
             <div className="space-y-3">
               {files.map((file, index) => (
                 <FileChip key={`${file.name}-${index}`} file={file} onRemove={() => setFiles(files.filter((_, position) => position !== index))} />
@@ -319,16 +319,16 @@ function NewPurchaseRequestContent() {
                 items={[
                   { label: "PPMP item", value: selected ? `${selected.item.reference}` : "Not selected" },
                   { label: "Remaining on the item", value: selected ? <Money value={selected.remaining} /> : "—" },
-                  { label: "Request total", value: <Money value={total} className={overRemaining ? "font-semibold text-rose-700" : "font-semibold"} /> },
-                  { label: "Balance after this request", value: selected ? <Money value={subtractAmounts(selected.remaining, total)} className={overRemaining ? "text-rose-700" : undefined} /> : "—" },
+                  { label: "Request total", value: <Money value={total} className={overRemaining ? "font-semibold text-red-700" : "font-semibold"} /> },
+                  { label: "Balance after this request", value: selected ? <Money value={subtractAmounts(selected.remaining, total)} className={overRemaining ? "text-red-700" : undefined} /> : "—" },
                 ]}
               />
               <div className="border-t border-slate-100 pt-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Needed before you submit</p>
+                <p className="text-sm font-medium text-slate-700">Needed before you submit</p>
                 <ul className="mt-2 space-y-1.5 text-sm">
                   {readiness.map((entry) => (
                     <li key={entry.label} className="flex items-start gap-2">
-                      {entry.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden /> : <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />}
+                      {entry.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden /> : <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />}
                       <span className={entry.done ? "text-slate-700" : "text-slate-600"}>{entry.label}</span>
                     </li>
                   ))}

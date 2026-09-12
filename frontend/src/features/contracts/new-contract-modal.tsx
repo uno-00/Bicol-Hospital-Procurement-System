@@ -231,7 +231,7 @@ function NewContractBody({ onClose, presetAwardId }: { onClose: () => void; pres
             <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-sm sm:grid-cols-3">
               <p>
                 <span className="block text-xs text-slate-500">Contract no.</span>
-                <span className="font-medium text-slate-900">{number}</span>
+                <span className="font-medium tabular-nums text-slate-900">{number}</span>
               </p>
               <p>
                 <span className="block text-xs text-slate-500">Supplier</span>

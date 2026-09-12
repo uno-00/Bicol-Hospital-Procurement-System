@@ -296,7 +296,7 @@ function PrepareRecommendationBody({ onClose }: { onClose: () => void }) {
       href: routes.award(id),
       module: "contracts",
       recipientRoleCodes: ["legal_officer", "hope"],
-      tone: "warning",
+      tone: "info",
     });
     toast.success("Award recommendation recorded", "The Legal Unit records the conflict-of-interest check next; then the HoPE decides.");
     onClose();
@@ -350,7 +350,7 @@ function PrepareRecommendationBody({ onClose }: { onClose: () => void }) {
             </p>
           ) : null}
           {protest ? (
-            <Alert tone="danger" title="Downstream steps are suspended">
+            <Alert tone="warning" title="Downstream steps are suspended">
               {protest}
             </Alert>
           ) : null}

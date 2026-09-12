@@ -13,7 +13,7 @@ function ChangeLine({ change }: { change: CompositionChange }) {
   if (change.kind === "added") {
     return (
       <li className="flex items-start gap-2">
-        <UserPlus className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
+        <UserPlus className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
         <span>
           {name} designated as {role}
         </span>
@@ -24,7 +24,7 @@ function ChangeLine({ change }: { change: CompositionChange }) {
   if (change.kind === "removed") {
     return (
       <li className="flex items-start gap-2">
-        <UserMinus className="mt-0.5 size-3.5 shrink-0 text-rose-600" aria-hidden />
+        <UserMinus className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
         <span>
           {name} ceased as {role}
         </span>
@@ -35,7 +35,7 @@ function ChangeLine({ change }: { change: CompositionChange }) {
   if (change.kind === "role_changed") {
     return (
       <li className="flex items-start gap-2">
-        <UserCog className="mt-0.5 size-3.5 shrink-0 text-violet-600" aria-hidden />
+        <UserCog className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
         <span>
           {name}: {change.previous ? MEMBER_ROLE_META[change.previous.role].label : "—"} → {role}
         </span>
@@ -45,7 +45,7 @@ function ChangeLine({ change }: { change: CompositionChange }) {
 
   return (
     <li className="flex items-start gap-2">
-      <Pencil className="mt-0.5 size-3.5 shrink-0 text-slate-500" aria-hidden />
+      <Pencil className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
       <span>
         {name}: position now “{change.member.position}”
       </span>
@@ -82,12 +82,12 @@ export function CompositionHistory({ committee }: { committee: BacCommittee }) {
       title: (
         <span>
           Office Order No. {version.officeOrderNo}
-          {current ? <span className="ml-2 text-xs font-medium text-emerald-700">In force</span> : null}
-          {scheduled ? <span className="ml-2 text-xs font-medium text-amber-700">Scheduled</span> : null}
+          {current ? <span className="ml-2 text-xs font-medium text-brand-700">In force</span> : null}
+          {scheduled ? <span className="ml-2 text-xs font-medium text-slate-500">Scheduled</span> : null}
         </span>
       ),
       at: version.recordedAt,
-      tone: current ? "success" : scheduled ? "warning" : "neutral",
+      tone: current ? "success" : scheduled ? "info" : "neutral",
       icon: current ? BadgeCheck : scheduled ? CalendarClock : FileText,
       meta: (
         <>

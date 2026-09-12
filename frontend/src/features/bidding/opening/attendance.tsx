@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardCheck, UserCheck, UserX, Video } from "lucide-react";
+import { UserCheck, UserX } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -86,7 +86,7 @@ function AttendanceForm({ opening, onClose }: { opening: BidOpening; onClose: ()
       </ul>
       <p className="mt-3 text-sm text-slate-600">
         <span className="font-semibold tabular-nums">{present}</span> of {SAMPLE_QUORUM.of} present ·{" "}
-        {present >= SAMPLE_QUORUM.required ? <span className="font-medium text-emerald-700">quorum met</span> : <span className="font-medium text-amber-700">no quorum yet</span>}
+        {present >= SAMPLE_QUORUM.required ? <span className="font-medium text-slate-900">quorum met</span> : <span className="font-medium text-amber-700">no quorum yet</span>}
       </p>
     </Modal>
   );
@@ -96,12 +96,12 @@ export function AttendancePanel({ opening, editable }: { opening: BidOpening; ed
   const [editing, setEditing] = useState(false);
   const present = presentCount(opening);
   const recorded = opening.attendance.some((entry) => entry.present);
+  const met = present >= SAMPLE_QUORUM.required;
 
   return (
     <Card
       title="BAC attendance and quorum"
-      description="Regular members recorded present at the opening venue."
-      icon={ClipboardCheck}
+      padded={false}
       actions={
         editable ? (
           <Button size="sm" variant="secondary" icon={UserCheck} onClick={() => setEditing(true)}>
@@ -110,47 +110,43 @@ export function AttendancePanel({ opening, editable }: { opening: BidOpening; ed
         ) : undefined
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-3 px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <ProgressBar value={present} max={SAMPLE_QUORUM.of} tone={present >= SAMPLE_QUORUM.required ? "success" : "warning"} label={`${present} of ${SAMPLE_QUORUM.of} present`} className="min-w-56 flex-1" />
-          {recorded ? (
-            <Badge tone={present >= SAMPLE_QUORUM.required ? "success" : "warning"}>{present >= SAMPLE_QUORUM.required ? "Quorum met" : "No quorum"}</Badge>
-          ) : (
-            <Badge tone="neutral">Not yet recorded</Badge>
-          )}
+          <ProgressBar value={present} max={SAMPLE_QUORUM.of} tone={!recorded ? "neutral" : met ? "brand" : "warning"} label={`${present} of ${SAMPLE_QUORUM.of} present`} className="min-w-56 flex-1" />
+          {recorded ? <StatusBadge label={met ? "Quorum met" : "No quorum"} tone={met ? "success" : "warning"} /> : <Badge tone="neutral">Not yet recorded</Badge>}
         </div>
         <SampleValueNote decision={`quorum of ${SAMPLE_QUORUM.required} of ${SAMPLE_QUORUM.of} BAC members, DR-7`} />
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-          {BAC_ROSTER.map((member) => {
-            const entry = opening.attendance.find((item) => item.memberId === member.id);
-            const isPresent = entry?.present ?? false;
-
-            return (
-              <li key={member.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <Avatar name={member.name} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-slate-900">{member.name}</p>
-                  <p className="text-xs text-slate-500">
-                    {member.position}
-                    {entry?.note ? ` · ${entry.note}` : ""}
-                  </p>
-                </div>
-                {recorded ? (
-                  isPresent ? (
-                    <StatusBadge label="Present" tone="success" />
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-                      <UserX className="size-3.5" aria-hidden /> Absent
-                    </span>
-                  )
-                ) : (
-                  <span className="text-xs text-slate-400">—</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
       </div>
+      <ul className="divide-y divide-slate-100 border-t border-slate-100">
+        {BAC_ROSTER.map((member) => {
+          const entry = opening.attendance.find((item) => item.memberId === member.id);
+          const isPresent = entry?.present ?? false;
+
+          return (
+            <li key={member.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+              <Avatar name={member.name} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-slate-900">{member.name}</p>
+                <p className="text-xs text-slate-500">
+                  {member.position}
+                  {entry?.note ? ` · ${entry.note}` : ""}
+                </p>
+              </div>
+              {recorded ? (
+                isPresent ? (
+                  <StatusBadge label="Present" tone="success" />
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                    <UserX className="size-3.5" aria-hidden /> Absent
+                  </span>
+                )
+              ) : (
+                <span className="text-xs text-slate-500">—</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       {editing ? <AttendanceForm opening={opening} onClose={() => setEditing(false)} /> : null}
     </Card>
   );
@@ -241,8 +237,6 @@ export function VideoEvidenceCard({ opening, editable }: { opening: BidOpening; 
   return (
     <Card
       title="Video evidence"
-      description="Recording of the opening proceedings."
-      icon={Video}
       actions={
         editable ? (
           <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
@@ -253,7 +247,7 @@ export function VideoEvidenceCard({ opening, editable }: { opening: BidOpening; 
     >
       <div className="space-y-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={opening.video.required ? "violet" : "neutral"}>{opening.video.required ? "Required before opening" : "Optional"}</Badge>
+          <Badge tone="neutral">{opening.video.required ? "Required before opening" : "Optional"}</Badge>
           {opening.video.reference ? <StatusBadge label="Reference recorded" tone="success" /> : <StatusBadge label="No reference yet" tone={opening.video.required ? "warning" : "neutral"} />}
         </div>
         <p className="text-slate-700">{opening.video.reference ?? "No recording reference has been recorded."}</p>

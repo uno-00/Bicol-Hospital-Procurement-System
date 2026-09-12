@@ -2,11 +2,11 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
-import { Download, FileSearch, Fingerprint, History, Info, RotateCcw, Users, X } from "lucide-react";
+import { Fingerprint, RotateCcw, X } from "lucide-react";
 import { FullPageLoader, RequirePermission } from "@/components/access/guards";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
-import { DescriptionList } from "@/components/ui/data-display";
+import { DescriptionList, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
@@ -25,8 +25,6 @@ import { canSeeOffice, officeName } from "@/mock/people";
 import { useSession } from "@/mock/session";
 import { stateMeta } from "@/mock/workflow";
 
-const OUTPUT_TONE = { screen: "neutral", csv: "brand", pdf: "violet" } as const;
-
 const COLUMNS: Column<ReportRun>[] = [
   {
     key: "run",
@@ -35,9 +33,15 @@ const COLUMNS: Column<ReportRun>[] = [
     cell: (run) => (
       <div className="min-w-48">
         <p className="font-medium text-slate-900">{run.reportTitle}</p>
-        <p className="text-xs text-slate-500">{run.number}</p>
+        <RefCode className="text-xs text-slate-500">{run.number}</RefCode>
       </div>
     ),
+  },
+  {
+    key: "status",
+    header: "Outcome",
+    sortValue: (run) => run.status,
+    cell: (run) => <StatusBadge label={stateMeta(reportRunWorkflow, run.status).label} tone={stateMeta(reportRunWorkflow, run.status).tone} />,
   },
   {
     key: "by",
@@ -50,25 +54,18 @@ const COLUMNS: Column<ReportRun>[] = [
       </div>
     ),
   },
-  { key: "filters", header: "Filters", cell: (run) => <span className="block min-w-48 text-xs text-slate-600">{run.filterSummary}</span>, hideBelow: "lg" },
-  { key: "output", header: "Output", sortValue: (run) => run.output, cell: (run) => <Badge tone={OUTPUT_TONE[run.output]}>{OUTPUT_LABELS[run.output]}</Badge> },
+  { key: "filters", header: "Filters", cell: (run) => <span className="block min-w-48 text-xs text-slate-600">{run.filterSummary}</span>, hideBelow: "xl" },
+  { key: "output", header: "Output", sortValue: (run) => run.output, cell: (run) => <Badge>{OUTPUT_LABELS[run.output]}</Badge> },
   { key: "rows", header: "Rows", align: "right", sortValue: (run) => run.rowCount, cell: (run) => <span className="tabular-nums">{run.rowCount.toLocaleString()}</span>, hideBelow: "sm" },
-  {
-    key: "status",
-    header: "Outcome",
-    sortValue: (run) => run.status,
-    cell: (run) => <StatusBadge label={stateMeta(reportRunWorkflow, run.status).label} tone={stateMeta(reportRunWorkflow, run.status).tone} />,
-    hideBelow: "md",
-  },
   { key: "at", header: "When", sortValue: (run) => run.runAt, cell: (run) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDateTime(run.runAt)}</span> },
 ];
 
 function RunDetails({ run, canRerun }: { run: ReportRun; canRerun: boolean }) {
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <StatusBadge label={stateMeta(reportRunWorkflow, run.status).label} tone={stateMeta(reportRunWorkflow, run.status).tone} size="md" />
-        <Badge tone={OUTPUT_TONE[run.output]}>{OUTPUT_LABELS[run.output]}</Badge>
+        <Badge>{OUTPUT_LABELS[run.output]}</Badge>
       </div>
       <DescriptionList
         columns={2}
@@ -134,21 +131,20 @@ function HistoryContent() {
     <div className="space-y-6">
       <PageHeader
         title="Report run history"
-        description="Who ran which report, when, with which filters, and what left the system. Report runs are recorded automatically and cannot be changed."
+        description="Who ran which report, when, with which filters, and what left the system."
         breadcrumbs={[{ label: "Reports", href: routes.reports }, { label: "Run history" }]}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Runs in the last 30 days" value={recent.length} icon={History} tone="brand" hint={`Since ${formatDate(since)}`} />
-        <StatCard label="Exports" value={recent.filter((run) => run.output !== "screen").length} icon={Download} tone="violet" hint="CSV files and PDF prints, last 30 days" />
-        <StatCard label="Audit trail exports" value={visible.filter((run) => run.reportSlug === "audit-trail" && run.output !== "screen").length} icon={Fingerprint} tone="warning" hint="All recorded COA extracts" />
-        <StatCard label="People running reports" value={new Set(recent.map((run) => run.runById)).size} icon={Users} tone="info" hint="Distinct users, last 30 days" />
+        <StatCard label="Runs in the last 30 days" value={recent.length} tone="neutral" hint={`Since ${formatDate(since)}`} />
+        <StatCard label="Exports" value={recent.filter((run) => run.output !== "screen").length} tone="neutral" hint="CSV files and PDF prints, last 30 days" />
+        <StatCard label="Audit trail exports" value={visible.filter((run) => run.reportSlug === "audit-trail" && run.output !== "screen").length} tone="neutral" hint="All recorded COA extracts" />
+        <StatCard label="People running reports" value={new Set(recent.map((run) => run.runById)).size} tone="neutral" hint="Distinct users, last 30 days" />
       </div>
 
       {reportFilter ? (
         <Alert
           tone="info"
-          icon={Info}
           title={`Showing runs of “${reportFilter.title}”`}
           action={
             <Button size="sm" variant="secondary" icon={X} onClick={() => router.replace(routes.reportHistory, { scroll: false })}>
@@ -189,10 +185,7 @@ function HistoryContent() {
         {selected ? <RunDetails run={selected} canRerun={canAny(reportDefinition(selected.reportSlug)?.runPermissions ?? ["__none__"])} /> : null}
       </Drawer>
 
-      <p className="flex items-center gap-1.5 text-xs text-slate-500">
-        <FileSearch className="size-3.5" aria-hidden />
-        Each run is also written to the audit trail with the person&apos;s source address.
-      </p>
+      <p className="text-xs text-slate-500">Each run is also written to the audit trail with the person&apos;s source address.</p>
     </div>
   );
 }

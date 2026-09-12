@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { BrandMark } from "@/components/shell/brand";
+import { TextLink } from "@/components/ui/text-link";
 import { routes } from "@/config/routes";
 import { RegistrationWizard } from "@/features/suppliers/registration-wizard";
 
@@ -11,16 +12,14 @@ export default function SupplierRegisterPage() {
     <div className="flex min-h-screen flex-col bg-[#f6f8fa]">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href={routes.portalLogin} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50">
+          <Link href={routes.portalLogin} className="rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600">
             <BrandMark subtitle="Supplier Portal" />
           </Link>
-          <nav className="flex items-center gap-4 text-sm font-medium" aria-label="Supplier portal">
-            <Link href={routes.publicOpportunities} className="hidden text-slate-600 hover:text-slate-900 sm:block">
-              Browse opportunities
-            </Link>
-            <Link href={routes.portalLogin} className="text-brand-700 hover:underline">
-              Already registered? Sign in
-            </Link>
+          <nav className="flex items-center gap-5" aria-label="Supplier portal">
+            <span className="hidden sm:block">
+              <TextLink href={routes.publicOpportunities}>Browse opportunities</TextLink>
+            </span>
+            <TextLink href={routes.portalLogin}>Already registered? Sign in</TextLink>
           </nav>
         </div>
       </header>

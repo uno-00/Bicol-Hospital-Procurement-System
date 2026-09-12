@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, CircleSlash, Gavel, Scale, UserCheck } from "lucide-react";
+import { CircleDashed, Gavel } from "lucide-react";
 import { Badge, MockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DescriptionList } from "@/components/ui/data-display";
-import { Alert } from "@/components/ui/feedback";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
+import { Alert, HelpDisclosure } from "@/components/ui/feedback";
 import { Field, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -17,7 +18,7 @@ import { MODE_OPTIONS, SMALL_VALUE_CEILING, modeOption } from "@/mock/modules/pr
 import type { ProcurementActivity } from "@/mock/modules/procurement/types";
 import { activityDetailWorkflow } from "@/mock/modules/procurement/workflows";
 import { actorOf, useSession } from "@/mock/session";
-import { evaluateActions } from "@/mock/workflow";
+import { evaluateActions, isOutOfReach } from "@/mock/workflow";
 import { patchActivity } from "./store-ops";
 
 const MIN_JUSTIFICATION = 30;
@@ -66,11 +67,11 @@ function DecisionForm({ activity }: { activity: ProcurementActivity }) {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setCode(entry.code)}
-                className={cn("block w-full rounded-lg border px-4 py-3 text-left transition", selected ? "border-brand-500 bg-brand-50/60 ring-1 ring-brand-500" : "border-slate-200 hover:border-slate-300")}
+                className={cn("block w-full rounded-lg border px-4 py-3 text-left transition", selected ? "border-brand-500 bg-brand-50/40 ring-1 ring-brand-500" : "border-slate-200 hover:border-slate-300")}
               >
                 <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
                   {entry.label}
-                  {entry.code === activity.mode.recommendation.code ? <Badge tone="info">System recommendation</Badge> : null}
+                  {entry.code === activity.mode.recommendation.code ? <Badge tone="neutral">System recommendation</Badge> : null}
                 </span>
                 <span className="mt-0.5 block text-xs text-slate-500">{entry.condition}</span>
               </button>
@@ -80,7 +81,7 @@ function DecisionForm({ activity }: { activity: ProcurementActivity }) {
       </fieldset>
 
       {differs ? (
-        <Alert tone="warning" title="Your decision differs from the system recommendation">
+        <Alert tone="info" title="Your decision differs from the system recommendation">
           That is allowed — the recommendation is advisory. Explain in the justification why {option?.label ?? "this mode"} applies.
         </Alert>
       ) : null}
@@ -133,7 +134,7 @@ export function ModeDecisionTab({ activity }: { activity: ProcurementActivity })
   return (
     <div className="space-y-6">
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card title="System recommendation" icon={Bot} actions={<Badge tone="neutral">Recommendation only</Badge>}>
+        <Card title="System recommendation" actions={<Badge tone="neutral">Recommendation only</Badge>}>
           <div className="space-y-4">
             <div>
               <p className="text-lg font-semibold text-slate-900">{mode.recommendation.label}</p>
@@ -142,18 +143,18 @@ export function ModeDecisionTab({ activity }: { activity: ProcurementActivity })
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Basis</p>
+              <p className="text-[13px] text-slate-500">Basis</p>
               <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
                 {mode.recommendation.basis.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
             </div>
-            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">The system suggests; an authorised person decides. The recommendation never changes the mode by itself.</p>
+            <p className="text-xs text-slate-500">The system suggests; an authorised person decides. The recommendation never changes the mode by itself.</p>
           </div>
         </Card>
 
-        <Card title="Decision" icon={UserCheck} actions={decided ? <Badge tone={differs ? "warning" : "success"}>{differs ? "Differs from the recommendation" : "Follows the recommendation"}</Badge> : undefined}>
+        <Card title="Decision" actions={decided ? <Badge tone="neutral">{differs ? "Differs from the recommendation" : "Follows the recommendation"}</Badge> : undefined}>
           {decided ? (
             <div className="space-y-4">
               <p className="text-lg font-semibold text-slate-900">{mode.decidedLabel}</p>
@@ -165,8 +166,8 @@ export function ModeDecisionTab({ activity }: { activity: ProcurementActivity })
                 ]}
               />
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Written justification</p>
-                <blockquote className="mt-1.5 rounded-lg border-l-2 border-brand-400 bg-slate-50 px-3 py-2 text-sm text-slate-700">{mode.justification}</blockquote>
+                <p className="text-[13px] text-slate-500">Written justification</p>
+                <blockquote className="mt-1.5 border-l-2 border-slate-300 pl-3 text-sm text-slate-700">{mode.justification}</blockquote>
               </div>
             </div>
           ) : activity.status === "method_pending" && approve?.permitted ? (
@@ -174,50 +175,58 @@ export function ModeDecisionTab({ activity }: { activity: ProcurementActivity })
           ) : (
             <div className="space-y-3 text-sm text-slate-600">
               <p className="flex items-center gap-2 font-medium text-slate-800">
-                <Scale className="size-4 text-amber-500" aria-hidden />
+                <CircleDashed className="size-4 text-slate-400" aria-hidden />
                 {activity.status === "method_pending" ? "Awaiting the decision of the BAC Chairperson" : "No decision recorded"}
               </p>
               <p>
                 Requested by {mode.requestedByName} on {formatDateTime(mode.requestedAt)}.
               </p>
-              {approve && !approve.permitted ? (
-                <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                  <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
-                  {approve.reasons.join(" ")}
-                </p>
-              ) : null}
+              {approve && !approve.permitted && !isOutOfReach(approve) ? <p className="text-xs text-slate-500">{approve.reasons.join(" ")}</p> : null}
             </div>
           )}
         </Card>
       </div>
 
-      <Card title="Modes and conditions" description="The conditions the decision maker weighs. Thresholds are shown as configured." actions={<MockBadge />} padded={false}>
-        <div className="overflow-x-auto scroll-thin">
-          <table className="min-w-full divide-y divide-slate-100 text-sm">
-            <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th scope="col" className="px-4 py-2.5 text-left">Mode</th>
-                <th scope="col" className="px-4 py-2.5 text-left">Reference prefix</th>
-                <th scope="col" className="px-4 py-2.5 text-left">Condition</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {MODE_OPTIONS.map((entry) => (
-                <tr key={entry.code} className={entry.code === (mode.decidedCode ?? mode.recommendation.code) ? "bg-brand-50/40" : undefined}>
-                  <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{entry.label}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-600">BRHMC-{entry.prefix}</td>
-                  <td className="min-w-72 px-4 py-3 text-slate-600">{entry.condition}</td>
+      <HelpDisclosure title="Modes and conditions">
+        <div className="space-y-3">
+          <p className="flex flex-wrap items-center gap-1.5">
+            The conditions the decision maker weighs. Thresholds are shown as configured. <MockBadge />
+          </p>
+          <div className="overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
+            <table className="min-w-full divide-y divide-slate-100 text-sm">
+              <thead className={THEAD_CLASS}>
+                <tr>
+                  <th scope="col" className={`${TH_CLASS} text-left`}>
+                    Mode
+                  </th>
+                  <th scope="col" className={`${TH_CLASS} text-left`}>
+                    Reference prefix
+                  </th>
+                  <th scope="col" className={`${TH_CLASS} text-left`}>
+                    Condition
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {MODE_OPTIONS.map((entry) => (
+                  <tr key={entry.code} className={entry.code === (mode.decidedCode ?? mode.recommendation.code) ? "bg-brand-50/40" : undefined}>
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{entry.label}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">BRHMC-{entry.prefix}</td>
+                    <td className="min-w-72 px-4 py-3 text-slate-600">{entry.condition}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+            Small value ceiling for goods: <span className="font-medium tabular-nums text-slate-800">{formatMoney(SMALL_VALUE_CEILING)}</span> <MockBadge />
+            <span className="text-slate-400" aria-hidden>
+              ·
+            </span>
+            ABC of this activity: <span className="font-medium tabular-nums text-slate-800">{formatMoney(activity.abc)}</span>
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
-          Small value ceiling for goods: <span className="font-medium text-slate-800">{formatMoney(SMALL_VALUE_CEILING)}</span> <MockBadge />
-          <span className="text-slate-400">·</span>
-          ABC of this activity: <span className="font-medium text-slate-800">{formatMoney(activity.abc)}</span>
-        </div>
-      </Card>
+      </HelpDisclosure>
     </div>
   );
 }

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Building, Building2, ChevronDown, ChevronRight, Landmark, Network, UserRound, Users } from "lucide-react";
-import { Badge, MockBadge } from "@/components/ui/badge";
+import { ChevronDown, ChevronRight, Users } from "lucide-react";
+import { MockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, DescriptionList } from "@/components/ui/data-display";
@@ -18,17 +18,17 @@ import { SAMPLE_STRUCTURE_LABEL } from "@/mock/modules/admin/constants";
 import type { UserAccount } from "@/mock/modules/admin/types";
 import { canSeeOffice, descendantOfficeIds, officeById, officeChain, OFFICES } from "@/mock/people";
 import { useSession } from "@/mock/session";
-import type { Office, OfficeType, Tone } from "@/mock/types";
+import type { Office, OfficeType } from "@/mock/types";
 import { adminCrumbs } from "../lib";
 
-const TYPE_META: Record<OfficeType, { label: string; tone: Tone }> = {
-  agency: { label: "Agency", tone: "brand" },
-  office: { label: "Office", tone: "violet" },
-  service: { label: "Service (division)", tone: "info" },
-  department: { label: "Department", tone: "success" },
-  section: { label: "Section", tone: "neutral" },
-  unit: { label: "Unit", tone: "neutral" },
-  committee: { label: "Committee", tone: "warning" },
+const TYPE_LABEL: Record<OfficeType, string> = {
+  agency: "Agency",
+  office: "Office",
+  service: "Service (division)",
+  department: "Department",
+  section: "Section",
+  unit: "Unit",
+  committee: "Committee",
 };
 
 function childrenOf(id: string): Office[] {
@@ -50,11 +50,10 @@ function OfficeNode({ office, depth, expanded, onToggle, selectedId, onSelect, d
   const children = childrenOf(office.id);
   const open = expanded.has(office.id);
   const selected = selectedId === office.id;
-  const meta = TYPE_META[office.type];
 
   return (
     <li>
-      <div className={cn("flex items-center gap-2 rounded-lg pr-3", selected ? "bg-brand-50 ring-1 ring-inset ring-brand-200" : "hover:bg-slate-50")} style={{ paddingLeft: `${depth * 20 + 8}px` }}>
+      <div className={cn("flex items-center gap-2 rounded-md pr-3", selected ? "bg-slate-100" : "row-link")} style={{ paddingLeft: `${depth * 20 + 8}px` }}>
         {children.length > 0 ? (
           <button
             type="button"
@@ -68,19 +67,24 @@ function OfficeNode({ office, depth, expanded, onToggle, selectedId, onSelect, d
         ) : (
           <span className="size-6 shrink-0" aria-hidden />
         )}
-        <button type="button" onClick={() => onSelect(office.id)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left focus-visible:outline-none">
+        <button
+          type="button"
+          onClick={() => onSelect(office.id)}
+          aria-current={selected ? "true" : undefined}
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left focus-visible:outline-hidden"
+        >
           <span className="min-w-0 flex-1">
-            <span className={cn("block truncate text-sm", selected ? "font-semibold text-brand-900" : "font-medium text-slate-800")}>{office.name}</span>
+            <span className={cn("block truncate text-sm text-slate-900", selected ? "font-semibold" : "font-medium")}>{office.name}</span>
             <span className="block truncate text-xs text-slate-500">
               {office.code}
               {office.headName ? ` · Head: ${office.headName}` : ""}
             </span>
           </span>
-          <Badge tone={meta.tone}>{meta.label}</Badge>
+          <span className="text-xs text-slate-500">{TYPE_LABEL[office.type]}</span>
           <span className="w-16 text-right text-xs tabular-nums text-slate-500" title={`${direct.get(office.id) ?? 0} in this office · ${total.get(office.id) ?? 0} including units below`}>
-            <Users className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />
+            <Users className="mr-1 inline size-3.5 align-[-2px] text-slate-400" aria-hidden />
             {direct.get(office.id) ?? 0}
-            {children.length > 0 ? <span className="text-slate-400"> / {total.get(office.id) ?? 0}</span> : null}
+            {children.length > 0 ? <span> / {total.get(office.id) ?? 0}</span> : null}
           </span>
         </button>
       </div>
@@ -140,21 +144,21 @@ export function OfficesView() {
     <div className="space-y-6">
       <PageHeader
         title="Offices"
-        description="The office hierarchy used for office scope: who can see and act on which records. Division heads see their division and every unit below it."
+        description="The office hierarchy behind office scope: who can see and act on which records."
         breadcrumbs={adminCrumbs({ label: "Offices" })}
         badges={<MockBadge />}
       />
 
-      <Alert tone="warning" title={SAMPLE_STRUCTURE_LABEL}>
+      <Alert variant="provisional" title={SAMPLE_STRUCTURE_LABEL}>
         The final list of divisions, units and reporting lines, and who may see across offices, is still to be confirmed by BRHMC (question C4, decision register item 10). The approved structure is
         loaded as a whole; offices are not edited one by one.
       </Alert>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Offices" value={OFFICES.length} icon={Network} tone="brand" hint="Agency, services, departments, sections, units" />
-        <StatCard label="Services (divisions)" value={OFFICES.filter((item) => item.type === "service").length} icon={Landmark} tone="info" hint="Allocations are made per service" />
-        <StatCard label="Heads recorded" value={OFFICES.filter((item) => item.headName).length} icon={UserRound} tone="success" hint={`of ${OFFICES.length} offices`} />
-        <StatCard label="People with accounts" value={active.length} icon={Users} tone="violet" hint="Excluding disabled accounts" />
+        <StatCard label="Offices" value={OFFICES.length} tone="neutral" hint="Agency, services, departments, sections, units" />
+        <StatCard label="Services (divisions)" value={OFFICES.filter((item) => item.type === "service").length} tone="neutral" hint="Allocations are made per service" />
+        <StatCard label="Heads recorded" value={OFFICES.filter((item) => item.headName).length} tone="neutral" hint={`of ${OFFICES.length} offices`} />
+        <StatCard label="People with accounts" value={active.length} tone="neutral" hint="Excluding disabled accounts" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -162,7 +166,6 @@ export function OfficesView() {
           className="lg:col-span-3"
           title="Office hierarchy"
           description="People in the office / including every unit below it."
-          icon={Building2}
           padded={false}
           actions={
             <div className="flex gap-1">
@@ -181,23 +184,23 @@ export function OfficesView() {
         </Card>
 
         <div className="space-y-6 lg:col-span-2">
-          <Card title={office.name} description={chain.length > 1 ? chain.slice(1).map((item) => item.shortName).join(" › ") : "Top of the hierarchy"} icon={Building}>
+          <Card title={office.name} description={chain.length > 1 ? chain.slice(1).map((item) => item.shortName).join(" › ") : "Top of the hierarchy"}>
             <DescriptionList
               columns={2}
               items={[
-                { label: "Code", value: <code className="text-sm">{office.code}</code> },
-                { label: "Type", value: <Badge tone={TYPE_META[office.type].tone}>{TYPE_META[office.type].label}</Badge> },
+                { label: "Code", value: office.code },
+                { label: "Type", value: TYPE_LABEL[office.type] },
                 { label: "Head", value: office.headName ?? "Not recorded" },
                 { label: "Units below", value: String(descendantOfficeIds(office.id).length - 1) },
               ]}
             />
             {childrenOf(office.id).length > 0 ? (
               <div className="mt-5">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Reporting units</p>
+                <p className="text-[13px] text-slate-500">Reporting units</p>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {childrenOf(office.id).map((child) => (
                     <li key={child.id}>
-                      <button type="button" onClick={() => setSelectedId(child.id)} className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700 hover:bg-brand-50 hover:text-brand-800">
+                      <button type="button" onClick={() => setSelectedId(child.id)} className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700 hover:bg-slate-200 hover:text-slate-900">
                         {child.shortName}
                       </button>
                     </li>
@@ -227,7 +230,7 @@ export function OfficesView() {
                   return (
                     <li key={account.id}>
                       {can("identity.user.view") ? (
-                        <Link href={routes.adminUser(account.id)} className="flex items-center gap-3 px-5 py-2.5 hover:bg-slate-50">
+                        <Link href={routes.adminUser(account.id)} className="row-link flex items-center gap-3 px-5 py-2.5">
                           {content}
                         </Link>
                       ) : (

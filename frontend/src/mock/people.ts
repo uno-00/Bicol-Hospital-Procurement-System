@@ -49,6 +49,7 @@ export const USERS: DemoUser[] = [
   { id: "u-tan", name: "Gloria Tan", email: "g.tan@bpms.local", title: "State Auditor III (COA)", officeId: "off-coa", roleCodes: ["auditor"], scope: "agency_wide", phone: "+63 917 555 0189", employeeNo: "COA-R5-2014-0077", status: "active", lastSignInAt: "2026-09-08T09:15:00+08:00" },
   { id: "u-villareal", name: "Nestor Villareal", email: "n.villareal@bpms.local", title: "Observer (Civil Society Organization)", officeId: "off-bac", roleCodes: ["observer"], scope: "assigned", phone: "+63 917 555 0193", employeeNo: "OBS-2026-004", status: "active", lastSignInAt: "2026-09-03T09:55:00+08:00" },
   { id: "u-dizon", name: "Kevin Dizon", email: "k.dizon@bpms.local", title: "Information Systems Analyst III (System Administrator)", officeId: "off-it", roleCodes: ["system_admin"], scope: "agency_wide", phone: "+63 917 555 0197", employeeNo: "BRHMC-2018-0561", status: "active", lastSignInAt: "2026-09-11T07:05:00+08:00" },
+  { id: "u-solano", name: "Ma. Cristina Solano", email: "c.solano@bpms.local", title: "Super Administrator", officeId: "off-it", roleCodes: ["super_admin"], scope: "agency_wide", phone: "+63 917 555 0211", employeeNo: "BRHMC-2019-0611", status: "active", lastSignInAt: "2026-09-11T07:18:00+08:00" },
 ];
 
 export const OFFICES_BY_ID = new Map(OFFICES.map((office) => [office.id, office]));

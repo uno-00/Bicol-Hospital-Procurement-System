@@ -47,7 +47,7 @@ function SignatureBlock({ recordedAt, note }: { recordedAt?: string; note?: stri
       <p>Very truly yours,</p>
       <div className="mt-6 w-64 max-w-full">
         {recordedAt ? (
-          <p className="mb-1 rounded border border-dashed border-emerald-400 bg-emerald-50 px-2 py-1 text-[11px] text-emerald-800">
+          <p className="mb-1 rounded border border-dashed border-slate-400 bg-slate-50 px-2 py-1 text-[11px] text-slate-700">
             Approved in the BPMS on {formatLongDate(recordedAt)}. {SIGNATURE_HONESTY}.
           </p>
         ) : (

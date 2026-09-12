@@ -1,17 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { ShieldCheck, ShieldPlus, ShieldX, Undo2 } from "lucide-react";
+import { CheckCircle2, ShieldCheck, ShieldPlus, ShieldX, Undo2 } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DescriptionList } from "@/components/ui/data-display";
-import { Alert, EmptyState } from "@/components/ui/feedback";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
+import { Alert, EmptyState, HelpDisclosure } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { ExpiryBadge } from "@/components/workflow/documents";
 import { routes } from "@/config/routes";
+import { cn } from "@/lib/cn";
 import { compareAmounts, fromCentavos, isValidAmount, toCentavos } from "@/lib/decimal";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { addNotification, newId, nowIso } from "@/mock/actions";
@@ -39,12 +42,13 @@ function SecurityDetails({ contract, security }: { contract: Contract; security:
   const covers = coversContract(contract, security);
 
   return (
-    <div className="space-y-4 rounded-lg border border-slate-200 p-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{securityForm(security.form)?.label ?? security.form}</p>
           <p className="font-medium text-slate-900">{security.issuer}</p>
-          <p className="text-xs text-slate-500">Reference {security.referenceNo}</p>
+          <p className="text-xs text-slate-500">
+            {securityForm(security.form)?.label ?? security.form} · Reference <span className="tabular-nums">{security.referenceNo}</span>
+          </p>
         </div>
         <StatusBadge label={meta.label} tone={meta.tone} />
       </div>
@@ -54,7 +58,7 @@ function SecurityDetails({ contract, security }: { contract: Contract; security:
           {
             label: "Amount",
             value: <span className="font-semibold tabular-nums">{formatMoney(security.amount)}</span>,
-            hint: enough ? `Meets the required ${formatMoney(security.requiredAmount)}` : <span className="text-rose-700">Below the required {formatMoney(security.requiredAmount)}</span>,
+            hint: enough ? `Meets the required ${formatMoney(security.requiredAmount)}` : <span className="text-red-700">Below the required {formatMoney(security.requiredAmount)}</span>,
           },
           { label: "Received", value: formatDate(security.receivedAt), hint: `Recorded by ${security.recordedByName}` },
           {
@@ -65,17 +69,20 @@ function SecurityDetails({ contract, security }: { contract: Contract; security:
         ]}
       />
       {security.validatedAt ? (
-        <p className="rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-          Validated {formatDateTime(security.validatedAt)} by {security.validatedByName}. {security.validationNote}
+        <p className="flex items-start gap-1.5 text-xs text-slate-600">
+          <CheckCircle2 className="mt-px size-3.5 shrink-0 text-slate-400" aria-hidden />
+          <span>
+            Validated {formatDateTime(security.validatedAt)} by {security.validatedByName}. {security.validationNote}
+          </span>
         </p>
       ) : null}
       {security.status === "rejected" ? (
-        <p className="rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-900">
+        <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">
           Rejected {formatDateTime(security.rejectedAt)}: {security.rejectedReason}
         </p>
       ) : null}
       {security.releasedAt ? (
-        <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-700">
+        <p className="text-xs text-slate-600">
           Released to the supplier {formatDateTime(security.releasedAt)} by {security.releasedByName}.
         </p>
       ) : null}
@@ -132,83 +139,101 @@ export function SecurityPanel({ contract }: { contract: Contract }) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-2xl space-y-1.5">
-          <p className="text-sm text-slate-600">
-            The supplier posts the performance security within {NOA_TERMS.performanceSecurityDays} calendar days of receiving the Notice of Award. The Procurement Unit records it and
-            confirms it with the issuer before the Notice to Proceed can be issued.
-          </p>
-          <PendingValue>Acceptable forms, rates and the {NOA_TERMS.performanceSecurityDays}-day period are pending BRHMC validation</PendingValue>
-        </div>
-        {canRecordNew ? (
-          <Button size="sm" icon={ShieldPlus} onClick={() => setRecordOpen(true)}>
+    <Card
+      title="Performance security"
+      actions={
+        canRecordNew ? (
+          <Button size="sm" variant="secondary" icon={ShieldPlus} onClick={() => setRecordOpen(true)}>
             Record performance security
           </Button>
-        ) : null}
-      </div>
-
-      <div className="overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
-        <table className="min-w-full divide-y divide-slate-100 text-sm">
-          <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-2.5">Acceptable form</th>
-              <th className="px-4 py-2.5 text-right">Rate</th>
-              <th className="px-4 py-2.5 text-right">Required for this contract</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {SECURITY_FORMS.map((form) => (
-              <tr key={form.code} className={current?.form === form.code ? "bg-brand-50/40" : undefined}>
-                <td className="px-4 py-2.5 text-slate-800">{form.label}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{form.ratePercent}%</td>
-                <td className="px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">{formatMoney(requiredSecurity(form.code, contract.amount))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {current ? (
-        <div className="space-y-3">
-          <SecurityDetails contract={contract} security={current} />
-          {canManage && current.status === "received" ? (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="success" icon={ShieldCheck} onClick={() => setValidating(current)}>
-                Validate with the issuer
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
+        {current ? (
+          <div className="space-y-4">
+            <SecurityDetails contract={contract} security={current} />
+            {canManage && current.status === "received" ? (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" icon={ShieldCheck} onClick={() => setValidating(current)}>
+                  Validate with the issuer
+                </Button>
+                <Button size="sm" variant="danger-outline" icon={ShieldX} onClick={() => setRejecting(current)}>
+                  Reject
+                </Button>
+              </div>
+            ) : null}
+            {canManage && current.status === "validated" && contract.status === "completed" ? (
+              <Button size="sm" variant="secondary" icon={Undo2} onClick={() => setReleasing(current)}>
+                Release performance security
               </Button>
-              <Button size="sm" variant="danger" icon={ShieldX} onClick={() => setRejecting(current)}>
-                Reject
-              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <EmptyState
+            icon={ShieldPlus}
+            title="No performance security on record"
+            description={
+              earlier.length > 0
+                ? "The last security submitted was rejected. Record the replacement when the supplier posts it."
+                : "Record the security when the supplier posts it. It must be validated before the Notice to Proceed."
+            }
+            compact
+          />
+        )}
+
+        {earlier.length > 0 ? (
+          <div className="border-t border-slate-100 pt-4">
+            <p className="text-xs font-medium text-slate-500">Earlier submissions (kept on file)</p>
+            <div className="mt-3 divide-y divide-slate-100">
+              {earlier.map((entry) => (
+                <div key={entry.id} className="py-4 first:pt-0 last:pb-0">
+                  <SecurityDetails contract={contract} security={entry} />
+                </div>
+              ))}
             </div>
-          ) : null}
-          {canManage && current.status === "validated" && contract.status === "completed" ? (
-            <Button size="sm" variant="secondary" icon={Undo2} onClick={() => setReleasing(current)}>
-              Release performance security
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <EmptyState
-          icon={ShieldPlus}
-          title="No performance security on record"
-          description={
-            earlier.length > 0
-              ? "The last security submitted was rejected. Record the replacement when the supplier posts it."
-              : "Record the security when the supplier posts it. It must be validated before the Notice to Proceed."
-          }
-          compact
-        />
-      )}
+          </div>
+        ) : null}
 
-      {earlier.length > 0 ? (
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Earlier submissions (kept on file)</p>
-          {earlier.map((entry) => (
-            <SecurityDetails key={entry.id} contract={contract} security={entry} />
-          ))}
-        </div>
-      ) : null}
+        <HelpDisclosure title="Acceptable forms and required amounts">
+          <div className="space-y-3">
+            <p>
+              The supplier posts the performance security within {NOA_TERMS.performanceSecurityDays} calendar days of receiving the Notice of Award. The Procurement Unit records it and confirms
+              it with the issuer before the Notice to Proceed can be issued.
+            </p>
+            <PendingValue>Acceptable forms, rates and the {NOA_TERMS.performanceSecurityDays}-day period are pending BRHMC validation</PendingValue>
+            <div className="overflow-x-auto rounded-md border border-slate-200 scroll-thin">
+              <table className="min-w-full text-sm">
+                <thead className={THEAD_CLASS}>
+                  <tr>
+                    <th scope="col" className={TH_CLASS}>
+                      Acceptable form
+                    </th>
+                    <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                      Rate
+                    </th>
+                    <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                      Required for this contract
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {SECURITY_FORMS.map((form) => (
+                    <tr key={form.code}>
+                      <td className="px-4 py-2.5 text-slate-800">
+                        {form.label}
+                        {current?.form === form.code ? <span className="ml-1.5 text-xs text-slate-500">(posted)</span> : null}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{form.ratePercent}%</td>
+                      <td className="px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">{formatMoney(requiredSecurity(form.code, contract.amount))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </HelpDisclosure>
+      </div>
 
       {recordOpen ? <RecordSecurityModal contract={contract} onClose={() => setRecordOpen(false)} /> : null}
       {validating ? <ValidateSecurityModal contract={contract} security={validating} onClose={() => setValidating(null)} /> : null}
@@ -236,7 +261,7 @@ export function SecurityPanel({ contract }: { contract: Contract }) {
           if (releasing) release(releasing);
         }}
       />
-    </div>
+    </Card>
   );
 }
 
@@ -415,7 +440,7 @@ function ValidateSecurityModal({ contract, security, onClose }: { contract: Cont
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="success" icon={ShieldCheck} disabled={blocked} onClick={submit}>
+          <Button icon={ShieldCheck} disabled={blocked} onClick={submit}>
             Validate
           </Button>
         </>
@@ -442,7 +467,7 @@ function ValidateSecurityModal({ contract, security, onClose }: { contract: Cont
             label="The issuer confirmed the instrument is authentic and callable"
             description="Amount, validity and beneficiary were checked against the Notice of Award."
           />
-          {errors.confirmed ? <p className="mt-1 text-xs font-medium text-rose-600">{errors.confirmed}</p> : null}
+          {errors.confirmed ? <p className="mt-1 text-xs font-medium text-red-600">{errors.confirmed}</p> : null}
         </div>
       </div>
     </Modal>

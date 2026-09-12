@@ -134,7 +134,7 @@ export function afterOpeningTransition(toStatus: string, context: OpeningEffectC
       title: `Evaluation assigned — ${opening.activityRef}`,
       body: `${plural(readings.length, "bid")} opened for ${opening.title}. Record the completeness findings to begin the evaluation.`,
       href: routes.evaluation(opening.activityId),
-      tone: "brand",
+      tone: "info",
       module: "bidding",
       recipientRoleCodes: ["twg_evaluator", "bac_secretariat"],
     });

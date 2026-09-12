@@ -70,7 +70,7 @@ function AwardListContent() {
       header: "Savings",
       align: "right",
       sortValue: (award) => savingsOf(award.abc, award.amount).percent,
-      cell: (award) => <span className="tabular-nums text-emerald-700">{formatPercent(savingsOf(award.abc, award.amount).percent)}</span>,
+      cell: (award) => <span className="tabular-nums text-brand-700">{formatPercent(savingsOf(award.abc, award.amount).percent)}</span>,
       hideBelow: "md",
     },
     { key: "status", header: "Status", sortValue: (award) => award.status, cell: (award) => <WorkflowStatusBadge workflow={awardWorkflow} status={award.status} /> },

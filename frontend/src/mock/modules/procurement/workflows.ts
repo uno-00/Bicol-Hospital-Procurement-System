@@ -62,7 +62,7 @@ export const prWorkflow = defineWorkflow<PurchaseRequest>({
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Being prepared by the end user. Line items, market study and TOR can still be changed." },
     submitted: { label: "Submitted", tone: "info", description: "Submitted by the end user and awaiting review by the division head." },
-    endorsed: { label: "Endorsed", tone: "violet", description: "Endorsed by the division head and awaiting approval by the Procurement Unit." },
+    endorsed: { label: "Endorsed", tone: "info", description: "Endorsed by the division head and awaiting approval by the Procurement Unit." },
     approved: {
       label: "Approved",
       tone: "success",

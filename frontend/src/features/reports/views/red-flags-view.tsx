@@ -1,13 +1,14 @@
 "use client";
 
-import { Flag, ListChecks, ShieldAlert, ShieldCheck } from "lucide-react";
 import { BarChartBasic } from "@/components/charts/charts";
 import { Badge, MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import type { Column, TableFilter } from "@/components/ui/data-table";
+import { RefCode } from "@/components/ui/data-display";
+import { TH_CLASS, THEAD_CLASS, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert } from "@/components/ui/feedback";
 import { StatCard } from "@/components/ui/stat-card";
 import { CHART_COLORS } from "@/components/ui/tone";
+import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import type { RedFlagRuleCode } from "@/mock/modules/reports/facts";
 import { ChartCard, KpiGrid, ReportSection, ReportTable } from "../components";
@@ -25,9 +26,13 @@ export const RULE_SHORT: Record<RedFlagRuleCode, string> = {
 
 export const SAMPLE_RULES_LABEL = "Pending validation";
 
+/** High severity needs attention (amber); medium is informational. */
 export function SeverityBadge({ severity }: { severity: RedFlag["severity"] }) {
-  return <StatusBadge label={severity === "high" ? "High" : "Medium"} tone={severity === "high" ? "danger" : "warning"} />;
+  return <StatusBadge label={severity === "high" ? "High" : "Medium"} tone={severity === "high" ? "warning" : "neutral"} />;
 }
+
+const TH_LEFT = cn(TH_CLASS, "text-left");
+const TH_RIGHT = cn(TH_CLASS, "text-right");
 
 const COLUMNS: Column<RedFlag>[] = [
   {
@@ -38,14 +43,13 @@ const COLUMNS: Column<RedFlag>[] = [
       <div className="min-w-64">
         <p className="font-medium text-slate-900">{row.title}</p>
         <p className="mt-0.5 text-xs text-slate-600">{row.detail}</p>
-        <p className="mt-0.5 text-xs text-slate-400">{row.reference}</p>
+        <RefCode className="mt-0.5 block text-xs text-slate-500">{row.reference}</RefCode>
       </div>
     ),
   },
-  { key: "rule", header: "Rule", sortValue: (row) => row.ruleTitle, cell: (row) => <Badge tone="neutral">{RULE_SHORT[row.rule]}</Badge>, hideBelow: "md" },
+  { key: "status", header: "Status", sortValue: (row) => (row.status === "open" ? 0 : 1), cell: (row) => <StatusBadge label={row.status === "open" ? "Open" : "Resolved"} tone={row.status === "open" ? "info" : "success"} /> },
   { key: "severity", header: "Severity", sortValue: (row) => (row.severity === "high" ? 0 : 1), cell: (row) => <SeverityBadge severity={row.severity} /> },
-  { key: "status", header: "Status", sortValue: (row) => (row.status === "open" ? 0 : 1), cell: (row) => <StatusBadge label={row.status === "open" ? "Open" : "Resolved"} tone={row.status === "open" ? "danger" : "success"} /> },
-  { key: "office", header: "Office", sortValue: (row) => row.officeLabel, cell: (row) => row.officeLabel, hideBelow: "lg" },
+  { key: "rule", header: "Rule", sortValue: (row) => row.ruleTitle, cell: (row) => <Badge>{RULE_SHORT[row.rule]}</Badge>, hideBelow: "md" },
   {
     key: "since",
     header: "Since",
@@ -58,7 +62,8 @@ const COLUMNS: Column<RedFlag>[] = [
       </span>
     ),
   },
-  { key: "responsible", header: "Responsible", sortValue: (row) => row.responsible, cell: (row) => <span className="text-xs text-slate-600">{row.responsible}</span>, hideBelow: "lg" },
+  { key: "office", header: "Office", sortValue: (row) => row.officeLabel, cell: (row) => row.officeLabel, hideBelow: "xl" },
+  { key: "responsible", header: "Responsible", sortValue: (row) => row.responsible, cell: (row) => <span className="text-xs text-slate-600">{row.responsible}</span>, hideBelow: "xl" },
 ];
 
 export function RedFlagsView({ data }: { data: RedFlagResult }) {
@@ -72,16 +77,16 @@ export function RedFlagsView({ data }: { data: RedFlagResult }) {
 
   return (
     <div className="space-y-6">
-      <Alert tone="warning" icon={ShieldAlert} title={<span className="flex flex-wrap items-center gap-2">Exception rules <MockBadge>{SAMPLE_RULES_LABEL}</MockBadge></span>}>
+      <Alert variant="provisional" title={<span className="flex flex-wrap items-center gap-2">Exception rules <MockBadge>{SAMPLE_RULES_LABEL}</MockBadge></span>}>
         The conditions and thresholds below are awaiting BRHMC and Legal confirmation. The system flags a condition
         for review; it does not decide that anything was done wrong. The responsible person records the follow-up in the source module.
       </Alert>
 
       <KpiGrid>
-        <StatCard label="Open exceptions" value={data.totals.open} icon={Flag} tone={data.totals.open > 0 ? "danger" : "success"} hint="Conditions still present today" />
-        <StatCard label="High severity" value={data.totals.high} icon={ShieldAlert} tone={data.totals.high > 0 ? "danger" : "success"} hint="Open and rated high" />
-        <StatCard label="Resolved in period" value={data.totals.resolved} icon={ShieldCheck} tone="success" hint="Condition cleared within the date range" />
-        <StatCard label="Rules with open flags" value={`${data.totals.rulesWithOpen} of ${data.rules.length}`} icon={ListChecks} tone="violet" hint="Rule set pending validation" />
+        <StatCard label="Open exceptions" value={data.totals.open} tone={data.totals.open > 0 ? "warning" : "neutral"} hint="Conditions still present today" />
+        <StatCard label="High severity" value={data.totals.high} tone={data.totals.high > 0 ? "warning" : "neutral"} hint="Open and rated high" />
+        <StatCard label="Resolved in period" value={data.totals.resolved} tone="neutral" hint="Condition cleared within the date range" />
+        <StatCard label="Rules with open flags" value={`${data.totals.rulesWithOpen} of ${data.rules.length}`} tone="neutral" hint="Rule set pending validation" />
       </KpiGrid>
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -90,7 +95,7 @@ export function RedFlagsView({ data }: { data: RedFlagResult }) {
             data={byRule}
             xKey="rule"
             series={[
-              { key: "open", label: "Open", color: CHART_COLORS.danger },
+              { key: "open", label: "Open", color: CHART_COLORS.info },
               { key: "resolved", label: "Resolved", color: CHART_COLORS.neutral },
             ]}
             stacked
@@ -101,10 +106,10 @@ export function RedFlagsView({ data }: { data: RedFlagResult }) {
         <ChartCard
           className="lg:col-span-2"
           title="Open exceptions by office"
-          legend={data.byOffice.map((office) => ({ label: office.office, value: String(office.open), color: CHART_COLORS.danger }))}
+          legend={data.byOffice.map((office) => ({ label: office.office, value: String(office.open), color: CHART_COLORS.series }))}
         >
           {data.byOffice.length > 0 ? (
-            <BarChartBasic data={data.byOffice} xKey="office" series={[{ key: "open", label: "Open", color: CHART_COLORS.danger }]} horizontal height={Math.max(160, data.byOffice.length * 44)} />
+            <BarChartBasic data={data.byOffice} xKey="office" series={[{ key: "open", label: "Open" }]} horizontal height={Math.max(160, data.byOffice.length * 44)} />
           ) : (
             <p className="py-10 text-center text-sm text-slate-500">No open exceptions in this view.</p>
           )}
@@ -132,14 +137,14 @@ export function RedFlagsView({ data }: { data: RedFlagResult }) {
         <Card padded={false}>
           <div className="overflow-x-auto scroll-thin">
             <table className="min-w-full divide-y divide-slate-100 text-sm">
-              <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <thead className={THEAD_CLASS}>
                 <tr>
-                  <th className="px-4 py-2.5 text-left">Rule</th>
-                  <th className="px-4 py-2.5 text-left">Threshold</th>
-                  <th className="px-4 py-2.5 text-left">Severity</th>
-                  <th className="px-4 py-2.5 text-right">Open</th>
-                  <th className="px-4 py-2.5 text-right">Resolved</th>
-                  <th className="hidden px-4 py-2.5 text-left lg:table-cell">Responsible</th>
+                  <th className={TH_LEFT}>Rule</th>
+                  <th className={TH_LEFT}>Threshold</th>
+                  <th className={TH_LEFT}>Severity</th>
+                  <th className={TH_RIGHT}>Open</th>
+                  <th className={TH_RIGHT}>Resolved</th>
+                  <th className={cn(TH_LEFT, "hidden lg:table-cell")}>Responsible</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

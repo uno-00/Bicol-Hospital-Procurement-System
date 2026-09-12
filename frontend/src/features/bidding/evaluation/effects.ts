@@ -98,7 +98,7 @@ export function afterEvaluationTransition(toStatus: string, context: EvaluationE
         title: `Post-qualify the rank 1 bidder — ${evaluation.activityRef}`,
         body: `${supplierName(first.supplierId)} has the lowest calculated responsive bid. Verify its legal, technical and financial documents.`,
         href: `${routes.evaluation(evaluation.activityId)}?tab=postqual`,
-        tone: "brand",
+        tone: "info",
         module: "bidding",
         recipientRoleCodes: ["twg_evaluator"],
       });

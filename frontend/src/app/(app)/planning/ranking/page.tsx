@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Gavel, ListOrdered, ListPlus, Scale, Trophy } from "lucide-react";
+import { ListPlus } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Money } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
@@ -42,11 +42,21 @@ function RankingContent() {
       sortValue: (round) => round.number,
       cell: (round) => (
         <div className="min-w-60 max-w-md">
-          <p className="font-mono text-xs text-slate-500">{round.number}</p>
+          <p className="text-xs tabular-nums text-slate-500">{round.number}</p>
           <p className="font-medium text-slate-900">{round.title}</p>
           <p className="line-clamp-1 text-xs text-slate-500">{round.purpose}</p>
         </div>
       ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (round) => STATUS_ORDER.indexOf(round.status),
+      cell: (round) => {
+        const meta = stateMeta(rankingWorkflow, round.status);
+
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
     },
     { key: "fy", header: "FY", sortValue: (round) => round.fiscalYear, cell: (round) => <span className="tabular-nums">{round.fiscalYear}</span> },
     {
@@ -67,11 +77,11 @@ function RankingContent() {
       header: "Outcome",
       cell: (round) =>
         round.selection ? (
-          <div className="space-y-1">
+          <div>
             <p className="whitespace-nowrap text-sm text-slate-800">
               {round.selection.selectedCount} selected · <Money value={round.selection.selectedAmount} />
             </p>
-            {round.selection.deviates ? <Badge tone="warning">Departs from rank order</Badge> : <Badge tone="brand">Follows rank order</Badge>}
+            <p className="text-xs text-slate-500">{round.selection.deviates ? "Departs from rank order" : "Follows rank order"}</p>
           </div>
         ) : round.status === "completed" ? (
           <span className="whitespace-nowrap text-xs text-slate-600">
@@ -82,21 +92,7 @@ function RankingContent() {
         ),
       hideBelow: "lg",
     },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (round) => STATUS_ORDER.indexOf(round.status),
-      cell: (round) => {
-        const meta = stateMeta(rankingWorkflow, round.status);
-
-        return (
-          <div className="space-y-1">
-            <StatusBadge label={meta.label} tone={meta.tone} />
-            <p className="text-xs text-slate-500">{formatDate(round.updatedAt)}</p>
-          </div>
-        );
-      },
-    },
+    { key: "updated", header: "Updated", sortValue: (round) => round.updatedAt, cell: (round) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDate(round.updatedAt)}</span>, hideBelow: "xl" },
   ];
 
   const filters: TableFilter<RankingRound>[] = [
@@ -108,7 +104,7 @@ function RankingContent() {
     <div className="space-y-6">
       <PageHeader
         title="Ranking & Selection"
-        description="Approved projects are scored against weighted criteria and ranked. The system recommends; the HoPE decides and records the selection with a reason when it differs from the rank order."
+        description="Approved projects are scored against weighted criteria; the HoPE records the final selection."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "Ranking & Selection" }]}
         actions={
           can("planning.ranking.create") ? (
@@ -120,14 +116,13 @@ function RankingContent() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="In scoring" value={count("scoring")} icon={Scale} tone="info" hint="Ranking users recording scores" />
-        <StatCard label="Awaiting HoPE selection" value={count("completed")} icon={Gavel} tone="warning" hint="Ranked lists ready for decision" />
-        <StatCard label="Selections recorded" value={count("selection_recorded")} icon={Trophy} tone="success" hint="Kept with both selected and non-selected projects" />
+        <StatCard label="In scoring" value={count("scoring")} tone="neutral" hint="Ranking users recording scores" />
+        <StatCard label="Awaiting HoPE selection" value={count("completed")} tone="neutral" hint="Ranked lists ready for decision" />
+        <StatCard label="Selections recorded" value={count("selection_recorded")} tone="neutral" hint="Selected and non-selected projects kept" />
         <StatCard
           label="Latest selection"
           value={latest ? latest.number : "—"}
-          icon={ListOrdered}
-          tone="brand"
+          tone="neutral"
           hint={latest?.selection ? `${latest.selection.selectedCount} projects · ${formatDate(latest.selection.decidedAt)}` : "No selection recorded yet"}
           href={latest ? routes.rankingRound(latest.id) : undefined}
         />

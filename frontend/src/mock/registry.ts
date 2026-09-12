@@ -2,7 +2,16 @@ import { RECORD_SOURCES } from "@/mock/modules";
 import { canSeeOffice } from "@/mock/people";
 import type { MockState } from "@/mock/store";
 import type { MockRecord, Tone } from "@/mock/types";
-import { evaluateActions, stateMeta, type ActorContext } from "@/mock/workflow";
+import { evaluateActions, isOutOfReach, stateMeta, type ActorContext, type BlockReason } from "@/mock/workflow";
+
+export interface WorkItemAction {
+  code: string;
+  label: string;
+  permitted: boolean;
+  reasons: string[];
+  /** What a listed action is waiting on (a business gate or segregation of duties). Empty when permitted. */
+  blockedBy: BlockReason[];
+}
 
 export interface WorkItem {
   key: string;
@@ -18,13 +27,15 @@ export interface WorkItem {
   statusTone: Tone;
   officeId?: string | null;
   updatedAt: string;
-  actions: Array<{ code: string; label: string; permitted: boolean; reasons: string[] }>;
+  actions: WorkItemAction[];
 }
 
 /**
- * "What can I act on now?" — records in a status from which the user holds the
- * permission for at least one action, within their office scope, excluding
- * actions segregation of duties forbids them.
+ * "What can I act on now?" — records within the user's office scope with at
+ * least one action from their status that the user may take now, or that is
+ * waiting only on a business gate or segregation of duties. Actions blocked by
+ * who the user is (missing permission, platform-admin rule, office scope) are
+ * never listed, and a record with only such actions is left out.
  */
 export function workQueueFor(state: MockState, actor: ActorContext): WorkItem[] {
   const items: WorkItem[] = [];
@@ -43,11 +54,7 @@ export function workQueueFor(state: MockState, actor: ActorContext): WorkItem[] 
         continue;
       }
 
-      const relevant = evaluateActions(workflow, record, actor).filter(
-        (availability) =>
-          actor.permissions.includes(availability.action.permission) &&
-          !availability.reasons.some((reason) => reason.startsWith("Segregation of duties") || reason.startsWith("Platform administrators")),
-      );
+      const relevant = evaluateActions(workflow, record, actor).filter((availability) => !isOutOfReach(availability));
 
       if (relevant.length === 0) {
         continue;
@@ -74,6 +81,7 @@ export function workQueueFor(state: MockState, actor: ActorContext): WorkItem[] 
           label: availability.action.label,
           permitted: availability.permitted,
           reasons: availability.reasons,
+          blockedBy: availability.blockedBy,
         })),
       });
     }

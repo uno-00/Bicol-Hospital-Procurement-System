@@ -392,7 +392,7 @@ export function withdrawSealedBid(submission: BidSubmissionRecord, participation
     title: `Sealed bid withdrawn — ${submission.activityRef ?? submission.activityId}`,
     body: `${supplierName} withdrew sealed bid ${submission.receiptNo} before the deadline. It will be returned unopened.`,
     href: routes.bidOpening(submission.activityId),
-    tone: "warning",
+    tone: "neutral",
     module: "suppliers",
     recipientRoleCodes: ["bac_secretariat"],
   });

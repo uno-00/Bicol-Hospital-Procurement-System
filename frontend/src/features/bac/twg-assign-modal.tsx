@@ -131,7 +131,7 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
         body: `You were assigned to the TWG for ${activity.title} (${activity.ref}).`,
         href: assignmentHref(id),
         module: "bac",
-        tone: "brand",
+        tone: "info",
         recipientUserIds: recipients,
       });
     }
@@ -171,7 +171,7 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
             {roster.map((member) => (
               <Checkbox key={member.key} checked={selected.includes(member.key)} onChange={() => setSelected((current) => toggle(current, member.key))} label={`${member.name} — ${MEMBER_ROLE_META[member.role].label}`} description={member.position} />
             ))}
-            {errors.members ? <p className="text-xs font-medium text-rose-600">{errors.members}</p> : null}
+            {errors.members ? <p className="text-xs font-medium text-red-600">{errors.members}</p> : null}
           </fieldset>
         ) : null}
         <Field label="End-user representative (provisional member)" htmlFor="twa-provisional" hint="Optional. A technical person from the requesting office.">
@@ -179,14 +179,14 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
         </Field>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-700">
-            Scope of work<span className="ml-0.5 text-rose-600">*</span>
+            Scope of work<span className="ml-0.5 text-red-600">*</span>
           </legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {TWG_SCOPES.map((item) => (
               <Checkbox key={item} checked={scope.includes(item)} onChange={() => setScope((current) => toggle(current, item))} label={item} />
             ))}
           </div>
-          {errors.scope ? <p className="text-xs font-medium text-rose-600">{errors.scope}</p> : null}
+          {errors.scope ? <p className="text-xs font-medium text-red-600">{errors.scope}</p> : null}
         </fieldset>
         <Field label="Remarks" htmlFor="twa-remarks">
           <Textarea id="twa-remarks" rows={2} value={remarks} onChange={(event) => setRemarks(event.target.value)} />

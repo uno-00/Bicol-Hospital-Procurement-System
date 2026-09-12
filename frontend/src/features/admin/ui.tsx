@@ -9,6 +9,9 @@ import { OPEN_DECISIONS, SAMPLE_VALUE_LABEL } from "@/mock/modules/admin/constan
 import type { PolicyValidation } from "@/mock/modules/admin/types";
 import { groupPermissions, VALIDATION_META } from "./lib";
 
+/** Hover treatment for the title inside a RowButton: a quiet underline, no accent colour. */
+export const ROW_TITLE_HOVER = "decoration-slate-300 underline-offset-2 group-hover:underline";
+
 /** Step-up and "never for platform administrators" markers for one permission. */
 export function PermissionMarkers({ code, className }: { code: string; className?: string }) {
   const def = PERMISSIONS_BY_CODE.get(code);
@@ -18,14 +21,14 @@ export function PermissionMarkers({ code, className }: { code: string; className
   }
 
   return (
-    <span className={cn("inline-flex flex-wrap gap-1", className)}>
+    <span className={cn("inline-flex flex-wrap gap-x-3 gap-y-1", className)}>
       {def.stepUp ? (
-        <Badge tone="violet" icon={Fingerprint} title="Re-enter the password at the moment of acting (docs/10 §3)">
+        <Badge icon={Fingerprint} title="Re-enter the password at the moment of acting (docs/10 §3)">
           Step-up
         </Badge>
       ) : null}
       {def.adminForbidden ? (
-        <Badge tone="danger" icon={ShieldBan} title="Refused to any platform-administrator role (docs/10 §4)">
+        <Badge icon={ShieldBan} title="Refused to any platform-administrator role (docs/10 §4)">
           Never for platform administrators
         </Badge>
       ) : null}
@@ -45,16 +48,16 @@ export function PermissionGroups({ codes, emptyText = "No permissions." }: { cod
     <div className="space-y-4">
       {groups.map((group) => (
         <section key={group.module}>
-          <h3 className="flex items-baseline justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <h3 className="flex items-baseline justify-between gap-2 text-[13px] font-medium text-slate-700">
             {group.label}
-            <span className="font-medium normal-case tracking-normal text-slate-400">{group.permissions.length}</span>
+            <span className="text-xs font-normal tabular-nums text-slate-500">{group.permissions.length}</span>
           </h3>
           <ul className="mt-1.5 divide-y divide-slate-100 rounded-lg border border-slate-200">
             {group.permissions.map((permission) => (
               <li key={permission.code} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <span className="min-w-0">
                   <span className="block text-sm text-slate-800">{permission.label}</span>
-                  <code className="text-[11px] text-slate-500">{permission.code}</code>
+                  <code className="text-xs text-slate-500">{permission.code}</code>
                 </span>
                 <PermissionMarkers code={permission.code} />
               </li>
@@ -89,7 +92,7 @@ export function ValidationBadge({ validation }: { validation: PolicyValidation }
 export function LegalSource({ text, validation }: { text: string; validation: PolicyValidation }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span className={validation === "mock" ? "font-medium text-amber-800" : "text-slate-800"}>{text}</span>
+      <span className="text-slate-800">{text}</span>
       {validation === "mock" ? <MockBadge /> : null}
     </span>
   );
@@ -107,15 +110,15 @@ export function SampleValueMark() {
 /** "Open item A4" tag with the question it refers to. */
 export function DecisionTag({ code }: { code: string | null }) {
   if (!code) {
-    return <span className="text-xs text-slate-400">—</span>;
+    return <span className="text-xs text-slate-500">—</span>;
   }
 
   const decision = OPEN_DECISIONS[code];
 
   return (
-    <Badge tone="warning" title={decision ? `${decision.title} — ${decision.owner} (${decision.source})` : undefined}>
-      Open item {code}
-    </Badge>
+    <span title={decision ? `${decision.title} — ${decision.owner} (${decision.source})` : undefined}>
+      <MockBadge>Open item {code}</MockBadge>
+    </span>
   );
 }
 
@@ -150,7 +153,7 @@ export function Switch({ checked, onChange, disabled = false, label }: { checked
       disabled={disabled}
       onClick={onChange}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
         checked ? "bg-brand-600" : "bg-slate-300",
       )}
     >
@@ -162,7 +165,7 @@ export function Switch({ checked, onChange, disabled = false, label }: { checked
 /** A table cell button that opens a drawer — keeps rows keyboard-accessible without a URL. */
 export function RowButton({ onClick, children, className }: { onClick: () => void; children: ReactNode; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={cn("group rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50", className)}>
+    <button type="button" onClick={onClick} className={cn("group rounded text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600", className)}>
       {children}
     </button>
   );
@@ -180,7 +183,7 @@ export function ValuesTable({ values, emptyText }: { values?: Record<string, str
     <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
       {entries.map(([key, value]) => (
         <div key={key} className="grid grid-cols-3 gap-3 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{key}</dt>
+          <dt className="text-[13px] text-slate-500">{key}</dt>
           <dd className="col-span-2 break-words text-slate-800">{value}</dd>
         </div>
       ))}

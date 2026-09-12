@@ -99,7 +99,7 @@ export function MemberEditor({
 
   return (
     <div className="space-y-3">
-      <div className="hidden grid-cols-12 gap-3 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:grid">
+      <div className="hidden grid-cols-12 gap-3 px-1 text-xs font-medium text-slate-500 sm:grid">
         <span className="col-span-4">Name</span>
         <span className="col-span-4">Position</span>
         <span className="col-span-3">Role</span>
@@ -112,7 +112,7 @@ export function MemberEditor({
                 {member.userId ? (
                   <p className="flex items-center gap-1.5 py-2 text-sm font-medium text-slate-900">
                     {member.name}
-                    <BadgeCheck className="size-4 text-brand-600" aria-label="Has a BPMS account" />
+                    <BadgeCheck className="size-4 text-slate-400" aria-label="Has a BPMS account" />
                   </p>
                 ) : (
                   <Input aria-label="Member name" placeholder="Full name" value={member.name} invalid={Boolean(errors?.rows[member.key]) && member.name.trim().length < 3} onChange={(event) => update(member.key, { name: event.target.value })} />
@@ -136,7 +136,7 @@ export function MemberEditor({
                 <IconButton icon={X} label={`Remove ${member.name || "member"}`} size="sm" onClick={() => onChange(members.filter((candidate) => candidate.key !== member.key))} />
               </div>
             </div>
-            {errors?.rows[member.key] ? <p className="mt-1 text-xs font-medium text-rose-600">{errors.rows[member.key]}</p> : null}
+            {errors?.rows[member.key] ? <p className="mt-1 text-xs font-medium text-red-600">{errors.rows[member.key]}</p> : null}
           </li>
         ))}
       </ul>
@@ -156,7 +156,7 @@ export function MemberEditor({
         ) : null}
       </div>
       {errors && errors.general.length > 0 ? (
-        <ul className="space-y-1 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700" role="alert">
+        <ul className="space-y-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
           {errors.general.map((message) => (
             <li key={message}>{message}</li>
           ))}

@@ -47,7 +47,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 /** Submission receipt: timestamp, reference and SHA-256 hash (docs/06 SUP-08). */
 export function SubmissionReceipt({ receipt, printable = true }: { receipt: ReceiptView; printable?: boolean }) {
   return (
-    <div className="bpms-print-area rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div className="bpms-print-area rounded-xl border border-slate-200 bg-white">
       {printable ? <PrintStyles /> : null}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
         <div>
@@ -56,7 +56,7 @@ export function SubmissionReceipt({ receipt, printable = true }: { receipt: Rece
           <p className="mt-0.5 text-xl font-semibold tabular-nums tracking-tight text-slate-900">{receipt.receiptNo}</p>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <StatusBadge label={receipt.statusLabel ?? "Sealed"} tone={receipt.statusTone ?? "brand"} size="md" />
+          <StatusBadge label={receipt.statusLabel ?? "Sealed"} tone={receipt.statusTone ?? "info"} size="md" />
           {printable ? (
             <Button className="no-print" variant="secondary" size="sm" icon={Printer} onClick={() => window.print()}>
               Print receipt
@@ -97,7 +97,7 @@ export function SubmissionReceipt({ receipt, printable = true }: { receipt: Rece
         <p className="mt-1 break-all rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs leading-relaxed text-slate-800">{receipt.receiptHash ?? "—"}</p>
       </div>
 
-      <div className="flex items-start gap-2.5 rounded-b-2xl border-t border-slate-100 bg-slate-50/70 px-6 py-4 text-xs text-slate-600">
+      <div className="flex items-start gap-2.5 rounded-b-xl border-t border-slate-100 bg-slate-50/70 px-6 py-4 text-xs text-slate-600">
         <Lock className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
         <p>
           The bid was sealed on submission. Its contents, including the bid amount, cannot be read by anyone — BRHMC staff and administrators included — until the authorised bid opening. After the

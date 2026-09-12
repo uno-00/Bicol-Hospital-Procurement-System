@@ -25,7 +25,7 @@ import { changeContract } from "./contract-ops";
 function CheckRow({ label, done, hint }: { label: string; done: boolean; hint?: string }) {
   return (
     <li className="flex items-start gap-2 text-sm">
-      {done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden /> : <CircleDashed className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />}
+      {done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden /> : <CircleDashed className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />}
       <span>
         <span className={done ? "text-slate-700" : "font-medium text-slate-900"}>{label}</span>
         {hint ? <span className="block text-xs text-slate-500">{hint}</span> : null}
@@ -54,9 +54,9 @@ function RatingSummary({ contract }: { contract: Contract }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
-        <div className="rounded-xl bg-brand-50 px-5 py-3 text-center ring-1 ring-inset ring-brand-200">
-          <p className="text-3xl font-semibold tabular-nums text-brand-800">{rating.overall}</p>
-          <p className="text-xs text-brand-700">weighted score out of 5</p>
+        <div className="rounded-lg bg-slate-50 px-5 py-3 text-center ring-1 ring-inset ring-slate-200">
+          <p className="text-3xl font-semibold tabular-nums text-slate-900">{rating.overall}</p>
+          <p className="text-xs text-slate-500">weighted score out of 5</p>
         </div>
         <p className="text-sm text-slate-600">
           {supplierName(contract.supplierId)} rated by <span className="font-medium text-slate-900">{rating.ratedByName}</span> on {formatDate(rating.ratedAt)}.
@@ -64,7 +64,7 @@ function RatingSummary({ contract }: { contract: Contract }) {
       </div>
       <div className="overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
         <table className="min-w-full divide-y divide-slate-100 text-sm">
-          <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <thead className="bg-slate-50/80 text-left text-xs font-medium text-slate-500">
             <tr>
               <th className="px-4 py-2.5">Criterion</th>
               <th className="px-4 py-2.5 text-right">Weight</th>
@@ -218,7 +218,7 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
 
   return (
     <div className="space-y-4 rounded-lg border border-slate-200 p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Confirmed by the Procurement Unit</p>
+      <p className="text-xs font-medium text-slate-500">Confirmed by the Procurement Unit</p>
       <div className="space-y-3">
         {CLOSEOUT_MANUAL.map((item) => (
           <Checkbox key={item.code} checked={confirmed.includes(item.code)} onChange={() => toggle(item.code)} label={item.label} />
@@ -292,7 +292,7 @@ export function CloseoutPanel({ contract, onDone }: { contract: Contract; onDone
           </Alert>
         ) : null}
         <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Checked by the system</p>
+          <p className="text-xs font-medium text-slate-500">Checked by the system</p>
           <ul className="mt-2 space-y-1.5">
             {autoChecks.map((check) => (
               <CheckRow key={check.code} label={check.label} done={check.done} />
@@ -303,7 +303,7 @@ export function CloseoutPanel({ contract, onDone }: { contract: Contract; onDone
           <CloseoutChecklistForm key={contract.closeout?.preparedAt ?? "new"} contract={contract} />
         ) : (
           <div className="rounded-lg border border-slate-200 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Confirmed by the Procurement Unit</p>
+            <p className="text-xs font-medium text-slate-500">Confirmed by the Procurement Unit</p>
             <ul className="mt-2 space-y-1.5">
               {CLOSEOUT_MANUAL.map((item) => (
                 <CheckRow key={item.code} label={item.label} done={Boolean(contract.closeout?.confirmed.includes(item.code))} />
@@ -322,7 +322,7 @@ export function CloseoutPanel({ contract, onDone }: { contract: Contract; onDone
           </div>
         )}
         {contract.status === "completed" ? (
-          <div className="rounded-lg border border-brand-200 bg-brand-50/40 p-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
             <p className="text-sm font-semibold text-slate-900">Record close-out</p>
             <p className="mt-1 text-xs text-slate-600">Closing makes the contract read-only. Every check above must be complete.</p>
             <div className="mt-3">

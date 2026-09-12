@@ -1,16 +1,16 @@
 "use client";
 
-import { CornerUpLeft, FilePlus2, FileText, Inbox, Stamp } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Money } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
+import { ProgressBar } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { routes } from "@/config/routes";
 import { PROPOSAL_VIEW } from "@/features/planning/permissions";
-import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { daysFromToday } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
@@ -54,13 +54,23 @@ function ProposalsContent() {
       sortValue: (row) => row.proposal.number,
       cell: (row) => (
         <div className="min-w-64 max-w-md">
-          <p className="font-mono text-xs text-slate-500">{row.proposal.number}</p>
+          <p className="text-xs tabular-nums text-slate-500">{row.proposal.number}</p>
           <p className="font-medium text-slate-900">{row.proposal.title}</p>
           <p className="text-xs text-slate-500">
             {officeName(row.proposal.officeId, true)} · {row.proposal.category}
           </p>
         </div>
       ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (row) => STATUS_ORDER.indexOf(row.proposal.status),
+      cell: (row) => {
+        const meta = stateMeta(proposalWorkflow, row.proposal.status);
+
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
     },
     {
       key: "fy",
@@ -76,7 +86,7 @@ function ProposalsContent() {
       cell: (row) => (
         <div>
           <p className="text-slate-800">{row.proposal.proponentName}</p>
-          <Badge tone={PRIORITY_META[row.proposal.priority].tone}>{PRIORITY_META[row.proposal.priority].label} priority</Badge>
+          <p className="text-xs text-slate-500">{PRIORITY_META[row.proposal.priority].label} priority</p>
         </div>
       ),
       hideBelow: "lg",
@@ -102,29 +112,17 @@ function ProposalsContent() {
           <p className="text-xs text-slate-600">
             <span className="font-semibold tabular-nums text-slate-900">{row.done}</span> of 4 complete
           </p>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div className={cn("h-full rounded-full", row.done === 4 ? "bg-emerald-500" : "bg-amber-500")} style={{ width: `${(row.done / 4) * 100}%` }} />
-          </div>
+          <ProgressBar className="mt-1" value={row.done} max={4} tone={row.done === 4 ? "brand" : "neutral"} />
         </div>
       ),
       hideBelow: "md",
-    },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (row) => STATUS_ORDER.indexOf(row.proposal.status),
-      cell: (row) => {
-        const meta = stateMeta(proposalWorkflow, row.proposal.status);
-
-        return <StatusBadge label={meta.label} tone={meta.tone} />;
-      },
     },
     {
       key: "updated",
       header: "Updated",
       sortValue: (row) => row.proposal.updatedAt,
       cell: (row) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDate(row.proposal.updatedAt)}</span>,
-      hideBelow: "lg",
+      hideBelow: "xl",
     },
   ];
 
@@ -139,7 +137,7 @@ function ProposalsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Project Proposals"
-        description="Proposals answering each Budget Call, from draft through division endorsement and Planning Unit approval."
+        description="Proposals under each Budget Call, from draft to division endorsement and Planning Unit approval."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "Project Proposals" }]}
         actions={
           can("planning.proposal.create") ? (
@@ -154,14 +152,13 @@ function ProposalsContent() {
         <StatCard
           label={openCall ? `FY ${openCall.fiscalYear} proposals` : "Open Budget Call"}
           value={openCall ? inOpenCall.length : "None"}
-          icon={FileText}
-          tone="brand"
+          tone="neutral"
           hint={openCall ? `${openCall.number} closes in ${Math.max(0, daysFromToday(openCall.closesOn))} days` : "No call is accepting proposals"}
           href={openCall ? routes.budgetCall(openCall.id) : routes.budgetCalls}
         />
-        <StatCard label="Awaiting endorsement" value={count("submitted")} icon={Inbox} tone="info" hint="With the Division Heads" />
-        <StatCard label="Awaiting planning approval" value={count("endorsed")} icon={Stamp} tone="violet" hint="With the Planning Unit" />
-        <StatCard label="Returned for correction" value={count("returned")} icon={CornerUpLeft} tone="warning" hint="Proponents to correct and resubmit" />
+        <StatCard label="Awaiting endorsement" value={count("submitted")} tone="neutral" hint="With the Division Heads" />
+        <StatCard label="Awaiting planning approval" value={count("endorsed")} tone="neutral" hint="With the Planning Unit" />
+        <StatCard label="Returned for correction" value={count("returned")} tone="warning" hint="Proponents to correct and resubmit" />
       </div>
 
       <DataTable

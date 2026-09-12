@@ -1,16 +1,20 @@
 "use client";
 
-import { Info } from "lucide-react";
-import { StatusBadge } from "@/components/ui/badge";
+import { useState } from "react";
+import { CircleDashed, LockKeyhole } from "lucide-react";
+import { Button, type ButtonVariant } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { WorkflowActions } from "@/components/workflow/workflow-actions";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/format";
 import { findProfile, addSupplierNotice } from "@/features/suppliers/actions";
+import { runTransition } from "@/mock/actions";
 import type { SupplierNotice, SupplierProfile, SupplierStatus } from "@/mock/modules/suppliers/types";
 import { staffRegistrationWorkflow, supplierEligibilityWorkflow } from "@/mock/modules/suppliers/workflows";
 import { actorOf, useSession } from "@/mock/session";
-import { stateMeta } from "@/mock/workflow";
+import { evaluateActions, isOutOfReach, type ActionAvailability, type WorkflowDef } from "@/mock/workflow";
 import { SampleValue } from "./disclosure";
+import { ReasonNote } from "./reason-note";
 
 type NoticeDraft = Pick<SupplierNotice, "kind" | "title" | "body" | "tone">;
 
@@ -40,78 +44,153 @@ function noticeFor(profile: SupplierProfile, fromStatus: SupplierStatus, toStatu
   }
 }
 
-/** Internal side panel: registration review actions and the account-level eligibility standing. */
+interface Candidate {
+  workflow: WorkflowDef<SupplierProfile>;
+  item: ActionAvailability<SupplierProfile>;
+}
+
+/** Destructive actions are outlined on the page (the dialog keeps the solid confirm); the first plain action is the one primary. */
+function buttonVariant(candidate: Candidate, primaryCode: string | undefined): ButtonVariant {
+  const variant = candidate.item.action.variant;
+
+  if (variant === "danger") return "danger-outline";
+  if (variant === "secondary") return "secondary";
+
+  return candidate.item.action.code === primaryCode ? "primary" : "secondary";
+}
+
+function WaitingRow({ label, reason }: { label: string; reason: string }) {
+  return (
+    <li className="flex items-start gap-2.5">
+      <CircleDashed className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-slate-800">{label}</span>
+        <span className="mt-0.5 block text-xs text-slate-500">{reason}</span>
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Staff "Next step" for a supplier record: registration review while the
+ * registration is open, then the account-level eligibility standing. Actions
+ * this person can never take are hidden; gate and segregation-of-duties blocks
+ * are listed as what the record is waiting on.
+ */
 export function SupplierStatusPanel({ profile }: { profile: SupplierProfile }) {
-  const { user, can } = useSession();
-  const meta = stateMeta(staffRegistrationWorkflow, profile.status);
+  const { user } = useSession();
+  const toast = useToast();
+  const [pending, setPending] = useState<Candidate | null>(null);
   const reviewable = profile.status === "pending" || profile.status === "under_review";
   const standing = profile.status === "approved" || profile.status === "suspended" || profile.status === "blacklisted";
 
-  function notifySupplier(toStatus: string) {
-    if (!user) {
-      return;
-    }
+  if (!user) {
+    return null;
+  }
 
+  const actor = actorOf(user);
+  const workflows: WorkflowDef<SupplierProfile>[] = [...(reviewable ? [staffRegistrationWorkflow] : []), ...(standing ? [supplierEligibilityWorkflow] : [])];
+  const candidates: Candidate[] = workflows.flatMap((workflow) => evaluateActions(workflow, profile, actor).map((item) => ({ workflow, item })));
+  const inReach = candidates.filter((candidate) => !isOutOfReach(candidate.item));
+  const ready = inReach.filter((candidate) => candidate.item.permitted);
+  const waiting = inReach.filter((candidate) => !candidate.item.permitted);
+  const primaryCode = ready.find((candidate) => candidate.item.action.variant !== "danger" && candidate.item.action.variant !== "secondary")?.item.action.code;
+  const awaitingSupplier = profile.status === "returned";
+  const closed = profile.status === "rejected";
+  const nothing = ready.length === 0 && waiting.length === 0 && !awaitingSupplier && !closed;
+
+  function notifySupplier(toStatus: string) {
     const fresh = findProfile(profile.id);
     const reason = fresh?.history[fresh.history.length - 1]?.reason;
     const draft = noticeFor(profile, profile.status, toStatus, reason);
 
     if (draft) {
-      addSupplierNotice({ ...draft, audience: "supplier", supplierId: profile.id, reference: profile.number }, actorOf(user));
+      addSupplierNotice({ ...draft, audience: "supplier", supplierId: profile.id, reference: profile.number }, actor);
     }
   }
 
-  return (
-    <Card title="Registration & standing">
-      <div className="space-y-4">
-        <div>
-          <StatusBadge label={meta.label} tone={meta.tone} size="md" />
-          {meta.description ? <p className="mt-2 text-sm text-slate-600">{meta.description}</p> : null}
-        </div>
+  const decisionHeading =
+    profile.status === "rejected"
+      ? `Rejected ${formatDate(profile.rejectedAt)}`
+      : profile.status === "suspended"
+        ? `Suspended since ${formatDate(profile.suspendedAt)}`
+        : `Blacklisted ${formatDate(profile.blacklistedAt)}`;
 
+  return (
+    <Card title="Next step">
+      <div className="space-y-4">
         {profile.status === "returned" && profile.returnReason ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-            <p className="text-xs font-semibold uppercase tracking-wide">Returned {formatDate(profile.returnedAt)}</p>
-            <p className="mt-1">{profile.returnReason}</p>
-          </div>
+          <ReasonNote tone="warning" heading={`Returned ${formatDate(profile.returnedAt)}`}>
+            {profile.returnReason}
+          </ReasonNote>
         ) : null}
         {(profile.status === "rejected" || profile.status === "suspended" || profile.status === "blacklisted") && profile.decisionReason ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-900">
-            <p className="text-xs font-semibold uppercase tracking-wide">
-              {profile.status === "rejected" ? `Rejected ${formatDate(profile.rejectedAt)}` : profile.status === "suspended" ? `Suspended since ${formatDate(profile.suspendedAt)}` : `Blacklisted ${formatDate(profile.blacklistedAt)}`}
-            </p>
-            <p className="mt-1">{profile.decisionReason}</p>
+          <ReasonNote tone="danger" heading={decisionHeading}>
+            <p>{profile.decisionReason}</p>
             {profile.status === "blacklisted" && profile.blacklistUntil ? (
-              <p className="mt-2 text-xs">
+              <p className="mt-2 text-xs text-slate-600">
                 Blacklisting period until <SampleValue question="A10">{formatDate(profile.blacklistUntil)}</SampleValue>
               </p>
             ) : null}
+          </ReasonNote>
+        ) : null}
+
+        {ready.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {ready.map((candidate) => (
+              <Button
+                key={candidate.item.action.code}
+                variant={buttonVariant(candidate, primaryCode)}
+                icon={candidate.item.stepUp ? LockKeyhole : undefined}
+                onClick={() => setPending(candidate)}
+              >
+                {candidate.item.action.label}
+              </Button>
+            ))}
           </div>
         ) : null}
 
-        {reviewable ? (
+        {waiting.length > 0 || awaitingSupplier ? (
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Registration review</p>
-            <WorkflowActions workflow={staffRegistrationWorkflow} record={profile} onDone={notifySupplier} />
+            <p className="text-xs font-medium text-slate-500">Waiting on</p>
+            <ul className="mt-2 space-y-2.5">
+              {awaitingSupplier ? <WaitingRow label="The supplier's corrections" reason="Waiting for the supplier to correct the flagged items and resubmit from the supplier portal." /> : null}
+              {waiting.map((candidate) => (
+                <WaitingRow key={candidate.item.action.code} label={candidate.item.action.label} reason={candidate.item.reasons.join(" ")} />
+              ))}
+            </ul>
           </div>
         ) : null}
 
-        {profile.status === "returned" ? <p className="text-sm text-slate-600">Waiting for the supplier to correct the flagged items and resubmit from the supplier portal.</p> : null}
-        {profile.status === "rejected" ? <p className="text-sm text-slate-600">This registration is closed. The company may submit a new registration.</p> : null}
-
-        {standing ? (
-          <div className={reviewable ? "border-t border-slate-100 pt-4" : undefined}>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Eligibility standing</p>
-            <WorkflowActions workflow={supplierEligibilityWorkflow} record={profile} onDone={notifySupplier} showBlocked={can("supplier.eligibility.manage")} />
-            {!can("supplier.eligibility.manage") ? <p className="text-sm text-slate-600">Suspension, blacklisting and reinstatement are recorded by the BAC Secretariat.</p> : null}
-          </div>
-        ) : null}
-
-        <p className="flex items-start gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          General registration is not automatic eligibility for every procurement — each opportunity applies its own eligibility check. Every action is recorded in the history and audit trail.
-        </p>
+        {closed ? <p className="text-sm text-slate-600">This registration is closed. The company may submit a new registration.</p> : null}
+        {nothing ? <p className="text-sm text-slate-500">No action for you at this stage.</p> : null}
       </div>
+
+      <ConfirmDialog
+        open={pending !== null}
+        onClose={() => setPending(null)}
+        title={pending?.item.action.confirmTitle ?? `${pending?.item.action.label ?? ""}?`}
+        message={pending?.item.action.confirmMessage}
+        confirmLabel={pending?.item.action.label}
+        tone={pending?.item.action.variant === "danger" ? "danger" : "primary"}
+        requireReason={pending?.item.action.requiresReason}
+        reasonLabel={pending?.item.action.reasonLabel}
+        stepUp={pending?.item.stepUp}
+        onConfirm={({ reason }) => {
+          if (!pending) {
+            return;
+          }
+
+          const result = runTransition(pending.workflow, profile.id, pending.item.action.code, actor, reason);
+
+          if (!result.ok) {
+            return result.reasons.join(" ");
+          }
+
+          toast.success(result.message);
+          notifySupplier(result.toStatus);
+        }}
+      />
     </Card>
   );
 }

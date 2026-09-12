@@ -15,6 +15,6 @@ export function SignedMoney({ value, compact = false, className }: { value: stri
   const direction = compareAmounts(value, "0");
 
   return (
-    <span className={cn("tabular-nums", direction > 0 ? "text-amber-700" : direction < 0 ? "text-sky-700" : "text-slate-500", className)}>{signedMoney(value, compact)}</span>
+    <span className={cn("tabular-nums", direction > 0 ? "text-slate-900" : direction < 0 ? "text-slate-600" : "text-slate-500", className)}>{signedMoney(value, compact)}</span>
   );
 }

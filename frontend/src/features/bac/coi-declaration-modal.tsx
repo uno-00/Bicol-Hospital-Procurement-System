@@ -89,7 +89,7 @@ function Body({ assignment, member, mode, onClose }: { assignment: TwgAssignment
       }
     >
       <div className="space-y-4">
-        <blockquote className="rounded-lg border-l-2 border-brand-400 bg-brand-50/50 px-4 py-3 text-sm text-slate-700">{COI_DECLARATION_TEXT}</blockquote>
+        <blockquote className="rounded-lg border-l-2 border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-700">{COI_DECLARATION_TEXT}</blockquote>
         <SampleNote note="Declaration wording awaiting BRHMC confirmation" />
         <Segmented
           value={outcome}
@@ -119,7 +119,7 @@ function Body({ assignment, member, mode, onClose }: { assignment: TwgAssignment
           <Checkbox checked={agree} onChange={(event) => setAgree(event.target.checked)} label="I confirm this declaration is true and correct." description="Recorded under your account with the date and time. This is not a digital signature." />
         )}
         {error ? (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
             {error}
           </p>
         ) : null}

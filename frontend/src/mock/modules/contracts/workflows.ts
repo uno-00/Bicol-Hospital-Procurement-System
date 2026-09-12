@@ -105,7 +105,7 @@ export const awardWorkflow = defineWorkflow<Award>({
   entityLabel: "Award",
   collection: "awards",
   states: {
-    recommended: { label: "Recommended — awaiting HoPE", tone: "warning", description: "The BAC resolution recommends award. The HoPE approves or declines; the system only checks the gates." },
+    recommended: { label: "Recommended — awaiting HoPE", tone: "info", description: "The BAC resolution recommends award. The HoPE approves or declines; the system only checks the gates." },
     approved: { label: "Approved — NOA pending", tone: "info", description: "The HoPE approved the award. The Notice of Award is issued next." },
     declined: { label: "Not approved", tone: "danger", terminal: true, description: "The HoPE did not approve the award. The BAC follows the applicable alternative outcome; the decision and reason are preserved." },
     noa_issued: { label: "NOA issued", tone: "success", terminal: true, description: "Notice of Award issued. Performance security and contract preparation follow." },
@@ -178,10 +178,10 @@ export const contractWorkflow = defineWorkflow<Contract>({
   states: {
     draft: { label: "Draft", tone: "neutral", description: "The Procurement Unit is preparing the contract from the awarded bid and the Notice of Award." },
     legal_review: { label: "Legal review", tone: "info", description: "The Legal Unit is reviewing the contract before it goes to signature." },
-    for_signature: { label: "For signature", tone: "warning", description: "Cleared by Legal. Signatures are recorded in the configured order; the HoPE's signature completes the ladder." },
-    signed: { label: "Signed — NTP pending", tone: "brand", description: "All signatures recorded. The HoPE issues the Notice to Proceed once the performance security is validated." },
-    ntp_issued: { label: "NTP issued", tone: "violet", description: "Notice to Proceed issued. Implementation starts once the supplier's receipt of the NTP is recorded." },
-    implementing: { label: "Implementing", tone: "brand", description: "Deliveries, inspections, acceptance decisions and payment status are recorded against the milestones." },
+    for_signature: { label: "For signature", tone: "info", description: "Cleared by Legal. Signatures are recorded in the configured order; the HoPE's signature completes the ladder." },
+    signed: { label: "Signed — NTP pending", tone: "info", description: "All signatures recorded. The HoPE issues the Notice to Proceed once the performance security is validated." },
+    ntp_issued: { label: "NTP issued", tone: "info", description: "Notice to Proceed issued. Implementation starts once the supplier's receipt of the NTP is recorded." },
+    implementing: { label: "Implementing", tone: "info", description: "Deliveries, inspections, acceptance decisions and payment status are recorded against the milestones." },
     completed: { label: "Completed", tone: "success", description: "Every deliverable accepted. Close-out evidence and the supplier rating are being completed." },
     closed: { label: "Closed", tone: "neutral", terminal: true, description: "Contract closed out. The record is read-only and kept for audit." },
   },

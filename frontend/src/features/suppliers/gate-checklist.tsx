@@ -16,12 +16,12 @@ export function GateChecklist({ checks, className }: { checks: GateCheck[]; clas
       {checks.map((check) => (
         <li key={check.id} className="flex items-start gap-2.5 text-sm">
           {check.passed ? (
-            <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
+            <CircleCheck className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
           ) : (
-            <CircleX className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden />
+            <CircleX className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden />
           )}
           <span className="min-w-0">
-            <span className={cn("font-medium", check.passed ? "text-slate-800" : "text-rose-800")}>{check.label}</span>
+            <span className={check.passed ? "text-slate-600" : "font-medium text-slate-900"}>{check.label}</span>
             <span className="sr-only">{check.passed ? " — passed" : " — not met"}</span>
             {check.detail ? <span className="mt-0.5 block text-xs text-slate-500">{check.detail}</span> : null}
           </span>

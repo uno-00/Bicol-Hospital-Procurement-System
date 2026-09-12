@@ -1,14 +1,15 @@
 "use client";
 
-import { Banknote, Landmark, PiggyBank, Receipt, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
 import { BarChartBasic, DonutChart } from "@/components/charts/charts";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Money } from "@/components/ui/data-display";
-import type { Column, TableFilter } from "@/components/ui/data-table";
-import { Alert, EmptyState, ProgressBar } from "@/components/ui/feedback";
+import { Money, RefCode } from "@/components/ui/data-display";
+import { TH_CLASS, THEAD_CLASS, type Column, type TableFilter } from "@/components/ui/data-table";
+import { EmptyState, HelpDisclosure, ProgressBar } from "@/components/ui/feedback";
 import { StatCard } from "@/components/ui/stat-card";
 import { CHART_COLORS } from "@/components/ui/tone";
+import { cn } from "@/lib/cn";
 import { percentOf } from "@/lib/decimal";
 import { formatDate, formatMoneyCompact, formatPercent } from "@/lib/format";
 import { STAGES } from "@/mock/spine";
@@ -17,19 +18,23 @@ import type { BudgetProjectRow, BudgetResult, DivisionRow, FundRow } from "../co
 
 const BASIS_LABEL = { contract: "Signed contract", caf: "CAF certified", none: "No CAF yet" } as const;
 
+const TH_LEFT = cn(TH_CLASS, "text-left");
+const TH_RIGHT = cn(TH_CLASS, "text-right");
+const TH_RIGHT_MD = cn(TH_CLASS, "hidden text-right md:table-cell");
+
 function DivisionTable({ rows }: { rows: DivisionRow[] }) {
   return (
     <div className="overflow-x-auto scroll-thin">
       <table className="min-w-full divide-y divide-slate-100 text-sm">
-        <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <thead className={THEAD_CLASS}>
           <tr>
-            <th className="px-4 py-2.5 text-left">Division</th>
-            <th className="px-4 py-2.5 text-right">Allocation</th>
-            <th className="px-4 py-2.5 text-right">Committed</th>
-            <th className="hidden px-4 py-2.5 text-right md:table-cell">Contracted</th>
-            <th className="hidden px-4 py-2.5 text-right md:table-cell">Payments tracked</th>
-            <th className="px-4 py-2.5 text-right">Available</th>
-            <th className="w-40 px-4 py-2.5 text-left">Committed share</th>
+            <th className={TH_LEFT}>Division</th>
+            <th className={TH_RIGHT}>Allocation</th>
+            <th className={TH_RIGHT}>Committed</th>
+            <th className={TH_RIGHT_MD}>Contracted</th>
+            <th className={TH_RIGHT_MD}>Payments tracked</th>
+            <th className={TH_RIGHT}>Available</th>
+            <th className={cn(TH_LEFT, "w-40")}>Committed share</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -42,7 +47,7 @@ function DivisionTable({ rows }: { rows: DivisionRow[] }) {
               <td className="hidden px-4 py-3 text-right md:table-cell"><Money value={row.payments} /></td>
               <td className="px-4 py-3 text-right font-medium text-slate-900"><Money value={row.available} /></td>
               <td className="px-4 py-3">
-                <ProgressBar value={row.utilisation} tone={row.utilisation > 90 ? "warning" : "brand"} label={formatPercent(row.utilisation)} />
+                <ProgressBar value={row.utilisation} tone={row.utilisation > 90 ? "warning" : "neutral"} label={formatPercent(row.utilisation)} />
               </td>
             </tr>
           ))}
@@ -56,14 +61,14 @@ function FundTable({ rows }: { rows: FundRow[] }) {
   return (
     <div className="overflow-x-auto scroll-thin">
       <table className="min-w-full divide-y divide-slate-100 text-sm">
-        <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <thead className={THEAD_CLASS}>
           <tr>
-            <th className="px-4 py-2.5 text-left">Fund</th>
-            <th className="px-4 py-2.5 text-right">Appropriation</th>
-            <th className="px-4 py-2.5 text-right">Programmed (tracked projects)</th>
-            <th className="px-4 py-2.5 text-right">Committed</th>
-            <th className="hidden px-4 py-2.5 text-right md:table-cell">Contracted</th>
-            <th className="hidden px-4 py-2.5 text-right md:table-cell">Payments tracked</th>
+            <th className={TH_LEFT}>Fund</th>
+            <th className={TH_RIGHT}>Appropriation</th>
+            <th className={TH_RIGHT}>Programmed (tracked projects)</th>
+            <th className={TH_RIGHT}>Committed</th>
+            <th className={TH_RIGHT_MD}>Contracted</th>
+            <th className={TH_RIGHT_MD}>Payments tracked</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -102,20 +107,13 @@ export function BudgetView({ data }: { data: BudgetResult }) {
         <div className="min-w-56">
           <p className="font-medium text-slate-900">{row.title}</p>
           <p className="text-xs text-slate-500">
-            {row.reference} · {row.fundLabel}
+            <RefCode>{row.reference}</RefCode> · {row.fundLabel}
           </p>
         </div>
       ),
     },
-    { key: "office", header: "Office", sortValue: (row) => row.officeLabel, cell: (row) => row.officeLabel, hideBelow: "md" },
+    { key: "stage", header: "Stage", sortValue: (row) => row.stageLabel, cell: (row) => <StatusBadge label={row.stageLabel} tone={STAGES[row.stage].tone} /> },
     { key: "abc", header: "ABC", align: "right", sortValue: (row) => Number(row.abc), cell: (row) => <Money value={row.abc} className="whitespace-nowrap" /> },
-    {
-      key: "caf",
-      header: "CAF",
-      sortValue: (row) => row.cafDate ?? "",
-      cell: (row) => (row.cafNo ? <span className="whitespace-nowrap text-xs text-slate-600">{row.cafNo}<br />{formatDate(row.cafDate)}</span> : <span className="text-xs text-slate-400">Not yet issued</span>),
-      hideBelow: "lg",
-    },
     {
       key: "committed",
       header: "Committed",
@@ -124,12 +122,28 @@ export function BudgetView({ data }: { data: BudgetResult }) {
       cell: (row) => (
         <div className="whitespace-nowrap">
           <Money value={row.committed} />
-          <p className="text-[11px] text-slate-500">{BASIS_LABEL[row.basis]}</p>
+          <p className="text-xs text-slate-500">{BASIS_LABEL[row.basis]}</p>
         </div>
       ),
     },
-    { key: "payments", header: "Payments tracked", align: "right", sortValue: (row) => Number(row.payments), cell: (row) => <Money value={row.payments} className="whitespace-nowrap" />, hideBelow: "md" },
-    { key: "stage", header: "Stage", sortValue: (row) => row.stageLabel, cell: (row) => <StatusBadge label={row.stageLabel} tone={STAGES[row.stage].tone} /> },
+    {
+      key: "caf",
+      header: "CAF",
+      sortValue: (row) => row.cafDate ?? "",
+      cell: (row) =>
+        row.cafNo ? (
+          <span className="whitespace-nowrap text-xs text-slate-600">
+            <RefCode>{row.cafNo}</RefCode>
+            <br />
+            {formatDate(row.cafDate)}
+          </span>
+        ) : (
+          <span className="text-xs text-slate-500">Not yet issued</span>
+        ),
+      hideBelow: "lg",
+    },
+    { key: "payments", header: "Payments tracked", align: "right", sortValue: (row) => Number(row.payments), cell: (row) => <Money value={row.payments} className="whitespace-nowrap" />, hideBelow: "xl" },
+    { key: "office", header: "Office", sortValue: (row) => row.officeLabel, cell: (row) => row.officeLabel, hideBelow: "xl" },
   ];
 
   const funds = Array.from(new Set(data.rows.map((row) => row.fundLabel)));
@@ -147,28 +161,28 @@ export function BudgetView({ data }: { data: BudgetResult }) {
       <KpiGrid>
         {data.agencyView ? (
           <>
-            <StatCard label="Appropriations FY 2026" value={formatMoneyCompact(t.appropriation)} icon={Landmark} tone="neutral" hint="GAA MOOE, GAA Capital Outlay and retained income" />
-            <StatCard label="Allocated to divisions" value={formatMoneyCompact(t.allocated)} icon={Wallet} tone="brand" hint={`${formatPercent(percentOf(t.allocated, t.appropriation))} · ${formatMoneyCompact(t.reserve)} unallocated reserve`} />
+            <StatCard label="Appropriations FY 2026" value={formatMoneyCompact(t.appropriation)} tone="neutral" hint="GAA MOOE, GAA Capital Outlay and retained income" />
+            <StatCard label="Allocated to divisions" value={formatMoneyCompact(t.allocated)} tone="neutral" hint={`${formatPercent(percentOf(t.allocated, t.appropriation))} · ${formatMoneyCompact(t.reserve)} unallocated reserve`} />
           </>
         ) : data.allocationView ? (
           <>
-            <StatCard label="Division allocation" value={formatMoneyCompact(t.allocated)} icon={Wallet} tone="brand" hint="Confirmed FY 2026 allocation" />
-            <StatCard label="Available in allocation" value={formatMoneyCompact(t.available)} icon={PiggyBank} tone="success" hint="Allocation less commitments" />
+            <StatCard label="Division allocation" value={formatMoneyCompact(t.allocated)} tone="neutral" hint="Confirmed FY 2026 allocation" />
+            <StatCard label="Available in allocation" value={formatMoneyCompact(t.available)} tone="neutral" hint="Allocation less commitments" />
           </>
         ) : (
           <>
-            <StatCard label="Programmed (ABC)" value={formatMoneyCompact(t.programmed)} icon={Wallet} tone="brand" hint="Allocations are held by the parent division" />
-            <StatCard label="Contracted" value={formatMoneyCompact(t.contracted)} icon={PiggyBank} tone="success" hint="Signed contracts" />
+            <StatCard label="Programmed (ABC)" value={formatMoneyCompact(t.programmed)} tone="neutral" hint="Allocations are held by the parent division" />
+            <StatCard label="Contracted" value={formatMoneyCompact(t.contracted)} tone="neutral" hint="Signed contracts" />
           </>
         )}
-        <StatCard label="Committed" value={formatMoneyCompact(t.committed)} icon={Banknote} tone="violet" hint={data.allocationView ? `${formatPercent(t.committedShare)} of allocations · CAFs and contracts` : "CAFs and contracts"} />
-        <StatCard label="Payments tracked" value={formatMoneyCompact(t.payments)} icon={Receipt} tone="info" hint="Recorded by Accounting — not a disbursement" />
+        <StatCard label="Committed" value={formatMoneyCompact(t.committed)} tone="neutral" hint={data.allocationView ? `${formatPercent(t.committedShare)} of allocations · CAFs and contracts` : "CAFs and contracts"} />
+        <StatCard label="Payments tracked" value={formatMoneyCompact(t.payments)} tone="neutral" hint="Recorded by Accounting — not a disbursement" />
       </KpiGrid>
 
-      <Alert tone="neutral" title="What this report can and cannot show">
-        Committed amounts are CAF certifications (at ABC) until a contract is signed, then the contract amount. Payments tracked are the payment status
-        recorded by Accounting <MockBadge>Tracked only</MockBadge> — they are not bank disbursements and nothing is transmitted to DBM or the bank.
-      </Alert>
+      <HelpDisclosure title="What this report can and cannot show">
+        Committed amounts are CAF certifications (at ABC) until a contract is signed, then the contract amount. Payments tracked are the payment status recorded by Accounting{" "}
+        <MockBadge>Tracked only</MockBadge> — they are not bank disbursements and nothing is transmitted to DBM or the bank.
+      </HelpDisclosure>
 
       <div className="grid gap-6 lg:grid-cols-5">
         <ChartCard

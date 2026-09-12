@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardList, FilePlus2, ListOrdered, Send } from "lucide-react";
-import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
@@ -52,6 +51,19 @@ function callFor(calls: BudgetCall[], fiscalYear: number): BudgetCall | undefine
 /* ------------------------------------------------------------------ */
 /* Prepare Indicative PPMP drafts                                      */
 /* ------------------------------------------------------------------ */
+
+/** What preparing does for one plan: keep the active version, or create a draft. */
+function PlanOutcome({ active }: { active?: IndicativePpmp }) {
+  if (!active) {
+    return <span className="text-xs font-medium text-slate-900">Draft will be created</span>;
+  }
+
+  return (
+    <span className="text-xs text-slate-500">
+      <span className="tabular-nums">{ppmpLabel(active)}</span> · {stateMeta(ppmpWorkflow, active.status).label}
+    </span>
+  );
+}
 
 function PreparePpmpBody({ onClose, defaultFiscalYear }: DialogProps & { defaultFiscalYear: number }) {
   const { user } = useSession();
@@ -177,16 +189,12 @@ function PreparePpmpBody({ onClose, defaultFiscalYear }: DialogProps & { default
                     {row.eligible.length} approved proposal{row.eligible.length === 1 ? "" : "s"} · {formatMoney(sumAmounts(row.eligible.map((proposal) => fyAmount(proposal, year))))}
                   </span>
                 </span>
-                {row.active ? (
-                  <StatusBadge label={`${ppmpLabel(row.active)} · ${stateMeta(ppmpWorkflow, row.active.status).label}`} tone="neutral" />
-                ) : (
-                  <StatusBadge label="Draft will be created" tone="brand" />
-                )}
+                <PlanOutcome active={row.active} />
               </li>
             ))}
             <li className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 px-4 py-3 text-sm">
               <span className="font-medium text-slate-900">Agency-wide Indicative PPMP</span>
-              {agencyActive ? <StatusBadge label={`${ppmpLabel(agencyActive)} · ${stateMeta(ppmpWorkflow, agencyActive.status).label}`} tone="neutral" /> : <StatusBadge label="Draft will be created" tone="brand" />}
+              <PlanOutcome active={agencyActive} />
             </li>
           </ul>
         )}
@@ -317,14 +325,14 @@ function NewRoundBody({ onClose }: DialogProps) {
         </Field>
         {eligible.length > 0 ? (
           <div className="rounded-lg border border-slate-200">
-            <p className="border-b border-slate-100 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <p className="border-b border-slate-100 px-4 py-2.5 text-xs font-medium tabular-nums text-slate-500">
               {eligible.length} eligible project{eligible.length === 1 ? "" : "s"} · {formatMoney(total)} for FY {year}
             </p>
             <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto scroll-thin">
               {eligible.map((proposal) => (
                 <li key={proposal.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
                   <span className="min-w-0 truncate">
-                    <span className="font-mono text-xs text-slate-500">{proposal.number}</span> {proposal.title}
+                    <span className="text-xs tabular-nums text-slate-500">{proposal.number}</span> {proposal.title}
                   </span>
                   <span className="shrink-0 tabular-nums text-slate-700">{formatMoney(fyAmount(proposal, year))}</span>
                 </li>
@@ -448,7 +456,7 @@ function NewAppBody({ onClose, defaultFiscalYear }: DialogProps & { defaultFisca
           </Field>
         ) : null}
         {error ? (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
             {error}
           </p>
         ) : null}

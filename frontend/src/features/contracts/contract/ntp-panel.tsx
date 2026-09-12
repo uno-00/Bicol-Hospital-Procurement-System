@@ -4,25 +4,21 @@ import { useState } from "react";
 import { FileClock, Globe, MailCheck } from "lucide-react";
 import { Can } from "@/components/access/guards";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { DescriptionList } from "@/components/ui/data-display";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { WorkflowActions } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addNotification, nowIso } from "@/mock/actions";
-import { SECURITY_STATUS } from "@/mock/modules/contracts/config";
-import { allSignaturesDone, currentSecurity, securityValidated } from "@/mock/modules/contracts/logic";
 import type { Contract } from "@/mock/modules/contracts/types";
-import { contractWorkflow, protestBlocker } from "@/mock/modules/contracts/workflows";
 import { useSession } from "@/mock/session";
 import { addDays, daysBetween } from "../format";
 import { NtpLetter } from "../letters";
 import { PrintableSheet, PrintButton } from "../print";
 import { HonestyNote, notFuture } from "../shared";
-import { GateList } from "../workflow-card";
 import { changeContract } from "./contract-ops";
 
 /** Recording the supplier's receipt of the NTP (it starts the contract time). */
@@ -30,7 +26,12 @@ export const NTP_RECEIPT_PERMISSIONS = ["contract.milestone.manage", "contract.v
 
 const POSTING_PERMISSIONS = ["award.resolution.record", "contract.version.manage"];
 
-export function NtpPanel({ contract, onDone }: { contract: Contract; onDone: (toStatus: string) => void }) {
+/**
+ * The Notice to Proceed section. Issuing the NTP is a workflow action and lives
+ * in the page's Next step card (with its gates); this section shows the letter,
+ * the supplier's receipt and the PhilGEPS posting.
+ */
+export function NtpPanel({ contract }: { contract: Contract }) {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [postingOpen, setPostingOpen] = useState(false);
   const ntp = contract.ntp;
@@ -38,42 +39,22 @@ export function NtpPanel({ contract, onDone }: { contract: Contract; onDone: (to
   if (!ntp) {
     if (contract.status !== "signed") {
       return (
-        <EmptyState
-          icon={FileClock}
-          title="Notice to Proceed not yet available"
-          description="The HoPE issues the Notice to Proceed once every signature is recorded and the performance security is validated."
-          compact
-        />
+        <Card title="Notice to Proceed">
+          <EmptyState
+            icon={FileClock}
+            title="Notice to Proceed not yet available"
+            description="The HoPE issues the Notice to Proceed once every signature is recorded and the performance security is validated."
+            compact
+          />
+        </Card>
       );
     }
 
-    const security = currentSecurity(contract);
-    const protest = protestBlocker(contract.activityId);
-
     return (
-      <div className="space-y-5">
-        <GateList
-          title="Before the Notice to Proceed"
-          items={[
-            { label: "Every signature in the ladder recorded", ok: allSignaturesDone(contract), hint: "Supplier, end-user head and HoPE" },
-            {
-              label: "Performance security received and validated",
-              ok: securityValidated(contract),
-              hint: security ? `${security.referenceNo} · ${SECURITY_STATUS[security.status].label}` : "Not yet received",
-            },
-            { label: "No unresolved protest or suspension", ok: protest === null, hint: protest ?? undefined },
-          ]}
-        />
-        <div className="rounded-lg border border-brand-200 bg-brand-50/40 p-4">
-          <p className="text-sm font-semibold text-slate-900">Issue the Notice to Proceed</p>
-          <p className="mt-1 text-xs text-slate-600">Issued by the Head of the Procuring Entity. This is a high-risk action: you are asked to re-enter your password.</p>
-          <div className="mt-3">
-            <WorkflowActions workflow={contractWorkflow} record={contract} onDone={onDone} />
-          </div>
-        </div>
-        <Alert tone="info" title="Draft preview">
-          The NTP number and date are assigned when the Notice is issued.
-        </Alert>
+      <div className="space-y-4">
+        <Card title="Notice to Proceed">
+          <p className="text-sm text-slate-600">Not yet issued. The HoPE issues it from Next step; the NTP number and date are assigned then. The draft below shows the wording.</p>
+        </Card>
         <PrintableSheet watermark="Draft">
           <NtpLetter contract={contract} />
         </PrintableSheet>
@@ -82,64 +63,65 @@ export function NtpPanel({ contract, onDone }: { contract: Contract; onDone: (to
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="text-sm text-slate-600">
-          <p className="font-semibold text-slate-900">{ntp.number}</p>
-          <p>
-            Issued {formatDateTime(ntp.issuedAt)} by {ntp.issuedByName}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {!ntp.receivedAt && contract.status === "ntp_issued" ? (
-            <Can anyOf={NTP_RECEIPT_PERMISSIONS}>
-              <Button size="sm" icon={MailCheck} onClick={() => setReceiptOpen(true)}>
-                Record supplier&apos;s receipt
-              </Button>
-            </Can>
+    <div className="space-y-4">
+      <Card title="Notice to Proceed">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="text-sm text-slate-600">
+              <p className="font-semibold tabular-nums text-slate-900">{ntp.number}</p>
+              <p>
+                Issued {formatDateTime(ntp.issuedAt)} by {ntp.issuedByName}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {!ntp.receivedAt && contract.status === "ntp_issued" ? (
+                <Can anyOf={NTP_RECEIPT_PERMISSIONS}>
+                  <Button size="sm" icon={MailCheck} onClick={() => setReceiptOpen(true)}>
+                    Record supplier&apos;s receipt
+                  </Button>
+                </Can>
+              ) : null}
+              {!contract.philgepsNotice && contract.status !== "closed" ? (
+                <Can anyOf={POSTING_PERMISSIONS}>
+                  <Button size="sm" variant="secondary" icon={Globe} onClick={() => setPostingOpen(true)}>
+                    Record PhilGEPS posting
+                  </Button>
+                </Can>
+              ) : null}
+              <PrintButton label="Print NTP" />
+            </div>
+          </div>
+
+          {!ntp.receivedAt ? (
+            <Alert tone="info" title="Supplier's receipt not yet recorded">
+              The contract time of {ntp.contractDays} calendar days starts on the date the supplier receives the Notice. Record it from the signed conforme; implementation starts after that.
+            </Alert>
           ) : null}
-          {!contract.philgepsNotice && contract.status !== "closed" ? (
-            <Can anyOf={POSTING_PERMISSIONS}>
-              <Button size="sm" variant="secondary" icon={Globe} onClick={() => setPostingOpen(true)}>
-                Record PhilGEPS posting
-              </Button>
-            </Can>
-          ) : null}
-          <PrintButton label="Print NTP" />
+
+          <DescriptionList
+            columns={2}
+            items={[
+              { label: "Contract time", value: `${ntp.contractDays} calendar days`, hint: "Counted from the supplier's receipt" },
+              {
+                label: "Received by the supplier",
+                value: ntp.receivedAt ? (ntp.receivedBy ?? "—") : "Not yet recorded",
+                hint: ntp.receivedAt ? `${formatDate(ntp.receivedAt)} · recorded by ${ntp.receiptRecordedByName ?? "—"}` : undefined,
+              },
+              {
+                label: ntp.receivedAt ? "Contract period" : "Estimated completion",
+                value: ntp.receivedAt ? `${formatDate(contract.startDate ?? ntp.receivedAt)} – ${formatDate(contract.completionDate)}` : formatDate(contract.completionDate),
+              },
+              {
+                label: "PhilGEPS contract and NTP posting",
+                value: contract.philgepsNotice
+                  ? `${contract.philgepsNotice.reference}, ${formatDate(contract.philgepsNotice.recordedAt)} (${contract.philgepsNotice.recordedByName})`
+                  : "Not yet recorded",
+                hint: "Posted by staff on PhilGEPS; the system does not transmit it.",
+              },
+            ]}
+          />
         </div>
-      </div>
-
-      {!ntp.receivedAt ? (
-        <Alert tone="warning" title="Supplier's receipt not yet recorded">
-          The contract time of {ntp.contractDays} calendar days starts on the date the supplier receives the Notice. Record it from the signed conforme; implementation starts after that.
-        </Alert>
-      ) : null}
-
-      <DescriptionList
-        columns={3}
-        items={[
-          { label: "Contract time", value: `${ntp.contractDays} calendar days`, hint: "Counted from the supplier's receipt" },
-          {
-            label: "Received by the supplier",
-            value: ntp.receivedAt ? (ntp.receivedBy ?? "—") : "Not yet recorded",
-            hint: ntp.receivedAt ? `${formatDate(ntp.receivedAt)} · recorded by ${ntp.receiptRecordedByName ?? "—"}` : undefined,
-          },
-          {
-            label: ntp.receivedAt ? "Contract period" : "Estimated completion",
-            value: ntp.receivedAt ? `${formatDate(contract.startDate ?? ntp.receivedAt)} – ${formatDate(contract.completionDate)}` : formatDate(contract.completionDate),
-          },
-        ]}
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm">
-        <span className="text-slate-700">
-          PhilGEPS contract and NTP posting:{" "}
-          <span className="font-medium text-slate-900">
-            {contract.philgepsNotice ? `${contract.philgepsNotice.reference}, ${formatDate(contract.philgepsNotice.recordedAt)} (${contract.philgepsNotice.recordedByName})` : "Not yet recorded"}
-          </span>
-        </span>
-        <HonestyNote badge="Recorded by staff">Posted by staff on PhilGEPS; the system does not transmit it.</HonestyNote>
-      </div>
+      </Card>
 
       <PrintableSheet>
         <NtpLetter contract={contract} />
@@ -201,7 +183,7 @@ function NtpReceiptModal({ contract, onClose }: { contract: Contract; onClose: (
       recipientRoleCodes: ["inspection_officer"],
       tone: "info",
     });
-    toast.success("Receipt recorded", `The contract runs to ${formatDate(completion)}. Start implementation from Status & actions.`);
+    toast.success("Receipt recorded", `The contract runs to ${formatDate(completion)}. Start implementation from Next step.`);
     onClose();
   }
 

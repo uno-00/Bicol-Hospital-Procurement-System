@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Building2, CircleCheck, FileText, Paperclip } from "lucide-react";
+import { ArrowLeft, ArrowRight, CircleCheck, Paperclip } from "lucide-react";
 import { MockBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DescriptionList, Stepper } from "@/components/ui/data-display";
+import { DescriptionList, RefCode, Stepper } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
 import { Checkbox, Field, FileChip, Input, Select, Textarea, type PickedFile } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
@@ -122,7 +122,7 @@ function DocumentRow({
   const prefix = `doc-${requirement.code}`;
 
   return (
-    <li className="rounded-xl border border-slate-200 p-4">
+    <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-60">
           <p className="text-sm font-semibold text-slate-900">{requirement.label}</p>
@@ -392,12 +392,10 @@ export function RegistrationWizard() {
     return (
       <Card>
         <div className="mx-auto max-w-xl py-6 text-center">
-          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-            <CircleCheck className="size-7" aria-hidden />
-          </span>
+          <CircleCheck className="mx-auto size-8 text-brand-600" aria-hidden />
           <h2 className="mt-4 text-xl font-semibold text-slate-900">Registration received</h2>
           <p className="mt-2 text-sm text-slate-600">
-            {done.name} is registered as <span className="font-semibold text-slate-900">{done.number}</span>. Its status is <span className="font-medium">Pending review</span>.
+            {done.name} is registered as <RefCode className="font-semibold text-slate-900">{done.number}</RefCode>. Its status is <span className="font-medium">Pending review</span>.
           </p>
           <ol className="mx-auto mt-6 max-w-md space-y-2 text-left text-sm text-slate-700">
             <li>1. The BAC Secretariat validates each document and may return the registration with reasons for correction.</li>
@@ -424,7 +422,7 @@ export function RegistrationWizard() {
     <div className="space-y-6">
       <PageHeader
         title="Register your company"
-        description="Registration is reviewed by the BAC Secretariat. Approval lets you join opportunities and submit sealed bids; it is not automatic eligibility for every procurement."
+        description="The BAC Secretariat reviews every registration. Approval is not automatic eligibility for every procurement."
         breadcrumbs={[{ label: "Supplier portal", href: routes.portalLogin }, { label: "Register your company" }]}
       />
 
@@ -433,7 +431,7 @@ export function RegistrationWizard() {
       </Card>
 
       {step === 0 ? (
-        <Card title="Company details" icon={Building2} description="As shown on your registration certificates.">
+        <Card title="Company details" description="As shown on your registration certificates.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Registered business name" htmlFor="reg-name" required error={errors.name} className="sm:col-span-2">
               <Input id="reg-name" value={form.name} invalid={Boolean(errors.name)} onChange={(event) => update("name", event.target.value)} />
@@ -528,8 +526,8 @@ export function RegistrationWizard() {
       {step === 2 ? (
         <div className="space-y-6">
           <SampleChecklistNote />
-          <Card title="Required documents" description={`For ${form.category}. You may attach them now or after signing in; the Secretariat cannot approve the registration until every required document is on file.`} icon={FileText}>
-            <ul className="space-y-3">
+          <Card title="Required documents" description={`For ${form.category}. You may attach them now or after signing in; the Secretariat cannot approve the registration until every required document is on file.`} padded={false}>
+            <ul className="divide-y divide-slate-100">
               {requirements.map((requirement) => (
                 <DocumentRow
                   key={requirement.code}
@@ -581,7 +579,7 @@ export function RegistrationWizard() {
                   checked={form.consentPrivacy}
                   onChange={(event) => update("consentPrivacy", event.target.checked)}
                 />
-                {errors.consentPrivacy ? <p className="ml-7 mt-1 text-xs font-medium text-rose-600">{errors.consentPrivacy}</p> : null}
+                {errors.consentPrivacy ? <p className="ml-7 mt-1 text-xs font-medium text-red-600">{errors.consentPrivacy}</p> : null}
               </div>
               <div>
                 <Checkbox
@@ -590,7 +588,7 @@ export function RegistrationWizard() {
                   checked={form.consentTruth}
                   onChange={(event) => update("consentTruth", event.target.checked)}
                 />
-                {errors.consentTruth ? <p className="ml-7 mt-1 text-xs font-medium text-rose-600">{errors.consentTruth}</p> : null}
+                {errors.consentTruth ? <p className="ml-7 mt-1 text-xs font-medium text-red-600">{errors.consentTruth}</p> : null}
               </div>
             </div>
           </Card>

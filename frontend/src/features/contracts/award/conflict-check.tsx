@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, Scale, ShieldCheck } from "lucide-react";
+import { Check, Lock, Scale, ShieldCheck } from "lucide-react";
 import { Can } from "@/components/access/guards";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
@@ -21,6 +22,28 @@ import { PendingValue } from "../shared";
 
 const RESTRICTED = new Set(["bo_declared", "bo_match"]);
 
+/** A clear answer recedes (slate check); a flagged one is the only red; "not applicable" is plain text. */
+function AnswerMark({ answer }: { answer?: CheckAnswer }) {
+  if (!answer) {
+    return <Badge>Not answered</Badge>;
+  }
+
+  if (answer === "clear") {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-slate-600">
+        <Check className="size-3.5 text-slate-400" aria-hidden />
+        {CHECK_ANSWER.clear.label}
+      </span>
+    );
+  }
+
+  if (answer === "flagged") {
+    return <StatusBadge label={CHECK_ANSWER.flagged.label} tone={CHECK_ANSWER.flagged.tone} />;
+  }
+
+  return <Badge>{CHECK_ANSWER[answer].label}</Badge>;
+}
+
 export function ConflictChecksPanel({ award }: { award: Award }) {
   const { can } = useSession();
   const [open, setOpen] = useState(false);
@@ -30,72 +53,80 @@ export function ConflictChecksPanel({ award }: { award: Award }) {
   const editable = award.status === "recommended";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-sm text-slate-600">Recorded by the Legal Unit before the award is decided (FR-BID-011). A new check never overwrites an earlier one.</p>
-          <PendingValue>Checklist items pending BRHMC validation (D4)</PendingValue>
-        </div>
-        {editable ? (
+    <Card
+      title="Conflict-of-interest and beneficial-ownership check"
+      description="Recorded by the Legal Unit before the award is decided (FR-BID-011). A new check never overwrites an earlier one."
+      actions={
+        editable ? (
           <Can anyOf={["award.conflict_check.record"]}>
-            <Button icon={Scale} size="sm" onClick={() => setOpen(true)}>
+            <Button icon={Scale} size="sm" variant={latest ? "secondary" : "primary"} onClick={() => setOpen(true)}>
               {latest ? "Record a new check" : "Record check"}
             </Button>
           </Can>
-        ) : null}
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
+        <PendingValue>Checklist items pending BRHMC validation (D4)</PendingValue>
+
+        {!latest ? (
+          <EmptyState icon={Scale} title="No conflict-of-interest check recorded yet" description="The HoPE cannot decide the award until the Legal Unit records this check." compact />
+        ) : (
+          <>
+            <Alert
+              tone={latest.conclusion === "no_conflict" ? "success" : "danger"}
+              icon={latest.conclusion === "no_conflict" ? ShieldCheck : undefined}
+              title={latest.conclusion === "no_conflict" ? "No conflict or ownership issue found" : "Issue found — the award must not proceed until it is resolved"}
+            >
+              {latest.remarks}
+              <span className="mt-1 block text-xs text-slate-500">
+                Version {latest.version} · recorded by {latest.recordedByName} on {formatDateTime(latest.recordedAt)}
+              </span>
+            </Alert>
+            <ul className="divide-y divide-slate-100">
+              {CONFLICT_CHECKLIST.map((item) => {
+                const answer = latest.items.find((entry) => entry.code === item.code);
+                const hidden = RESTRICTED.has(item.code) && !canSeeOwnership;
+
+                return (
+                  <li key={item.code} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                    <div className="min-w-0">
+                      <p className="text-sm text-slate-800">{item.label}</p>
+                      {answer?.note ? (
+                        hidden ? (
+                          <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
+                            <Lock className="size-3" aria-hidden /> Details restricted to holders of beneficial-ownership access.
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-xs text-slate-500">{answer.note}</p>
+                        )
+                      ) : null}
+                    </div>
+                    <div className="shrink-0">
+                      <AnswerMark answer={answer?.answer} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {earlier.length > 0 ? (
+              <div className="border-t border-slate-100 pt-4">
+                <p className="text-xs font-medium text-slate-500">Earlier versions (preserved)</p>
+                <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
+                  {earlier.map((check) => (
+                    <li key={check.id}>
+                      Version {check.version} — {check.conclusion === "no_conflict" ? "no issue found" : "issue found"} · {check.recordedByName}, {formatDateTime(check.recordedAt)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
 
-      {!latest ? (
-        <EmptyState icon={Scale} title="No conflict-of-interest check recorded yet" description="The HoPE cannot decide the award until the Legal Unit records this check." compact />
-      ) : (
-        <div className="space-y-4">
-          <Alert tone={latest.conclusion === "no_conflict" ? "success" : "danger"} icon={latest.conclusion === "no_conflict" ? ShieldCheck : undefined} title={latest.conclusion === "no_conflict" ? "No conflict or ownership issue found" : "Issue found — the award must not proceed until it is resolved"}>
-            {latest.remarks}
-            <span className="mt-1 block text-xs opacity-80">
-              Version {latest.version} · recorded by {latest.recordedByName} on {formatDateTime(latest.recordedAt)}
-            </span>
-          </Alert>
-          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-            {CONFLICT_CHECKLIST.map((item) => {
-              const answer = latest.items.find((entry) => entry.code === item.code);
-              const hidden = RESTRICTED.has(item.code) && !canSeeOwnership;
-
-              return (
-                <li key={item.code} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-sm text-slate-800">{item.label}</p>
-                    {answer?.note ? (
-                      hidden ? (
-                        <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
-                          <Lock className="size-3" aria-hidden /> Details restricted to holders of beneficial-ownership access.
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-xs text-slate-500">{answer.note}</p>
-                      )
-                    ) : null}
-                  </div>
-                  {answer ? <StatusBadge label={CHECK_ANSWER[answer.answer].label} tone={CHECK_ANSWER[answer.answer].tone} /> : <StatusBadge label="Not answered" tone="neutral" />}
-                </li>
-              );
-            })}
-          </ul>
-          {earlier.length > 0 ? (
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Earlier versions (preserved)</p>
-              <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
-                {earlier.map((check) => (
-                  <li key={check.id}>
-                    Version {check.version} — {check.conclusion === "no_conflict" ? "no issue found" : "issue found"} · {check.recordedByName}, {formatDateTime(check.recordedAt)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-      )}
-
       {open ? <RecordCheckModal award={award} onClose={() => setOpen(false)} /> : null}
-    </div>
+    </Card>
   );
 }
 
@@ -176,9 +207,9 @@ function RecordCheckModal({ award, onClose }: { award: Award; onClose: () => voi
     >
       <div className="space-y-4">
         <PendingValue>Checklist items pending BRHMC validation (D4)</PendingValue>
-        <ul className="space-y-3">
+        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {CONFLICT_CHECKLIST.map((item) => (
-            <li key={item.code} className="rounded-lg border border-slate-200 p-3">
+            <li key={item.code} className="p-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <p className="text-sm text-slate-800">{item.label}</p>
                 <Select
@@ -212,7 +243,7 @@ function RecordCheckModal({ award, onClose }: { award: Award; onClose: () => voi
         </Field>
         <div>
           <Checkbox checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} label="I reviewed the bidder's declared beneficial ownership information" description="Recorded with your name and the time in the award history." />
-          {errors.reviewed ? <p className="mt-1 text-xs font-medium text-rose-600">{errors.reviewed}</p> : null}
+          {errors.reviewed ? <p className="mt-1 text-xs font-medium text-red-600">{errors.reviewed}</p> : null}
         </div>
       </div>
     </Modal>

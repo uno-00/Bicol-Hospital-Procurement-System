@@ -3,21 +3,21 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookCheck, GitMerge, Lock } from "lucide-react";
+import { BookCheck, GitMerge } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { ChartLegend, DonutChart } from "@/components/charts/charts";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DescriptionList, Money } from "@/components/ui/data-display";
+import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
-import { PageHeader } from "@/components/ui/page-header";
+import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { routes } from "@/config/routes";
 import { ConsolidateAppModal } from "@/features/budget/consolidate-app";
 import { consolidationPlan } from "@/features/budget/effects";
 import { FINAL_APP_VIEW_PERMISSIONS } from "@/features/budget/permissions";
-import { SupplementalAppCard } from "@/features/budget/ui";
+import { RecordLink, SupplementalAppCard } from "@/features/budget/ui";
 import { useBudgetData } from "@/features/budget/use-budget";
 import { compareAmounts, sumAmounts } from "@/lib/decimal";
 import { formatDate, formatDateTime, formatMoney, formatMoneyCompact } from "@/lib/format";
@@ -29,7 +29,8 @@ import { userName } from "@/mock/people";
 import { useSession } from "@/mock/session";
 import { stateMeta } from "@/mock/workflow";
 
-const FUND_COLORS: Record<string, string> = { MOOE: "#168375", CO: "#8b5cf6", RHI: "#f59e0b" };
+/** Fund classes are told apart with the accent and slate shades only. */
+const FUND_COLORS: Record<string, string> = { MOOE: "#146a60", CO: "#43bea9", RHI: "#94a3b8" };
 
 type AppRow = { app: FinalApp; total: string; record: boolean };
 
@@ -40,15 +41,13 @@ const COLUMNS: Column<AppRow>[] = [
     sortValue: (row) => row.app.version,
     cell: (row) => (
       <div className="min-w-56">
-        <p className="font-mono text-xs text-slate-500">{row.app.number}</p>
+        <RefCode className="block text-xs text-slate-500">{row.app.number}</RefCode>
         <p className="font-medium text-slate-900">
           {row.app.title} — version {row.app.version}
         </p>
       </div>
     ),
   },
-  { key: "items", header: "Lines", align: "center", sortValue: (row) => row.app.items.length, cell: (row) => <span className="tabular-nums">{row.app.items.length}</span>, hideBelow: "md" },
-  { key: "total", header: "Total ABC", align: "right", sortValue: (row) => Number(row.total), cell: (row) => <Money value={row.total} className="whitespace-nowrap font-medium text-slate-900" /> },
   {
     key: "status",
     header: "Status",
@@ -57,27 +56,29 @@ const COLUMNS: Column<AppRow>[] = [
       const meta = stateMeta(finalAppWorkflow, row.app.status);
 
       return (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <StatusBadge label={meta.label} tone={meta.tone} />
-          {row.record ? <Badge tone="brand">Version of record</Badge> : null}
+          {row.record ? <Badge tone="neutral">Version of record</Badge> : null}
           {row.app.supersededById ? <Badge tone="neutral">Superseded</Badge> : null}
         </div>
       );
     },
   },
+  { key: "items", header: "Lines", align: "center", sortValue: (row) => row.app.items.length, cell: (row) => <span className="tabular-nums">{row.app.items.length}</span>, hideBelow: "md" },
+  { key: "total", header: "Total ABC", align: "right", sortValue: (row) => Number(row.total), cell: (row) => <Money value={row.total} className="whitespace-nowrap font-medium text-slate-900" /> },
   {
     key: "approved",
     header: "Approved",
-    hideBelow: "lg",
+    hideBelow: "xl",
     sortValue: (row) => row.app.approvedAt ?? "",
-    cell: (row) => (row.app.approvedAt ? <span className="whitespace-nowrap text-xs text-slate-600">{formatDate(row.app.approvedAt)} · {userName(row.app.approvedById)}</span> : <span className="text-xs text-slate-400">Pending</span>),
+    cell: (row) => (row.app.approvedAt ? <span className="whitespace-nowrap text-xs text-slate-600">{formatDate(row.app.approvedAt)} · {userName(row.app.approvedById)}</span> : <span className="text-xs text-slate-500">Pending</span>),
   },
   {
     key: "locked",
     header: "Locked",
-    hideBelow: "md",
+    hideBelow: "xl",
     sortValue: (row) => row.app.lockedAt ?? "",
-    cell: (row) => (row.app.lockedAt ? <span className="whitespace-nowrap text-xs text-slate-600">{formatDate(row.app.lockedAt)}</span> : <span className="text-xs text-slate-400">Not locked</span>),
+    cell: (row) => (row.app.lockedAt ? <span className="whitespace-nowrap text-xs text-slate-600">{formatDate(row.app.lockedAt)}</span> : <span className="text-xs text-slate-500">Not locked</span>),
   },
 ];
 
@@ -107,9 +108,9 @@ function FinalAppContent() {
     <div className="space-y-6">
       <PageHeader
         title="Final Consolidated APP"
-        description="The agency-wide Final APP, consolidated from approved Final PPMPs. A locked version is the version of record and is never edited; changes are made through a new controlled version."
+        description="The agency-wide Final APP, consolidated from approved Final PPMPs; a locked version is never edited."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "Final APP" }]}
-        badges={<Badge tone="neutral">FY {BUDGET_FY}</Badge>}
+        meta={<MetaItem>FY {BUDGET_FY}</MetaItem>}
         actions={
           canGenerate ? (
             <Button icon={GitMerge} disabled={!plan.ok} title={plan.reason} onClick={() => setConsolidating(true)}>
@@ -120,9 +121,9 @@ function FinalAppContent() {
       />
 
       {pending ? (
-        <Alert tone="warning" title={`${pending.number} is ${stateMeta(finalAppWorkflow, pending.status).label.toLowerCase()}`}>
+        <Alert tone="info" title={`${pending.number} is ${stateMeta(finalAppWorkflow, pending.status).label.toLowerCase()}`}>
           {pending.revisionNote ?? "A new version is moving through BAC review, HoPE approval and lock."}{" "}
-          <Link href={routes.finalAppDetail(pending.id)} className="font-medium underline-offset-2 hover:underline">
+          <Link href={routes.finalAppDetail(pending.id)} className="text-link">
             Open version {pending.version}
           </Link>
         </Alert>
@@ -134,20 +135,18 @@ function FinalAppContent() {
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2" title="Version of record" description="The locked Final APP that Purchase Requests and procurement activities follow." icon={Lock}>
+        <Card className="lg:col-span-2" title="Version of record" description="The locked Final APP that Purchase Requests and procurement activities follow.">
           {record ? (
             <div className="space-y-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <Link href={routes.finalAppDetail(record.id)} className="font-mono text-sm font-semibold text-brand-700 hover:underline">
+                  <RecordLink href={routes.finalAppDetail(record.id)} className="text-sm">
                     {record.number}
-                  </Link>
+                  </RecordLink>
                   <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{formatMoney(recordTotal)}</p>
                   <p className="text-sm text-slate-500">{record.items.length} lines · total approved budget for the contracts</p>
                 </div>
-                <Badge tone="success" icon={Lock}>
-                  Locked {formatDate(record.lockedAt)}
-                </Badge>
+                <StatusBadge label={`Locked ${formatDate(record.lockedAt)}`} tone="success" />
               </div>
               <DescriptionList
                 items={[

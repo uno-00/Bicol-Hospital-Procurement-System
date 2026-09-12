@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MessageCircleQuestion, MessageSquarePlus, Reply } from "lucide-react";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
@@ -233,23 +233,18 @@ export function ClarificationsTab({ activity, canRespond }: { activity: Procurem
   const entries: Entry[] = [...activity.clarifications.map((clarification) => ({ clarification, portalOnly: false })), ...portalEntries(activity, participations)].sort(
     (a, b) => Number(b.clarification.status === "pending") - Number(a.clarification.status === "pending") || b.clarification.askedAt.localeCompare(a.clarification.askedAt),
   );
-  const pending = entries.filter((entry) => entry.clarification.status === "pending").length;
   const canAnswer = canRespond && !CLOSED_STAGES.includes(activity.status);
 
   return (
     <Card
       title="Clarifications"
-      icon={MessageCircleQuestion}
-      description="Questions from prospective bidders and the BAC's answers."
+      description="Answers are shared with every prospective bidder without naming who asked."
       actions={
-        <>
-          {pending > 0 ? <Badge tone="warning">{pending} awaiting an answer</Badge> : null}
-          {canRespond && OPEN_STAGES.includes(activity.status) ? (
-            <Button size="sm" variant="secondary" icon={MessageSquarePlus} onClick={() => setLogging(true)}>
-              Log a question
-            </Button>
-          ) : null}
-        </>
+        canRespond && OPEN_STAGES.includes(activity.status) ? (
+          <Button size="sm" variant="secondary" icon={MessageSquarePlus} onClick={() => setLogging(true)}>
+            Log a question
+          </Button>
+        ) : undefined
       }
       padded={false}
     >
@@ -270,10 +265,10 @@ export function ClarificationsTab({ activity, canRespond }: { activity: Procurem
                       {entry.section ? ` · ${entry.section}` : ""} · {formatDateTime(item.askedAt)}
                     </p>
                   </div>
-                  <StatusBadge label={item.status === "answered" ? "Answered" : "Awaiting answer"} tone={item.status === "answered" ? "success" : "warning"} />
+                  <StatusBadge label={item.status === "answered" ? "Answered" : "Awaiting answer"} tone={item.status === "answered" ? "success" : "info"} />
                 </div>
                 {item.status === "answered" && item.answer ? (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-sm text-slate-700">
+                  <div className="border-l-2 border-slate-200 pl-3 text-sm text-slate-700">
                     <p>{item.answer}</p>
                     <p className="mt-1 text-xs text-slate-500">
                       Answered{item.answeredByName ? ` by ${item.answeredByName}` : ""}
@@ -282,7 +277,7 @@ export function ClarificationsTab({ activity, canRespond }: { activity: Procurem
                     </p>
                   </div>
                 ) : canAnswer ? (
-                  <Button size="sm" icon={Reply} onClick={() => setAnswering(entry)}>
+                  <Button size="sm" variant="secondary" icon={Reply} onClick={() => setAnswering(entry)}>
                     Answer
                   </Button>
                 ) : null}

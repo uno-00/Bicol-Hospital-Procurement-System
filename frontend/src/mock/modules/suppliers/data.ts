@@ -1167,7 +1167,7 @@ export const SUPPLIER_NOTICES: SupplierNotice[] = [
     title: "Invitation to Bid: Type II Patient Transport Ambulance (1 Unit)",
     body: "BRHMC invites bids for one (1) Type II patient transport ambulance. ABC ₱4,200,000.00. Pre-bid conference on 17 Sep 2026, 9:00 AM. Deadline for bids: 30 Sep 2026, 10:00 AM.",
     sentAt: "2026-09-09T10:00:00+08:00",
-    tone: "brand",
+    tone: "info",
     readBy: ["sup-mayon", "sup-tabaco"],
   }),
   notice({
@@ -1179,7 +1179,7 @@ export const SUPPLIER_NOTICES: SupplierNotice[] = [
     title: "Invitation to Bid: Digital Radiography System Upgrade (2 Units)",
     body: "BRHMC invites bids for two (2) digital radiography systems. ABC ₱12,400,000.00. Pre-bid conference on 4 Sep 2026, 10:00 AM.",
     sentAt: "2026-08-28T10:00:00+08:00",
-    tone: "brand",
+    tone: "info",
     readBy: ["sup-mayon", "sup-tabaco", "sup-pacific", "sup-bicoldx"],
   }),
   notice({
@@ -1304,7 +1304,7 @@ export const SUPPLIER_NOTICES: SupplierNotice[] = [
     title: "Bid Bulletin No. 1 — BRHMC-CB-2026-012",
     body: "The reagent starter kit covers three months based on 1,800 tests per month, including controls and calibrators. The deadline is unchanged.",
     sentAt: "2026-08-26T14:05:00+08:00",
-    tone: "warning",
+    tone: "info",
     readBy: ["sup-mayon", "sup-bicoldx", "sup-tabaco"],
   }),
   notice({
@@ -1329,7 +1329,7 @@ export const SUPPLIER_NOTICES: SupplierNotice[] = [
     title: "Procurement declared failed — BRHMC-CB-2026-010",
     body: "No bids were received at the deadline on 18 Aug 2026 for the ICU Beds with Pressure-Relief Mattresses. The BAC will announce the re-bidding.",
     sentAt: "2026-08-19T09:00:00+08:00",
-    tone: "warning",
+    tone: "danger",
     readBy: ["sup-mayon"],
   }),
   notice({
@@ -1375,7 +1375,7 @@ export const SUPPLIER_NOTICES: SupplierNotice[] = [
     title: "Mayor's permit expired",
     body: "Your Mayor's permit BP-SRG-2026-00318 expired on 30 Jun 2026. Submit a renewed permit within 14 days (period pending validation) to avoid suspension.",
     sentAt: "2026-07-01T09:00:00+08:00",
-    tone: "warning",
+    tone: "danger",
     readBy: ["sup-bulusan"],
   }),
   notice({
@@ -1580,7 +1580,7 @@ export const SUPPLIER_NOTIFICATIONS: NotificationItem[] = [
     title: "Registration review in progress",
     body: "Naga Hospital Furniture and Fixtures, Inc. (SR-2026-0028) — three documents still await validation.",
     href: routes.supplier("sup-nagafurn"),
-    tone: "brand",
+    tone: "info",
     module: "suppliers",
     recipientRoleCodes: ["bac_secretariat"],
     readBy: ["u-deguzman"],

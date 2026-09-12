@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, FilePlus2, Hourglass, Inbox, Lock, Replace } from "lucide-react";
+import { FilePlus2, Inbox, Lock } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Money } from "@/components/ui/data-display";
+import { Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
@@ -54,8 +54,8 @@ function CafsContent() {
       sortValue: (row) => row.number ?? `~${row.prNo}`,
       cell: (row) => (
         <div className="whitespace-nowrap">
-          {row.number ? <p className="font-mono text-sm font-medium text-slate-900">{row.number}</p> : <p className="text-sm italic text-slate-500">Not yet numbered</p>}
-          <p className="font-mono text-xs text-slate-500">{row.prNo}</p>
+          {row.number ? <RefCode className="block text-sm font-medium text-slate-900">{row.number}</RefCode> : <p className="text-sm italic text-slate-500">Not yet numbered</p>}
+          <RefCode className="block text-xs text-slate-500">{row.prNo}</RefCode>
         </div>
       ),
     },
@@ -72,19 +72,6 @@ function CafsContent() {
         </div>
       ),
     },
-    { key: "fund", header: "Fund", hideBelow: "md", sortValue: (row) => fundCode(funds, row.fundId) ?? "", cell: (row) => <FundClassBadge code={fundCode(funds, row.fundId)} /> },
-    {
-      key: "amount",
-      header: "Amount",
-      align: "right",
-      sortValue: (row) => Number(row.amount),
-      cell: (row) => (
-        <span className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
-          {row.amountLocked ? <Lock className="size-3.5 text-emerald-600" aria-label="Amount locked" /> : null}
-          <Money value={row.amount} className="font-medium text-slate-900" />
-        </span>
-      ),
-    },
     {
       key: "status",
       header: "Status",
@@ -93,18 +80,31 @@ function CafsContent() {
         const meta = stateMeta(cafWorkflow, row.status);
 
         return (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <StatusBadge label={meta.label} tone={meta.tone} />
             {row.commitmentReleasedAt ? <Badge tone="neutral">Commitment released</Badge> : null}
-            {row.supersedesId ? <Badge tone="violet">Replacement</Badge> : null}
+            {row.supersedesId ? <Badge tone="neutral">Replacement</Badge> : null}
           </div>
         );
       },
     },
+    { key: "fund", header: "Fund", hideBelow: "md", sortValue: (row) => fundCode(funds, row.fundId) ?? "", cell: (row) => <FundClassBadge code={fundCode(funds, row.fundId)} /> },
+    {
+      key: "amount",
+      header: "Amount",
+      align: "right",
+      sortValue: (row) => Number(row.amount),
+      cell: (row) => (
+        <span className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+          {row.amountLocked ? <Lock className="size-3.5 text-slate-400" aria-label="Amount locked" /> : null}
+          <Money value={row.amount} className="font-medium text-slate-900" />
+        </span>
+      ),
+    },
     {
       key: "date",
       header: "Date",
-      hideBelow: "lg",
+      hideBelow: "xl",
       sortValue: (row) => row.issuedAt ?? row.preparedAt,
       cell: (row) => <span className="whitespace-nowrap text-xs text-slate-600">{row.issuedAt ? `Issued ${formatDate(row.issuedAt)}` : `Prepared ${formatDate(row.preparedAt)}`}</span>,
     },
@@ -125,19 +125,19 @@ function CafsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Certificates of Availability of Funds"
-        description="CAFs are prepared from approved Purchase Requests and issued by the Budget Officer. Issuing assigns the number and locks the certified amount; corrections are made only by superseding the CAF."
+        description="Prepared from approved Purchase Requests; issuing assigns the number and locks the certified amount."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "CAF" }]}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Awaiting issue" value={prepared.length} icon={Hourglass} tone="warning" hint={prepared.length > 0 ? formatMoneyCompact(sumAmounts(prepared.map((caf) => caf.amount))) : "Nothing waiting"} />
-        <StatCard label={`Issued in FY ${BUDGET_FY}`} value={issued.length} icon={BadgeCheck} tone="success" hint="Numbered, amount locked" />
-        <StatCard label="Certified and committed" value={formatMoneyCompact(certified)} icon={Lock} tone="brand" hint="Excludes released commitments" href={routes.ledger} />
-        <StatCard label="Superseded" value={superseded.length} icon={Replace} tone="neutral" hint="Kept unchanged for the record" />
+        <StatCard label="Awaiting issue" value={prepared.length} hint={prepared.length > 0 ? formatMoneyCompact(sumAmounts(prepared.map((caf) => caf.amount))) : "Nothing waiting"} />
+        <StatCard label={`Issued in FY ${BUDGET_FY}`} value={issued.length} hint="Numbered, amount locked" />
+        <StatCard label="Certified and committed" value={formatMoneyCompact(certified)} hint="Excludes released commitments" href={routes.ledger} />
+        <StatCard label="Superseded" value={superseded.length} hint="Kept unchanged for the record" />
       </div>
 
       {can("budget.caf.prepare") ? (
-        <Card title="Approved Purchase Requests awaiting a CAF" description="Prepared CAFs hold the amount as a reservation until they are issued." icon={Inbox} padded={false}>
+        <Card title="Approved Purchase Requests awaiting a CAF" description="Prepared CAFs hold the amount as a reservation until they are issued." padded={false}>
           {intake.length === 0 ? (
             <EmptyState icon={Inbox} title="No approved Purchase Request is waiting" description="When the Procurement Unit approves a Purchase Request, it appears here for CAF preparation." compact />
           ) : (
@@ -145,14 +145,14 @@ function CafsContent() {
               {intake.map((pr) => (
                 <li key={pr.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
                   <div className="min-w-0 flex-1">
-                    <p className="font-mono text-xs text-slate-500">{pr.number}</p>
+                    <RefCode className="block text-xs text-slate-500">{pr.number}</RefCode>
                     <p className="truncate text-sm font-medium text-slate-900">{pr.title}</p>
                     <p className="text-xs text-slate-500">
                       {officeName(pr.officeId, true)} · approved {formatDate(pr.approvedAt)}
                     </p>
                   </div>
                   <span className="text-sm font-semibold tabular-nums text-slate-900">{formatMoney(pr.total)}</span>
-                  <Button size="sm" icon={FilePlus2} onClick={() => setPreparing(pr)}>
+                  <Button size="sm" variant="secondary" icon={FilePlus2} onClick={() => setPreparing(pr)}>
                     Prepare CAF
                   </Button>
                 </li>

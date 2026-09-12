@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useRef, useState } from "react";
-import { Award, Eye, Gavel, Lock, Receipt, Search } from "lucide-react";
+import { Eye, Gavel, Lock, Receipt, Search } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
@@ -49,7 +50,7 @@ function ReceiptViewer({ row, profile, published }: { row: ReceiptRow; profile: 
         }}
       />
       {row.bidAmount ? (
-        <Alert tone="violet" icon={Gavel} title="Your bid as read at the opening">
+        <Alert tone="info" icon={Gavel} title="Your bid as read at the opening">
           <span className="font-semibold tabular-nums">{formatMoney(row.bidAmount)}</span>
         </Alert>
       ) : null}
@@ -97,9 +98,22 @@ function SubmissionsBody({ profile }: { profile: SupplierProfile }) {
       sortValue: (row) => row.activityRef,
       cell: (row) => (
         <div className="min-w-60 max-w-md">
-          <p className="font-mono text-xs text-slate-500">{row.activityRef}</p>
           <p className="font-medium text-slate-900">{row.title}</p>
+          <p className="text-xs text-slate-500">
+            <RefCode>{row.activityRef}</RefCode>
+          </p>
         </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (row) => row.statusLabel,
+      cell: (row) => (
+        <span className="inline-flex items-center gap-1.5">
+          {row.sealed ? <Lock className="size-3.5 text-slate-400" aria-label="Sealed" /> : null}
+          <StatusBadge label={row.statusLabel} tone={row.statusTone} />
+        </span>
       ),
     },
     {
@@ -108,8 +122,10 @@ function SubmissionsBody({ profile }: { profile: SupplierProfile }) {
       sortValue: (row) => row.receiptNo,
       cell: (row) => (
         <div className="text-xs">
-          <p className="whitespace-nowrap font-medium text-slate-800">{row.receiptNo}</p>
-          <p className="font-mono text-[11px] text-slate-400">{shortHash(row.receiptHash)}</p>
+          <p className="font-medium text-slate-800">
+            <RefCode>{row.receiptNo}</RefCode>
+          </p>
+          <p className="font-mono text-xs text-slate-500">{shortHash(row.receiptHash)}</p>
         </div>
       ),
     },
@@ -124,20 +140,9 @@ function SubmissionsBody({ profile }: { profile: SupplierProfile }) {
             {Number(row.bidSecurity.amount) > 0 ? <p className="tabular-nums text-slate-500">{formatMoney(row.bidSecurity.amount)}</p> : null}
           </div>
         ) : (
-          <span className="text-xs text-slate-400">{row.bidSecurity === null ? "Not required" : "—"}</span>
+          <span className="text-xs text-slate-500">{row.bidSecurity === null ? "Not required" : "—"}</span>
         ),
-      hideBelow: "lg",
-    },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (row) => row.statusLabel,
-      cell: (row) => (
-        <span className="inline-flex items-center gap-1.5">
-          {row.sealed ? <Lock className="size-3.5 text-brand-600" aria-label="Sealed" /> : null}
-          <StatusBadge label={row.statusLabel} tone={row.statusTone} />
-        </span>
-      ),
+      hideBelow: "xl",
     },
     {
       key: "action",
@@ -168,15 +173,15 @@ function SubmissionsBody({ profile }: { profile: SupplierProfile }) {
     <div className="space-y-6">
       <PageHeader
         title="My bids and receipts"
-        description="Every sealed bid your company submitted, with its receipt number and SHA-256 hash. Contents stay sealed — for BRHMC and for you — until the authorised opening."
+        description="Every sealed bid your company submitted, with its receipt number and SHA-256 hash."
         breadcrumbs={[{ label: "Dashboard", href: routes.portal }, { label: "My bids and receipts" }]}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Bids submitted" value={rows.length} icon={Receipt} tone="brand" hint="All time, with receipts" />
-        <StatCard label="Sealed — awaiting opening" value={sealed} icon={Lock} tone="violet" hint="Unreadable until the opening" />
-        <StatCard label="Opened or evaluated" value={opened} icon={Gavel} tone="info" hint="Opened, evaluated or returned" />
-        <StatCard label="Awarded" value={awarded} icon={Award} tone="success" hint="Notices of Award received" />
+        <StatCard label="Bids submitted" value={rows.length} tone="neutral" hint="All time, with receipts" />
+        <StatCard label="Sealed — awaiting opening" value={sealed} tone="neutral" hint="Unreadable until the opening" />
+        <StatCard label="Opened or evaluated" value={opened} tone="neutral" hint="Opened, evaluated or returned" />
+        <StatCard label="Awarded" value={awarded} tone="neutral" hint="Notices of Award received" />
       </div>
 
       <DataTable
@@ -191,7 +196,7 @@ function SubmissionsBody({ profile }: { profile: SupplierProfile }) {
         emptyDescription={
           <>
             Receipts appear here after you submit a sealed bid.{" "}
-            <Link href={routes.portalOpportunities} className="font-medium text-brand-700 hover:underline">
+            <Link href={routes.portalOpportunities} className="text-link">
               Browse opportunities
             </Link>
           </>
@@ -202,7 +207,9 @@ function SubmissionsBody({ profile }: { profile: SupplierProfile }) {
       <div ref={viewerRef} className={cn("scroll-mt-32 space-y-3", !selected && "hidden")}>
         {selected ? (
           <>
-            <h2 className="text-base font-semibold text-slate-900">Receipt {selected.receiptNo}</h2>
+            <h2 className="text-base font-semibold text-slate-900">
+              Receipt <RefCode>{selected.receiptNo}</RefCode>
+            </h2>
             <ReceiptViewer row={selected} profile={profile} published={published.has(selected.activityId)} />
           </>
         ) : null}

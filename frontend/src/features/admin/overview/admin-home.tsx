@@ -1,24 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowRight,
-  Database,
-  FileClock,
-  FilePen,
-  GitBranch,
-  Lock,
-  MailCheck,
-  MailWarning,
-  Network,
-  Power,
-  ScrollText,
-  ShieldCheck,
-  ToggleRight,
-  UserCheck,
-  UserCog,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronRight, ShieldCheck } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/feedback";
@@ -34,18 +17,6 @@ import { canSeeOffice } from "@/mock/people";
 import { useSession } from "@/mock/session";
 import type { Tone } from "@/mock/types";
 import { ADMIN_AREAS, manilaDate } from "../lib";
-
-const AREA_ICONS: Record<string, LucideIcon> = {
-  [routes.adminUsers]: UserCog,
-  [routes.adminRoles]: ShieldCheck,
-  [routes.adminOffices]: Network,
-  [routes.adminModules]: ToggleRight,
-  [routes.adminPolicies]: ScrollText,
-  [routes.adminReferenceData]: Database,
-  [routes.adminAudit]: FileClock,
-  [routes.adminNotifications]: MailCheck,
-  [routes.adminWorkflows]: GitBranch,
-};
 
 const ATTENTION_LIMIT = 8;
 
@@ -111,7 +82,7 @@ export function AdminHome() {
           detail: `Takes effect ${formatDate(draft.effectiveFrom)} once activated.`,
           href: `${routes.adminPolicies}?policy=${draft.policyId}`,
           label: "Draft",
-          tone: "violet" as Tone,
+          tone: "neutral" as Tone,
           at: draft.updatedAt,
         }))
       : []),
@@ -131,34 +102,30 @@ export function AdminHome() {
   const stats = [
     ...(can("identity.user.view")
       ? [
-          { key: "active", label: "Active accounts", value: visibleAccounts.filter((account) => account.status === "active").length, icon: UserCheck, tone: "success" as Tone, hint: `${invited.length} invitation${invited.length === 1 ? "" : "s"} pending`, href: routes.adminUsers },
-          { key: "locked", label: "Locked accounts", value: locked.length, icon: Lock, tone: "warning" as Tone, hint: "Unlock after confirming identity", href: routes.adminUsers },
+          { key: "active", label: "Active accounts", value: visibleAccounts.filter((account) => account.status === "active").length, tone: "neutral" as Tone, hint: `${invited.length} invitation${invited.length === 1 ? "" : "s"} pending`, href: routes.adminUsers },
+          { key: "locked", label: "Locked accounts", value: locked.length, tone: "warning" as Tone, hint: "Unlock after confirming identity", href: routes.adminUsers },
         ]
       : []),
-    ...(can("policy.policy.view")
-      ? [{ key: "drafts", label: "Policy drafts to activate", value: openDrafts.length, icon: FilePen, tone: "violet" as Tone, hint: "Not in force until activated", href: routes.adminPolicies }]
-      : []),
+    ...(can("policy.policy.view") ? [{ key: "drafts", label: "Policy drafts to activate", value: openDrafts.length, tone: "neutral" as Tone, hint: "Not in force until activated", href: routes.adminPolicies }] : []),
     ...(can("notification.delivery.view")
-      ? [{ key: "deliveries", label: "Deliveries needing attention", value: troubled.length, icon: MailWarning, tone: "danger" as Tone, hint: "Failed or retrying", href: routes.adminNotifications }]
+      ? [{ key: "deliveries", label: "Deliveries needing attention", value: troubled.length, tone: "danger" as Tone, hint: "Failed or retrying", href: routes.adminNotifications }]
       : []),
     ...(can("admin.module.view")
-      ? [{ key: "modules", label: "Modules switched on", value: switches.filter((item) => item.status === "enabled").length, icon: Power, tone: "brand" as Tone, hint: `of ${switches.length}`, href: routes.adminModules }]
+      ? [{ key: "modules", label: "Modules switched on", value: switches.filter((item) => item.status === "enabled").length, tone: "neutral" as Tone, hint: `of ${switches.length}`, href: routes.adminModules }]
       : []),
-    ...(can("audit.trail.view")
-      ? [{ key: "audit", label: "Audit events today", value: formatNumber(auditToday), icon: FileClock, tone: "info" as Tone, hint: "Since midnight, Manila time", href: routes.adminAudit }]
-      : []),
+    ...(can("audit.trail.view") ? [{ key: "audit", label: "Audit events today", value: formatNumber(auditToday), tone: "neutral" as Tone, hint: "Since midnight, Manila time", href: routes.adminAudit }] : []),
   ].slice(0, 4);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Administration"
-        description="Accounts, roles and office scope; policy versions and reference data; module switches; the audit trail and the notification log."
+        description="Accounts, roles, policies, reference data, the audit trail and the notification log."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Administration" }]}
       />
 
       {sessionUser.isPlatformAdmin ? (
-        <Alert tone="success" icon={ShieldCheck} title="Platform administration holds no procurement authority">
+        <Alert tone="info" icon={ShieldCheck} title="Platform administration holds no procurement authority">
           The {ADMIN_FORBIDDEN_PERMISSIONS.size} decision permissions reserved for named officers — approvals, CAF issuance, bid opening, award, Notice of Award, contract signing, Notice to Proceed
           and gate overrides — are refused to this account whatever roles it holds (docs/10 §4).
         </Alert>
@@ -167,51 +134,42 @@ export function AdminHome() {
       {stats.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map((stat) => (
-            <StatCard key={stat.key} label={stat.label} value={stat.value} icon={stat.icon} tone={stat.tone} hint={stat.hint} href={stat.href} />
+            <StatCard key={stat.key} label={stat.label} value={stat.value} tone={stat.tone} hint={stat.hint} href={stat.href} />
           ))}
         </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="grid content-start gap-4 sm:grid-cols-2 lg:col-span-2">
-          {areas.map((area) => {
-            const Icon = AREA_ICONS[area.href] ?? ArrowRight;
-
-            return (
-              <Link
-                key={area.href}
-                href={area.href}
-                className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-card transition hover:border-brand-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
-              >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                  <Icon className="size-5" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900 group-hover:text-brand-700">{area.label}</span>
-                    <ArrowRight className="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" aria-hidden />
-                  </span>
-                  <span className="mt-1 block text-sm text-slate-500">{area.description}</span>
-                </span>
-              </Link>
-            );
-          })}
+        <div className="stagger grid content-start gap-3 sm:grid-cols-2 lg:col-span-2">
+          {areas.map((area) => (
+            <Link
+              key={area.href}
+              href={area.href}
+              className="lift group flex items-start justify-between gap-4 rounded-lg border border-slate-200 bg-white px-5 py-4 hover:border-slate-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-slate-900">{area.label}</span>
+                <span className="mt-1 block text-sm text-slate-500">{area.description}</span>
+              </span>
+              <ChevronRight className="mt-0.5 size-4 shrink-0 text-slate-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden />
+            </Link>
+          ))}
         </div>
 
-        <Card title="Needs attention" description="Locked accounts, pending invitations, policy drafts and failed deliveries you can act on." padded={false}>
+        <Card title="Needs attention" padded={false}>
           {attention.length === 0 ? (
             <EmptyState icon={ShieldCheck} title="Nothing needs attention" description="Locked accounts, policy drafts and delivery failures will appear here." compact />
           ) : (
             <ul className="divide-y divide-slate-100">
               {attention.slice(0, ATTENTION_LIMIT).map((item) => (
                 <li key={item.key}>
-                  <Link href={item.href} className="block px-5 py-3 hover:bg-slate-50">
+                  <Link href={item.href} className="row-link block px-5 py-3">
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0 text-sm font-medium text-slate-900">{item.title}</span>
                       <StatusBadge label={item.label} tone={item.tone} />
                     </span>
                     <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500">{item.detail}</span>
-                    <span className="mt-0.5 block text-[11px] text-slate-400">{formatDateTime(item.at)}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">{formatDateTime(item.at)}</span>
                   </Link>
                 </li>
               ))}

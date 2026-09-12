@@ -1,101 +1,102 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { CheckCircle2, PenLine } from "lucide-react";
-import { MockBadge, StatusBadge } from "@/components/ui/badge";
+import { Check, PenLine } from "lucide-react";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DescriptionList, KeyFigure } from "@/components/ui/data-display";
-import { Alert } from "@/components/ui/feedback";
+import { Card } from "@/components/ui/card";
+import { DescriptionList, KeyFigure, Money, type DescriptionItem } from "@/components/ui/data-display";
+import { Alert, HelpDisclosure } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
+import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
+import { compareAmounts } from "@/lib/decimal";
 import { formatDate, formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { addNotification, nowIso, updateRecord } from "@/mock/actions";
 import { supplierById, supplierName } from "@/mock/directory";
-import { SIGNATORY_LABEL, SIGNATURE_HONESTY, SIGNING_ORDER, TRACKED_ONLY } from "@/mock/modules/contracts/config";
-import { milestoneProgress, nextSignatureStep, paymentTotals, savingsOf } from "@/mock/modules/contracts/logic";
-import type { Contract, SignatureStep } from "@/mock/modules/contracts/types";
+import { SECURITY_STATUS, SIGNATORY_LABEL, SIGNATURE_HONESTY, SIGNING_ORDER } from "@/mock/modules/contracts/config";
+import { currentSecurity, milestoneProgress, nextSignatureStep, paymentTotals, savingsOf } from "@/mock/modules/contracts/logic";
+import type { Award, Contract, SignatureStep } from "@/mock/modules/contracts/types";
 import { officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
 import { AWARD_PERMISSIONS } from "../award/award-sections";
 import { HonestyNote, PendingValue, notFuture } from "../shared";
 
-export function ContractOverview({ contract, awardNumber }: { contract: Contract; awardNumber?: string }) {
+export function ContractOverview({ contract, award }: { contract: Contract; award?: Award }) {
   const { can, canAny } = useSession();
   const savings = savingsOf(contract.abc, contract.amount);
   const progress = milestoneProgress(contract);
   const totals = paymentTotals(contract);
-  const current = contract.versions.find((version) => version.current);
+  const version = contract.versions.find((item) => item.current);
+  const security = currentSecurity(contract);
   const supplier = supplierById(contract.supplierId);
+  const name = supplierName(contract.supplierId);
+  const changed = compareAmounts(contract.amount, contract.originalAmount) !== 0;
+
+  const details: DescriptionItem[] = [
+    {
+      label: "Supplier",
+      value: can("supplier.record.view") ? <TextLink href={routes.supplier(contract.supplierId)}>{name}</TextLink> : name,
+      hint: supplier ? `${supplier.contactName}, ${supplier.contactPosition} · ${supplier.phone}` : undefined,
+    },
+    {
+      label: "Award / Notice of Award",
+      value: canAny(AWARD_PERMISSIONS) ? (
+        <TextLink href={routes.award(contract.awardId)}>
+          <span className="tabular-nums">{contract.noaNo}</span>
+        </TextLink>
+      ) : (
+        <span className="tabular-nums">{contract.noaNo}</span>
+      ),
+      hint: award?.number,
+    },
+    {
+      label: "Procurement activity",
+      value: contract.projectKey ? (
+        <TextLink href={routes.activity(contract.activityId)}>
+          <span className="tabular-nums">{contract.activityRef}</span>
+        </TextLink>
+      ) : (
+        <span className="tabular-nums">{contract.activityRef}</span>
+      ),
+    },
+    { label: "End-user office", value: officeName(contract.officeId), hint: `${contract.endUserHead.name}, ${contract.endUserHead.title}` },
+    { label: "Approved Budget for the Contract", value: <Money value={contract.abc} /> },
+    { label: "Fund source", value: contract.fundSource },
+    ...(changed ? [{ label: "Original contract amount", value: <Money value={contract.originalAmount} /> }] : []),
+    {
+      label: "Contract version",
+      value: version ? `Version ${version.version}` : "Not yet signed",
+      hint: version ? version.basis : "Version 1 is created when the HoPE's signature completes the ladder",
+    },
+    { label: "Contract time", value: `${contract.contractDays} calendar days`, hint: "Counted from the supplier's receipt of the NTP" },
+    {
+      label: "Performance security",
+      value: security ? SECURITY_STATUS[security.status].label : "Not yet posted",
+      hint: security ? `${security.referenceNo} · ${formatMoney(security.amount)}` : undefined,
+    },
+    { label: "Legal review", value: contract.legalReview ? `Cleared by ${contract.legalReview.clearedByName}` : "Not yet cleared", hint: contract.legalReview?.notes },
+    { label: "Supplier rating", value: contract.rating ? `${contract.rating.overall} / 5` : "Not yet rated" },
+    { label: "Delivery and service terms", value: contract.deliveryTerms, span: 2 },
+    { label: "Warranty", value: contract.warranty, span: 2 },
+  ];
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KeyFigure label="Contract amount" value={formatMoney(contract.amount)} />
-        <KeyFigure label="Savings vs ABC" value={`${formatPercent(savings.percent)}`} tone="success" />
-        <KeyFigure label="Milestones accepted" value={`${progress.accepted} of ${progress.total}`} tone={progress.total > 0 && progress.accepted === progress.total ? "success" : "neutral"} />
-        <KeyFigure label="Recorded as paid" value={formatMoney(totals.paid)} />
-      </div>
-
-      <DescriptionList
-        columns={2}
-        items={[
-          {
-            label: "Supplier",
-            value: can("supplier.record.view") ? (
-              <Link href={routes.supplier(contract.supplierId)} className="font-medium text-brand-700 hover:underline">
-                {supplierName(contract.supplierId)}
-              </Link>
-            ) : (
-              supplierName(contract.supplierId)
-            ),
-            hint: supplier ? `${supplier.contactName}, ${supplier.contactPosition} · ${supplier.phone}` : undefined,
-          },
-          {
-            label: "Award / Notice of Award",
-            value: canAny(AWARD_PERMISSIONS) ? (
-              <Link href={routes.award(contract.awardId)} className="font-medium text-brand-700 hover:underline">
-                {contract.noaNo}
-              </Link>
-            ) : (
-              contract.noaNo
-            ),
-            hint: awardNumber,
-          },
-          { label: "Procurement activity", value: contract.projectKey ? <Link href={routes.activity(contract.activityId)} className="font-medium text-brand-700 hover:underline">{contract.activityRef}</Link> : contract.activityRef },
-          { label: "End-user office", value: officeName(contract.officeId), hint: `${contract.endUserHead.name}, ${contract.endUserHead.title}` },
-          { label: "Approved Budget for the Contract", value: formatMoney(contract.abc) },
-          { label: "Fund source", value: contract.fundSource },
-          { label: "Original contract amount", value: formatMoney(contract.originalAmount) },
-          { label: "Current contract amount", value: <span className="font-semibold">{formatMoney(contract.amount)}</span>, hint: current ? `Version ${current.version} — ${current.basis}` : "No signed version yet" },
-          { label: "Contract time", value: `${contract.contractDays} calendar days`, hint: "Counted from the supplier's receipt of the NTP" },
-          {
-            label: contract.ntp?.receivedAt ? "Contract period" : "Estimated completion",
-            value: contract.ntp?.receivedAt ? `${formatDate(contract.startDate ?? contract.ntp.receivedAt)} – ${formatDate(contract.completionDate)}` : formatDate(contract.completionDate),
-            hint: contract.ntp?.receivedAt ? undefined : "Fixed when the supplier's receipt of the NTP is recorded",
-          },
-          { label: "Delivery and service terms", value: contract.deliveryTerms, span: 2 },
-          { label: "Warranty", value: contract.warranty, span: 2 },
-        ]}
-      />
-
-      {contract.legalReview ? (
-        <Alert tone="success" title={`Legal review cleared ${formatDate(contract.legalReview.clearedAt)} by ${contract.legalReview.clearedByName}`}>
-          {contract.legalReview.notes}
-        </Alert>
-      ) : null}
-
-      {contract.philgepsNotice ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm">
-          <span className="text-slate-700">
-            PhilGEPS contract and NTP posting: <span className="font-medium text-slate-900">{contract.philgepsNotice.reference}</span>, {formatDate(contract.philgepsNotice.recordedAt)} ({contract.philgepsNotice.recordedByName})
-          </span>
-          <HonestyNote badge="Tracked">{TRACKED_ONLY}</HonestyNote>
+      <Card>
+        <div className="space-y-6">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <KeyFigure label="Contract amount" value={formatMoney(contract.amount)} />
+            <KeyFigure label="Savings vs ABC" value={formatPercent(savings.percent)} />
+            <KeyFigure label="Milestones accepted" value={`${progress.accepted} of ${progress.total}`} tone={progress.total > 0 && progress.accepted === progress.total ? "success" : "neutral"} />
+            <KeyFigure label="Recorded as paid" value={formatMoney(totals.paid)} />
+          </div>
+          <DescriptionList columns={2} items={details} />
         </div>
-      ) : null}
+      </Card>
     </div>
   );
 }
@@ -109,77 +110,78 @@ export function SignaturesPanel({ contract }: { contract: Contract }) {
   const open = contract.status === "for_signature";
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <PendingValue>Signing order “{SIGNING_ORDER.map((step) => step.label).join(" → ")}” — pending BRHMC validation (D2)</PendingValue>
-        <HonestyNote badge="Not a digital signature">
-          {SIGNATURE_HONESTY}. Each rung records who approved and when; the printed contract carries the wet signatures. Electronic signatures are pending BRHMC confirmation (D1).
-        </HonestyNote>
-      </div>
+    <Card title="Signatures" description="Recorded in the configured order; the HoPE's signature completes the ladder.">
+      <div className="space-y-5">
+        <HonestyNote badge="Not a digital signature">Each rung records who approved and when; the printed contract carries the wet signatures.</HonestyNote>
 
-      {contract.status === "draft" || contract.status === "legal_review" ? (
-        <Alert tone="info" title="Signatures open after legal review">
-          The Legal Unit clears the contract first; signatures are then recorded in the order below.
-        </Alert>
-      ) : null}
+        {contract.status === "draft" || contract.status === "legal_review" ? (
+          <Alert tone="info" title="Signatures open after legal review">
+            The Legal Unit clears the contract first; signatures are then recorded in the order below.
+          </Alert>
+        ) : null}
 
-      <ol className="space-y-3">
-        {steps.map((step) => {
-          const signed = Boolean(step.signedAt);
-          const isNext = open && next?.order === step.order;
-          const guide = SIGNING_ORDER.find((item) => item.role === step.role);
+        <ol className="divide-y divide-slate-100">
+          {steps.map((step) => {
+            const signed = Boolean(step.signedAt);
+            const isNext = open && next?.order === step.order;
+            const guide = SIGNING_ORDER.find((item) => item.role === step.role);
 
-          return (
-            <li key={step.order} className={cn("flex gap-4 rounded-lg border p-4", signed ? "border-emerald-200 bg-emerald-50/40" : isNext ? "border-brand-300 bg-brand-50/40" : "border-slate-200")}>
-              <span
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
-                  signed ? "bg-emerald-600 text-white" : isNext ? "bg-white text-brand-700 ring-2 ring-brand-600" : "bg-white text-slate-400 ring-1 ring-slate-300",
-                )}
-              >
-                {signed ? <CheckCircle2 className="size-4" aria-hidden /> : step.order}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{SIGNATORY_LABEL[step.role]}</p>
-                    <p className="font-medium text-slate-900">{step.signatoryName}</p>
-                    <p className="text-xs text-slate-500">{step.signatoryTitle}</p>
-                    <div className="mt-1.5">
-                      <MockBadge>{SIGNATURE_HONESTY}</MockBadge>
+            return (
+              <li key={step.order} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                <span
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+                    signed ? "bg-slate-100 text-slate-500" : isNext ? "bg-white text-brand-700 ring-2 ring-brand-600" : "bg-white text-slate-500 ring-1 ring-slate-300",
+                  )}
+                >
+                  {signed ? <Check className="size-4" aria-hidden /> : step.order}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-500">{SIGNATORY_LABEL[step.role]}</p>
+                      <p className="font-medium text-slate-900">{step.signatoryName}</p>
+                      <p className="text-xs text-slate-500">{step.signatoryTitle}</p>
                     </div>
+                    {signed ? (
+                      <StatusBadge label={`Signed ${formatDate(step.signedAt)}`} tone="success" />
+                    ) : isNext ? (
+                      <StatusBadge label="Next to sign" tone="info" />
+                    ) : (
+                      <StatusBadge label={open ? "Waiting for the previous signature" : "Not yet open"} tone="neutral" />
+                    )}
                   </div>
                   {signed ? (
-                    <StatusBadge label={`Signed ${formatDate(step.signedAt)}`} tone="success" />
-                  ) : isNext ? (
-                    <StatusBadge label="Next to sign" tone="brand" />
-                  ) : (
-                    <StatusBadge label={open ? "Waiting for the previous signature" : "Not yet open"} tone="neutral" />
-                  )}
+                    <p className="mt-2 text-xs text-slate-600">
+                      {step.capture === "in_system" ? `Recorded in the system by ${step.recordedByName}` : `Signed on the printed contract; recorded by ${step.recordedByName}`}
+                      {step.recordedAt ? ` on ${formatDateTime(step.recordedAt)}` : ""}.
+                    </p>
+                  ) : guide ? (
+                    <p className="mt-2 text-xs text-slate-500">{guide.hint}</p>
+                  ) : null}
+                  {signed && step.note ? <p className="mt-1 text-xs text-slate-500">{step.note}</p> : null}
+                  {isNext && step.role !== "hope" && canRecord ? (
+                    <Button className="mt-3" size="sm" icon={PenLine} onClick={() => setRecording(step)}>
+                      Record signature
+                    </Button>
+                  ) : null}
+                  {isNext && step.role === "hope" ? <p className="mt-2 text-xs text-slate-600">The HoPE signs from Next step, which completes the ladder.</p> : null}
                 </div>
-                {signed ? (
-                  <p className="mt-2 text-xs text-slate-600">
-                    {step.capture === "in_system" ? `Recorded in the system by ${step.recordedByName}` : `Signed on the printed contract; recorded by ${step.recordedByName}`}
-                    {step.recordedAt ? ` on ${formatDateTime(step.recordedAt)}` : ""}.
-                  </p>
-                ) : guide ? (
-                  <p className="mt-2 text-xs text-slate-500">{guide.hint}</p>
-                ) : null}
-                {signed && step.note ? <p className="mt-1 text-xs text-slate-500">{step.note}</p> : null}
-                {isNext && step.role !== "hope" && canRecord ? (
-                  <Button className="mt-3" size="sm" icon={PenLine} onClick={() => setRecording(step)}>
-                    Record signature
-                  </Button>
-                ) : null}
-                {isNext && step.role === "hope" ? <p className="mt-2 text-xs font-medium text-brand-800">The HoPE signs from the Status &amp; actions panel, which completes the ladder.</p> : null}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+              </li>
+            );
+          })}
+        </ol>
+
+        <HelpDisclosure title="About the signing order">
+          <div className="space-y-2">
+            <PendingValue>Signing order “{SIGNING_ORDER.map((step) => step.label).join(" → ")}” — pending BRHMC validation (D2)</PendingValue>
+            <p>{SIGNATURE_HONESTY}. Electronic signatures are pending BRHMC confirmation (D1).</p>
+          </div>
+        </HelpDisclosure>
+      </div>
 
       {recording ? <RecordSignatureModal contract={contract} step={recording} onClose={() => setRecording(null)} /> : null}
-    </div>
+    </Card>
   );
 }
 
@@ -231,7 +233,7 @@ function RecordSignatureModal({ contract, step, onClose }: { contract: Contract;
         href: routes.contract(contract.id),
         module: "contracts",
         recipientRoleCodes: ["hope"],
-        tone: "warning",
+        tone: "info",
       });
     }
 
@@ -264,7 +266,7 @@ function RecordSignatureModal({ contract, step, onClose }: { contract: Contract;
         </Field>
         <div>
           <Checkbox checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} label="The signed copy of the contract was received" description="The signature follows the configured order." />
-          {errors.confirmed ? <p className="mt-1 text-xs font-medium text-rose-600">{errors.confirmed}</p> : null}
+          {errors.confirmed ? <p className="mt-1 text-xs font-medium text-red-600">{errors.confirmed}</p> : null}
         </div>
       </div>
     </Modal>

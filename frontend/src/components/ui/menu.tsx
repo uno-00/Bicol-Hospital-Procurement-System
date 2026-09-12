@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -14,7 +14,10 @@ export interface MenuItem {
   description?: string;
 }
 
-/** Accessible dropdown menu that closes on outside click and Escape. */
+/**
+ * Accessible dropdown menu: opens on the trigger, focuses its first item, moves with
+ * the arrow keys, and closes on outside click, Escape or selection (returning focus).
+ */
 export function Menu({
   trigger,
   items,
@@ -30,21 +33,32 @@ export function Menu({
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const close = useCallback((returnFocus: boolean) => {
+    setOpen(false);
+
+    if (returnFocus) {
+      containerRef.current?.querySelector<HTMLElement>("button, a[href]")?.focus();
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) {
       return;
     }
 
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+
     function onPointerDown(event: PointerEvent) {
       if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+        close(false);
       }
     }
 
-    function onKeyDown(event: KeyboardEvent) {
+    function onKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false);
+        close(true);
       }
     }
 
@@ -55,19 +69,45 @@ export function Menu({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, close]);
+
+  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const entries = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    const index = entries.indexOf(document.activeElement as HTMLElement);
+    const next =
+      event.key === "ArrowDown" ? (index + 1) % entries.length : event.key === "ArrowUp" ? (index - 1 + entries.length) % entries.length : event.key === "Home" ? 0 : event.key === "End" ? entries.length - 1 : -1;
+
+    if (event.key === "Tab") {
+      close(false);
+      return;
+    }
+
+    if (next >= 0 && entries.length > 0) {
+      event.preventDefault();
+      entries[next].focus();
+    }
+  }
 
   return (
     <div ref={containerRef} className="relative">
       {trigger({ open, toggle: () => setOpen((value) => !value) })}
       {open ? (
-        <div role="menu" className={cn("absolute z-40 mt-2 animate-scale-in overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-popover", widthClass, align === "right" ? "right-0" : "left-0")}>
+        <div
+          ref={menuRef}
+          role="menu"
+          onKeyDown={onMenuKeyDown}
+          className={cn(
+            "absolute z-40 mt-2 animate-scale-in overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-popover",
+            widthClass,
+            align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left",
+          )}
+        >
           {header ? <div className="border-b border-slate-100 px-4 py-3">{header}</div> : null}
           {items.map((item) => {
             const Icon = item.icon;
             const classes = cn(
-              "flex w-full items-start gap-3 px-4 py-2 text-left text-sm transition-colors",
-              item.danger ? "text-rose-600 hover:bg-rose-50" : "text-slate-700 hover:bg-slate-50 hover:text-slate-900",
+              "focus-inset flex w-full items-start gap-3 px-4 py-2 text-left text-sm transition-colors focus-visible:bg-slate-50",
+              item.danger ? "text-red-600 hover:bg-red-50" : "text-slate-700 hover:bg-slate-50 hover:text-slate-900",
             );
             const content = (
               <>
@@ -80,7 +120,7 @@ export function Menu({
             );
 
             return item.href ? (
-              <Link key={item.label} href={item.href} role="menuitem" className={classes} onClick={() => setOpen(false)}>
+              <Link key={item.label} href={item.href} role="menuitem" tabIndex={-1} className={classes} onClick={() => close(false)}>
                 {content}
               </Link>
             ) : (
@@ -88,9 +128,10 @@ export function Menu({
                 key={item.label}
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 className={classes}
                 onClick={() => {
-                  setOpen(false);
+                  close(true);
                   item.onSelect?.();
                 }}
               >

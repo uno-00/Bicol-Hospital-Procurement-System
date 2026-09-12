@@ -10,7 +10,7 @@ import type { ParticipationStatus, SupplierParticipation, SupplierProfile } from
 
 export const SUPPLIER_STATES: Record<string, WorkflowStateDef> = {
   pending: { label: "Pending review", tone: "info", description: "Registration submitted. Waiting for the BAC Secretariat to start the review." },
-  under_review: { label: "Under review", tone: "warning", description: "The BAC Secretariat is checking the company details and validating each required document." },
+  under_review: { label: "Under review", tone: "info", description: "The BAC Secretariat is checking the company details and validating each required document." },
   returned: { label: "Returned for correction", tone: "warning", description: "Sent back with reasons. The supplier corrects the flagged items and resubmits from the portal." },
   rejected: { label: "Rejected", tone: "danger", terminal: true, description: "Registration refused with a recorded reason. The company may apply again with a new registration." },
   approved: { label: "Approved", tone: "success", description: "Registered and in good standing. Each opportunity still applies its own eligibility check." },
@@ -172,8 +172,8 @@ export const supplierEligibilityWorkflow = defineWorkflow<SupplierProfile>({
 /** Procurement-specific participation (docs/05 supplier_participations). */
 export const PARTICIPATION_STATES: Record<ParticipationStatus, WorkflowStateDef> = {
   joined: { label: "Joined", tone: "info", description: "The supplier obtained the bidding documents and may submit a sealed bid before the deadline." },
-  submitted: { label: "Bid submitted — sealed", tone: "brand", description: "A sealed bid was received with a receipt. Its contents stay unreadable until the authorised opening." },
-  opened: { label: "Bid opened", tone: "violet", description: "The bid was opened at the authorised opening and is being evaluated." },
+  submitted: { label: "Bid submitted — sealed", tone: "info", description: "A sealed bid was received with a receipt. Its contents stay unreadable until the authorised opening." },
+  opened: { label: "Bid opened", tone: "info", description: "The bid was opened at the authorised opening and is being evaluated." },
   awarded: { label: "Awarded", tone: "success", terminal: true, description: "A Notice of Award was issued to the supplier." },
   not_awarded: { label: "Not awarded", tone: "neutral", terminal: true, description: "The contract was awarded to another bidder." },
   disqualified: { label: "Disqualified", tone: "danger", terminal: true, description: "Disqualified at evaluation or post-qualification, with the reason recorded." },

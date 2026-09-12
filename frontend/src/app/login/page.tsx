@@ -1,10 +1,9 @@
-import { Suspense } from "react";
 import { StaffLogin } from "@/components/auth/staff-login";
+import { safeInternalPath } from "@/config/routes";
 
-export default function LoginPage() {
-  return (
-    <Suspense fallback={null}>
-      <StaffLogin />
-    </Suspense>
-  );
+/** Same sign-in as "/", rendered per request so it works without JavaScript. */
+export default async function LoginPage(props: PageProps<"/login">) {
+  const query = await props.searchParams;
+
+  return <StaffLogin next={safeInternalPath(typeof query.next === "string" ? query.next : null)} />;
 }

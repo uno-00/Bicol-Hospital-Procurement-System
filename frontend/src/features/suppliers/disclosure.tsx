@@ -30,7 +30,7 @@ export function SampleChecklistNote({ compact = false }: { compact?: boolean }) 
   }
 
   return (
-    <Alert tone="warning" icon={ListChecks} title={<span className="inline-flex flex-wrap items-center gap-2">Required documents <MockBadge>Checklist pending validation · A9</MockBadge></span>}>
+    <Alert variant="provisional" icon={ListChecks} title={<span className="inline-flex flex-wrap items-center gap-2">Required documents <MockBadge>Checklist pending validation · A9</MockBadge></span>}>
       The documents, validity periods and the rule that expired documents block approval and participation are awaiting BRHMC&apos;s confirmation, including what happens when a document expires during a procurement.
     </Alert>
   );
@@ -39,7 +39,7 @@ export function SampleChecklistNote({ compact = false }: { compact?: boolean }) 
 /** Public pages show only the approved field set; BRHMC is still confirming which fields may be published (question F4). */
 export function PublicDisclosureNote() {
   return (
-    <Alert tone="neutral" icon={Eye} title={<span className="inline-flex flex-wrap items-center gap-2">Public-disclosure field set <MockBadge>Pending approval · F4</MockBadge></span>}>
+    <Alert variant="provisional" icon={Eye} title={<span className="inline-flex flex-wrap items-center gap-2">Public-disclosure field set <MockBadge>Pending approval · F4</MockBadge></span>}>
       Only the fields approved for publication are shown. Sealed bids, the identity of bidders before the opening, evaluators and internal records are never published here.
     </Alert>
   );

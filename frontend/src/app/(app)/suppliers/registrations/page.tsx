@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ClipboardList, Clock, ExternalLink, UserCheck } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
+import { RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { ProgressBar } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
@@ -69,8 +70,8 @@ function ReviewDrawer({ row, onClose }: { row: QueueRow | null; onClose: () => v
       }
     >
       <div className="space-y-6">
-        <div className="rounded-xl border border-slate-200 p-4">
-          <ProgressBar label="Documents validated" value={validated} max={readiness.total} showValue tone={validated === readiness.total ? "success" : "brand"} />
+        <div className="rounded-lg border border-slate-200 p-4">
+          <ProgressBar label="Documents validated" value={validated} max={readiness.total} showValue tone="brand" />
           <ul className="mt-4 divide-y divide-slate-100 text-sm">
             {readiness.items.map((item) => (
               <li key={item.requirement.code} className="flex items-center justify-between gap-3 py-2">
@@ -78,7 +79,7 @@ function ReviewDrawer({ row, onClose }: { row: QueueRow | null; onClose: () => v
                   <span className="block truncate text-slate-800">{item.requirement.shortLabel}</span>
                   {item.current ? (
                     <span className="block truncate text-xs text-slate-500">
-                      {item.current.referenceNo}
+                      <RefCode>{item.current.referenceNo}</RefCode>
                       {item.current.expiresAt ? ` · until ${formatDate(item.current.expiresAt)}` : ""}
                     </span>
                   ) : null}
@@ -126,12 +127,18 @@ function RegistrationsContent() {
         <div className="min-w-56">
           <p className="font-medium text-slate-900">{row.profile.name}</p>
           <p className="text-xs text-slate-500">
-            {row.profile.number} · {row.profile.city}, {row.profile.province}
+            <RefCode>{row.profile.number}</RefCode> · {row.profile.city}, {row.profile.province}
           </p>
         </div>
       ),
     },
-    { key: "category", header: "Category", sortValue: (row) => row.profile.category, cell: (row) => row.profile.category, hideBelow: "lg" },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (row) => supplierStatusMeta(row.profile.status).label,
+      cell: (row) => <StatusBadge label={supplierStatusMeta(row.profile.status).label} tone={supplierStatusMeta(row.profile.status).tone} />,
+    },
+    { key: "category", header: "Category", sortValue: (row) => row.profile.category, cell: (row) => row.profile.category, hideBelow: "xl" },
     {
       key: "submitted",
       header: "Submitted",
@@ -140,7 +147,7 @@ function RegistrationsContent() {
         <div className="whitespace-nowrap text-xs">
           <p className="text-slate-700">{formatDate(row.profile.resubmittedAt ?? row.profile.submittedAt)}</p>
           {inView(row.profile, "awaiting") ? (
-            <p className={cn("font-medium", row.waitingDays > REVIEW_TARGET_DAYS ? "text-rose-700" : "text-slate-500")}>
+            <p className={cn(row.waitingDays > REVIEW_TARGET_DAYS ? "font-medium text-amber-700" : "text-slate-500")}>
               {row.waitingDays === 0 ? "Today" : `${row.waitingDays} day${row.waitingDays === 1 ? "" : "s"} waiting`}
             </p>
           ) : null}
@@ -148,12 +155,6 @@ function RegistrationsContent() {
         </div>
       ),
       hideBelow: "md",
-    },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (row) => supplierStatusMeta(row.profile.status).label,
-      cell: (row) => <StatusBadge label={supplierStatusMeta(row.profile.status).label} tone={supplierStatusMeta(row.profile.status).tone} />,
     },
     {
       key: "documents",
@@ -165,10 +166,10 @@ function RegistrationsContent() {
 
         return (
           <div className="w-40">
-            <ProgressBar value={validated} max={row.readiness.total} tone={problems > 0 ? "warning" : validated === row.readiness.total ? "success" : "brand"} />
+            <ProgressBar value={validated} max={row.readiness.total} tone={problems > 0 ? "warning" : "brand"} />
             <p className="mt-1 text-xs text-slate-500">
               {validated}/{row.readiness.total} validated
-              {problems > 0 ? <span className="text-rose-700"> · {problems} to fix</span> : row.readiness.pending.length > 0 ? ` · ${row.readiness.pending.length} to check` : ""}
+              {problems > 0 ? <span className="text-amber-700"> · {problems} to fix</span> : row.readiness.pending.length > 0 ? ` · ${row.readiness.pending.length} to check` : ""}
             </p>
           </div>
         );
@@ -182,8 +183,7 @@ function RegistrationsContent() {
       cell: (row) => (
         <Button
           size="xs"
-          variant={inView(row.profile, "awaiting") ? "primary" : "secondary"}
-          icon={ClipboardList}
+          variant="secondary"
           onClick={(event) => {
             event.stopPropagation();
             setSelectedId(row.profile.id);
@@ -204,24 +204,14 @@ function RegistrationsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Registration reviews"
-        description="Validate each document, then approve, return for correction, or reject. Suppliers see every decision and reason in the portal."
+        description="Validate each document, then approve, return for correction or reject the registration."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Supplier registry", href: routes.suppliers }, { label: "Registration reviews" }]}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Awaiting review" value={awaiting.length} icon={UserCheck} tone="info" hint="Pending and under review" />
-        <StatCard label="Ready for a decision" value={readyToDecide.length} icon={ClipboardList} tone="brand" hint="Under review, all documents checked" />
-        <StatCard
-          label="Past the review target"
-          value={overdue.length}
-          icon={Clock}
-          tone={overdue.length > 0 ? "danger" : "success"}
-          hint={
-            <SampleValue>
-              Target {REVIEW_TARGET_DAYS} days
-            </SampleValue>
-          }
-        />
+        <StatCard label="Awaiting review" value={awaiting.length} tone="neutral" hint="Pending and under review" />
+        <StatCard label="Ready for a decision" value={readyToDecide.length} tone="neutral" hint="Under review, all documents checked" />
+        <StatCard label="Past the review target" value={overdue.length} tone="warning" hint={<SampleValue>Target {REVIEW_TARGET_DAYS} days</SampleValue>} />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -198,9 +198,9 @@ function AssignRoleBody({ account, onClose }: { account: UserAccount; onClose: (
           </Field>
 
           {role ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={role.tone}>{role.name}</Badge>
+            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Badge size="md">{role.name}</Badge>
                 <span className="text-xs text-slate-500">Usual scope: {SCOPE_LABELS[role.scope]}</span>
               </div>
               <p className="mt-2 text-slate-600">{role.description}</p>

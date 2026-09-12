@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, Fingerprint, GitBranch, Inbox, Search, ShieldBan, Workflow as WorkflowIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Fingerprint, GitBranch, Inbox, Search, ShieldBan } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { TH_CLASS, THEAD_CLASS } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
@@ -49,18 +50,19 @@ function WorkflowCard({ entry, expanded, onToggle, counts }: { entry: CatalogueE
   const total = Array.from(counts.values()).reduce((sum, value) => sum + value, 0);
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card">
-      <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-slate-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 rounded-xl">
+    <section className="rounded-lg border border-slate-200 bg-white">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className="flex w-full items-start gap-3 rounded-lg px-5 py-4 text-left hover:bg-slate-50/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600"
+      >
         {expanded ? <ChevronDown className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden /> : <ChevronRight className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />}
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-sm font-semibold text-slate-900">{workflow.name}</span>
-            <Badge tone="neutral">{entry.moduleLabel}</Badge>
-            {entry.inWorkQueue ? (
-              <Badge tone="brand" icon={Inbox}>
-                In work queue
-              </Badge>
-            ) : null}
+            <Badge>{entry.moduleLabel}</Badge>
+            {entry.inWorkQueue ? <Badge icon={Inbox}>In work queue</Badge> : null}
           </span>
           <span className="mt-0.5 block text-xs text-slate-500">
             <code>{workflow.id}</code> · {entry.entityLabel} · {Object.keys(workflow.states).length} states · {workflow.actions.length} transitions
@@ -72,51 +74,51 @@ function WorkflowCard({ entry, expanded, onToggle, counts }: { entry: CatalogueE
       {expanded ? (
         <div className="space-y-5 border-t border-slate-100 px-5 py-5">
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">States</h3>
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            <h3 className="text-[13px] font-medium text-slate-700">States</h3>
+            <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
               {Object.entries(workflow.states).map(([code, state]) => (
-                <li key={code} className="rounded-lg border border-slate-200 px-3 py-2">
+                <li key={code} className="px-3 py-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
                       <StatusBadge label={state.label} tone={state.tone} />
-                      {state.terminal ? <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">End state</span> : null}
+                      {state.terminal ? <span className="text-xs text-slate-500">End state</span> : null}
                     </span>
                     <span className="text-xs tabular-nums text-slate-500" title="Records currently in this state">
                       {counts.get(code) ?? 0}
                     </span>
                   </div>
                   {state.description ? <p className="mt-1 text-xs text-slate-600">{state.description}</p> : null}
-                  <code className="text-[10px] text-slate-400">{code}</code>
+                  <code className="text-xs text-slate-500">{code}</code>
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Transitions</h3>
+            <h3 className="text-[13px] font-medium text-slate-700">Transitions</h3>
             {workflow.actions.length === 0 ? (
               <p className="mt-2 text-sm text-slate-500">No transitions defined.</p>
             ) : (
               <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
                 <table className="min-w-full divide-y divide-slate-100 text-sm">
-                  <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <thead className={THEAD_CLASS}>
                     <tr>
-                      <th scope="col" className="px-3 py-2">
+                      <th scope="col" className={TH_CLASS}>
                         Action
                       </th>
-                      <th scope="col" className="px-3 py-2">
+                      <th scope="col" className={TH_CLASS}>
                         From → to
                       </th>
-                      <th scope="col" className="px-3 py-2">
+                      <th scope="col" className={TH_CLASS}>
                         Permission
                       </th>
-                      <th scope="col" className="px-3 py-2">
+                      <th scope="col" className={TH_CLASS}>
                         Reason
                       </th>
-                      <th scope="col" className="px-3 py-2">
+                      <th scope="col" className={TH_CLASS}>
                         Segregation of duties
                       </th>
-                      <th scope="col" className="px-3 py-2">
+                      <th scope="col" className={TH_CLASS}>
                         Gate &amp; notice
                       </th>
                     </tr>
@@ -129,11 +131,11 @@ function WorkflowCard({ entry, expanded, onToggle, counts }: { entry: CatalogueE
 
                       return (
                         <tr key={action.code} className="align-top">
-                          <td className="px-3 py-2.5">
+                          <td className="px-4 py-2.5">
                             <p className="font-medium text-slate-900">{action.label}</p>
-                            <code className="text-[11px] text-slate-500">{action.code}</code>
+                            <code className="text-xs text-slate-500">{action.code}</code>
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-4 py-2.5">
                             <div className="flex min-w-48 flex-wrap items-center gap-1">
                               {action.from.map((from) => {
                                 const meta = stateMeta(workflow, from);
@@ -144,29 +146,23 @@ function WorkflowCard({ entry, expanded, onToggle, counts }: { entry: CatalogueE
                               <StatusBadge label={target.label} tone={target.tone} />
                             </div>
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-4 py-2.5">
                             <p className="min-w-44 text-slate-800">{permissionLabel(action.permission)}</p>
-                            <code className="text-[11px] text-slate-500">{action.permission}</code>
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {stepUp ? (
-                                <Badge tone="violet" icon={Fingerprint}>
-                                  Step-up
-                                </Badge>
-                              ) : null}
-                              {forbidden ? (
-                                <Badge tone="danger" icon={ShieldBan}>
-                                  Never for platform admin
-                                </Badge>
-                              ) : null}
-                            </div>
+                            <code className="text-xs text-slate-500">{action.permission}</code>
+                            {stepUp || forbidden ? (
+                              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                                {stepUp ? <Badge icon={Fingerprint}>Step-up</Badge> : null}
+                                {forbidden ? <Badge icon={ShieldBan}>Never for platform admin</Badge> : null}
+                              </div>
+                            ) : null}
                           </td>
-                          <td className="px-3 py-2.5 text-xs text-slate-600">{action.requiresReason ? (action.reasonLabel ?? "Required") : "—"}</td>
-                          <td className="px-3 py-2.5 text-xs text-slate-600">
+                          <td className="px-4 py-2.5 text-xs text-slate-600">{action.requiresReason ? (action.reasonLabel ?? "Required") : "—"}</td>
+                          <td className="px-4 py-2.5 text-xs text-slate-600">
                             {action.forbidSameActorAs && action.forbidSameActorAs.length > 0
                               ? `Not the person who performed: ${action.forbidSameActorAs.map((code) => actionLabel(workflow, code)).join(", ")}`
                               : "—"}
                           </td>
-                          <td className="px-3 py-2.5 text-xs text-slate-600">
+                          <td className="px-4 py-2.5 text-xs text-slate-600">
                             <p>{action.guard ? "Business gate checked before acting" : "No gate"}</p>
                             {action.notify ? <p className="mt-1 text-slate-500">Notifies: {action.notify.roleCodes.map((code) => roleName(code)).join(", ")}</p> : null}
                           </td>
@@ -242,15 +238,15 @@ export function WorkflowsView() {
     <div className="space-y-6">
       <PageHeader
         title="Workflows"
-        description="Read-only catalogue of every workflow: its states, the transitions between them, who may perform each one, and the controls applied — reasons, segregation of duties, step-up and business gates."
+        description="Read-only catalogue of every workflow’s states, transitions, permissions and controls."
         breadcrumbs={adminCrumbs({ label: "Workflows" })}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Workflows" value={CATALOGUE.length} icon={GitBranch} tone="brand" hint={`${modules.length} module${modules.length === 1 ? "" : "s"}`} />
-        <StatCard label="States" value={totalStates} icon={WorkflowIcon} tone="info" hint="Across all workflows" />
-        <StatCard label="Transitions" value={totalActions} icon={ArrowRight} tone="violet" hint="Each one permission-checked" />
-        <StatCard label="With step-up" value={stepUpActions} icon={Fingerprint} tone="warning" hint="Password re-confirmed" />
+        <StatCard label="Workflows" value={CATALOGUE.length} tone="neutral" hint={`${modules.length} module${modules.length === 1 ? "" : "s"}`} />
+        <StatCard label="States" value={totalStates} tone="neutral" hint="Across all workflows" />
+        <StatCard label="Transitions" value={totalActions} tone="neutral" hint="Each one permission-checked" />
+        <StatCard label="With step-up" value={stepUpActions} tone="neutral" hint="Password re-confirmed" />
       </div>
 
       <Card padded>
@@ -268,7 +264,7 @@ export function WorkflowsView() {
       </Card>
 
       {shown.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-card">
+        <div className="rounded-lg border border-slate-200 bg-white">
           <EmptyState icon={GitBranch} title="No workflows match" description="Try another search term or module. Workflows appear here as modules register them." />
         </div>
       ) : (

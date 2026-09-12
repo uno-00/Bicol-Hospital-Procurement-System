@@ -11,6 +11,7 @@ interface ToastItem {
   kind: ToastKind;
   title: string;
   message?: string;
+  leaving?: boolean;
 }
 
 interface ToastApi {
@@ -23,28 +24,61 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null);
 
 const STYLES: Record<ToastKind, { icon: typeof Info; className: string }> = {
-  success: { icon: CheckCircle2, className: "text-emerald-600" },
-  error: { icon: AlertCircle, className: "text-rose-600" },
-  info: { icon: Info, className: "text-sky-600" },
+  success: { icon: CheckCircle2, className: "text-brand-600" },
+  error: { icon: AlertCircle, className: "text-red-600" },
+  info: { icon: Info, className: "text-slate-500" },
   warning: { icon: TriangleAlert, className: "text-amber-600" },
 };
 
+const EXIT_MS = 160;
+
+function lifetime(kind: ToastKind): number {
+  return kind === "error" ? 7000 : 4500;
+}
+
+/** Toasts ease in, pause while hovered or focused, and fade out instead of vanishing. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const counter = useRef(0);
+  const timers = useRef(new Map<number, number>());
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((items) => items.filter((item) => item.id !== id));
+  const clearTimer = useCallback((id: number) => {
+    const timer = timers.current.get(id);
+
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timers.current.delete(id);
+    }
   }, []);
+
+  const dismiss = useCallback(
+    (id: number) => {
+      clearTimer(id);
+      setToasts((items) => items.map((item) => (item.id === id ? { ...item, leaving: true } : item)));
+      window.setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), EXIT_MS);
+    },
+    [clearTimer],
+  );
+
+  const schedule = useCallback(
+    (id: number, kind: ToastKind) => {
+      clearTimer(id);
+      timers.current.set(
+        id,
+        window.setTimeout(() => dismiss(id), lifetime(kind)),
+      );
+    },
+    [clearTimer, dismiss],
+  );
 
   const push = useCallback(
     (kind: ToastKind, title: string, message?: string) => {
       counter.current += 1;
       const id = counter.current;
       setToasts((items) => [...items.slice(-3), { id, kind, title, message }]);
-      window.setTimeout(() => dismiss(id), kind === "error" ? 7000 : 4500);
+      schedule(id, kind);
     },
-    [dismiss],
+    [schedule],
   );
 
   const api = useMemo<ToastApi>(
@@ -66,7 +100,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           const Icon = style.icon;
 
           return (
-            <div key={toast.id} role="status" className="pointer-events-auto flex w-full max-w-sm animate-scale-in items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-popover">
+            <div
+              key={toast.id}
+              role="status"
+              onMouseEnter={() => clearTimer(toast.id)}
+              onMouseLeave={() => (toast.leaving ? undefined : schedule(toast.id, toast.kind))}
+              onFocus={() => clearTimer(toast.id)}
+              onBlur={() => (toast.leaving ? undefined : schedule(toast.id, toast.kind))}
+              className={cn(
+                "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-popover",
+                toast.leaving ? "animate-toast-out" : "animate-toast-in",
+              )}
+            >
               <Icon className={cn("mt-0.5 size-5 shrink-0", style.className)} aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-slate-900">{toast.title}</p>

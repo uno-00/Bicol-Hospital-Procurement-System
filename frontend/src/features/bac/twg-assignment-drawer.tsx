@@ -1,15 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { FileSignature, SearchX, UserRoundPlus } from "lucide-react";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, DescriptionList } from "@/components/ui/data-display";
-import { EmptyState, ProgressBar } from "@/components/ui/feedback";
+import { EmptyState, HelpDisclosure, ProgressBar } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
+import { TextLink } from "@/components/ui/text-link";
 import { HistoryTimeline } from "@/components/workflow/history";
-import { WorkflowActions, WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -22,6 +22,7 @@ import { twgAssignmentWorkflow } from "@/mock/modules/bac/workflows";
 import { useSession } from "@/mock/session";
 import { CoiDeclarationModal, type DeclarationMode } from "./coi-declaration-modal";
 import { MycaActivityStatus } from "./myca-activity-link";
+import { NextStepSection } from "./next-step";
 import { ReplaceMemberModal } from "./replace-member-modal";
 import { SampleNote } from "./sample-note";
 
@@ -48,9 +49,10 @@ function MemberRow({
         <Avatar name={member.name} size="sm" className={member.replaced ? "opacity-50" : undefined} />
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm font-medium", member.replaced ? "text-slate-500 line-through" : "text-slate-900")}>{member.name}</p>
-          <p className="text-xs text-slate-500">{member.position}</p>
+          <p className="text-xs text-slate-500">
+            {MEMBER_ROLE_META[member.role].label} · {member.position}
+          </p>
         </div>
-        <Badge tone={MEMBER_ROLE_META[member.role].tone}>{MEMBER_ROLE_META[member.role].label}</Badge>
         {member.replaced ? <StatusBadge label="Replaced" tone="neutral" /> : <StatusBadge label={declaration.label} tone={declaration.tone} />}
       </div>
       <div className="pl-11 text-xs text-slate-500">
@@ -102,46 +104,30 @@ function Body({ assignment }: { assignment: TwgAssignment }) {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3 rounded-xl border border-slate-200 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <WorkflowStatusBadge workflow={twgAssignmentWorkflow} status={assignment.status} size="md" />
-          <span className="text-xs text-slate-500">{twgAssignmentWorkflow.states[assignment.status]?.description}</span>
-        </div>
-        <WorkflowActions workflow={twgAssignmentWorkflow} record={assignment} size="sm" />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-slate-600">
+        <WorkflowStatusBadge workflow={twgAssignmentWorkflow} status={assignment.status} size="md" />
+        <span>
+          Assigned {formatDate(assignment.assignedAt)} by {assignment.assignedByName}
+        </span>
+        {assignment.releasedAt ? <span>Released {formatDateTime(assignment.releasedAt)}</span> : null}
       </div>
+
+      <NextStepSection workflow={twgAssignmentWorkflow} record={assignment} />
 
       <DescriptionList
         items={[
           {
             label: "Procurement activity",
             value: (
-              <span className="flex flex-col gap-1.5">
-                <Link href={routes.activity(assignment.activityId)} className="font-medium text-brand-700 hover:underline">
-                  {assignment.activityRef}
-                </Link>
+              <span className="flex flex-col items-start gap-1.5">
+                <TextLink href={routes.activity(assignment.activityId)}>{assignment.activityRef}</TextLink>
                 <MycaActivityStatus activityId={assignment.activityId} />
               </span>
             ),
-            hint: assignment.activityTitle,
-            span: 2,
           },
           { label: "Technical Working Group", value: committee?.name ?? "—" },
-          { label: "Assigned", value: `${formatDate(assignment.assignedAt)} by ${assignment.assignedByName}` },
-          {
-            label: "Scope of work",
-            span: 2,
-            value: (
-              <span className="flex flex-wrap gap-1.5">
-                {assignment.scope.map((item) => (
-                  <Badge key={item} tone="neutral">
-                    {item}
-                  </Badge>
-                ))}
-              </span>
-            ),
-          },
+          { label: "Scope of work", span: 2, value: assignment.scope.join(" · ") },
           ...(assignment.remarks ? [{ label: "Remarks", value: assignment.remarks, span: 2 as const }] : []),
-          ...(assignment.releasedAt ? [{ label: "Released", value: formatDateTime(assignment.releasedAt) }] : []),
         ]}
       />
 
@@ -152,8 +138,8 @@ function Body({ assignment }: { assignment: TwgAssignment }) {
             {summary.signed} of {summary.total} declared{summary.conflicts.length > 0 ? ` · ${summary.conflicts.length} conflict` : ""}
           </span>
         </div>
-        <ProgressBar value={summary.signed} max={Math.max(1, summary.total)} tone={summary.conflicts.length > 0 ? "danger" : summary.pending.length > 0 ? "warning" : "success"} />
-        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+        <ProgressBar value={summary.signed} max={Math.max(1, summary.total)} tone={summary.conflicts.length > 0 ? "danger" : "brand"} />
+        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {assignment.members.map((member) => {
             const pending = member.declaration.status === "pending" && !member.replaced && open;
 
@@ -170,11 +156,10 @@ function Body({ assignment }: { assignment: TwgAssignment }) {
             );
           })}
         </ul>
-        <details className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          <summary className="cursor-pointer font-medium text-slate-700">Declaration wording</summary>
-          <p className="mt-2">{COI_DECLARATION_TEXT}</p>
+        <HelpDisclosure title="Declaration wording">
+          <p>{COI_DECLARATION_TEXT}</p>
           <SampleNote className="mt-2" note="Declaration wording awaiting BRHMC confirmation" />
-        </details>
+        </HelpDisclosure>
       </section>
 
       <section className="space-y-3">

@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Lock, MailQuestion, UserCheck, UserPlus, UserX } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { UserPlus, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/data-display";
@@ -12,6 +11,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { useToast } from "@/components/ui/toast";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
+import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { ROLES, ROLES_BY_CODE, SCOPE_LABELS } from "@/mock/access/roles";
 import { runTransition } from "@/mock/actions";
@@ -25,6 +25,10 @@ import { adminCrumbs, currentRoleCodes, heldRoleCodes } from "../lib";
 import { UserFormModal } from "./user-form-modal";
 
 const DISABLE_ACTION = userAccountWorkflow.actions.find((action) => action.code === "disable");
+
+function roleNames(codes: string[]): string {
+  return codes.map((code) => ROLES_BY_CODE.get(code)?.name ?? code).join(", ");
+}
 
 export function UsersList() {
   const toast = useToast();
@@ -75,11 +79,36 @@ export function UsersList() {
         </div>
       ),
     },
+    { key: "status", header: "Status", sortValue: (account) => account.status, cell: (account) => <WorkflowStatusBadge workflow={userAccountWorkflow} status={account.status} /> },
+    {
+      key: "roles",
+      header: "Roles",
+      sortValue: (account) => roleNames(currentRoleCodes(account)),
+      cell: (account) => {
+        const current = currentRoleCodes(account);
+        const scheduled = heldRoleCodes(account).filter((code) => !current.includes(code));
+
+        if (current.length === 0 && scheduled.length === 0) {
+          return <span className="text-xs text-slate-500">No role</span>;
+        }
+
+        return (
+          <div className="min-w-40 max-w-72">
+            {current.length > 0 ? <p className={cn(account.status === "disabled" ? "text-slate-500" : "text-slate-800")}>{roleNames(current)}</p> : null}
+            {scheduled.length > 0 ? (
+              <p className="text-xs text-slate-500" title="Scheduled — starts later">
+                {scheduled.map((code) => `${ROLES_BY_CODE.get(code)?.name ?? code} (scheduled)`).join(", ")}
+              </p>
+            ) : null}
+          </div>
+        );
+      },
+    },
     {
       key: "office",
       header: "Position & office",
       sortValue: (account) => officeName(account.officeId, true),
-      hideBelow: "lg",
+      hideBelow: "xl",
       cell: (account) => (
         <div className="min-w-48">
           <p className="text-slate-800">{account.position}</p>
@@ -87,49 +116,19 @@ export function UsersList() {
         </div>
       ),
     },
-    {
-      key: "roles",
-      header: "Roles",
-      sortValue: (account) => currentRoleCodes(account).map((code) => ROLES_BY_CODE.get(code)?.name ?? code).join(", "),
-      cell: (account) => {
-        const current = currentRoleCodes(account);
-        const scheduled = heldRoleCodes(account).filter((code) => !current.includes(code));
-
-        return (
-          <div className="flex max-w-72 flex-wrap gap-1">
-            {current.map((code) => {
-              const role = ROLES_BY_CODE.get(code);
-
-              return (
-                <Badge key={code} tone={account.status === "disabled" ? "neutral" : (role?.tone ?? "neutral")}>
-                  {role?.name ?? code}
-                </Badge>
-              );
-            })}
-            {scheduled.map((code) => (
-              <Badge key={code} tone="info" title="Scheduled — starts later">
-                {ROLES_BY_CODE.get(code)?.name ?? code} (scheduled)
-              </Badge>
-            ))}
-            {current.length === 0 && scheduled.length === 0 ? <span className="text-xs text-slate-400">No role</span> : null}
-          </div>
-        );
-      },
-    },
-    { key: "scope", header: "Scope", sortValue: (account) => SCOPE_LABELS[account.scope], hideBelow: "md", cell: (account) => <span className="whitespace-nowrap text-slate-600">{SCOPE_LABELS[account.scope]}</span> },
-    { key: "status", header: "Status", sortValue: (account) => account.status, cell: (account) => <WorkflowStatusBadge workflow={userAccountWorkflow} status={account.status} /> },
+    { key: "scope", header: "Scope", sortValue: (account) => SCOPE_LABELS[account.scope], hideBelow: "xl", cell: (account) => <span className="whitespace-nowrap text-slate-600">{SCOPE_LABELS[account.scope]}</span> },
     {
       key: "lastSignIn",
       header: "Last sign-in",
       sortValue: (account) => account.lastSignInAt ?? "",
-      hideBelow: "md",
+      hideBelow: "xl",
       cell: (account) =>
         account.lastSignInAt ? (
           <span className="whitespace-nowrap text-xs text-slate-500" title={formatDateTime(account.lastSignInAt)}>
             {formatRelative(account.lastSignInAt)}
           </span>
         ) : (
-          <span className="text-xs text-slate-400">Never</span>
+          <span className="text-xs text-slate-500">Never</span>
         ),
     },
     ...(canDisable
@@ -182,7 +181,7 @@ export function UsersList() {
     <div className="space-y-6">
       <PageHeader
         title="Users"
-        description="Staff accounts, the roles they hold and the offices they can see. Every change is recorded in the account history and the audit trail."
+        description="Staff accounts, the roles they hold and the offices they can see."
         breadcrumbs={adminCrumbs({ label: "Users" })}
         actions={
           can("identity.user.create") ? (
@@ -194,10 +193,10 @@ export function UsersList() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active accounts" value={counts.active} icon={UserCheck} tone="success" hint="Can sign in today" />
-        <StatCard label="Invitations pending" value={counts.invited} icon={MailQuestion} tone="info" hint="First sign-in not completed" />
-        <StatCard label="Locked" value={counts.locked} icon={Lock} tone="warning" hint="Unlock after confirming identity" />
-        <StatCard label="Disabled" value={counts.disabled} icon={UserX} tone="neutral" hint="History kept permanently" />
+        <StatCard label="Active accounts" value={counts.active} tone="neutral" hint="Can sign in today" />
+        <StatCard label="Invitations pending" value={counts.invited} tone="neutral" hint="First sign-in not completed" />
+        <StatCard label="Locked" value={counts.locked} tone="warning" hint="Unlock after confirming identity" />
+        <StatCard label="Disabled" value={counts.disabled} tone="neutral" hint="History kept permanently" />
       </div>
 
       <DataTable

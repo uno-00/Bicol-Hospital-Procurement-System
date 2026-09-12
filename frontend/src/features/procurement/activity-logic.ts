@@ -10,12 +10,12 @@ import type { Tone } from "@/mock/types";
  */
 
 export const STAGE_GROUPS: Array<{ id: string; label: string; stages: ActivityStage[]; tone: Tone }> = [
-  { id: "mode", label: "Mode decision", stages: ["method_pending", "method_approved"], tone: "warning" },
-  { id: "posting", label: "Preparation & posting", stages: ["preparation", "posted", "receiving"], tone: "brand" },
-  { id: "evaluation", label: "Opening & evaluation", stages: ["opened", "evaluating", "post_qualifying"], tone: "violet" },
-  { id: "award", label: "Award", stages: ["recommended", "hope_approved", "noa_issued"], tone: "success" },
+  { id: "mode", label: "Mode decision", stages: ["method_pending", "method_approved"], tone: "info" },
+  { id: "posting", label: "Preparation & posting", stages: ["preparation", "posted", "receiving"], tone: "info" },
+  { id: "evaluation", label: "Opening & evaluation", stages: ["opened", "evaluating", "post_qualifying"], tone: "info" },
+  { id: "award", label: "Award", stages: ["recommended", "hope_approved", "noa_issued"], tone: "info" },
   { id: "contract", label: "Contract & implementation", stages: ["contracted", "ntp_issued"], tone: "success" },
-  { id: "closed", label: "Closed", stages: ["closed"], tone: "neutral" },
+  { id: "closed", label: "Closed", stages: ["closed"], tone: "success" },
   { id: "exception", label: "Suspended, failed or cancelled", stages: ["suspended", "failed", "cancelled"], tone: "danger" },
 ];
 

@@ -2,20 +2,21 @@
 
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AlertTriangle, Ban, Bell, CheckCircle2, Clock, Mail, MailX, MessageSquare, type LucideIcon } from "lucide-react";
+import { Bell, Mail, MailX, MessageSquare, type LucideIcon } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { DescriptionList, Timeline } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
-import { Alert, EmptyState } from "@/components/ui/feedback";
+import { Alert, EmptyState, HelpDisclosure } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
+import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { useCollection } from "@/mock/hooks";
 import type { DeliveryAttempt, DeliveryChannel, DeliveryStatus, NotificationDelivery } from "@/mock/modules/admin/types";
 import type { Tone } from "@/mock/types";
 import { adminCrumbs } from "../lib";
-import { RowButton } from "../ui";
+import { ROW_TITLE_HOVER, RowButton } from "../ui";
 
 const STATUS_META: Record<DeliveryStatus, { label: string; tone: Tone }> = {
   delivered: { label: "Delivered", tone: "success" },
@@ -32,7 +33,7 @@ const CHANNEL_META: Record<DeliveryChannel, { label: string; icon: LucideIcon }>
 };
 
 const ATTEMPT_META: Record<DeliveryAttempt["outcome"], { label: string; tone: Tone }> = {
-  sent: { label: "Sent", tone: "brand" },
+  sent: { label: "Sent", tone: "info" },
   delivered: { label: "Delivered", tone: "success" },
   deferred: { label: "Deferred — will retry", tone: "warning" },
   failed: { label: "Failed", tone: "danger" },
@@ -42,11 +43,9 @@ const ATTEMPT_META: Record<DeliveryAttempt["outcome"], { label: string; tone: To
 function DeliveryDetail({ delivery }: { delivery: NotificationDelivery }) {
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <StatusBadge label={STATUS_META[delivery.status].label} tone={STATUS_META[delivery.status].tone} size="md" />
-        <Badge tone="neutral" icon={CHANNEL_META[delivery.channel].icon}>
-          {CHANNEL_META[delivery.channel].label}
-        </Badge>
+        <Badge icon={CHANNEL_META[delivery.channel].icon}>{CHANNEL_META[delivery.channel].label}</Badge>
         <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">{delivery.eventType}</code>
       </div>
       {delivery.error ? (
@@ -109,13 +108,14 @@ export function DeliveriesView() {
       sortValue: (delivery) => delivery.subject,
       cell: (delivery) => (
         <RowButton onClick={() => setLocalId(delivery.id)} className="min-w-64 max-w-md">
-          <span className="block text-slate-900 group-hover:text-brand-700 group-hover:underline">{delivery.subject}</span>
+          <span className={cn("block text-slate-900", ROW_TITLE_HOVER)}>{delivery.subject}</span>
           <span className="block text-xs text-slate-500">
             {delivery.moduleLabel} · <code>{delivery.eventType}</code>
           </span>
         </RowButton>
       ),
     },
+    { key: "status", header: "Status", sortValue: (delivery) => delivery.status, cell: (delivery) => <StatusBadge label={STATUS_META[delivery.status].label} tone={STATUS_META[delivery.status].tone} /> },
     {
       key: "recipient",
       header: "Recipient",
@@ -132,19 +132,15 @@ export function DeliveriesView() {
       key: "channel",
       header: "Channel",
       sortValue: (delivery) => delivery.channel,
-      cell: (delivery) => (
-        <Badge tone="neutral" icon={CHANNEL_META[delivery.channel].icon}>
-          {CHANNEL_META[delivery.channel].label}
-        </Badge>
-      ),
+      hideBelow: "lg",
+      cell: (delivery) => <Badge icon={CHANNEL_META[delivery.channel].icon}>{CHANNEL_META[delivery.channel].label}</Badge>,
     },
-    { key: "status", header: "Status", sortValue: (delivery) => delivery.status, cell: (delivery) => <StatusBadge label={STATUS_META[delivery.status].label} tone={STATUS_META[delivery.status].tone} /> },
-    { key: "attempts", header: "Attempts", align: "right", sortValue: (delivery) => delivery.attempts.length, hideBelow: "lg", cell: (delivery) => <span className="tabular-nums">{delivery.attempts.length}</span> },
+    { key: "attempts", header: "Attempts", align: "right", sortValue: (delivery) => delivery.attempts.length, hideBelow: "xl", cell: (delivery) => <span className="tabular-nums">{delivery.attempts.length}</span> },
     {
       key: "problem",
       header: "Failure reason",
-      hideBelow: "lg",
-      cell: (delivery) => (delivery.error ? <p className="line-clamp-2 max-w-72 text-xs text-rose-700">{delivery.error}</p> : <span className="text-xs text-slate-400">—</span>),
+      hideBelow: "xl",
+      cell: (delivery) => (delivery.error ? <p className="line-clamp-2 max-w-72 text-xs text-slate-600">{delivery.error}</p> : <span className="text-xs text-slate-500">—</span>),
     },
   ];
 
@@ -167,27 +163,26 @@ export function DeliveriesView() {
     <div className="space-y-6">
       <PageHeader
         title="Notification log"
-        description="Every in-app, email and SMS delivery with its status, attempts and failure reason. Use it to find out why someone did not receive a notice."
+        description="Every in-app, email and SMS delivery with its status, attempts and failure reason."
         breadcrumbs={adminCrumbs({ label: "Notification log" })}
       />
-
-      <Alert tone="info" title="Delivery channels">
-        In-app notifications go straight to the person’s notification centre. Email goes through the hospital mail relay, and a failed attempt is retried automatically up to 3 times. SMS is not an
-        approved channel yet (open decision DR-21), so SMS deliveries are recorded as “Not sent”.
-      </Alert>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Delivered"
           value={count("delivered")}
-          icon={CheckCircle2}
-          tone="success"
+          tone="neutral"
           hint={`${deliveries.filter((delivery) => delivery.channel === "in_app").length} in-app · ${deliveries.filter((delivery) => delivery.channel === "email").length} email`}
         />
-        <StatCard label="Queued or retrying" value={count("queued") + count("retrying")} icon={Clock} tone="warning" hint="Waiting for the next attempt" />
-        <StatCard label="Failed" value={count("failed")} icon={AlertTriangle} tone="danger" hint="After the final attempt" />
-        <StatCard label="Not sent" value={count("suppressed")} icon={Ban} tone="neutral" hint="Channel not approved or account disabled" />
+        <StatCard label="Queued or retrying" value={count("queued") + count("retrying")} tone="neutral" hint="Waiting for the next attempt" />
+        <StatCard label="Failed" value={count("failed")} tone="danger" hint="After the final attempt" />
+        <StatCard label="Not sent" value={count("suppressed")} tone="neutral" hint="Channel not approved or account disabled" />
       </div>
+
+      <HelpDisclosure title="How delivery channels work">
+        In-app notifications go straight to the person’s notification centre. Email goes through the hospital mail relay, and a failed attempt is retried automatically up to 3 times. SMS is not an
+        approved channel yet (open decision DR-21), so SMS deliveries are recorded as “Not sent”.
+      </HelpDisclosure>
 
       <DataTable
         rows={deliveries}

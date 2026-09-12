@@ -1,27 +1,32 @@
 "use client";
 
-import { useState } from "react";
-import { CircleSlash, Info, Play, Scale } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ArrowRight, Play, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Alert } from "@/components/ui/feedback";
+import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
-import { WorkflowActions, WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { formatDateTime } from "@/lib/format";
 import type { ProcurementActivity } from "@/mock/modules/procurement/types";
-import { activityDetailWorkflow, activityPanelWorkflow } from "@/mock/modules/procurement/workflows";
+import { FRONT_HALF_STAGES, activityDetailWorkflow, activityPanelWorkflow } from "@/mock/modules/procurement/workflows";
 import { actorOf, useSession } from "@/mock/session";
 import { STAGES } from "@/mock/spine";
-import { evaluateActions, stateMeta } from "@/mock/workflow";
+import { evaluateActions, isOutOfReach } from "@/mock/workflow";
+import { isExceptional, type DownstreamLink } from "./activity-logic";
+import { NextStepActions, type NextStepItem } from "./next-step";
 import { resumeActivity } from "./store-ops";
 
+function sentenceCase(label: string): string {
+  return `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+}
+
 /**
- * Status and actions of a procurement activity. Generic transitions come from
+ * The "Next step" card of a procurement activity. Generic transitions come from
  * the workflow; the mode decision points to its tab, and resuming restores the
  * exact stage the activity was suspended from.
  */
-export function ActivityStatusCard({ activity, onShowMode }: { activity: ProcurementActivity; onShowMode: () => void }) {
+export function ActivityStatusCard({ activity, links, onShowMode }: { activity: ProcurementActivity; links: DownstreamLink[]; onShowMode?: () => void }) {
   const { user } = useSession();
   const toast = useToast();
   const [resuming, setResuming] = useState(false);
@@ -31,66 +36,83 @@ export function ActivityStatusCard({ activity, onShowMode }: { activity: Procure
   }
 
   const actor = actorOf(user);
-  const meta = stateMeta(activityDetailWorkflow, activity.status);
   const availability = evaluateActions(activityDetailWorkflow, activity, actor);
   const resume = availability.find((item) => item.action.code === "resume");
   const approve = availability.find((item) => item.action.code === "approve_mode");
   const resumeTarget = activity.suspendedFrom ?? "receiving";
+  const status = activity.status;
+  const before: NextStepItem[] = [];
+  let lead: { title?: string; text: ReactNode } | null = null;
+
+  if (status === "method_pending") {
+    lead = {
+      text: approve?.permitted
+        ? "Choose the mode and write your justification in the Mode decision tab. The system recommendation is advisory only."
+        : "The BAC Chairperson records the decision and written justification in the Mode decision tab.",
+    };
+
+    if (approve?.permitted) {
+      before.push({
+        key: "decide-mode",
+        button: (
+          <Button icon={Scale} onClick={onShowMode}>
+            Decide the procurement mode
+          </Button>
+        ),
+      });
+    }
+  } else if (status === "suspended") {
+    lead = {
+      title: `Suspended${activity.suspendedAt ? ` ${formatDateTime(activity.suspendedAt)}` : ""}`,
+      text: `${activity.suspendReason ?? "No reason recorded."} Resuming returns the activity to ${STAGES[resumeTarget].label}.`,
+    };
+  } else if (status === "cancelled") {
+    lead = { title: `Cancelled${activity.cancelledAt ? ` ${formatDateTime(activity.cancelledAt)}` : ""}`, text: activity.cancelReason ?? "No reason recorded." };
+  } else if (!FRONT_HALF_STAGES.includes(status) && !isExceptional(status) && status !== "closed") {
+    lead = { text: "Later stages are recorded in Bidding & Evaluation, Award and Contracts." };
+  }
+
+  if (resume) {
+    if (resume.permitted) {
+      before.push({
+        key: "resume",
+        button: (
+          <Button icon={Play} onClick={() => setResuming(true)}>
+            Resume activity
+          </Button>
+        ),
+      });
+    } else if (!isOutOfReach(resume)) {
+      before.push({ key: "resume", waiting: { label: resume.action.label, reason: resume.reasons.join(" ") } });
+    }
+  }
+
+  const onward = !isExceptional(status) && status !== "closed" ? links[links.length - 1] : undefined;
+  const viewMode = status === "method_pending" && !approve?.permitted && onShowMode;
 
   return (
-    <Card title="Status & actions">
+    <Card title="Next step">
       <div className="space-y-4">
-        <div>
-          <WorkflowStatusBadge workflow={activityDetailWorkflow} status={activity.status} size="md" />
-          {meta.description ? <p className="mt-2 text-sm text-slate-600">{meta.description}</p> : null}
-        </div>
-
-        {activity.status === "suspended" ? (
-          <Alert tone="danger" title={`Suspended${activity.suspendedAt ? ` ${formatDateTime(activity.suspendedAt)}` : ""}`}>
-            {activity.suspendReason ?? "No reason recorded."} Resuming returns the activity to {STAGES[resumeTarget].label}.
-          </Alert>
-        ) : null}
-        {activity.status === "cancelled" ? (
-          <Alert tone="danger" title={`Cancelled${activity.cancelledAt ? ` ${formatDateTime(activity.cancelledAt)}` : ""}`}>
-            {activity.cancelReason ?? "No reason recorded."}
-          </Alert>
-        ) : null}
-
-        {activity.status === "method_pending" ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-            <p className="font-medium text-amber-900">Mode decision pending</p>
-            <p className="mt-0.5 text-amber-800">
-              {approve?.permitted
-                ? "Choose the mode and write your justification in the Mode decision tab. The system recommendation is advisory only."
-                : "The BAC Chairperson records the decision and written justification in the Mode decision tab."}
-            </p>
-            <Button size="sm" variant={approve?.permitted ? "primary" : "secondary"} icon={Scale} className="mt-2.5" onClick={onShowMode}>
-              {approve?.permitted ? "Decide the procurement mode" : "View mode decision"}
-            </Button>
+        {lead ? (
+          <div className="text-sm">
+            {lead.title ? <p className="font-medium text-slate-900">{lead.title}</p> : null}
+            <p className={lead.title ? "mt-0.5 text-slate-600" : "text-slate-600"}>{lead.text}</p>
+            {viewMode ? (
+              <button type="button" onClick={onShowMode} className="group/link mt-2 inline-flex items-center gap-1 rounded text-sm font-medium text-slate-600 hover:text-slate-900">
+                View mode decision
+                <ArrowRight className="size-3.5 text-slate-400 transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:text-slate-600" aria-hidden />
+              </button>
+            ) : null}
           </div>
         ) : null}
 
-        {resume ? (
-          resume.permitted ? (
-            <Button icon={Play} onClick={() => setResuming(true)}>
-              Resume activity
-            </Button>
-          ) : (
-            <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
-              <span>
-                <span className="font-medium text-slate-700">Resume activity</span> — {resume.reasons.join(" ")}
-              </span>
-            </p>
-          )
+        <NextStepActions workflow={activityPanelWorkflow} record={activity} before={before} />
+
+        {onward ? (
+          <TextLink href={onward.href} arrow>
+            Open {sentenceCase(onward.label)}
+          </TextLink>
         ) : null}
-
-        <WorkflowActions workflow={activityPanelWorkflow} record={activity} />
-
-        <p className="flex items-start gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Actions appear according to your role, office scope and the activity&apos;s stage. Later stages are recorded in Bidding &amp; Evaluation, Award and Contracts.
-        </p>
       </div>
 
       <ConfirmDialog

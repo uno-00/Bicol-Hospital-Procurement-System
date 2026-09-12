@@ -6,6 +6,7 @@ import { Suspense, useMemo } from "react";
 import { ChevronRight, SearchX } from "lucide-react";
 import { FullPageLoader } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
+import { RefCode } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { useMockState } from "@/mock/hooks";
@@ -38,29 +39,35 @@ function SearchResults() {
         breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Search" }]}
       />
       {hits.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-card">
+        <div className="rounded-lg border border-slate-200 bg-white">
           <EmptyState icon={SearchX} title="No matching records" description="Try a reference number (e.g. PR-2026-0041), a title keyword, or a supplier name. Results only include records within your role and office scope." />
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="stagger space-y-6">
           {groups.map(([moduleLabel, items]) => (
-            <section key={moduleLabel}>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                {moduleLabel} <span className="text-slate-400">({items.length})</span>
+            <section key={moduleLabel} aria-label={moduleLabel}>
+              <h2 className="mb-2 flex items-baseline gap-1.5 text-sm font-medium text-slate-700">
+                {moduleLabel}
+                <span className="text-xs font-normal text-slate-500 tabular-nums">{items.length}</span>
               </h2>
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
                 {items.map((hit) => (
                   <li key={hit.key}>
-                    <Link href={hit.href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-slate-50">
+                    <Link href={hit.href} className="row-link group flex items-center gap-3 px-5 py-3">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-slate-900">{hit.title}</span>
                         <span className="block text-xs text-slate-500">
                           {hit.entityLabel}
-                          {hit.reference ? ` · ${hit.reference}` : ""}
+                          {hit.reference ? (
+                            <>
+                              {" · "}
+                              <RefCode>{hit.reference}</RefCode>
+                            </>
+                          ) : null}
                         </span>
                       </span>
                       {hit.statusLabel ? <StatusBadge label={hit.statusLabel} tone={hit.statusTone} /> : null}
-                      <ChevronRight className="size-4 text-slate-300" aria-hidden />
+                      <ChevronRight className="size-4 shrink-0 text-slate-300 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-slate-500" aria-hidden />
                     </Link>
                   </li>
                 ))}

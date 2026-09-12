@@ -23,7 +23,7 @@ function NewProposalContent() {
     <div className="space-y-6">
       <PageHeader
         title="New project proposal"
-        description={openCall ? `Prepare a proposal for ${openCall.title}. Save it as a draft at any point; submit it when every part is complete.` : "Proposals are prepared under an open Budget Call."}
+        description={openCall ? "Save it as a draft at any point; submit it when every part is complete." : "Proposals are prepared under an open Budget Call."}
         breadcrumbs={[{ label: "Planning" }, { label: "Project Proposals", href: routes.proposals }, { label: "New proposal" }]}
       />
 

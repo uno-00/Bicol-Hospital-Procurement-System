@@ -67,8 +67,8 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
   const quorumLabel = !quorum.recorded ? "Attendance not complete" : quorum.met ? "Quorum met" : "Quorum not met";
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+    <div className="space-y-5">
+      <div className="space-y-2 border-b border-slate-100 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-700">
             <span className="text-lg font-semibold tabular-nums text-slate-900">{quorum.present}</span> of {quorum.voting} voting members present ·{" "}
@@ -76,7 +76,7 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
           </p>
           <StatusBadge label={quorumLabel} tone={quorumTone} />
         </div>
-        <SampleNote className="mt-2">Quorum rule: {QUORUM_RULE_TEXT.toLowerCase()}.</SampleNote>
+        <SampleNote>Quorum rule: {QUORUM_RULE_TEXT.toLowerCase()}.</SampleNote>
       </div>
 
       {KIND_ORDER.map((kind) => {
@@ -88,7 +88,7 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
 
         return (
           <section key={kind}>
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{ATTENDEE_KIND_LABELS[kind]}</h4>
+            <h4 className="mb-2 text-[13px] font-medium text-slate-500">{ATTENDEE_KIND_LABELS[kind]}</h4>
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {group.map((row) => (
                 <li key={row.key} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
@@ -108,11 +108,11 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
                       ]}
                     />
                   ) : row.present === null ? (
-                    <StatusBadge label="Not recorded" tone="neutral" />
+                    <span className="text-xs text-slate-500">Not recorded</span>
                   ) : row.present ? (
                     <StatusBadge label="Present" tone="success" />
                   ) : (
-                    <StatusBadge label="Absent" tone="warning" />
+                    <StatusBadge label="Absent" tone="neutral" />
                   )}
                 </li>
               ))}
@@ -123,7 +123,7 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
 
       {editable ? (
         <>
-          <div className="rounded-xl border border-dashed border-slate-300 p-4">
+          <div className="rounded-lg border border-dashed border-slate-300 p-4">
             <p className="mb-3 text-sm font-medium text-slate-700">Add observer or resource person</p>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Name">
@@ -143,7 +143,7 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
                 />
               </Field>
             </div>
-            {guestError ? <p className="mt-2 text-xs font-medium text-rose-600">{guestError}</p> : null}
+            {guestError ? <p className="mt-2 text-xs font-medium text-red-600">{guestError}</p> : null}
             <Button className="mt-3" size="sm" variant="secondary" icon={UserPlus} onClick={addGuest}>
               Add attendee
             </Button>

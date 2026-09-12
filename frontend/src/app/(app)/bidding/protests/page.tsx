@@ -2,12 +2,13 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, FilePlus2, Gavel, Hourglass, ShieldAlert } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import { FullPageLoader, RequirePermission } from "@/components/access/guards";
 import { Badge, MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
-import { Alert } from "@/components/ui/feedback";
+import { HelpDisclosure } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -54,27 +55,11 @@ function ProtestsContent() {
       sortValue: (protest) => protest.referenceNo,
       cell: (protest) => (
         <div>
-          <p className="font-mono text-sm font-medium text-slate-900">{protest.referenceNo}</p>
+          <RefCode className="block text-sm font-medium text-slate-900">{protest.referenceNo}</RefCode>
           <p className="text-xs text-slate-500">{PROTEST_KIND_LABELS[protest.kind]}</p>
         </div>
       ),
     },
-    {
-      key: "activity",
-      header: "Procurement",
-      sortValue: (protest) => protest.activityRef,
-      cell: (protest) => (
-        <div className="min-w-56 max-w-sm">
-          <p className="font-mono text-xs text-slate-500">{protest.activityRef}</p>
-          <p className="truncate font-medium text-slate-900" title={protest.title}>
-            {protest.title}
-          </p>
-        </div>
-      ),
-    },
-    { key: "supplier", header: "Filed by", sortValue: (protest) => supplierName(protest.supplierId), cell: (protest) => <span className="text-slate-700">{supplierName(protest.supplierId)}</span>, hideBelow: "md" },
-    { key: "filed", header: "Filed", sortValue: (protest) => protest.filedAt, cell: (protest) => <span className="whitespace-nowrap text-xs text-slate-600">{formatDate(protest.filedAt)}</span> },
-    { key: "contested", header: "Contested decision", cell: (protest) => <span className="line-clamp-2 max-w-xs text-xs text-slate-600">{protest.contestedDecision}</span>, hideBelow: "lg" },
     {
       key: "status",
       header: "Status",
@@ -83,13 +68,29 @@ function ProtestsContent() {
         const meta = stateMeta(protestWorkflow, protest.status);
 
         return (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <StatusBadge label={meta.label} tone={meta.tone} />
-            {protest.decision ? <Badge tone={protest.decision === "granted" ? "info" : "neutral"}>{protest.decision === "granted" ? "Granted" : "Denied"}</Badge> : null}
+            {protest.decision ? <Badge tone="neutral">{protest.decision === "granted" ? "Granted" : "Denied"}</Badge> : null}
           </div>
         );
       },
     },
+    {
+      key: "activity",
+      header: "Procurement",
+      sortValue: (protest) => protest.activityRef,
+      cell: (protest) => (
+        <div className="min-w-56 max-w-sm">
+          <p className="text-xs tabular-nums text-slate-500">{protest.activityRef}</p>
+          <p className="truncate font-medium text-slate-900" title={protest.title}>
+            {protest.title}
+          </p>
+        </div>
+      ),
+    },
+    { key: "supplier", header: "Filed by", sortValue: (protest) => supplierName(protest.supplierId), cell: (protest) => <span className="text-slate-700">{supplierName(protest.supplierId)}</span>, hideBelow: "md" },
+    { key: "filed", header: "Filed", sortValue: (protest) => protest.filedAt, cell: (protest) => <span className="whitespace-nowrap text-xs text-slate-600">{formatDate(protest.filedAt)}</span> },
+    { key: "contested", header: "Contested decision", cell: (protest) => <span className="line-clamp-2 max-w-xs text-xs text-slate-600">{protest.contestedDecision}</span>, hideBelow: "xl" },
   ];
 
   const activityOptions = Array.from(new Map(rows.map((protest) => [protest.activityId, protest.activityRef])).entries()).map(([value, label]) => ({ value, label }));
@@ -104,7 +105,7 @@ function ProtestsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Protests and motions for reconsideration"
-        description="Filings by bidders against BAC decisions. An unresolved filing blocks the award recommendation for its procurement."
+        description="An unresolved filing blocks the award recommendation for its procurement."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Bidding & Evaluation" }, { label: "Protests" }]}
         actions={
           can("bidding.protest.record") ? (
@@ -116,21 +117,11 @@ function ProtestsContent() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Filed — awaiting review" value={filed} icon={Hourglass} tone="warning" hint="Recorded by the BAC Secretariat" />
-        <StatCard label="Under review" value={underReview} icon={Gavel} tone="violet" hint="Taken up by the BAC Chairperson" />
-        <StatCard label={`Resolved in ${DEMO_TODAY.slice(0, 4)}`} value={resolvedThisYear} icon={CheckCircle2} tone="success" hint="Decision and basis recorded" />
-        <StatCard label="Procurements blocked" value={blocked} icon={ShieldAlert} tone="danger" hint="No award recommendation until resolved" />
+        <StatCard label="Filed — awaiting review" value={filed} hint="Recorded by the BAC Secretariat" />
+        <StatCard label="Under review" value={underReview} hint="Taken up by the BAC Chairperson" />
+        <StatCard label={`Resolved in ${DEMO_TODAY.slice(0, 4)}`} value={resolvedThisYear} hint="Decision and basis recorded" />
+        <StatCard label="Procurements blocked" value={blocked} tone="warning" hint="No award recommendation until resolved" />
       </div>
-
-      <Alert tone="info" icon={Gavel} title="How a filing affects the procurement">
-        <p>
-          While a protest or motion for reconsideration is filed or under review, the award recommendation for that procurement cannot be prepared (FR-BID-009). Evaluation and post-qualification may
-          continue. A resolved filing records the decision — granted or denied — with its basis.
-        </p>
-        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-          <MockBadge /> Filing periods, suspension length and who resolves each filing are pending BRHMC confirmation (question A8).
-        </p>
-      </Alert>
 
       <DataTable
         rows={rows}
@@ -145,6 +136,16 @@ function ProtestsContent() {
         emptyDescription="Filings received by the BAC Secretariat are recorded here and block the related award recommendation until resolved."
         caption="Protests and motions for reconsideration"
       />
+
+      <HelpDisclosure title="How a filing affects the procurement">
+        <p>
+          While a protest or motion for reconsideration is filed or under review, the award recommendation for that procurement cannot be prepared (FR-BID-009). Evaluation and post-qualification may
+          continue. A resolved filing records the decision — granted or denied — with its basis.
+        </p>
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+          <MockBadge /> Filing periods, suspension length and who resolves each filing are pending BRHMC confirmation (question A8).
+        </p>
+      </HelpDisclosure>
 
       <Drawer
         open={selected !== undefined}

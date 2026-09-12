@@ -3,17 +3,16 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, Banknote, Building2, CalendarDays, FilePlus2, FileSignature, Hash, Route, Truck } from "lucide-react";
+import { ArrowRight, Banknote, Building2, CalendarDays, FilePlus2, FileSignature, Hash, Truck } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DescriptionList } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
-import { LifecycleStepper, TraceabilityChain } from "@/components/workflow/lifecycle";
+import { LifecycleStepper } from "@/components/workflow/lifecycle";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { AWARD_PERMISSIONS, BidComparison, NoaPanel, RecommendationPanel, resolutionSeq } from "@/features/contracts/award/award-sections";
@@ -46,7 +45,7 @@ function RelatedLink({ label, reference, href }: { label: string; reference: str
     <li className="flex items-center justify-between gap-3 py-2 text-sm">
       <span className="text-slate-500">{label}</span>
       {href ? (
-        <Link href={href} className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline">
+        <Link href={href} className="inline-flex items-center gap-1 font-medium text-slate-700 transition-colors hover:text-slate-900">
           {reference} <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       ) : (
@@ -168,12 +167,9 @@ function AwardDetail() {
       />
 
       {spine && stage ? (
-        <Card title="Procurement lifecycle" description={`${current.activityRef} · traceability from proposal to contract`} icon={Route}>
+        <div className="rounded-lg border border-slate-200 bg-white p-5">
           <LifecycleStepper stage={stage} />
-          <div className="mt-5 overflow-x-auto pb-1 scroll-thin">
-            <TraceabilityChain projectKey={spine.key} />
-          </div>
-        </Card>
+        </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -195,7 +191,7 @@ function AwardDetail() {
                   <HistoryTimeline history={current.history} workflow={awardWorkflow} />
                   {can("audit.trail.view") ? (
                     <div className="border-t border-slate-100 pt-4">
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Audit events this session</p>
+                      <p className="mb-2 text-xs font-medium text-slate-500">Audit events this session</p>
                       <AuditTrailPanel entityType="awards" entityId={current.id} />
                     </div>
                   ) : null}
@@ -210,20 +206,7 @@ function AwardDetail() {
             {current.status === "recommended" ? <GateList title="Award gates" items={gates} /> : null}
           </WorkflowCard>
 
-          <Card title="Key facts">
-            <DescriptionList
-              columns={1}
-              items={[
-                { label: "Approved Budget for the Contract", value: formatMoney(current.abc) },
-                { label: "Award amount", value: <span className="font-semibold">{formatMoney(current.amount)}</span>, hint: `Savings ${formatMoney(savings.amount)} (${formatPercent(savings.percent)})` },
-                { label: "Mode", value: current.modeLabel },
-                { label: "Fund source", value: current.fundSource },
-                { label: "Decision", value: current.approvedAt ? `Approved ${formatDate(current.approvedAt)} · ${current.approvedByName}` : current.declinedAt ? `Declined ${formatDate(current.declinedAt)} · ${current.declinedByName}` : "Pending" },
-              ]}
-            />
-          </Card>
-
-          <Card title="Related records">
+          <Card title="Linked records">
             <ul className="divide-y divide-slate-100">
               <RelatedLink label="Procurement activity" reference={current.activityRef} href={activity || spine ? routes.activity(current.activityId) : undefined} />
               {spine ? <RelatedLink label="Purchase request" reference={spine.prNo} href={routes.purchaseRequest(spine.prId)} /> : current.prNo ? <RelatedLink label="Purchase request" reference={current.prNo} /> : null}

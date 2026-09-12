@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Archive, CalendarClock, FilePlus2, FileText, ScrollText } from "lucide-react";
+import { Archive, FilePlus2, FileText, ScrollText } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DescriptionList } from "@/components/ui/data-display";
+import { TH_CLASS, THEAD_CLASS } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
 import { Segmented, Tabs } from "@/components/ui/tabs";
@@ -36,12 +37,12 @@ function RulesTable({ rules, validation }: { rules: PolicyRule[]; validation: Po
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 scroll-thin">
       <table className="min-w-full divide-y divide-slate-100 text-sm">
-        <thead className="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <thead className={THEAD_CLASS}>
           <tr>
-            <th scope="col" className="px-3 py-2">
+            <th scope="col" className={TH_CLASS}>
               Rule
             </th>
-            <th scope="col" className="px-3 py-2">
+            <th scope="col" className={TH_CLASS}>
               Value
             </th>
           </tr>
@@ -49,14 +50,14 @@ function RulesTable({ rules, validation }: { rules: PolicyRule[]; validation: Po
         <tbody className="divide-y divide-slate-100">
           {rules.map((rule) => (
             <tr key={rule.parameter} className="align-top">
-              <td className="px-3 py-2.5">
+              <td className="px-4 py-2.5">
                 <p className="text-slate-800">{rule.label}</p>
-                <code className="text-[11px] text-slate-500">{rule.parameter}</code>
+                <code className="text-xs text-slate-500">{rule.parameter}</code>
                 {rule.applicability ? <p className="text-xs text-slate-500">Applies to: {rule.applicability}</p> : null}
               </td>
-              <td className="px-3 py-2.5">
+              <td className="px-4 py-2.5">
                 <span className="inline-flex flex-wrap items-center gap-1.5">
-                  <span className={rule.value.trim() === "" ? "italic text-rose-600" : "font-medium text-slate-900"}>{rule.value.trim() === "" ? "Not defined" : formatRuleValue(rule)}</span>
+                  <span className={rule.value.trim() === "" ? "italic text-red-700" : "font-medium text-slate-900"}>{rule.value.trim() === "" ? "Not defined" : formatRuleValue(rule)}</span>
                   {validation === "mock" && rule.value.trim() !== "" ? <SampleValueMark /> : null}
                 </span>
               </td>
@@ -208,13 +209,13 @@ function PolicyBody({ policy }: { policy: Policy }) {
       />
 
       {inForce?.validation === "mock" ? (
-        <p className="flex items-center gap-2 text-xs font-medium text-amber-800">
+        <p className="flex items-center gap-2 text-xs text-slate-500">
           <SampleValueMark /> {SAMPLE_VALUE_LABEL}. Replacing a value means a new version, never an edit.
         </p>
       ) : null}
 
       {openDraft ? (
-        <section className="space-y-4 rounded-xl border border-sky-200 bg-sky-50/40 p-4">
+        <section className="space-y-4 rounded-lg border border-slate-200 bg-slate-50/40 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-sm font-semibold text-slate-900">Draft version {openDraft.version} — not in force</p>
@@ -318,10 +319,7 @@ function PolicyBody({ policy }: { policy: Policy }) {
 
       {tab === "history" ? <HistoryTimeline history={timeline} workflow={policyDraftWorkflow} /> : null}
 
-      <p className="flex items-start gap-1.5 text-xs text-slate-500">
-        <CalendarClock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        Records keep the policy version that applied when they were decided. A new version never rewrites history (FR-PLT-006).
-      </p>
+      <p className="text-xs text-slate-500">Records keep the policy version that applied when they were decided. A new version never rewrites history (FR-PLT-006).</p>
 
       <NewDraftModal policy={policy} open={newDraftOpen} onClose={() => setNewDraftOpen(false)} />
     </div>

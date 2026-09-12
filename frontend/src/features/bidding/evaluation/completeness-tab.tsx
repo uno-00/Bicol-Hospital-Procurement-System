@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardList, PencilLine } from "lucide-react";
+import { PencilLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { Alert } from "@/components/ui/feedback";
 import { Checkbox, Field, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
@@ -137,18 +138,18 @@ export function CompletenessTab({ evaluation, submissions, editable }: { evaluat
   const editing = evaluation.bidders.find((bidder) => bidder.submissionId === editingId);
 
   return (
-    <Card title="Completeness matrix" description="Required documents found in each opened bid." icon={ClipboardList} padded={false}>
+    <Card title="Completeness matrix" description="An incomplete bid fails at this stage and is not evaluated further." padded={false}>
       <div className="overflow-x-auto scroll-thin">
         <table className="min-w-full divide-y divide-slate-100 text-sm">
-          <thead className="bg-slate-50/80">
+          <thead className={THEAD_CLASS}>
             <tr>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <th scope="col" className={TH_CLASS}>
                 Requirement
               </th>
               {evaluation.bidders.map((bidder) => (
-                <th key={bidder.submissionId} scope="col" className="min-w-36 px-3 py-3 text-center align-top">
-                  <span className="block text-xs font-semibold text-slate-800">{supplierById(bidder.supplierId)?.tradeName ?? supplierName(bidder.supplierId)}</span>
-                  <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                <th key={bidder.submissionId} scope="col" className="min-w-36 px-3 py-2.5 text-center align-top font-medium">
+                  <span className="block text-slate-800">{supplierById(bidder.supplierId)?.tradeName ?? supplierName(bidder.supplierId)}</span>
+                  <span className="mt-1 inline-flex items-center gap-1 text-slate-500">
                     <ResultIcon result={bidder.completeness.result === "pending" ? "pending" : bidder.completeness.result} className="size-3.5" />
                     {bidder.completeness.result === "pending" ? "Pending" : bidder.completeness.result === "complete" ? "Complete" : "Incomplete"}
                   </span>

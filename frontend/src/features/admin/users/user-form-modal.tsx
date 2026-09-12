@@ -359,7 +359,7 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
           </div>
 
           {mode === "create" ? (
-            <div className="rounded-xl border border-slate-200 p-4">
+            <div className="rounded-lg border border-slate-200 p-4">
               <p className="text-sm font-semibold text-slate-900">Initial role (optional)</p>
               <p className="mt-0.5 text-xs text-slate-500">Assigning a role is a high-risk action: you will be asked to re-enter your password.</p>
               {canAssignRole ? (

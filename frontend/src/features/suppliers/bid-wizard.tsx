@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CircleCheck, Eye, EyeOff, FileText, Lock, Paperclip, Pencil, Send, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CircleCheck, Eye, EyeOff, Lock, Paperclip, Pencil, Send, ShieldCheck } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Stepper } from "@/components/ui/data-display";
+import { RefCode, Stepper } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
 import { Checkbox, Field, FileChip, Input, MoneyInput, type PickedFile } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
@@ -54,12 +54,12 @@ function AttachmentSlot({ slot, file, error, onPick, onRemove }: { slot: BidDocu
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <li className={cn("rounded-lg border px-4 py-3", error ? "border-rose-300 bg-rose-50/40" : "border-slate-200")}>
+    <li className={cn("px-4 py-3", error && "bg-red-50/40")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-60">
           <p className="text-sm font-medium text-slate-900">
             {slot.label}
-            {slot.required ? <span className="ml-0.5 text-rose-600" aria-hidden>*</span> : <span className="ml-2 text-xs font-normal text-slate-500">Optional</span>}
+            {slot.required ? <span className="ml-0.5 text-red-600" aria-hidden>*</span> : <span className="ml-2 text-xs font-normal text-slate-500">Optional</span>}
           </p>
           {slot.hint ? <p className="mt-0.5 text-xs text-slate-500">{slot.hint}</p> : null}
         </div>
@@ -75,7 +75,7 @@ function AttachmentSlot({ slot, file, error, onPick, onRemove }: { slot: BidDocu
         </div>
       ) : null}
       {error ? (
-        <p className="mt-1.5 text-xs font-medium text-rose-600" role="alert">
+        <p className="mt-1.5 text-xs font-medium text-red-600" role="alert">
           {error}
         </p>
       ) : null}
@@ -103,7 +103,7 @@ function SummaryRow({ label, value, onEdit }: { label: string; value: React.Reac
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 py-3">
       <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+        <p className="text-[13px] text-slate-500">{label}</p>
         <div className="mt-1 text-sm text-slate-900">{value}</div>
       </div>
       {onEdit ? (
@@ -325,9 +325,9 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
 
   if (existingSubmission) {
     return (
-      <Card title="You already have a sealed bid for this opportunity" icon={Lock}>
+      <Card title="You already have a sealed bid for this opportunity">
         <p className="text-sm text-slate-600">
-          Receipt <span className="font-medium text-slate-900">{existingSubmission.receiptNo}</span> was issued on {formatDateTime(existingSubmission.submittedAt)}. To change your bid before the deadline,
+          Receipt <RefCode className="font-medium text-slate-900">{existingSubmission.receiptNo}</RefCode> was issued on {formatDateTime(existingSubmission.submittedAt)}. To change your bid before the deadline,
           withdraw it from the opportunity page and submit a new one.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -349,7 +349,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
 
   if (blocker) {
     return (
-      <Card title="You cannot submit a bid right now" icon={Lock}>
+      <Card title="You cannot submit a bid right now">
         <Alert tone="warning">{blocker}</Alert>
         <div className="mt-4">
           <LinkButton href={routes.portalOpportunity(opportunity.activityId)} variant="secondary" icon={ArrowLeft}>
@@ -370,10 +370,10 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
 
       {step === 0 ? (
         <>
-          <Card title="Registration documents on file" description="Current documents from your supplier registration are referenced automatically in the sealed package." icon={ShieldCheck}>
-            <ul className="grid gap-2 sm:grid-cols-2">
+          <Card title="Registration documents on file" description="Current documents from your supplier registration are referenced automatically in the sealed package.">
+            <ul className="grid gap-x-8 sm:grid-cols-2">
               {registryDocuments.map((item) => (
-                <li key={item.requirement.code} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                <li key={item.requirement.code} className="flex items-center justify-between gap-2 border-b border-slate-100 py-2 text-sm">
                   <span className="min-w-0 truncate text-slate-800">{item.requirement.shortLabel}</span>
                   <StatusBadge label={DOCUMENT_STATE_META[item.state].label} tone={DOCUMENT_STATE_META[item.state].tone} />
                 </li>
@@ -381,7 +381,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
             </ul>
           </Card>
           <Card title="Eligibility documents for this bid" description="Procurement-specific documents required by the bidding documents.">
-            <ul className="space-y-3">
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {detail.eligibilityDocs.map((slot) => (
                 <AttachmentSlot
                   key={slot.code}
@@ -399,7 +399,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
 
       {step === 1 ? (
         <Card title="Technical proposal" description="Show that the offered goods and services comply with Section VII (Technical Specifications) and every bid bulletin.">
-          <ul className="space-y-3">
+          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {detail.technicalDocs.map((slot) => (
               <AttachmentSlot
                 key={slot.code}
@@ -415,12 +415,12 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
       ) : null}
 
       {step === 2 ? (
-        <Card title="Financial proposal" icon={Lock}>
+        <Card title="Financial proposal">
           <div className="space-y-5">
-            <Alert tone="violet" icon={Lock} title="Encrypted on submission and unreadable by anyone until the authorised opening">
+            <Alert tone="info" icon={Lock} title="Encrypted on submission and unreadable by anyone until the authorised opening">
               Not even BRHMC administrators can see your bid price before the opening. The amount is checked against the ABC here, then sealed with your package; until the opening BRHMC sees only the time of submission, the receipt number and the hash.
             </Alert>
-            <ul className="space-y-3">
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {FINANCIAL_DOCS.map((slot) => (
                 <AttachmentSlot
                   key={slot.code}
@@ -463,7 +463,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
             </div>
             {isValidAmount(cleanAmount) && toCentavos(cleanAmount) > BigInt(0) ? (
               <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                <span className="text-xs font-medium uppercase tracking-wide text-slate-500">In words</span>
+                <span className="text-[13px] text-slate-500">In words</span>
                 <span className="mt-0.5 block">{pesosInWords(cleanAmount)}</span>
               </p>
             ) : null}
@@ -472,7 +472,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
       ) : null}
 
       {step === 3 && opportunity.negotiated ? (
-        <Card title="Bid security" icon={ShieldCheck}>
+        <Card title="Bid security">
           <Alert tone="info">A bid security is not required for a Request for Quotation under Small Value Procurement. Continue to review your quotation.</Alert>
         </Card>
       ) : null}
@@ -490,8 +490,8 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
                     <label
                       key={form.code}
                       className={cn(
-                        "flex cursor-pointer gap-3 rounded-xl border p-4 transition",
-                        selected ? "border-brand-500 bg-brand-50/60 ring-1 ring-brand-500" : "border-slate-200 hover:border-slate-300",
+                        "flex cursor-pointer gap-3 rounded-lg border p-4 transition-colors",
+                        selected ? "border-brand-600 ring-1 ring-brand-600" : "border-slate-200 hover:border-slate-300",
                       )}
                     >
                       <input
@@ -524,7 +524,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
                   );
                 })}
               </div>
-              {errors.securityForm ? <p className="mt-2 text-xs font-medium text-rose-600">{errors.securityForm}</p> : null}
+              {errors.securityForm ? <p className="mt-2 text-xs font-medium text-red-600">{errors.securityForm}</p> : null}
             </fieldset>
 
             {securityForm && securityForm !== "declaration" ? (
@@ -539,7 +539,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
             ) : null}
 
             {securityForm ? (
-              <ul>
+              <ul className="rounded-lg border border-slate-200">
                 <AttachmentSlot
                   slot={securitySlot}
                   file={files[key("security", "proof")] ?? null}
@@ -556,7 +556,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
 
       {step === 4 ? (
         <>
-          <Card title="Review your sealed package" icon={FileText}>
+          <Card title="Review your sealed package">
             <div className="divide-y divide-slate-100">
               <SummaryRow label="Procurement" value={`${opportunity.reference} — ${opportunity.title}`} />
               <SummaryRow
@@ -569,11 +569,11 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
                 label="Financial proposal"
                 value={
                   <span className="inline-flex flex-wrap items-center gap-2">
-                    <span className="font-mono tabular-nums">{showAmount ? formatMoney(cleanAmount) : "₱ ••••••••••"}</span>
+                    <span className="tabular-nums">{showAmount ? formatMoney(cleanAmount) : "₱ ••••••••••"}</span>
                     <Button size="xs" variant="ghost" icon={showAmount ? EyeOff : Eye} onClick={() => setShowAmount((value) => !value)}>
                       {showAmount ? "Hide" : "Show"}
                     </Button>
-                    <Badge tone="violet" icon={Lock}>
+                    <Badge icon={Lock}>
                       Sealed on submission
                     </Badge>
                   </span>
@@ -601,7 +601,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
                       setErrors((previous) => ({ ...previous, [`declaration-${item.id}`]: "" }));
                     }}
                   />
-                  {errors[`declaration-${item.id}`] ? <p className="ml-7 mt-1 text-xs font-medium text-rose-600">{errors[`declaration-${item.id}`]}</p> : null}
+                  {errors[`declaration-${item.id}`] ? <p className="ml-7 mt-1 text-xs font-medium text-red-600">{errors[`declaration-${item.id}`]}</p> : null}
                 </div>
               ))}
               <div className="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
@@ -653,7 +653,7 @@ export function BidSubmissionWizard({ opportunity, profile, participation, exist
               Your bid for <span className="font-medium text-slate-900">{opportunity.reference}</span> will be sealed and time-stamped, and you will receive a receipt with a SHA-256 hash.
             </p>
             <p className="flex items-start gap-1.5 text-xs text-slate-500">
-              <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
+              <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
               You can withdraw it before {formatDateTime(opportunity.deadline)}; after the deadline it cannot be changed.
             </p>
           </div>

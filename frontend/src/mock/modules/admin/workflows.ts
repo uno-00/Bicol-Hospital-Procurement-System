@@ -117,7 +117,7 @@ export const policyDraftWorkflow = defineWorkflow<PolicyDraft>({
   entityLabel: "Policy draft version",
   collection: "policyDrafts",
   states: {
-    draft: { label: "Draft", tone: "info", description: "Prepared but not in force. Rules and details can still be edited." },
+    draft: { label: "Draft", tone: "neutral", description: "Prepared but not in force. Rules and details can still be edited." },
     activated: { label: "Activated", tone: "success", terminal: true, description: "Became a policy version from its effective date. The previous version is kept as superseded." },
     discarded: { label: "Discarded", tone: "neutral", terminal: true, description: "Withdrawn without taking effect. Kept on record with the reason." },
   },

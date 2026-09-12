@@ -14,11 +14,13 @@ export function middleware(request: NextRequest) {
   }
 
   const destination = safeInternalPath(request.nextUrl.searchParams.get("next"));
-  const url = request.nextUrl.clone();
-  url.pathname = destination;
-  url.search = "";
+  const origin = request.nextUrl.origin;
+  const target = new URL(destination, origin);
 
-  const response = NextResponse.redirect(url);
+  // Second guard: never redirect off this site. A pathname starting with "//" would be sent
+  // on as a protocol-relative Location, so it counts as off-site too.
+  const onSite = target.origin === origin && !target.pathname.startsWith("//");
+  const response = NextResponse.redirect(onSite ? target : new URL("/dashboard", origin));
   response.cookies.set(SESSION_COOKIE_NAME, userId, {
     path: "/",
     maxAge: 60 * 60 * 24 * 7,

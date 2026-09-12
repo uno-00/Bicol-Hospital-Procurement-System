@@ -36,16 +36,27 @@ export function countdownTo(targetIso: string, nowMs: number = DEMO_NOW.getTime(
   const hours = Math.floor((totalMinutes % 1440) / 60);
   const minutes = totalMinutes % 60;
   const label = days > 0 ? `in ${days} day${days === 1 ? "" : "s"}${days < 3 && hours > 0 ? ` ${hours} h` : ""}` : hours > 0 ? `in ${hours} h ${minutes} min` : `in ${minutes} min`;
-  const tone: Tone = days < 1 ? "danger" : days < 4 ? "warning" : "brand";
+  const tone: Tone = days < 4 ? "warning" : "neutral";
 
   return { passed: false, days, hours, minutes, label, tone };
 }
 
-export function CountdownChip({ target, nowMs, passedLabel = "Deadline passed" }: { target: string; nowMs?: number; passedLabel?: string }) {
+/** Plain text while the deadline is comfortably ahead; amber when it is close (or overdue, with passedTone="warning"). */
+export function CountdownChip({
+  target,
+  nowMs,
+  passedLabel = "Deadline passed",
+  passedTone = "neutral",
+}: {
+  target: string;
+  nowMs?: number;
+  passedLabel?: string;
+  passedTone?: Tone;
+}) {
   const countdown = countdownTo(target, nowMs);
 
   return (
-    <Badge tone={countdown.passed ? "neutral" : countdown.tone} icon={Clock} title={formatDateTime(target)}>
+    <Badge tone={countdown.passed ? passedTone : countdown.tone} icon={Clock} title={formatDateTime(target)}>
       {countdown.passed ? passedLabel : countdown.label}
     </Badge>
   );
@@ -61,9 +72,9 @@ export function SealedAmount({ compact = false }: { compact?: boolean }) {
     <span
       title={SEALED_TOOLTIP}
       aria-label={SEALED_TOOLTIP}
-      className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600"
+      className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-slate-500"
     >
-      <LockKeyhole className="size-3.5 text-slate-500" aria-hidden />
+      <LockKeyhole className="size-3.5 text-slate-400" aria-hidden />
       {compact ? "Sealed" : "Sealed — unreadable"}
     </span>
   );
@@ -74,7 +85,7 @@ export function ReceiptHash({ hash, className }: { hash: string; className?: str
 
   return (
     <span className={cn("inline-flex items-center gap-1", className)}>
-      <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700" title={`SHA-256 ${hash}`}>
+      <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700" title={`SHA-256 ${hash}`}>
         {hash.slice(0, 10)}…{hash.slice(-6)}
       </code>
       <button
@@ -131,7 +142,7 @@ export function QuorumChip({ opening }: { opening: Pick<BidOpening, "attendance"
 
 export function SampleValueNote({ decision, className }: { decision: string; className?: string }) {
   return (
-    <span className={cn("inline-flex flex-wrap items-center gap-1.5 text-xs text-amber-800", className)}>
+    <span className={cn("inline-flex flex-wrap items-center gap-1.5 text-xs text-slate-500", className)}>
       <MockBadge />
       <span>
         {SAMPLE_VALUE_NOTE} ({decision})
@@ -156,14 +167,14 @@ export function StandingBadge({ standing }: { standing: BidderStanding }) {
 
 export function ResultIcon({ result, className }: { result: ItemResult | "complete" | "incomplete"; className?: string }) {
   if (result === "pass" || result === "complete") {
-    return <CheckCircle2 className={cn("size-4 text-emerald-600", className)} aria-label="Passed" />;
+    return <CheckCircle2 className={cn("size-4 text-slate-400", className)} aria-label="Passed" />;
   }
 
   if (result === "fail" || result === "incomplete") {
-    return <XCircle className={cn("size-4 text-rose-600", className)} aria-label="Failed" />;
+    return <XCircle className={cn("size-4 text-red-600", className)} aria-label="Failed" />;
   }
 
-  return <CircleDashed className={cn("size-4 text-slate-400", className)} aria-label="Pending" />;
+  return <CircleDashed className={cn("size-4 text-slate-300", className)} aria-label="Pending" />;
 }
 
 export function ResultBadge({ result }: { result: ItemResult }) {

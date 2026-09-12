@@ -20,16 +20,16 @@ export const BAC_ROOM = "BAC Conference Room, 3/F Administrative Building";
 
 export const EVENT_TYPES: Record<CalendarEventType, EventTypeMeta> = {
   pre_procurement: { label: "Pre-procurement conference", short: "Pre-procurement", tone: "neutral", timed: true, responsible: "BAC", venue: BAC_ROOM },
-  posting: { label: "Posting of the Invitation to Bid", short: "Posting", tone: "brand", timed: false, responsible: "BAC Secretariat" },
-  prebid: { label: "Pre-bid conference", short: "Pre-bid", tone: "info", timed: true, responsible: "BAC", venue: BAC_ROOM },
-  deadline: { label: "Deadline for submission of bids", short: "Bid deadline", tone: "warning", timed: true, responsible: "BAC Secretariat" },
-  opening: { label: "Opening of bids", short: "Bid opening", tone: "violet", timed: true, responsible: "BAC", venue: BAC_ROOM },
-  evaluation: { label: "Bid evaluation", short: "Evaluation", tone: "violet", timed: false, responsible: "BAC / TWG" },
-  postqual: { label: "Post-qualification", short: "Post-qualification", tone: "violet", timed: false, responsible: "TWG" },
-  resolution: { label: "BAC resolution recommending award", short: "BAC resolution", tone: "violet", timed: false, responsible: "BAC" },
-  award: { label: "Notice of Award", short: "Notice of Award", tone: "success", timed: false, responsible: "HoPE" },
-  contract: { label: "Contract signing", short: "Contract", tone: "success", timed: false, responsible: "HoPE / Procurement Unit" },
-  ntp: { label: "Notice to Proceed", short: "NTP", tone: "success", timed: false, responsible: "HoPE" },
+  posting: { label: "Posting of the Invitation to Bid", short: "Posting", tone: "neutral", timed: false, responsible: "BAC Secretariat" },
+  prebid: { label: "Pre-bid conference", short: "Pre-bid", tone: "neutral", timed: true, responsible: "BAC", venue: BAC_ROOM },
+  deadline: { label: "Deadline for submission of bids", short: "Bid deadline", tone: "neutral", timed: true, responsible: "BAC Secretariat" },
+  opening: { label: "Opening of bids", short: "Bid opening", tone: "neutral", timed: true, responsible: "BAC", venue: BAC_ROOM },
+  evaluation: { label: "Bid evaluation", short: "Evaluation", tone: "neutral", timed: false, responsible: "BAC / TWG" },
+  postqual: { label: "Post-qualification", short: "Post-qualification", tone: "neutral", timed: false, responsible: "TWG" },
+  resolution: { label: "BAC resolution recommending award", short: "BAC resolution", tone: "neutral", timed: false, responsible: "BAC" },
+  award: { label: "Notice of Award", short: "Notice of Award", tone: "neutral", timed: false, responsible: "HoPE" },
+  contract: { label: "Contract signing", short: "Contract", tone: "neutral", timed: false, responsible: "HoPE / Procurement Unit" },
+  ntp: { label: "Notice to Proceed", short: "NTP", tone: "neutral", timed: false, responsible: "HoPE" },
   other: { label: "Other activity", short: "Other", tone: "neutral", timed: false, responsible: "BAC Secretariat" },
 };
 

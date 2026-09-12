@@ -1,11 +1,11 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { ArrowLeft, CalendarClock, FileSearch, Gavel, Lock, Wallet } from "lucide-react";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { ArrowLeft, FileSearch, Lock } from "lucide-react";
+import { StatusBadge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Money } from "@/components/ui/data-display";
+import { Money, RefCode } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { routes } from "@/config/routes";
@@ -53,28 +53,28 @@ function SubmitBidContent() {
     <div className="space-y-6">
       <PageHeader
         title={opportunity.negotiated ? "Submit a quotation" : "Submit a sealed bid"}
-        description={`${opportunity.reference} — ${opportunity.title}`}
+        description={opportunity.title}
         breadcrumbs={[
           { label: "Dashboard", href: routes.portal },
           { label: "Opportunities", href: routes.portalOpportunities },
           { label: opportunity.reference, href: routes.portalOpportunity(opportunity.activityId) },
           { label: opportunity.negotiated ? "Submit quotation" : "Submit bid" },
         ]}
-        badges={
-          <>
-            <StatusBadge label={opportunity.statusLabel} tone={opportunity.statusTone} size="md" />
-            <Badge tone="violet" icon={Lock}>
-              Sealed until the opening
-            </Badge>
-          </>
-        }
+        badges={<StatusBadge label={opportunity.statusLabel} tone={opportunity.statusTone} size="md" />}
         meta={
           <>
-            <MetaItem icon={Wallet}>
+            <MetaItem>
+              <RefCode>{opportunity.reference}</RefCode>
+            </MetaItem>
+            <MetaItem>
               ABC <Money value={opportunity.abc} className="font-medium text-slate-800" />
             </MetaItem>
-            <MetaItem icon={CalendarClock}>Deadline {formatDateTime(opportunity.deadline)}</MetaItem>
-            <MetaItem icon={Gavel}>Opening {formatDateTime(opportunity.openingAt)}</MetaItem>
+            <MetaItem>Deadline {formatDateTime(opportunity.deadline)}</MetaItem>
+            <MetaItem>Opening {formatDateTime(opportunity.openingAt)}</MetaItem>
+            <MetaItem>
+              <Lock className="size-3.5 text-slate-400" aria-hidden />
+              Sealed until the opening
+            </MetaItem>
           </>
         }
       />

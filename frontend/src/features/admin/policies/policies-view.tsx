@@ -2,18 +2,18 @@
 
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { BadgeCheck, FilePen, Hourglass, Scale, ScrollText } from "lucide-react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
+import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { useCollection } from "@/mock/hooks";
 import { MOCK_LEGAL_SOURCE } from "@/mock/modules/admin/constants";
 import type { Policy, PolicyCategory, PolicyDraft, PolicyValidation } from "@/mock/modules/admin/types";
 import { adminCrumbs, policyValidation, scheduledVersion, VALIDATION_META, versionInForce } from "../lib";
-import { DecisionTag, RowButton, ValidationBadge } from "../ui";
+import { DecisionTag, ROW_TITLE_HOVER, RowButton, ValidationBadge } from "../ui";
 import { PolicyDrawer } from "./policy-drawer";
 import { effectiveRange } from "./policy-helpers";
 
@@ -49,12 +49,22 @@ export function PoliciesView() {
       sortValue: (row) => row.policy.title,
       cell: (row) => (
         <RowButton onClick={() => setLocalId(row.policy.id)} className="min-w-64">
-          <span className="block font-medium text-slate-900 group-hover:text-brand-700 group-hover:underline">{row.policy.title}</span>
+          <span className={cn("block font-medium text-slate-900", ROW_TITLE_HOVER)}>{row.policy.title}</span>
           <code className="text-xs text-slate-500">{row.policy.code}</code>
         </RowButton>
       ),
     },
-    { key: "category", header: "Category", sortValue: (row) => row.policy.category, hideBelow: "lg", cell: (row) => <span className="whitespace-nowrap">{row.policy.category}</span> },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (row) => (row.draft ? "a" : row.policy.status),
+      cell: (row) => (
+        <div className="flex flex-wrap gap-1">
+          <StatusBadge label={row.policy.status === "in_force" ? "In force" : "Retired"} tone={row.policy.status === "in_force" ? "success" : "neutral"} />
+          {row.draft ? <StatusBadge label={`Draft v${row.draft.version}`} tone="neutral" /> : null}
+        </div>
+      ),
+    },
     {
       key: "version",
       header: "Version in force",
@@ -71,25 +81,15 @@ export function PoliciesView() {
         return (
           <div className="min-w-40 text-sm">
             <p className="text-slate-800">{current ? `v${current.version} · ${effectiveRange(current)}` : "None"}</p>
-            {scheduled ? <p className="text-xs text-sky-700">v{scheduled.version} scheduled from {formatDate(scheduled.effectiveFrom)}</p> : null}
+            {scheduled ? <p className="text-xs text-slate-500">v{scheduled.version} scheduled from {formatDate(scheduled.effectiveFrom)}</p> : null}
           </div>
         );
       },
     },
     { key: "validation", header: "Validation", sortValue: (row) => row.validation, cell: (row) => <ValidationBadge validation={row.validation} /> },
-    { key: "decision", header: "Open item", sortValue: (row) => row.policy.openDecision ?? "", hideBelow: "lg", cell: (row) => <DecisionTag code={row.policy.openDecision} /> },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (row) => (row.draft ? "a" : row.policy.status),
-      cell: (row) => (
-        <div className="flex flex-wrap gap-1">
-          <StatusBadge label={row.policy.status === "in_force" ? "In force" : "Retired"} tone={row.policy.status === "in_force" ? "success" : "neutral"} />
-          {row.draft ? <StatusBadge label={`Draft v${row.draft.version}`} tone="info" /> : null}
-        </div>
-      ),
-    },
-    { key: "updated", header: "Last change", sortValue: (row) => row.policy.updatedAt, hideBelow: "md", cell: (row) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDate(row.policy.updatedAt)}</span> },
+    { key: "category", header: "Category", sortValue: (row) => row.policy.category, hideBelow: "xl", cell: (row) => <span className="whitespace-nowrap">{row.policy.category}</span> },
+    { key: "decision", header: "Open item", sortValue: (row) => row.policy.openDecision ?? "", hideBelow: "xl", cell: (row) => <DecisionTag code={row.policy.openDecision} /> },
+    { key: "updated", header: "Last change", sortValue: (row) => row.policy.updatedAt, hideBelow: "xl", cell: (row) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDate(row.policy.updatedAt)}</span> },
   ];
 
   const categories = Array.from(new Set(policies.map((policy) => policy.category))).sort() as PolicyCategory[];
@@ -118,11 +118,11 @@ export function PoliciesView() {
     <div className="space-y-6">
       <PageHeader
         title="Policies & rules"
-        description="Effective-dated legal and reference policies read by the workflows: thresholds, day counts, quorum, documents and more. A change is always a new version; activation supersedes, never overwrites."
+        description="Effective-dated policies the workflows read. A change is always a new version, never an edit."
         breadcrumbs={adminCrumbs({ label: "Policies & rules" })}
       />
 
-      <Alert tone="warning" title="Most values are pending validation">
+      <Alert variant="provisional" title="Most values are pending validation">
         <span className="inline-flex flex-wrap items-center gap-1.5">
           Versions marked <MockBadge /> have the legal source “{MOCK_LEGAL_SOURCE}”.
         </span>{" "}
@@ -130,11 +130,11 @@ export function PoliciesView() {
       </Alert>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Policies in force" value={inForce.length} icon={ScrollText} tone="brand" hint={`${rows.length - inForce.length} retired`} />
-        <StatCard label="Pending validation" value={count("mock")} icon={Hourglass} tone="warning" hint="No confirmed legal source yet" />
-        <StatCard label="Under legal review" value={count("pending")} icon={Scale} tone="info" hint="Source cited, awaiting Legal" />
-        <StatCard label="Validated" value={count("validated")} icon={BadgeCheck} tone="success" hint="Source confirmed" />
-        <StatCard label="Drafts awaiting activation" value={openDrafts} icon={FilePen} tone="violet" hint="Not in force yet" />
+        <StatCard label="Policies in force" value={inForce.length} tone="neutral" hint={`${rows.length - inForce.length} retired`} />
+        <StatCard label="Pending validation" value={count("mock")} tone="neutral" hint="No confirmed legal source yet" />
+        <StatCard label="Under legal review" value={count("pending")} tone="neutral" hint="Source cited, awaiting Legal" />
+        <StatCard label="Validated" value={count("validated")} tone="neutral" hint="Source confirmed" />
+        <StatCard label="Drafts awaiting activation" value={openDrafts} tone="neutral" hint="Not in force yet" />
       </div>
 
       <DataTable

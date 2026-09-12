@@ -125,32 +125,43 @@ export const proposalWorkflow = defineWorkflow<Proposal>({
 
 | Component | Use |
 |---|---|
-| `ui/page-header` `PageHeader`, `MetaItem` | Title, description, breadcrumbs, badges, meta row, actions |
-| `ui/card` `Card`, `SectionHeader` | Content sections (title, description, icon, actions, footer, `padded={false}` for lists) |
-| `ui/stat-card` `StatCard` | KPI tiles (label, value, icon, tone, hint, trend, href) |
-| `ui/data-table` `DataTable`, `Column`, `TableFilter` | Every list: search, filters, sortable columns, pagination, row links, empty states |
-| `ui/badge` `Badge`, `StatusBadge`, `MockBadge` | Labels, statuses (always use tone), placeholder markers |
-| `ui/button` `Button`, `LinkButton`, `IconButton`, `buttonClasses` | Actions (`primary`, `secondary`, `outline`, `ghost`, `danger`, `success`) |
+| `ui/page-header` `PageHeader`, `MetaItem` | Title alone; status `badges` then `meta` facts in one row; one-sentence description; actions for this record only |
+| `ui/card` `Card`, `SectionHeader` | Flat content sections (title, actions, footer, `padded={false}` for lists). Header icons are not shown; keep a description only when it states a rule |
+| `ui/stat-card` `StatCard` | Metrics (label, value, tone, hint, trend, href). A grid of only StatCards renders as one flat strip |
+| `ui/data-table` `DataTable`, `Column`, `TableFilter`, `THEAD_CLASS`, `TH_CLASS` | Every list: search, filters, sortable columns, pagination, row links, empty states. Use the class constants for hand-built tables |
+| `ui/badge` `Badge`, `StatusBadge`, `MockBadge` | Statuses are neutral pills with a meaning dot (always pass a tone); a neutral Badge without a dot is plain text, for categories |
+| `ui/button` `Button`, `LinkButton`, `IconButton`, `buttonClasses` | Actions: one `primary` per view, `secondary`, `outline`, `ghost`, `danger-outline` for destructive actions on a page, solid `danger` only for the final confirm |
+| `ui/text-link` `TextLink` | Quiet slate navigation links ("View all", related records). Links inside a sentence use the `text-link` class |
 | `ui/form` `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `MoneyInput`, `FileDrop`, `FileChip` | Forms with per-field errors |
 | `ui/modal` `Modal`, `Drawer` | Dialogs and side panels |
 | `ui/confirm-dialog` `ConfirmDialog` | Confirmation with optional required reason and step-up |
 | `ui/toast` `useToast()` | `toast.success / error / info / warning` after actions |
 | `ui/tabs` `Tabs`, `Segmented` | Detail-page sections, small filters |
-| `ui/feedback` `EmptyState`, `Alert`, `Skeleton`, `ProgressBar` | Empty/guidance/warning states, progress |
-| `ui/data-display` `DescriptionList`, `Money`, `Avatar`, `Timeline`, `Stepper`, `KeyFigure` | Record facts, amounts, people, timelines |
+| `ui/feedback` `EmptyState`, `Alert`, `HelpDisclosure`, `Skeleton`, `ProgressBar` | Empty and guidance states; `Alert variant="provisional"` for values pending validation; `HelpDisclosure` for policy explainers; neutral progress bars |
+| `ui/data-display` `DescriptionList`, `Money`, `Avatar`, `Timeline`, `Stepper`, `KeyFigure`, `RefCode` | Record facts, amounts, people, timelines, record numbers |
 | `ui/menu` `Menu` | Overflow/kebab menus |
 | `charts/charts` `BarChartBasic`, `AreaChartBasic`, `DonutChart`, `ChartLegend` | Analytics |
-| `workflow/workflow-actions` `WorkflowPanel`, `WorkflowActions`, `WorkflowStatusBadge` | Status + permitted actions (never hand-roll approve buttons) |
+| `workflow/workflow-actions` `WorkflowPanel`, `WorkflowActions`, `WorkflowStatusBadge` | The "Next step" card: permitted actions, what the record is waiting on (never hand-roll approve buttons) |
+| `workflow/record-layout` `RecordLayout` | Detail-page frame: lifecycle strip, tabs, main column, Next step card and one Linked records card |
 | `workflow/history` `HistoryTimeline`, `AuditTrailPanel` | Record history (from `record.history`) and audit events |
 | `workflow/lifecycle` `LifecycleStepper`, `TraceabilityChain` | Procurement stage stepper; upstream/downstream links for a SPINE project |
 | `workflow/documents` `DocumentList`, `ExpiryBadge` | Versioned attachments with upload dialog and expiry warnings |
 | `access/guards` `RequirePermission`, `Can`, `AccessDenied` | Page and section access |
 
+### Colour and motion
+
+- **One accent on neutrals.** Slate carries structure and text. The brand teal marks only the primary action, the current or selected item, and completed states — never icons, icon tiles, headings or navigation links.
+- **Statuses are neutral pills; a small dot carries the meaning.** Pick the tone by what the reader must do: `success` = done or a positive outcome; `warning` = someone must correct something, or a deadline is at risk; `danger` = blocked, rejected, failed, cancelled or expired; `info` = waiting for the next person or in progress; `neutral` = draft or inactive. Waiting is not a warning. Only danger pills are tinted.
+- **Categories are plain text.** Roles, fund classes, modes, kinds, priorities and offices are never colour-coded.
+- **Pass a `tone`, don't write colour classes.** `components/ui/tone.ts` maps every tone, so the whole UI restyles from one file. A single chart series is slate by default; `CHART_SERIES` is for comparisons.
+- **Flat surfaces.** Cards and tables have a border and no shadow; only popovers, menus, dialogs and toasts cast one. No icon tiles, no uppercase micro-labels, sentence-case table headers, `tabular-nums` for record numbers (`font-mono` only for hashes and machine keys).
+- **Motion is subtle and mostly built in.** Pages fade up on navigation; popovers, dialogs, drawers and toasts ease in and out; tabs slide their indicator. Add `stagger` to a group of cards, `lift` only to clickable cards, `animate-grow-x` to progress bars, `row-link` to linked rows, and use `Skeleton` while loading. Keep motion under 350 ms (charts 450 ms) and never bouncy; reduced-motion users get none.
+
 ## 8. Page patterns
 
-**List page** — `PageHeader` (title, one-line purpose, primary action if `can(...)`), optional row of 3–4 `StatCard`s, then a `DataTable` with search + status filter, sortable key columns, amounts right-aligned, status as `StatusBadge`, `rowHref` to the detail page, and a helpful empty state.
+**List page** — `PageHeader` (title, one-sentence purpose or none, primary action if `can(...)`), an optional `StatCard` strip only when the numbers help decide what to open, then a `DataTable` with search + status filter, the status column right after the record column, secondary columns `hideBelow: "xl"`, amounts right-aligned, `rowHref` to the detail page, and a helpful empty state.
 
-**Detail page** — `PageHeader` with breadcrumbs, reference number, status badge and key meta (office, amount, dates). Layout `grid gap-6 lg:grid-cols-3`: main column (`lg:col-span-2`) with `Tabs` (Overview / Items / Documents / History …) and a side column with `WorkflowPanel`, key facts (`DescriptionList`), and related links. Procurement records show `LifecycleStepper` and `TraceabilityChain`. Not found → friendly `EmptyState` with a back link; out of scope → `AccessDenied`.
+**Detail page** — `PageHeader` with breadcrumbs, the reference as title, the status first in `badges`, and attributes (office, mode, amount, dates) as plain `meta`. No back buttons or links to other records in the header actions. Wrap the body in `RecordLayout`: `lifecycle={<LifecycleStepper … />}` for procurement records, full-width `Tabs` (at most 7), the main column, `actions` = the `WorkflowPanel` "Next step" card (shown first on phones), and `aside` = one "Linked records" card (`TraceabilityChain variant="list"` for SPINE projects). Each fact appears once in the header and once in its section — no separate "Key facts" card. Not found → friendly `EmptyState` with a back link; out of scope → `AccessDenied`.
 
 **Create / edit form** — sections in `Card`s, `Field` + inputs with inline validation messages, `MoneyInput` for pesos, derived totals shown live, Cancel + primary submit; on success `addRecord`/`updateRecord`, `toast.success`, and navigate to the new record.
 

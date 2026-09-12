@@ -1,20 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { ArrowRight, Bell, CalendarClock, CircleCheck, CircleX, FileClock, Receipt, Search, ShieldCheck, Users } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { Bell, CalendarClock, CircleCheck, CircleX, Receipt, Search, ShieldCheck } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RefCode } from "@/components/ui/data-display";
 import { EmptyState, ProgressBar } from "@/components/ui/feedback";
-import { PageHeader } from "@/components/ui/page-header";
+import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
+import { TextLink } from "@/components/ui/text-link";
 import { TONE_DOT } from "@/components/ui/tone";
 import { ExpiryBadge } from "@/components/workflow/documents";
 import { routes } from "@/config/routes";
 import { DOCUMENT_STATE_META, NOTICE_META, supplierStatusMeta } from "@/features/suppliers/labels";
 import { useOpportunities, type Opportunity } from "@/features/suppliers/opportunities";
 import { RequirePortalPermission, usePortal, type PortalContext } from "@/features/suppliers/portal";
+import { ReasonNote } from "@/features/suppliers/reason-note";
 import { noticesForSupplier, receiptsForSupplier, type ReceiptRow } from "@/features/suppliers/receipts";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatMoneyCompact } from "@/lib/format";
@@ -23,56 +26,68 @@ import { useCollection } from "@/mock/hooks";
 import { documentReadiness, type DocumentReadiness } from "@/mock/modules/suppliers/rules";
 import type { BidSubmissionRecord, SupplierNotice, SupplierParticipation, SupplierProfile } from "@/mock/modules/suppliers/types";
 
-function RegistrationCard({ profile, readiness }: { profile: SupplierProfile; readiness: DocumentReadiness }) {
-  const meta = supplierStatusMeta(profile.status);
+function dated(label: string, at: string | undefined): string {
+  return at ? `${label} ${formatDate(at)}` : label;
+}
+
+function NextStepCard({ profile, readiness }: { profile: SupplierProfile; readiness: DocumentReadiness }) {
   const validated = readiness.valid.length + readiness.expiring.length;
-  let next: React.ReactNode;
+  let body: ReactNode;
 
   switch (profile.status) {
     case "pending":
-      next = "Waiting for the BAC Secretariat to start the review. You can still update documents.";
+      body = <p>Waiting for the BAC Secretariat to start the review. You can still update documents.</p>;
       break;
     case "under_review":
-      next = `The BAC Secretariat is validating your documents — ${validated} of ${readiness.total} validated so far.`;
+      body = (
+        <p>
+          The BAC Secretariat is validating your documents — {validated} of {readiness.total} validated so far.
+        </p>
+      );
       break;
     case "returned":
-      next = (
+      body = (
         <>
-          <span className="block">{profile.returnReason}</span>
-          <LinkButton href={routes.portalDocuments} size="sm" className="mt-3">
+          <ReasonNote tone="warning" heading={dated("Returned for correction", profile.returnedAt)}>
+            {profile.returnReason ?? "Please correct the flagged items and resubmit."}
+          </ReasonNote>
+          <LinkButton href={routes.portalDocuments} size="sm">
             Correct and resubmit
           </LinkButton>
         </>
       );
       break;
     case "approved":
-      next = `Approved since ${formatDate(profile.approvedAt ?? profile.registeredAt)}. You may join opportunities and submit sealed bids.`;
+      body = <p>Approved since {formatDate(profile.approvedAt ?? profile.registeredAt)}. You may join opportunities and submit sealed bids. Each opportunity lists its own eligibility requirements.</p>;
       break;
     case "suspended":
-      next = (
+      body = (
         <>
-          <span className="block">{profile.decisionReason}</span>
-          <span className="mt-2 block text-xs">Send your renewed documents to the BAC Secretariat. They upload and validate them on your behalf.</span>
+          <ReasonNote tone="danger" heading={dated("Suspended since", profile.suspendedAt)}>
+            {profile.decisionReason ?? "Your company cannot join opportunities or submit bids while suspended."}
+          </ReasonNote>
+          <p>Send your renewed documents to the BAC Secretariat. They upload and validate them on your behalf.</p>
         </>
       );
       break;
     case "blacklisted":
-      next = profile.decisionReason;
+      body = (
+        <ReasonNote tone="danger" heading={dated("Blacklisted", profile.blacklistedAt)}>
+          {profile.decisionReason ?? "Your company is barred from BRHMC procurement."}
+        </ReasonNote>
+      );
       break;
     default:
-      next = profile.decisionReason ?? "Your registration was not approved.";
+      body = (
+        <ReasonNote tone="danger" heading={dated("Rejected", profile.rejectedAt)}>
+          {profile.decisionReason ?? "Your registration was not approved."}
+        </ReasonNote>
+      );
   }
 
   return (
-    <Card title="Registration status" icon={ShieldCheck}>
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <StatusBadge label={meta.label} tone={meta.tone} size="md" />
-          <span className="text-xs text-slate-500">{profile.number}</span>
-        </div>
-        <div className={cn("text-sm", profile.status === "returned" ? "text-amber-900" : profile.status === "suspended" || profile.status === "blacklisted" ? "text-rose-800" : "text-slate-600")}>{next}</div>
-        <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">Approval is not automatic eligibility for every procurement. Each opportunity lists its own requirements.</p>
-      </div>
+    <Card title="Next step">
+      <div className="space-y-3 text-sm text-slate-600">{body}</div>
     </Card>
   );
 }
@@ -90,18 +105,18 @@ function CompletenessCard({ profile, readiness, canEditProfile }: { profile: Sup
   const done = items.filter((item) => item.done).length;
 
   return (
-    <Card title="Profile completeness" icon={CircleCheck}>
-      <ProgressBar value={done} max={items.length} showValue label={`${done} of ${items.length} complete`} tone={done === items.length ? "success" : "brand"} />
+    <Card title="Profile completeness">
+      <ProgressBar value={done} max={items.length} showValue label={`${done} of ${items.length} complete`} tone="brand" />
       <ul className="mt-4 space-y-2 text-sm">
         {items.map((item) => (
           <li key={item.id} className="flex items-center gap-2">
-            {item.done ? <CircleCheck className="size-4 shrink-0 text-emerald-600" aria-hidden /> : <CircleX className="size-4 shrink-0 text-amber-600" aria-hidden />}
+            {item.done ? <CircleCheck className="size-4 shrink-0 text-slate-400" aria-hidden /> : <CircleX className="size-4 shrink-0 text-amber-600" aria-hidden />}
             {item.href && !item.done ? (
-              <Link href={item.href} className="font-medium text-brand-700 hover:underline">
+              <TextLink href={item.href} arrow>
                 {item.label}
-              </Link>
+              </TextLink>
             ) : (
-              <span className={item.done ? "text-slate-700" : "text-slate-900"}>{item.label}</span>
+              <span className={item.done ? "text-slate-600" : "text-slate-900"}>{item.label}</span>
             )}
           </li>
         ))}
@@ -116,12 +131,11 @@ function AttentionDocumentsCard({ readiness }: { readiness: DocumentReadiness })
   return (
     <Card
       title="Documents needing attention"
-      icon={FileClock}
       padded={false}
       actions={
-        <Link href={routes.portalDocuments} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-          Documents <ArrowRight className="size-4" aria-hidden />
-        </Link>
+        <TextLink href={routes.portalDocuments} arrow>
+          All documents
+        </TextLink>
       }
     >
       {items.length === 0 ? (
@@ -132,7 +146,7 @@ function AttentionDocumentsCard({ readiness }: { readiness: DocumentReadiness })
             <li key={item.requirement.code} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-slate-900">{item.requirement.shortLabel}</span>
-                {item.current?.validationNote && item.state === "needs_correction" ? <span className="block text-xs text-amber-800">{item.current.validationNote}</span> : null}
+                {item.current?.validationNote && item.state === "needs_correction" ? <span className="block text-xs text-slate-600">{item.current.validationNote}</span> : null}
               </span>
               {item.current?.expiresAt && (item.state === "expired" || item.state === "expiring" || item.state === "pending") ? (
                 <ExpiryBadge expiresAt={item.current.expiresAt} />
@@ -151,12 +165,12 @@ function OpenOpportunitiesCard({ opportunities, joined }: { opportunities: Oppor
   return (
     <Card
       title="Open opportunities"
-      icon={Search}
       padded={false}
+      bodyClassName="overflow-hidden rounded-b-lg"
       actions={
-        <Link href={routes.portalOpportunities} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-          All opportunities <ArrowRight className="size-4" aria-hidden />
-        </Link>
+        <TextLink href={routes.portalOpportunities} arrow>
+          All opportunities
+        </TextLink>
       }
     >
       {opportunities.length === 0 ? (
@@ -168,15 +182,15 @@ function OpenOpportunitiesCard({ opportunities, joined }: { opportunities: Oppor
 
             return (
               <li key={opportunity.activityId}>
-                <Link href={routes.portalOpportunity(opportunity.activityId)} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3.5 hover:bg-slate-50">
+                <Link href={routes.portalOpportunity(opportunity.activityId)} className="row-link focus-inset flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3.5">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-slate-900">{opportunity.title}</span>
                     <span className="block text-xs text-slate-500">
-                      {opportunity.reference} · ABC {formatMoneyCompact(opportunity.abc)}
+                      <RefCode>{opportunity.reference}</RefCode> · ABC {formatMoneyCompact(opportunity.abc)}
                     </span>
                   </span>
                   {joined.has(opportunity.activityId) ? <StatusBadge label="Joined" tone="info" /> : null}
-                  <span className={cn("text-xs font-medium", days !== null && days <= 7 ? "text-amber-700" : "text-slate-500")}>
+                  <span className={cn("text-xs", days !== null && days <= 7 ? "font-medium text-amber-700" : "text-slate-500")}>
                     {days === null ? "—" : days <= 0 ? "Closes today" : `Closes in ${days} day${days === 1 ? "" : "s"}`}
                   </span>
                 </Link>
@@ -193,13 +207,12 @@ function ReceiptsCard({ receipts, canView }: { receipts: ReceiptRow[]; canView: 
   return (
     <Card
       title="My bids and receipts"
-      icon={Receipt}
       padded={false}
       actions={
         canView ? (
-          <Link href={routes.portalSubmissions} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-            All receipts <ArrowRight className="size-4" aria-hidden />
-          </Link>
+          <TextLink href={routes.portalSubmissions} arrow>
+            All receipts
+          </TextLink>
         ) : undefined
       }
     >
@@ -212,7 +225,7 @@ function ReceiptsCard({ receipts, canView }: { receipts: ReceiptRow[]; canView: 
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-slate-900">{row.title}</span>
                 <span className="block text-xs text-slate-500">
-                  {row.receiptNo} · {formatDateTime(row.submittedAt)}
+                  <RefCode>{row.receiptNo}</RefCode> · {formatDateTime(row.submittedAt)}
                 </span>
               </span>
               <StatusBadge label={row.statusLabel} tone={row.statusTone} />
@@ -228,12 +241,12 @@ function NoticesCard({ notices, supplierId }: { notices: SupplierNotice[]; suppl
   return (
     <Card
       title="Latest notices"
-      icon={Bell}
       padded={false}
+      bodyClassName="overflow-hidden rounded-b-lg"
       actions={
-        <Link href={routes.portalNotices} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-          All notices <ArrowRight className="size-4" aria-hidden />
-        </Link>
+        <TextLink href={routes.portalNotices} arrow>
+          All notices
+        </TextLink>
       }
     >
       {notices.length === 0 ? (
@@ -246,14 +259,14 @@ function NoticesCard({ notices, supplierId }: { notices: SupplierNotice[]; suppl
 
             return (
               <li key={notice.id}>
-                <Link href={routes.portalNotices} className={cn("flex gap-3 px-5 py-3 hover:bg-slate-50", unread && "bg-brand-50/30")}>
+                <Link href={routes.portalNotices} className="row-link focus-inset flex gap-3 px-5 py-3">
                   <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread ? TONE_DOT[notice.tone] : "bg-transparent")} aria-hidden />
                   <Icon className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate text-sm", unread ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>{notice.title}</span>
                     <span className="block truncate text-xs text-slate-500">{notice.body}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-slate-400">{formatDate(notice.sentAt)}</span>
+                  <span className="shrink-0 text-xs text-slate-500">{formatDate(notice.sentAt)}</span>
                 </Link>
               </li>
             );
@@ -279,21 +292,32 @@ function DashboardBody({ portal, profile }: { portal: PortalContext; profile: Su
   const open = opportunities.filter((opportunity) => opportunity.phase === "open");
   const active = open.filter((opportunity) => joined.has(opportunity.activityId)).length;
   const unread = myNotices.filter((notice) => !notice.readBy.includes(supplierId)).length;
-  const firstName = (portal.account?.name ?? "").replace(/^(Engr\.|Dr\.|Atty\.)\s+/, "").split(" ")[0];
+  const status = supplierStatusMeta(profile.status);
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`Welcome, ${firstName}`} description={`${profile.name} · ${profile.category}`} badges={<StatusBadge label={supplierStatusMeta(profile.status).label} tone={supplierStatusMeta(profile.status).tone} size="md" />} />
+      <PageHeader
+        title={profile.name}
+        badges={<StatusBadge label={status.label} tone={status.tone} size="md" />}
+        meta={
+          <>
+            <MetaItem>{profile.category}</MetaItem>
+            <MetaItem>
+              <RefCode>{profile.number}</RefCode>
+            </MetaItem>
+          </>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Open opportunities" value={open.length} icon={Search} tone="brand" hint="Accepting participants" href={routes.portalOpportunities} />
-        <StatCard label="Active participations" value={active} icon={Users} tone="info" hint="Joined, still open" href={routes.portalOpportunities} />
-        <StatCard label="Bids submitted" value={receipts.length} icon={Receipt} tone="violet" hint="All time, with receipts" href={portal.can("portal.bid.view_own_receipt") ? routes.portalSubmissions : undefined} />
-        <StatCard label="Unread notices" value={unread} icon={Bell} tone={unread > 0 ? "warning" : "neutral"} hint="Bulletins, results and reminders" href={routes.portalNotices} />
+        <StatCard label="Open opportunities" value={open.length} tone="neutral" hint="Accepting participants" href={routes.portalOpportunities} />
+        <StatCard label="Active participations" value={active} tone="neutral" hint="Joined, still open" href={routes.portalOpportunities} />
+        <StatCard label="Bids submitted" value={receipts.length} tone="neutral" hint="All time, with receipts" href={portal.can("portal.bid.view_own_receipt") ? routes.portalSubmissions : undefined} />
+        <StatCard label="Unread notices" value={unread} tone="neutral" hint="Bulletins, results and reminders" href={routes.portalNotices} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <RegistrationCard profile={profile} readiness={readiness} />
+        <NextStepCard profile={profile} readiness={readiness} />
         <CompletenessCard profile={profile} readiness={readiness} canEditProfile={portal.can("portal.profile.manage")} />
         <AttentionDocumentsCard readiness={readiness} />
       </div>
@@ -306,7 +330,7 @@ function DashboardBody({ portal, profile }: { portal: PortalContext; profile: Su
       <NoticesCard notices={myNotices} supplierId={supplierId} />
 
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
-        <CalendarClock className="size-3.5" aria-hidden />
+        <CalendarClock className="size-3.5 text-slate-400" aria-hidden />
         Dates and deadlines are shown in Philippine Standard Time.
       </p>
     </div>

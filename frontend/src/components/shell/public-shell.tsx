@@ -9,7 +9,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col bg-white">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-          <Link href={routes.publicOpportunities} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50">
+          <Link href={routes.publicOpportunities} className="rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600">
             <BrandMark subtitle="Procurement Management System" />
           </Link>
           <nav className="ml-auto flex items-center gap-1 text-sm font-medium" aria-label="Public">
@@ -25,7 +25,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
-      <div className="flex-1">{children}</div>
+      <div className="flex-1 animate-page-in">{children}</div>
       <footer className="border-t border-slate-200 bg-slate-50">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>Bicol Regional Hospital and Medical Center · Procurement Management System</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { StatusBadge } from "@/components/ui/badge";
-import { Money } from "@/components/ui/data-display";
+import { Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
@@ -20,7 +20,7 @@ const PHASE_ORDER: Record<OpportunityPhase, number> = { open: 0, on_hold: 1, clo
 /** Deadline with a countdown while the opportunity is open. */
 export function DeadlineCell({ opportunity }: { opportunity: Opportunity }) {
   if (!opportunity.deadline) {
-    return <span className="text-xs text-slate-400">Not published</span>;
+    return <span className="text-xs text-slate-500">Not published</span>;
   }
 
   const days = daysToDeadline(opportunity);
@@ -29,7 +29,7 @@ export function DeadlineCell({ opportunity }: { opportunity: Opportunity }) {
     <div className="whitespace-nowrap text-xs">
       <p className="text-slate-700">{formatDateTime(opportunity.deadline)}</p>
       {opportunity.phase === "open" && days !== null ? (
-        <p className={cn("font-medium", days <= 7 ? "text-amber-700" : "text-slate-500")}>{days <= 0 ? "Closes today" : `Closes in ${days} day${days === 1 ? "" : "s"}`}</p>
+        <p className={cn(days <= 7 ? "font-medium text-amber-700" : "text-slate-500")}>{days <= 0 ? "Closes today" : `Closes in ${days} day${days === 1 ? "" : "s"}`}</p>
       ) : opportunity.deadlinePassed ? (
         <p className="text-slate-500">Deadline passed</p>
       ) : null}
@@ -59,18 +59,17 @@ export function OpportunityTable({ rows, hrefFor, extraColumns = [], extraFilter
       sortValue: (row) => row.reference,
       cell: (row) => (
         <div className="min-w-64 max-w-md">
-          <p className="font-mono text-xs text-slate-500">{row.reference}</p>
           <p className="font-medium text-slate-900">{row.title}</p>
           <p className="text-xs text-slate-500">
-            {row.category} · {row.modeLabel}
+            <RefCode>{row.reference}</RefCode> · {row.category} · {row.modeLabel}
           </p>
         </div>
       ),
     },
-    { key: "abc", header: "ABC", align: "right", sortValue: (row) => Number(row.abc), cell: (row) => <Money value={row.abc} className="whitespace-nowrap" />, hideBelow: "md" },
-    { key: "deadline", header: "Deadline", sortValue: (row) => row.deadline ?? "", cell: (row) => <DeadlineCell opportunity={row} /> },
-    ...extraColumns,
     { key: "status", header: "Status", sortValue: (row) => PHASE_ORDER[row.phase], cell: (row) => <StatusBadge label={row.statusLabel} tone={row.statusTone} /> },
+    { key: "deadline", header: "Deadline", sortValue: (row) => row.deadline ?? "", cell: (row) => <DeadlineCell opportunity={row} /> },
+    { key: "abc", header: "ABC", align: "right", sortValue: (row) => Number(row.abc), cell: (row) => <Money value={row.abc} className="whitespace-nowrap" />, hideBelow: "md" },
+    ...extraColumns,
   ];
 
   const filters: TableFilter<Opportunity>[] = [

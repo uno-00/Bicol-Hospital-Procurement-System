@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import { Building2, CalendarClock, CircleCheck, ShieldAlert, UserCheck } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
+import { RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -37,8 +38,8 @@ function DocumentFlags({ readiness }: { readiness: DocumentReadiness }) {
 
   if (flags.length === 0) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-        <CircleCheck className="size-3.5" aria-hidden /> All current
+      <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+        <CircleCheck className="size-3.5 text-slate-400" aria-hidden /> All current
       </span>
     );
   }
@@ -97,11 +98,21 @@ function RegistryContent() {
         <div className="min-w-56">
           <p className="font-medium text-slate-900">{row.profile.name}</p>
           <p className="text-xs text-slate-500">
-            {row.profile.number}
+            <RefCode>{row.profile.number}</RefCode>
             {row.profile.tradeName ? ` · ${row.profile.tradeName}` : ""}
           </p>
         </div>
       ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (row) => supplierStatusMeta(row.profile.status).label,
+      cell: (row) => {
+        const meta = supplierStatusMeta(row.profile.status);
+
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
     },
     { key: "category", header: "Category", sortValue: (row) => row.profile.category, cell: (row) => row.profile.category, hideBelow: "md" },
     {
@@ -115,16 +126,6 @@ function RegistryContent() {
       ),
       hideBelow: "lg",
     },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (row) => supplierStatusMeta(row.profile.status).label,
-      cell: (row) => {
-        const meta = supplierStatusMeta(row.profile.status);
-
-        return <StatusBadge label={meta.label} tone={meta.tone} />;
-      },
-    },
     ...(seesDocuments
       ? [
           {
@@ -136,17 +137,17 @@ function RegistryContent() {
         ]
       : []),
     ...(seesParticipation
-      ? [{ key: "participations", header: "Participations", align: "right" as const, sortValue: (row: RegistryRow) => row.participations, cell: (row: RegistryRow) => <span className="tabular-nums">{row.participations}</span>, hideBelow: "lg" as const }]
+      ? [{ key: "participations", header: "Participations", align: "right" as const, sortValue: (row: RegistryRow) => row.participations, cell: (row: RegistryRow) => <span className="tabular-nums">{row.participations}</span>, hideBelow: "xl" as const }]
       : []),
     {
       key: "rating",
       header: "Rating",
       align: "right",
       sortValue: (row) => row.rating ?? 0,
-      cell: (row) => (row.rating !== undefined ? <span className="tabular-nums">{ratingLabel(row.rating)}</span> : <span className="text-xs text-slate-400">Not yet rated</span>),
+      cell: (row) => (row.rating !== undefined ? <span className="tabular-nums">{ratingLabel(row.rating)}</span> : <span className="text-xs text-slate-500">Not yet rated</span>),
       hideBelow: "md",
     },
-    { key: "updated", header: "Last updated", sortValue: (row) => row.profile.updatedAt, cell: (row) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDate(row.profile.updatedAt)}</span>, hideBelow: "lg" },
+    { key: "updated", header: "Last updated", sortValue: (row) => row.profile.updatedAt, cell: (row) => <span className="whitespace-nowrap text-xs text-slate-500">{formatDate(row.profile.updatedAt)}</span>, hideBelow: "xl" },
   ];
 
   const filters: TableFilter<RegistryRow>[] = [
@@ -188,30 +189,29 @@ function RegistryContent() {
     <div className="space-y-6">
       <PageHeader
         title="Supplier registry"
-        description="Registered and applicant suppliers, their document validity and standing. Registration is not automatic eligibility — each opportunity applies its own checks."
+        description="Registered and applicant suppliers with their document validity and standing."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Suppliers" }, { label: "Supplier registry" }]}
         badges={seesDocuments ? <SampleChecklistNote compact /> : undefined}
         actions={
           can("supplier.registration.review") ? (
-            <LinkButton href={routes.supplierRegistrations} icon={UserCheck}>
-              Registration reviews
+            <LinkButton href={routes.supplierRegistrations} variant="secondary">
+              Review registrations
             </LinkButton>
           ) : undefined
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Approved suppliers" value={approved.length} icon={Building2} tone="success" hint={`${rows.length} companies on record`} />
+        <StatCard label="Approved suppliers" value={approved.length} tone="neutral" hint={`${rows.length} companies on record`} />
         <StatCard
           label="Awaiting review"
           value={awaiting.length}
-          icon={UserCheck}
-          tone="info"
+          tone="neutral"
           hint={`${returned.length} returned for correction`}
           href={can("supplier.registration.review") ? routes.supplierRegistrations : undefined}
         />
-        <StatCard label="Suspended or blacklisted" value={barred.length} icon={ShieldAlert} tone="danger" hint="Cannot join or bid" />
-        <StatCard label="Expired or expiring documents" value={expiringDocuments} icon={CalendarClock} tone="warning" hint={`Approved suppliers, next ${EXPIRY_WARNING_DAYS} days`} />
+        <StatCard label="Suspended or blacklisted" value={barred.length} tone="neutral" hint="Cannot join or bid" />
+        <StatCard label="Expired or expiring documents" value={expiringDocuments} tone="warning" hint={`Approved suppliers, next ${EXPIRY_WARNING_DAYS} days`} />
       </div>
 
       <DataTable

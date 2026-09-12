@@ -14,7 +14,7 @@ export const DOCUMENT_VALIDITY: Record<DocumentValidity, { label: string; tone: 
   valid: { label: "Valid", tone: "success" },
   expiring: { label: "Expiring ≤30 days", tone: "warning" },
   expired: { label: "Expired", tone: "danger" },
-  pending: { label: "Pending review", tone: "neutral" },
+  pending: { label: "Pending review", tone: "info" },
   rejected: { label: "Rejected", tone: "danger" },
 };
 
@@ -24,13 +24,13 @@ export const COMPLIANCE_STATUS: Record<ComplianceStatus, { label: string; tone: 
   compliant: { label: "Compliant", tone: "success" },
   expiring: { label: "Expiring soon", tone: "warning" },
   non_compliant: { label: "Expired document", tone: "danger" },
-  incomplete: { label: "Registration incomplete", tone: "neutral" },
+  incomplete: { label: "Registration incomplete", tone: "info" },
   not_eligible: { label: "Not eligible", tone: "danger" },
 };
 
 export const REGISTRATION_STATUS: Record<SupplierBase["status"], { label: string; tone: Tone }> = {
   approved: { label: "Approved", tone: "success" },
-  pending: { label: "Pending review", tone: "warning" },
+  pending: { label: "Pending review", tone: "info" },
   returned: { label: "Returned", tone: "warning" },
   rejected: { label: "Rejected", tone: "danger" },
   suspended: { label: "Suspended", tone: "danger" },

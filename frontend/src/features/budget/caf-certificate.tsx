@@ -34,7 +34,7 @@ export function CafCertificate({ caf, fund, appItemRef, replacementNo }: { caf: 
   return (
     <article className="relative mx-auto max-w-3xl overflow-hidden rounded-lg bg-white px-6 py-10 text-slate-900 shadow-card ring-1 ring-slate-200 sm:px-12 print:max-w-none print:rounded-none print:px-0 print:py-0 print:shadow-none print:ring-0">
       {caf.status === "superseded" ? (
-        <div className="absolute right-6 top-6 rotate-6 rounded-md border-2 border-rose-600 px-3 py-1 text-center text-rose-700">
+        <div className="absolute right-6 top-6 rotate-6 rounded-md border-2 border-red-600 px-3 py-1 text-center text-red-700">
           <p className="text-sm font-bold uppercase tracking-widest">Superseded</p>
           {replacementNo ? <p className="text-[10px] font-medium">Replaced by {replacementNo}</p> : null}
         </div>

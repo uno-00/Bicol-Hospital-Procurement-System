@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Fingerprint, KeyRound, Layers, ListChecks, ShieldBan, ShieldCheck, Users } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ShieldBan, ShieldCheck, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Avatar } from "@/components/ui/data-display";
+import { Avatar, DescriptionList } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
 import { Alert } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
@@ -30,7 +29,7 @@ import type { UserAccount } from "@/mock/modules/admin/types";
 import { officeName } from "@/mock/people";
 import { useSession } from "@/mock/session";
 import { accountsHoldingRole, adminCrumbs } from "../lib";
-import { PermissionGroups, PermissionMarkers, RowButton } from "../ui";
+import { PermissionGroups, PermissionMarkers, ROW_TITLE_HOVER, RowButton } from "../ui";
 
 const MODULES = Object.keys(MODULE_LABELS) as ModuleCode[];
 
@@ -61,15 +60,16 @@ function countIn(role: RoleDef, module: ModuleCode): number {
   return role.permissions.filter((code) => PERMISSIONS.find((permission) => permission.code === code)?.module === module).length;
 }
 
+/** One quantity, so one neutral ramp: darker cells cover more of the module. */
 function shade(count: number, total: number): string {
   if (count === 0) return "text-slate-300";
 
   const ratio = count / Math.max(1, total);
 
-  if (ratio >= 0.6) return "bg-brand-600 text-white";
-  if (ratio >= 0.3) return "bg-brand-200 text-brand-900";
+  if (ratio >= 0.6) return "bg-slate-700 text-white";
+  if (ratio >= 0.3) return "bg-slate-300 text-slate-900";
 
-  return "bg-brand-50 text-brand-800";
+  return "bg-slate-100 text-slate-700";
 }
 
 interface RoleStat {
@@ -86,58 +86,37 @@ function RoleDrawer({ stat, onClose, canSeeUsers }: { stat: RoleStat | null; onC
     <Drawer open={stat !== null} onClose={onClose} width="lg" title={role?.name ?? ""} description={role?.description}>
       {role && stat ? (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={role.tone} size="md">
-              {role.code}
-            </Badge>
-            <Badge tone="neutral" size="md">
-              Usual scope: {SCOPE_LABELS[role.scope]}
-            </Badge>
-            {role.isPlatformAdmin ? (
-              <Badge tone="neutral" icon={ShieldCheck} size="md">
-                Platform administration
-              </Badge>
-            ) : null}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 px-3 py-2">
-              <p className="text-xs text-slate-500">Permissions</p>
-              <p className="text-lg font-semibold tabular-nums text-slate-900">{role.permissions.length}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200 px-3 py-2">
-              <p className="text-xs text-slate-500">People</p>
-              <p className="text-lg font-semibold tabular-nums text-slate-900">{stat.holders.length}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200 px-3 py-2">
-              <p className="text-xs text-slate-500">Step-up</p>
-              <p className="text-lg font-semibold tabular-nums text-violet-700">{stat.stepUp}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200 px-3 py-2">
-              <p className="text-xs text-slate-500">Decision rights</p>
-              <p className="text-lg font-semibold tabular-nums text-slate-900">{stat.decisions}</p>
-            </div>
-          </div>
+          <DescriptionList
+            columns={3}
+            items={[
+              { label: "Code", value: <code className="text-sm">{role.code}</code> },
+              { label: "Usual scope", value: SCOPE_LABELS[role.scope] },
+              { label: "Permissions", value: <span className="tabular-nums">{role.permissions.length}</span> },
+              { label: "People", value: <span className="tabular-nums">{stat.holders.length}</span> },
+              { label: "Step-up", value: <span className="tabular-nums">{stat.stepUp}</span> },
+              { label: "Decision rights", value: <span className="tabular-nums">{stat.decisions}</span> },
+            ]}
+          />
 
           {role.isPlatformAdmin ? (
-            <Alert tone="success" icon={ShieldBan} title="No procurement authority">
+            <Alert tone="info" icon={ShieldBan} title="Platform administration — no procurement authority">
               <p>These {ADMIN_FORBIDDEN_PERMISSIONS.size} permissions are refused to this role even if someone adds them, and to any account that holds it (docs/10 §4):</p>
               <ul className="mt-2 grid gap-1 sm:grid-cols-2">
                 {Array.from(ADMIN_FORBIDDEN_PERMISSIONS).map((code) => (
                   <li key={code} className="flex items-center gap-1.5 text-xs">
-                    <ShieldBan className="size-3.5 shrink-0 text-rose-600" aria-hidden />
+                    <ShieldBan className="size-3.5 shrink-0 text-slate-400" aria-hidden />
                     {permissionLabel(code)}
                   </li>
                 ))}
               </ul>
             </Alert>
           ) : stat.decisions > 0 ? (
-            <Alert tone="violet" icon={KeyRound} title="Holds decision rights">
+            <Alert tone="info" title="Holds decision rights">
               This role includes {stat.decisions} permissions reserved from platform administrators, so it can never be combined with a platform-administration role on the same account.
             </Alert>
           ) : null}
 
-          <Alert tone="warning" title={PROVISIONAL_ROLES_LABEL}>
+          <Alert variant="provisional" title={PROVISIONAL_ROLES_LABEL}>
             Bundles follow docs/10 §15 and are not BRHMC’s approved approval and delegation matrix. They are changed by loading the approved matrix, not edited here.
           </Alert>
 
@@ -147,10 +126,10 @@ function RoleDrawer({ stat, onClose, canSeeUsers }: { stat: RoleStat | null; onC
               {stat.holders.length === 0 ? (
                 <p className="mt-2 text-sm text-slate-500">Nobody holds this role at the moment.</p>
               ) : (
-                <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+                <ul className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
                   {stat.holders.map((account) => (
                     <li key={account.id}>
-                      <Link href={routes.adminUser(account.id)} className="flex items-center gap-3 px-3 py-2 hover:bg-slate-50">
+                      <Link href={routes.adminUser(account.id)} className="row-link flex items-center gap-3 px-3 py-2">
                         <Avatar name={account.name} size="xs" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium text-slate-800">{account.name}</span>
@@ -218,7 +197,7 @@ export function RolesView() {
         const holders = ROLES.filter((role) => role.permissions.includes(permission.code));
 
         return holders.length === 0 ? (
-          <span className="text-xs text-slate-400">No role yet</span>
+          <span className="text-xs text-slate-500">No role yet</span>
         ) : (
           <span className="text-xs text-slate-600" title={holders.map((role) => role.name).join(", ")}>
             {holders.length === ROLES.length ? "Every role" : holders.length <= 2 ? holders.map((role) => role.name).join(", ") : `${holders.length} roles`}
@@ -253,19 +232,19 @@ export function RolesView() {
     <div className="space-y-6">
       <PageHeader
         title="Roles & permissions"
-        description="Roles are bundles of permissions and nothing more — no screen or rule checks a role name. Every action is also checked against office scope and the record’s status."
+        description="Roles are bundles of permissions; every action is also checked against office scope and the record’s status."
         breadcrumbs={adminCrumbs({ label: "Roles & permissions" })}
       />
 
-      <Alert tone="warning" title={PROVISIONAL_ROLES_LABEL}>
+      <Alert variant="provisional" title={PROVISIONAL_ROLES_LABEL}>
         These bundles are a starting point from docs/10 §15. The real bundles come from BRHMC’s approval and delegation matrix (question C2) and will be loaded as a new approved set.
       </Alert>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Roles" value={ROLES.length} icon={Layers} tone="brand" hint="Provisional bundles" />
-        <StatCard label="Permissions in the catalogue" value={PERMISSIONS.length} icon={ListChecks} tone="info" hint={`${MODULES.length} modules`} />
-        <StatCard label="Ask for step-up" value={STEP_UP_PERMISSIONS.size} icon={Fingerprint} tone="violet" hint="Re-enter password when acting" />
-        <StatCard label="Never for platform admin" value={ADMIN_FORBIDDEN_PERMISSIONS.size} icon={ShieldBan} tone="danger" hint="docs/10 §4" />
+        <StatCard label="Roles" value={ROLES.length} tone="neutral" hint="Provisional bundles" />
+        <StatCard label="Permissions in the catalogue" value={PERMISSIONS.length} tone="neutral" hint={`${MODULES.length} modules`} />
+        <StatCard label="Ask for step-up" value={STEP_UP_PERMISSIONS.size} tone="neutral" hint="Re-enter password when acting" />
+        <StatCard label="Never for platform admin" value={ADMIN_FORBIDDEN_PERMISSIONS.size} tone="neutral" hint="docs/10 §4" />
       </div>
 
       <Tabs
@@ -279,19 +258,19 @@ export function RolesView() {
       />
 
       {tab === "bundles" ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {stats.map((stat) => (
             <button
               key={stat.role.code}
               type="button"
               onClick={() => setSelectedCode(stat.role.code)}
-              className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-card transition hover:border-brand-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+              className="lift flex flex-col rounded-lg border border-slate-200 bg-white p-5 text-left hover:border-slate-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600"
             >
               <div className="flex items-start justify-between gap-2">
-                <Badge tone={stat.role.tone}>{stat.role.name}</Badge>
-                {stat.role.isPlatformAdmin ? <ShieldCheck className="size-4 text-slate-400" aria-label="Platform administration" /> : null}
+                <span className="text-sm font-semibold text-slate-900">{stat.role.name}</span>
+                {stat.role.isPlatformAdmin ? <ShieldCheck className="size-4 shrink-0 text-slate-400" aria-label="Platform administration" /> : null}
               </div>
-              <p className="mt-3 line-clamp-3 flex-1 text-sm text-slate-600">{stat.role.description}</p>
+              <p className="mt-2 line-clamp-3 flex-1 text-sm text-slate-600">{stat.role.description}</p>
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
                 <span>{SCOPE_LABELS[stat.role.scope]}</span>
                 <span className="font-medium text-slate-700">{stat.role.permissions.length} permissions</span>
@@ -299,8 +278,8 @@ export function RolesView() {
                   <Users className="size-3.5" aria-hidden />
                   {stat.holders.length}
                 </span>
-                {stat.stepUp > 0 ? <span className="text-violet-700">{stat.stepUp} step-up</span> : null}
-                {stat.role.isPlatformAdmin ? <span className="text-emerald-700">No procurement authority</span> : null}
+                {stat.stepUp > 0 ? <span className="text-slate-700">{stat.stepUp} step-up</span> : null}
+                {stat.role.isPlatformAdmin ? <span>No procurement authority</span> : null}
               </div>
             </button>
           ))}
@@ -313,15 +292,15 @@ export function RolesView() {
             <table className="min-w-full border-separate border-spacing-0 text-xs">
               <thead>
                 <tr>
-                  <th scope="col" className="sticky left-0 z-10 border-b border-slate-200 bg-white px-4 py-2.5 text-left font-semibold uppercase tracking-wide text-slate-500">
+                  <th scope="col" className="sticky left-0 z-10 h-9 border-b border-slate-200 bg-slate-50 px-4 text-left font-medium text-slate-500">
                     Role
                   </th>
                   {MODULES.map((module) => (
-                    <th key={module} scope="col" className="border-b border-slate-200 px-1.5 py-2.5 text-center font-semibold text-slate-500" title={`${MODULE_LABELS[module]} — ${MODULE_TOTALS.get(module)} permissions`}>
+                    <th key={module} scope="col" className="h-9 border-b border-slate-200 bg-slate-50 px-1.5 text-center font-medium text-slate-500" title={`${MODULE_LABELS[module]} — ${MODULE_TOTALS.get(module)} permissions`}>
                       <span className="whitespace-nowrap">{MODULE_SHORT[module]}</span>
                     </th>
                   ))}
-                  <th scope="col" className="border-b border-slate-200 px-3 py-2.5 text-right font-semibold uppercase tracking-wide text-slate-500">
+                  <th scope="col" className="h-9 border-b border-slate-200 bg-slate-50 px-3 text-right font-medium text-slate-500">
                     Total
                   </th>
                 </tr>
@@ -331,7 +310,7 @@ export function RolesView() {
                   <tr key={stat.role.code} className="hover:bg-slate-50/60">
                     <th scope="row" className="sticky left-0 z-10 border-b border-slate-100 bg-white px-4 py-1.5 text-left font-medium">
                       <RowButton onClick={() => setSelectedCode(stat.role.code)}>
-                        <span className="whitespace-nowrap text-sm text-slate-800 group-hover:text-brand-700 group-hover:underline">{stat.role.name}</span>
+                        <span className={cn("whitespace-nowrap text-sm text-slate-800", ROW_TITLE_HOVER)}>{stat.role.name}</span>
                       </RowButton>
                     </th>
                     {MODULES.map((module) => {
@@ -341,7 +320,7 @@ export function RolesView() {
                       return (
                         <td key={module} className="border-b border-slate-100 px-1 py-1.5 text-center">
                           <span
-                            className={cn("inline-flex h-7 min-w-8 items-center justify-center rounded-md px-1 font-semibold tabular-nums", shade(count, total))}
+                            className={cn("inline-flex h-7 min-w-8 items-center justify-center rounded-md px-1 font-medium tabular-nums", shade(count, total))}
                             title={`${stat.role.name} — ${MODULE_LABELS[module]}: ${count} of ${total}`}
                           >
                             {count === 0 ? "·" : count}
@@ -357,13 +336,13 @@ export function RolesView() {
           </div>
           <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block size-3 rounded bg-brand-50 ring-1 ring-brand-100" /> Under 30% of the module
+              <span className="inline-block size-3 rounded bg-slate-100 ring-1 ring-slate-200" /> Under 30% of the module
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block size-3 rounded bg-brand-200" /> 30–59%
+              <span className="inline-block size-3 rounded bg-slate-300" /> 30–59%
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block size-3 rounded bg-brand-600" /> 60% or more
+              <span className="inline-block size-3 rounded bg-slate-700" /> 60% or more
             </span>
           </div>
         </Card>

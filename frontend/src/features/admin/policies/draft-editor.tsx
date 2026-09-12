@@ -82,7 +82,7 @@ export function DraftRulesEditor({ draft }: { draft: PolicyDraft }) {
             <li key={rule.parameter} className="grid gap-2 px-3 py-3 sm:grid-cols-5 sm:items-start">
               <label htmlFor={id} className="sm:col-span-3">
                 <span className="block text-sm text-slate-800">{rule.label}</span>
-                <code className="text-[11px] text-slate-500">{rule.parameter}</code>
+                <code className="text-xs text-slate-500">{rule.parameter}</code>
                 {rule.applicability ? <span className="block text-xs text-slate-500">Applies to: {rule.applicability}</span> : null}
               </label>
               <div className="sm:col-span-2">
@@ -98,7 +98,7 @@ export function DraftRulesEditor({ draft }: { draft: PolicyDraft }) {
                   }}
                   placeholder={rule.value === "" ? "Not defined yet" : undefined}
                 />
-                <p className={errors[rule.parameter] ? "mt-1 text-xs font-medium text-rose-600" : "mt-1 text-xs text-slate-500"}>{errors[rule.parameter] || UNIT_HINT[rule.unit] || "Text"}</p>
+                <p className={errors[rule.parameter] ? "mt-1 text-xs font-medium text-red-600" : "mt-1 text-xs text-slate-500"}>{errors[rule.parameter] || UNIT_HINT[rule.unit] || "Text"}</p>
               </div>
             </li>
           );

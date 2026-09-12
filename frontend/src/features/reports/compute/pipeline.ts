@@ -11,12 +11,12 @@ import { chartValue, inDateFilter, scopedProjects, type ReportContext } from "./
 export type CalendarStatus = "on_track" | "due_soon" | "behind" | "open_for_bids" | "implementation" | "completed" | "not_started" | "exception";
 
 export const CALENDAR_STATUS: Record<CalendarStatus, { label: string; tone: Tone }> = {
-  on_track: { label: "On track", tone: "success" },
+  on_track: { label: "On track", tone: "info" },
   due_soon: { label: "Due soon", tone: "warning" },
-  behind: { label: "Behind calendar", tone: "danger" },
-  open_for_bids: { label: "Open for bids", tone: "brand" },
+  behind: { label: "Behind calendar", tone: "warning" },
+  open_for_bids: { label: "Open for bids", tone: "info" },
   implementation: { label: "Implementation", tone: "info" },
-  completed: { label: "Completed", tone: "neutral" },
+  completed: { label: "Completed", tone: "success" },
   not_started: { label: "Not yet submitted", tone: "neutral" },
   exception: { label: "Exception", tone: "danger" },
 };

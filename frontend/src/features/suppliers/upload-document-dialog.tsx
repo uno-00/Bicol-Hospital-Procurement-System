@@ -161,7 +161,7 @@ function UploadDocumentDialogBody({ onClose, requirement, current, onBehalfOf, o
         </div>
 
         {errors.form ? (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
             {errors.form}
           </p>
         ) : null}

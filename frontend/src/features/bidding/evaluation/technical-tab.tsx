@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { FlaskConical, PencilLine } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
@@ -198,7 +200,7 @@ export function TechnicalTab({ evaluation, submissions, editable }: { evaluation
 
         if (bidder.completeness.result === "incomplete") {
           return (
-            <Card key={bidder.submissionId} title={supplier} description="Not evaluated — the bid failed the completeness check." icon={FlaskConical}>
+            <Card key={bidder.submissionId} title={supplier} description="Not evaluated — the bid failed the completeness check.">
               <p className="text-sm text-slate-500">{bidder.completeness.notes ?? "Required documents were missing."}</p>
             </Card>
           );
@@ -210,18 +212,21 @@ export function TechnicalTab({ evaluation, submissions, editable }: { evaluation
           <Card
             key={bidder.submissionId}
             title={supplier}
-            description={
-              bidder.technical.recordedAt
-                ? `Recorded by ${bidder.technical.recordedBy ?? "—"}, ${formatDateTime(bidder.technical.recordedAt)}${bidder.technical.version > 1 ? ` · version ${bidder.technical.version}` : ""}`
-                : "No results recorded yet."
-            }
-            icon={FlaskConical}
             padded={false}
+            footer={
+              <p className="text-xs text-slate-500">
+                {bidder.technical.recordedAt
+                  ? `Recorded by ${bidder.technical.recordedBy ?? "—"}, ${formatDateTime(bidder.technical.recordedAt)}${bidder.technical.version > 1 ? ` · version ${bidder.technical.version}` : ""}`
+                  : "No results recorded yet."}
+              </p>
+            }
             actions={
               <>
-                <Badge tone={bidder.technical.result === "pass" ? "success" : bidder.technical.result === "fail" ? "danger" : "neutral"}>
-                  {bidder.technical.result === "pass" ? "Passed" : bidder.technical.result === "fail" ? "Non-responsive" : `${passed} of ${bidder.technical.items.length} passed`}
-                </Badge>
+                {bidder.technical.result === "pending" ? (
+                  <Badge tone="neutral">{`${passed} of ${bidder.technical.items.length} passed`}</Badge>
+                ) : (
+                  <StatusBadge label={bidder.technical.result === "pass" ? "Passed" : "Non-responsive"} tone={bidder.technical.result === "pass" ? "success" : "danger"} />
+                )}
                 {editable ? (
                   <Button size="sm" variant="outline" icon={PencilLine} onClick={() => setEditingId(bidder.submissionId)}>
                     {bidder.technical.result === "pending" ? "Record results" : "Correct results"}
@@ -232,12 +237,20 @@ export function TechnicalTab({ evaluation, submissions, editable }: { evaluation
           >
             <div className="overflow-x-auto scroll-thin">
               <table className="min-w-full divide-y divide-slate-100 text-sm">
-                <thead className="bg-slate-50/80">
-                  <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <th scope="col" className="px-4 py-2.5">Specification</th>
-                    <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Requirement</th>
-                    <th scope="col" className="px-4 py-2.5">Result</th>
-                    <th scope="col" className="px-4 py-2.5">Note</th>
+                <thead className={THEAD_CLASS}>
+                  <tr>
+                    <th scope="col" className={TH_CLASS}>
+                      Specification
+                    </th>
+                    <th scope="col" className={cn(TH_CLASS, "hidden md:table-cell")}>
+                      Requirement
+                    </th>
+                    <th scope="col" className={TH_CLASS}>
+                      Result
+                    </th>
+                    <th scope="col" className={TH_CLASS}>
+                      Note
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -245,7 +258,7 @@ export function TechnicalTab({ evaluation, submissions, editable }: { evaluation
                     const item = bidder.technical.items.find((candidate) => candidate.specId === spec.id);
 
                     return (
-                      <tr key={spec.id} className={item?.result === "fail" ? "bg-rose-50/40" : undefined}>
+                      <tr key={spec.id} className={item?.result === "fail" ? "bg-red-50/40" : undefined}>
                         <td className="px-4 py-2.5 font-medium text-slate-800">{spec.label}</td>
                         <td className="hidden px-4 py-2.5 text-xs text-slate-500 md:table-cell">{spec.requirement}</td>
                         <td className="px-4 py-2.5">

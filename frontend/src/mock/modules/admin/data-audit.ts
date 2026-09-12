@@ -538,7 +538,7 @@ export const ADMIN_NOTIFICATIONS: NotificationItem[] = [
     title: "4 policy drafts are waiting for activation",
     body: "Procurement modes, bid opening quorum, ranking weights and the EPA condition have draft versions. The EPA draft cannot be activated until BRHMC defines EPA (A1).",
     href: routes.adminPolicies,
-    tone: "brand",
+    tone: "info",
     module: "admin",
     recipientRoleCodes: ["system_admin"],
     readBy: [],

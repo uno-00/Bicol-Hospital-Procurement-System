@@ -47,7 +47,7 @@ export const budgetCallWorkflow = defineWorkflow<BudgetCall>({
   collection: "budgetCalls",
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Being configured by the Planning Unit. Proponents cannot submit under it yet." },
-    open: { label: "Open", tone: "success", description: "Accepting project proposals until the closing date." },
+    open: { label: "Open", tone: "info", description: "Accepting project proposals until the closing date." },
     closed: { label: "Closed", tone: "neutral", description: "No new submissions. Proposals already submitted continue through review.", terminal: true },
   },
   actions: [
@@ -111,7 +111,7 @@ export const proposalWorkflow = defineWorkflow<Proposal>({
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Being prepared by the proponent. Complete every planning section, then submit." },
     submitted: { label: "Submitted", tone: "info", description: "Awaiting endorsement by the Division Head." },
-    endorsed: { label: "Endorsed", tone: "brand", description: "Endorsed by the division; awaiting Planning Unit review and approval." },
+    endorsed: { label: "Endorsed", tone: "info", description: "Endorsed by the division; awaiting Planning Unit review and approval." },
     approved: { label: "Approved", tone: "success", description: "Approved. Eligible for the Indicative PPMP and the ranking round.", terminal: true },
     returned: { label: "Returned", tone: "warning", description: "Returned to the proponent with a reason. Correct and resubmit while the Budget Call is open." },
     rejected: { label: "Rejected", tone: "danger", description: "Rejected with a recorded reason. Kept for the record; not used downstream.", terminal: true },
@@ -264,7 +264,7 @@ export const rankingWorkflow = defineWorkflow<RankingRound>({
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Criteria configured and eligible projects listed. Scoring has not started." },
     scoring: { label: "Scoring", tone: "info", description: "Authorised ranking users are recording scores against the criteria." },
-    completed: { label: "Awaiting HoPE selection", tone: "warning", description: "Ranking completed. The HoPE reviews the ranked list and records the selection." },
+    completed: { label: "Awaiting HoPE selection", tone: "info", description: "Ranking completed. The HoPE reviews the ranked list and records the selection." },
     selection_recorded: { label: "Selection recorded", tone: "success", description: "The HoPE's selection is recorded. Selected and non-selected projects are both preserved.", terminal: true },
   },
   actions: [
@@ -344,7 +344,7 @@ export const appWorkflow = defineWorkflow<IndicativeApp>({
     draft: { label: "Draft", tone: "neutral", description: "Awaiting generation from the HoPE-selected projects." },
     generated: { label: "Generated", tone: "info", description: "Generated from the selected projects; awaiting HoPE approval." },
     approved: { label: "Approved", tone: "success", description: "Approved by the HoPE. The BAC Secretariat can lock this version." },
-    locked: { label: "Locked", tone: "violet", description: "Locked and read-only. Any change needs a new version.", terminal: true },
+    locked: { label: "Locked", tone: "success", description: "Locked and read-only. Any change needs a new version.", terminal: true },
   },
   actions: [
     {

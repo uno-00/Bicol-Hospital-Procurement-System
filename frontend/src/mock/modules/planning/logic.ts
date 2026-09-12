@@ -68,9 +68,10 @@ export const QUARTER_LABELS: Record<Quarter, string> = {
   Q4: "Q4 (October–December)",
 };
 
+/** A proponent's priority is a category, not a status: every tone is neutral. */
 export const PRIORITY_META: Record<Priority, { label: string; tone: Tone }> = {
-  high: { label: "High", tone: "warning" },
-  medium: { label: "Medium", tone: "info" },
+  high: { label: "High", tone: "neutral" },
+  medium: { label: "Medium", tone: "neutral" },
   low: { label: "Low", tone: "neutral" },
 };
 
@@ -176,10 +177,10 @@ export function hgdgScore(scores: Array<number | null>): number {
 /** HGDG design-stage bands. The bands are sample values pending BRHMC confirmation. */
 export function hgdgBand(score: number): { label: string; tone: Tone } {
   if (score >= 15) return { label: "Gender-responsive", tone: "success" };
-  if (score >= 8) return { label: "Gender-sensitive", tone: "info" };
-  if (score >= 4) return { label: "Promising GAD prospects", tone: "warning" };
+  if (score >= 8) return { label: "Gender-sensitive", tone: "neutral" };
+  if (score >= 4) return { label: "Promising GAD prospects", tone: "neutral" };
 
-  return { label: "GAD is invisible", tone: "danger" };
+  return { label: "GAD is invisible", tone: "warning" };
 }
 
 export function validateHgdg(section: { genderIssue: string; scores: Array<number | null> }): FieldErrors {

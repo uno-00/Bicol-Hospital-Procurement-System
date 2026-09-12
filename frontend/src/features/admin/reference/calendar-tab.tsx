@@ -19,15 +19,18 @@ import { useCollection } from "@/mock/hooks";
 import { SAMPLE_CALENDAR_LABEL } from "@/mock/modules/admin/constants";
 import type { Holiday, HolidayType } from "@/mock/modules/admin/types";
 import { actorOf, useSession } from "@/mock/session";
-import type { Tone } from "@/mock/types";
 import { daysInMonth, isIsoDate, isoDate, MONTH_NAMES, WEEKDAY_SHORT, weekdayOf } from "../lib";
 import { addAdminRecord, updateAdminRecord } from "../store";
 
-const TYPE_META: Record<HolidayType, { label: string; tone: Tone; chip: string }> = {
-  regular: { label: "Regular holiday", tone: "danger", chip: "bg-rose-50 text-rose-700 ring-rose-600/20" },
-  special_non_working: { label: "Special non-working day", tone: "warning", chip: "bg-amber-50 text-amber-800 ring-amber-600/25" },
-  special_working: { label: "Special working day", tone: "info", chip: "bg-sky-50 text-sky-700 ring-sky-600/20" },
-  local: { label: "Local non-working day", tone: "violet", chip: "bg-violet-50 text-violet-700 ring-violet-600/20" },
+/** Holiday types are categories: the grid only separates days off from special working days. */
+const DAY_OFF_CHIP = "bg-slate-200 text-slate-800 ring-slate-300";
+const WORKING_CHIP = "bg-white text-slate-600 ring-slate-300";
+
+const TYPE_META: Record<HolidayType, { label: string; chip: string }> = {
+  regular: { label: "Regular holiday", chip: DAY_OFF_CHIP },
+  special_non_working: { label: "Special non-working day", chip: DAY_OFF_CHIP },
+  special_working: { label: "Special working day", chip: WORKING_CHIP },
+  local: { label: "Local non-working day", chip: DAY_OFF_CHIP },
 };
 
 const NON_WORKING: HolidayType[] = ["regular", "special_non_working", "local"];
@@ -253,13 +256,13 @@ export function CalendarTab({ initialMonth = null }: { initialMonth?: string | n
         </div>
       ),
     },
-    { key: "type", header: "Type", sortValue: (holiday) => TYPE_META[holiday.type].label, hideBelow: "md", cell: (holiday) => <StatusBadge label={TYPE_META[holiday.type].label} tone={TYPE_META[holiday.type].tone} /> },
     {
       key: "status",
       header: "Status",
       sortValue: (holiday) => holiday.status,
       cell: (holiday) => <StatusBadge label={holiday.status === "active" ? "Active" : "Withdrawn"} tone={holiday.status === "active" ? "success" : "neutral"} />,
     },
+    { key: "type", header: "Type", sortValue: (holiday) => TYPE_META[holiday.type].label, hideBelow: "md", cell: (holiday) => <span className="whitespace-nowrap text-slate-600">{TYPE_META[holiday.type].label}</span> },
     {
       key: "actions",
       header: <span className="sr-only">Actions</span>,
@@ -289,7 +292,7 @@ export function CalendarTab({ initialMonth = null }: { initialMonth?: string | n
 
   return (
     <div className="space-y-6">
-      <Alert tone="warning" title={SAMPLE_CALENDAR_LABEL}>
+      <Alert variant="provisional" title={SAMPLE_CALENDAR_LABEL}>
         Dates follow the usual Philippine regular holidays and special days for 2026, but the official source and BRHMC’s day-count convention are still to be confirmed. Movable dates such as
         Eid’l Fitr and Eid’l Adha follow yearly proclamations. The 2027 calendar has not been loaded yet.
       </Alert>
@@ -313,13 +316,13 @@ export function CalendarTab({ initialMonth = null }: { initialMonth?: string | n
         }
       >
         {!loaded ? (
-          <div className="mb-4 flex items-center gap-2 text-sm text-amber-800">
+          <div className="mb-4 flex items-center gap-2 text-sm text-slate-600">
             <MockBadge>Not loaded</MockBadge> Load the {cursor.year} calendar once the source is confirmed (DR-13).
           </div>
         ) : null}
         <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-xs">
           {WEEKDAY_SHORT.map((day) => (
-            <div key={day} className="bg-slate-50 px-2 py-1.5 text-center font-semibold uppercase tracking-wide text-slate-500">
+            <div key={day} className="bg-slate-50 px-2 py-1.5 text-center font-medium text-slate-500">
               {day}
             </div>
           ))}
@@ -335,15 +338,15 @@ export function CalendarTab({ initialMonth = null }: { initialMonth?: string | n
 
             return (
               <div key={date} className={cn("min-h-20 p-1.5", weekend ? "bg-slate-50" : "bg-white")}>
-                <span className={cn("inline-flex size-6 items-center justify-center rounded-full text-xs font-medium", today ? "bg-brand-600 text-white" : weekend ? "text-slate-400" : "text-slate-700")}>{day}</span>
+                <span className={cn("inline-flex size-6 items-center justify-center rounded-full text-xs font-medium tabular-nums", today ? "bg-brand-600 text-white" : weekend ? "text-slate-500" : "text-slate-700")}>{day}</span>
                 <div className="mt-1 space-y-1">
                   {entries.map((holiday) => (
                     <p
                       key={holiday.id}
                       title={`${holiday.name} — ${TYPE_META[holiday.type].label}${holiday.status === "withdrawn" ? " (withdrawn)" : ""}`}
                       className={cn(
-                        "truncate rounded px-1 py-0.5 text-[11px] font-medium ring-1 ring-inset",
-                        holiday.status === "withdrawn" ? "bg-slate-50 text-slate-400 line-through ring-slate-200" : TYPE_META[holiday.type].chip,
+                        "truncate rounded px-1 py-0.5 text-xs font-medium ring-1 ring-inset",
+                        holiday.status === "withdrawn" ? "bg-slate-50 text-slate-500 line-through ring-slate-200" : TYPE_META[holiday.type].chip,
                       )}
                     >
                       {holiday.name}
@@ -354,15 +357,17 @@ export function CalendarTab({ initialMonth = null }: { initialMonth?: string | n
             );
           })}
         </div>
-        <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
-          {(Object.keys(TYPE_META) as HolidayType[]).map((type) => (
-            <span key={type} className="inline-flex items-center gap-1.5">
-              <span className={cn("inline-block size-3 rounded ring-1 ring-inset", TYPE_META[type].chip)} aria-hidden />
-              {TYPE_META[type].label}
-            </span>
-          ))}
+        <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-3 rounded bg-slate-100 ring-1 ring-inset ring-slate-200" aria-hidden />
+            <span className={cn("inline-block size-3 rounded ring-1 ring-inset", DAY_OFF_CHIP)} aria-hidden />
+            Holiday or non-working day
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className={cn("inline-block size-3 rounded ring-1 ring-inset", WORKING_CHIP)} aria-hidden />
+            Special working day
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-3 rounded bg-slate-50 ring-1 ring-inset ring-slate-200" aria-hidden />
             Weekend
           </span>
         </div>

@@ -198,7 +198,7 @@ export function computeBudget(context: ReportContext): BudgetResult {
     ...(allocationView
       ? [{ name: "Allocated, not yet committed", amount: available, color: CHART_COLORS.neutral }]
       : [{ name: "Programmed, no CAF yet", amount: programmedWithoutCaf, color: CHART_COLORS.neutral }]),
-    ...(agencyView ? [{ name: "Unallocated reserve", amount: reserve, color: "#cbd5e1" }] : []),
+    ...(agencyView ? [{ name: "Unallocated reserve", amount: reserve, color: "#e2e8f0" }] : []),
   ].map((segment) => ({ ...segment, value: chartValue(segment.amount) }));
 
   return {

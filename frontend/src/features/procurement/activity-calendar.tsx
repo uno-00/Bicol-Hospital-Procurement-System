@@ -6,6 +6,7 @@ import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Menu, type MenuItem } from "@/components/ui/menu";
@@ -18,7 +19,7 @@ import type { CalendarEvent, CalendarEventType, ProcurementActivity } from "@/mo
 import { actorOf, useSession } from "@/mock/session";
 import { overdueEvents, sortedCalendar } from "./activity-logic";
 import { patchActivity } from "./store-ops";
-import { EVENT_STATUS, EventTypeBadge, formatPlanned } from "./ui";
+import { EVENT_STATUS, formatPlanned } from "./ui";
 
 /** Stages in which the bid deadline and opening can only be moved by a bid bulletin. */
 const BULLETIN_ONLY_STAGES = ["posted", "receiving", "suspended"];
@@ -349,13 +350,25 @@ export function CalendarTab({ activity, canManage }: { activity: ProcurementActi
       ) : (
         <div className="overflow-x-auto scroll-thin">
           <table className="min-w-full divide-y divide-slate-100 text-sm">
-            <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <thead className={THEAD_CLASS}>
               <tr>
-                <th scope="col" className="px-4 py-2.5 text-left">Event</th>
-                <th scope="col" className="px-4 py-2.5 text-left">Planned</th>
-                <th scope="col" className="px-4 py-2.5 text-left">Responsible</th>
-                <th scope="col" className="px-4 py-2.5 text-left">Status</th>
-                {editable ? <th scope="col" className="px-2 py-2.5"><span className="sr-only">Actions</span></th> : null}
+                <th scope="col" className={`${TH_CLASS} text-left`}>
+                  Event
+                </th>
+                <th scope="col" className={`${TH_CLASS} text-left`}>
+                  Status
+                </th>
+                <th scope="col" className={`${TH_CLASS} text-left`}>
+                  Planned
+                </th>
+                <th scope="col" className={`${TH_CLASS} text-left`}>
+                  Responsible
+                </th>
+                {editable ? (
+                  <th scope="col" className="h-9 px-2">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -367,28 +380,25 @@ export function CalendarTab({ activity, canManage }: { activity: ProcurementActi
                 return (
                   <tr key={event.id} className={event.status === "cancelled" ? "opacity-60" : undefined}>
                     <td className="min-w-64 px-4 py-3 align-top">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <EventTypeBadge type={event.type} />
-                        <span className="font-medium text-slate-900">{event.label}</span>
-                      </div>
-                      {event.venue ? <p className="mt-1 text-xs text-slate-500">{event.venue}</p> : null}
+                      <p className="font-medium text-slate-900">{event.label}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{[EVENT_TYPES[event.type].short, event.venue].filter(Boolean).join(" · ")}</p>
                       {event.note ? <p className="mt-1 text-xs text-slate-600">{event.note}</p> : null}
                       {latest ? (
-                        <p className="mt-1 text-xs text-amber-700">
+                        <p className="mt-1 text-xs text-slate-500">
                           Moved from {formatPlanned(latest.from)} — {latest.reason}
                           {event.changes.length > 1 ? ` (${event.changes.length} changes)` : ""}
                         </p>
                       ) : null}
                       {editable && isBulletinOnly(activity, event.type) && event.status === "scheduled" ? <p className="mt-1 text-xs text-slate-500">Moved only through a bid bulletin.</p> : null}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-top text-slate-700">
+                    <td className="whitespace-nowrap px-4 py-3 align-top">
+                      <StatusBadge label={late ? "Past due" : EVENT_STATUS[event.status].label} tone={late ? "warning" : EVENT_STATUS[event.status].tone} />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 align-top tabular-nums text-slate-700">
                       {formatPlanned(event.plannedAt)}
                       {event.actualAt && event.actualAt.slice(0, 10) !== event.plannedAt.slice(0, 10) ? <p className="text-xs text-slate-500">Held {formatPlanned(event.actualAt)}</p> : null}
                     </td>
                     <td className="px-4 py-3 align-top text-slate-600">{event.responsible}</td>
-                    <td className="whitespace-nowrap px-4 py-3 align-top">
-                      <StatusBadge label={late ? "Past due" : EVENT_STATUS[event.status].label} tone={late ? "warning" : EVENT_STATUS[event.status].tone} />
-                    </td>
                     {editable ? (
                       <td className="px-2 py-2 text-right align-top">
                         {items.length > 0 ? <Menu items={items} trigger={({ toggle }) => <IconButton icon={MoreHorizontal} label={`Actions for ${event.label}`} size="sm" onClick={toggle} />} /> : null}

@@ -5,11 +5,13 @@ import { Calculator, PencilLine, Plus, Trash2 } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Money } from "@/components/ui/data-display";
+import { KeyFigure, Money } from "@/components/ui/data-display";
+import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
 import { compareAmounts, isValidAmount, percentOf, subtractAmounts, sumAmounts } from "@/lib/decimal";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -124,19 +126,18 @@ function FinancialForm({ evaluation, bidder, submissions, onClose }: { evaluatio
     >
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-            <p className="text-xs text-slate-500">Amount as read</p>
-            <p className="text-lg font-semibold tabular-nums text-slate-900">{formatMoney(bidder.amountAsRead)}</p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-            <p className="text-xs text-slate-500">Corrections</p>
-            <p className="text-lg font-semibold tabular-nums text-slate-900">{formatMoney(sumAmounts(validDrafts.map(signed)))}</p>
-          </div>
-          <div className={exceeds ? "rounded-lg border border-rose-200 bg-rose-50 px-4 py-3" : "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3"}>
-            <p className="text-xs text-slate-600">Calculated bid price</p>
-            <p className={exceeds ? "text-lg font-semibold tabular-nums text-rose-700" : "text-lg font-semibold tabular-nums text-emerald-700"}>{formatMoney(calculated)}</p>
-            <p className="text-[11px] text-slate-500">{percentOf(calculated, evaluation.abc).toFixed(2)}% of the ABC</p>
-          </div>
+          <KeyFigure label="Amount as read" value={formatMoney(bidder.amountAsRead)} />
+          <KeyFigure label="Corrections" value={formatMoney(sumAmounts(validDrafts.map(signed)))} />
+          <KeyFigure
+            label="Calculated bid price"
+            tone={exceeds ? "danger" : "neutral"}
+            value={
+              <>
+                {formatMoney(calculated)}
+                <span className="block text-xs font-normal text-slate-500">{percentOf(calculated, evaluation.abc).toFixed(2)}% of the ABC</span>
+              </>
+            }
+          />
         </div>
 
         <div className="space-y-3">
@@ -222,18 +223,30 @@ export function FinancialTab({ evaluation, submissions, editable }: { evaluation
   }
 
   return (
-    <Card title="Financial evaluation" description="Calculated bid price = amount as read + arithmetic corrections. Bids above the ABC are disqualified." icon={Calculator} padded={false}>
+    <Card title="Financial evaluation" description="Calculated bid price = amount as read + arithmetic corrections. Bids above the ABC are disqualified." padded={false}>
       <div className="overflow-x-auto scroll-thin">
         <table className="min-w-full divide-y divide-slate-100 text-sm">
-          <thead className="bg-slate-50/80">
-            <tr className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <th scope="col" className="px-4 py-2.5 text-left">Bidder</th>
-              <th scope="col" className="px-4 py-2.5 text-right">As read</th>
-              <th scope="col" className="hidden px-4 py-2.5 text-right md:table-cell">Corrections</th>
-              <th scope="col" className="px-4 py-2.5 text-right">Calculated</th>
-              <th scope="col" className="hidden px-4 py-2.5 text-right sm:table-cell">% of ABC</th>
-              <th scope="col" className="px-4 py-2.5 text-left">Standing</th>
-              {editable ? <th scope="col" className="px-4 py-2.5" aria-label="Actions" /> : null}
+          <thead className={THEAD_CLASS}>
+            <tr>
+              <th scope="col" className={TH_CLASS}>
+                Bidder
+              </th>
+              <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                As read
+              </th>
+              <th scope="col" className={cn(TH_CLASS, "hidden text-right md:table-cell")}>
+                Corrections
+              </th>
+              <th scope="col" className={cn(TH_CLASS, "text-right")}>
+                Calculated
+              </th>
+              <th scope="col" className={cn(TH_CLASS, "hidden text-right sm:table-cell")}>
+                % of ABC
+              </th>
+              <th scope="col" className={TH_CLASS}>
+                Standing
+              </th>
+              {editable ? <th scope="col" className={TH_CLASS} aria-label="Actions" /> : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
