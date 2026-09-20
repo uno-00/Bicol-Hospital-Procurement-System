@@ -1,4 +1,5 @@
 import { StaffLogin } from "@/components/auth/staff-login";
+import { loginHeroIndexForDate } from "@/config/login-hero";
 import { safeInternalPath } from "@/config/routes";
 
 /**
@@ -7,6 +8,7 @@ import { safeInternalPath } from "@/config/routes";
  */
 export default async function HomePage(props: PageProps<"/">) {
   const query = await props.searchParams;
+  const heroIndex = loginHeroIndexForDate(new Date().toISOString());
 
-  return <StaffLogin next={safeInternalPath(typeof query.next === "string" ? query.next : null)} />;
+  return <StaffLogin next={safeInternalPath(typeof query.next === "string" ? query.next : null)} heroIndex={heroIndex} />;
 }
