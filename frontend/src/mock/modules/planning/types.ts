@@ -32,6 +32,9 @@ export interface BudgetCall extends MockRecord {
   closedAt?: string;
   instructions: string[];
   eligibility: string[];
+  /** Formatted versions of the lists above, as written in the editor. */
+  instructionsHtml?: string;
+  eligibilityHtml?: string;
   createdByName: string;
   documents: DocumentRef[];
   officeId: null;
@@ -50,6 +53,8 @@ export interface ProposalLineItem {
   quantity: number;
   unitCost: string;
   amount: string;
+  /** Capital Outlay and MOOE items are listed in separate sections of the proposal. */
+  expenseClass: ExpenseClass;
 }
 
 export interface SectionMeta {
@@ -60,23 +65,59 @@ export interface SectionMeta {
 
 /** Harmonized Gender and Development Guidelines — design checklist (10 elements, 0–2 each). */
 export interface HgdgSection extends SectionMeta {
+  /** Whether the project is eligible for HGDG. The checklist is only asked for when it is; null = not yet answered. */
+  eligible: boolean | null;
   genderIssue: string;
   scores: Array<number | null>;
   notes: string;
 }
 
+/** The supplier id used when the quotation comes from a supplier not in the registry. */
+export const OTHER_SUPPLIER = "other";
+
+export interface QuotationAttachment {
+  name: string;
+  fileType: DocumentRef["fileType"];
+  sizeKb: number;
+  uploadedAt: string;
+  uploadedBy: string;
+}
+
 export interface Quotation {
   id: string;
+  /** A registered supplier, or OTHER_SUPPLIER with the name typed in supplierName. */
   supplierId: string;
+  supplierName?: string;
   amount: string;
   quotedOn: string;
   reference: string;
+  /** The quotation as received (PDF or image). */
+  attachment?: QuotationAttachment;
+}
+
+/** One row of section 4 of the Market Scoping Checklist. */
+export interface MarketScopingResult {
+  considered: "yes" | "no" | "na" | "";
+  recommendation: string;
 }
 
 export interface MarketScopingSection extends SectionMeta {
+  /** Summary of the activities conducted (kept for the submission rules). */
   method: string;
   quotations: Quotation[];
   notes: string;
+  /* Market Scoping Checklist — fields of the official form. Optional so earlier records still open. */
+  /** YYYY-MM */
+  scopingFrom?: string;
+  /** YYYY-MM */
+  scopingTo?: string;
+  /** YYYY-MM */
+  expectedDelivery?: string;
+  /** Codes of MARKET_ACTIVITIES ticked in section 3. */
+  activities?: string[];
+  otherActivity?: string;
+  /** Section 4, keyed by MARKET_PARAMETERS code. */
+  results?: Record<string, MarketScopingResult>;
 }
 
 export interface TorSection extends SectionMeta {
@@ -87,11 +128,30 @@ export interface TorSection extends SectionMeta {
   warranty: string;
 }
 
+/** One Activity/Process row of the Work and Financial Plan form (columns [3] to [8]). */
+export interface WfpRow {
+  id: string;
+  activity: string;
+  /** Physical Target Q1–Q4 (column [4]); whole numbers as text. */
+  physicalTargets: string[];
+  objectOfExpenditure: string;
+  /** Amount (in Php) Q1–Q4 (column [6]). */
+  amounts: string[];
+  fundSource: string;
+  remarks: string;
+}
+
 export interface WfpSection extends SectionMeta {
-  /** Q1–Q4 obligation schedule for the proposal's fiscal year. */
+  /** Q1–Q4 obligation schedule for the proposal's fiscal year — the TOTAL row of the form. */
   quarters: string[];
   physicalTargets: string;
   fundSource: string;
+  /* Work and Financial Plan form header and rows. Optional so earlier records still open. */
+  cluster?: string;
+  costStructure?: string;
+  planLevel?: string;
+  revisionNo?: string;
+  rows?: WfpRow[];
 }
 
 export interface ProposalSections {
@@ -99,6 +159,17 @@ export interface ProposalSections {
   marketScoping: MarketScopingSection;
   tor: TorSection;
   wfp: WfpSection;
+}
+
+/** One post on a proposal's discussion board; replies point at the post they answer. */
+export interface DiscussionPost {
+  id: string;
+  parentId: string | null;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  body: string;
+  at: string;
 }
 
 export interface Proposal extends MockRecord {
@@ -109,10 +180,15 @@ export interface Proposal extends MockRecord {
   title: string;
   objective: string;
   justification: string;
+  /** BP Form 202 item 9. */
+  beneficiaries?: string;
   officeId: string;
   proponentId: string | null;
   proponentName: string;
   category: string;
+  /** Every expense class the proposal charges to. */
+  expenseClasses: ExpenseClass[];
+  /** The class carrying the larger share — what downstream plans list the project under. */
   expenseClass: ExpenseClass;
   structure: "single" | "multi";
   lineItems: ProposalLineItem[];
@@ -123,6 +199,8 @@ export interface Proposal extends MockRecord {
   priority: Priority;
   sections: ProposalSections;
   documents: DocumentRef[];
+  /** Threaded comments between reviewers and the proponent. */
+  discussion?: DiscussionPost[];
   submittedAt?: string;
   endorsedAt?: string;
   approvedAt?: string;
@@ -161,7 +239,8 @@ export interface IndicativePpmp extends MockRecord {
   number: string;
   fiscalYear: number;
   budgetCallId: string;
-  scope: "division" | "agency";
+  /** An office plan is generated by the proponent; division and agency plans by the Planning Unit. */
+  scope: "office" | "division" | "agency";
   divisionId: string | null;
   officeId: string | null;
   version: number;

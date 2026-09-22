@@ -204,6 +204,7 @@ No permission exists to edit or delete an audit entry, for anyone. There is no c
 | `planning.selection.view` | View selection decisions |
 | `planning.selection.record` | Record HoPE selection of projects |
 | `planning.ppmp.view` | View PPMP versions and items |
+| `planning.ppmp.prepare_own` | Generate the Indicative PPMP of own office (proponent; office scope only) |
 | `planning.ppmp.consolidate` | Consolidate an Indicative PPMP |
 | `planning.ppmp.revise` | Create a controlled PPMP revision |
 | `planning.bp202.generate` | Generate consolidated BP202 and WFP |

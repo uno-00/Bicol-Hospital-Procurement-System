@@ -1,4 +1,5 @@
 import type { ScopeType, Tone } from "@/mock/types";
+import { currentRoleEdits, type RoleEdit } from "./role-edit-source";
 import { ADMIN_FORBIDDEN_PERMISSIONS, PERMISSIONS } from "./permission-catalog";
 
 /**
@@ -44,7 +45,7 @@ const SEEDS: RoleSeed[] = [
     grants: [
       "planning.budget_call.view", "planning.proposal.view", "planning.proposal.create", "planning.proposal.update",
       "planning.proposal.submit", "planning.hgdg.manage", "planning.market_scoping.manage", "planning.tor.manage",
-      "planning.wfp.manage", "planning.ppmp.view", "planning.app.view", "budget.allocation.view", "budget.balance.view",
+      "planning.wfp.manage", "planning.ppmp.view", "planning.ppmp.prepare_own", "planning.app.view", "budget.allocation.view", "budget.balance.view",
       "procurement.pr.view", "procurement.pr.create", "procurement.pr.update", "procurement.pr.submit",
       "procurement.market_study.manage", "procurement.tor.manage", "procurement.activity.view", "procurement.calendar.view",
       "procurement.bulletin.view", "myca.request.view", "myca.request.create", "contract.record.view",
@@ -303,7 +304,8 @@ const SEEDS: RoleSeed[] = [
   },
 ];
 
-export const ROLES: RoleDef[] = SEEDS.map(({ grants, ...role }) => {
+/** The seeded bundles from docs/10 §15, before any edit recorded in Administration. */
+export const BASE_ROLES: RoleDef[] = SEEDS.map(({ grants, ...role }) => {
   const permissions = Array.from(new Set([...EVERYONE, ...grants]));
 
   return {
@@ -315,14 +317,75 @@ export const ROLES: RoleDef[] = SEEDS.map(({ grants, ...role }) => {
   };
 });
 
-export const ROLES_BY_CODE = new Map(ROLES.map((role) => [role.code, role]));
+export const BASE_ROLES_BY_CODE = new Map(BASE_ROLES.map((role) => [role.code, role]));
+
+/* ------------------------------------------------------------------ */
+/* Edits recorded in Administration                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A role can be edited in Administration → Roles & permissions. The edit is
+ * stored as its own record keyed by the role code, so the bundle is updated
+ * in place: the code never changes and every account that already holds the
+ * role keeps it. Reading the edits never triggers seeding, so seed data always
+ * sees the base bundles.
+ */
+export type { RoleEdit };
+
+function roleEdits(): RoleEdit[] {
+  return currentRoleEdits();
+}
+
+/** Changes whenever any role has been edited, so caches keyed on it are dropped. */
+export function rolesVersion(): string {
+  return roleEdits()
+    .map((edit) => `${edit.roleCode}@${edit.updatedAt}`)
+    .sort()
+    .join("|");
+}
+
+function applyEdit(role: RoleDef, edit: RoleEdit | undefined): RoleDef {
+  if (!edit) {
+    return role;
+  }
+
+  const permissions = Array.from(new Set(edit.permissions));
+
+  return {
+    ...role,
+    name: edit.name,
+    description: edit.description,
+    scope: edit.scope,
+    // docs/10 §4 holds whatever an editor asks for: a platform administrator
+    // bundle can never carry procurement authority.
+    permissions: role.isPlatformAdmin ? permissions.filter((code) => !ADMIN_FORBIDDEN_PERMISSIONS.has(code)) : permissions,
+  };
+}
+
+/** Every role bundle in force, with any recorded edit applied. */
+export function allRoles(): RoleDef[] {
+  const edits = new Map(roleEdits().map((edit) => [edit.roleCode, edit]));
+
+  return BASE_ROLES.map((role) => applyEdit(role, edits.get(role.code)));
+}
+
+export function roleByCode(code: string): RoleDef | undefined {
+  const role = BASE_ROLES_BY_CODE.get(code);
+
+  return role ? applyEdit(role, roleEdits().find((edit) => edit.roleCode === code)) : undefined;
+}
+
+/** True when the role differs from the bundle seeded from docs/10 §15. */
+export function isRoleEdited(code: string): boolean {
+  return roleEdits().some((edit) => edit.roleCode === code);
+}
 
 export function roleName(code: string): string {
-  return ROLES_BY_CODE.get(code)?.name ?? code;
+  return roleByCode(code)?.name ?? code;
 }
 
 export function permissionsForRoles(codes: string[]): string[] {
-  return Array.from(new Set(codes.flatMap((code) => ROLES_BY_CODE.get(code)?.permissions ?? [])));
+  return Array.from(new Set(codes.flatMap((code) => roleByCode(code)?.permissions ?? [])));
 }
 
 export const SCOPE_LABELS: Record<ScopeType, string> = {

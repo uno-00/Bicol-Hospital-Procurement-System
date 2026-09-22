@@ -62,9 +62,10 @@ export const budgetCallWorkflow = defineWorkflow<BudgetCall>({
         if (call.instructions.length === 0) return "Add the submission instructions before opening the call.";
         if (call.closesOn <= call.opensOn) return "The closing date must be after the opening date.";
 
-        const other = read<BudgetCall>("budgetCalls").find((item) => item.id !== call.id && item.fiscalYear === call.fiscalYear && item.status === "open");
+        // Only one Budget Call is active at a time, whatever its fiscal year.
+        const other = read<BudgetCall>("budgetCalls").find((item) => item.id !== call.id && item.status === "open");
 
-        return other ? `${other.title} is already open for FY ${call.fiscalYear}.` : null;
+        return other ? `${other.title} (${other.number}) is still open. Close it before opening this call.` : null;
       },
       patch: (_call, context) => ({ openedAt: context.at }),
       notify: { roleCodes: ["end_user", "division_head"], title: "Budget Call open for submissions" },
@@ -215,7 +216,7 @@ export const ppmpWorkflow = defineWorkflow<IndicativePpmp>({
       guard: (ppmp) => {
         if (ppmp.lines.length === 0) return "There are no lines yet. Refresh the lines from approved proposals first.";
 
-        if (ppmp.scope === "division") {
+        if (ppmp.scope !== "agency") {
           const proposals = read<Proposal>("proposals");
           const stale = ppmp.lines.filter((line) => proposals.find((proposal) => proposal.id === line.proposalId)?.status !== "approved");
 

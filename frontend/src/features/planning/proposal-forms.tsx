@@ -120,9 +120,10 @@ export function DetailsForm({ proposal, onClose }: FormProps) {
     title: proposal.title,
     objective: proposal.objective,
     justification: proposal.justification,
+    beneficiaries: proposal.beneficiaries ?? "",
     officeId: proposal.officeId,
     category: proposal.category,
-    expenseClass: proposal.expenseClass,
+    expenseClasses: proposal.expenseClasses ?? [proposal.expenseClass],
     targetQuarter: proposal.targetQuarter,
     priority: proposal.priority,
   }));
@@ -137,18 +138,21 @@ export function DetailsForm({ proposal, onClose }: FormProps) {
 
     setErrors(next);
 
-    if (Object.keys(next).length > 0 || !draft.expenseClass || !draft.targetQuarter || !draft.priority) {
+    if (Object.keys(next).length > 0 || draft.expenseClasses.length === 0 || !draft.targetQuarter || !draft.priority) {
       return;
     }
 
-    const { expenseClass, targetQuarter, priority } = draft;
+    const { expenseClasses, targetQuarter, priority } = draft;
 
-    saveProposal(proposal, actorOf(user), "Updated project details", () => ({
+    // Lines of a class that was removed keep their class: the items form flags them until they are removed or the class is chosen again.
+    saveProposal(proposal, actorOf(user), "Updated project details", (current) => ({
       title: draft.title.trim(),
       objective: draft.objective.trim(),
       justification: draft.justification.trim(),
+      beneficiaries: draft.beneficiaries.trim(),
       category: draft.category,
-      expenseClass,
+      expenseClasses,
+      expenseClass: expenseClasses.includes(current.expenseClass) ? current.expenseClass : expenseClasses[0],
       targetQuarter,
       priority,
     }));
@@ -174,7 +178,7 @@ export function ItemsForm({ proposal, onClose }: FormProps) {
       return;
     }
 
-    const next = validateItems(draft);
+    const next = validateItems(draft, proposal.expenseClasses ?? [proposal.expenseClass]);
 
     setErrors(next);
 
@@ -191,7 +195,7 @@ export function ItemsForm({ proposal, onClose }: FormProps) {
 
   return (
     <FormCard title="Edit items and amounts" description={`Amounts are for the FY ${proposal.fiscalYear} Budget Call.`} onCancel={onClose} onSave={save}>
-      <ItemsEditor value={draft} onChange={setDraft} errors={errors} fiscalYear={proposal.fiscalYear} />
+      <ItemsEditor value={draft} onChange={setDraft} errors={errors} fiscalYear={proposal.fiscalYear} expenseClasses={proposal.expenseClasses ?? [proposal.expenseClass]} />
     </FormCard>
   );
 }
@@ -237,7 +241,7 @@ export function MarketForm({ proposal, onClose }: FormProps) {
 
   return (
     <FormCard title="Edit market scoping" description="Indicative quotations used to set the estimate." onCancel={onClose} onSave={save}>
-      <MarketEditor value={draft} onChange={setDraft} errors={errors} estimate={proposal.estimatedAmount} />
+      <MarketEditor value={draft} onChange={setDraft} errors={errors} estimate={proposal.estimatedAmount} projectTitle={proposal.title} officeName={officeName(proposal.officeId)} representative={proposal.proponentName} />
     </FormCard>
   );
 }
@@ -284,7 +288,7 @@ export function WfpForm({ proposal, onClose }: FormProps) {
 
   return (
     <FormCard title="Edit Work and Financial Plan" description={`Quarterly obligations for FY ${proposal.fiscalYear}.`} onCancel={onClose} onSave={save}>
-      <WfpEditor value={draft} onChange={setDraft} errors={errors} fiscalYear={proposal.fiscalYear} fiscalYearAmount={amount} targetQuarter={proposal.targetQuarter} />
+      <WfpEditor value={draft} onChange={setDraft} errors={errors} fiscalYear={proposal.fiscalYear} fiscalYearAmount={amount} targetQuarter={proposal.targetQuarter} proponent={officeName(proposal.officeId)} projectTitle={proposal.title} objective={proposal.objective} expenseClasses={proposal.expenseClasses ?? [proposal.expenseClass]} />
     </FormCard>
   );
 }

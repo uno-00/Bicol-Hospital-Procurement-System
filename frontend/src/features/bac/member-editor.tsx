@@ -1,18 +1,24 @@
 "use client";
 
 import { BadgeCheck, UserPlus, X } from "lucide-react";
-import { Button, IconButton } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/button";
+import { Select } from "@/components/ui/form";
 import { newId } from "@/mock/actions";
-import { ROLES_BY_CODE } from "@/mock/access/roles";
+import { BASE_ROLES_BY_CODE } from "@/mock/access/roles";
 import { BAC_MAX_VOTING_MEMBERS, BAC_MIN_VOTING_MEMBERS, TWG_MIN_MEMBERS } from "@/mock/modules/bac/rules";
 import { isVotingRole, MEMBER_ROLE_META, ROLE_OPTIONS } from "@/mock/modules/bac/labels";
 import type { CommitteeKind, CommitteeMember, MemberRole } from "@/mock/modules/bac/types";
-import { USERS } from "@/mock/people";
+import { officeName, USERS } from "@/mock/people";
+import type { DemoUser } from "@/mock/types";
 
 export interface CompositionErrors {
   rows: Record<string, string>;
   general: string[];
+}
+
+/** Position as printed on the Office Order, taken from the person's BPMS profile. */
+export function positionOf(user: DemoUser): string {
+  return `${user.title}, ${officeName(user.officeId)}`;
 }
 
 /** Checks a proposed composition. Numbers are sample values pending BRHMC confirmation. */
@@ -25,9 +31,9 @@ export function validateComposition(kind: CommitteeKind, members: CommitteeMembe
     const name = member.name.trim().toLowerCase();
 
     if (member.name.trim().length < 3) {
-      rows[member.key] = "Enter the member's full name.";
+      rows[member.key] = "Choose the member from the list of BPMS users.";
     } else if (member.position.trim().length < 3) {
-      rows[member.key] = "Enter the member's position.";
+      rows[member.key] = "This person has no position on their BPMS profile — update the profile first.";
     } else if (seen.has(name)) {
       rows[member.key] = "This person is already listed.";
     }
@@ -58,11 +64,14 @@ export function hasCompositionErrors(errors: CompositionErrors): boolean {
   return errors.general.length > 0 || Object.keys(errors.rows).length > 0;
 }
 
-const STAFF = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => ROLES_BY_CODE.get(code)?.isPlatformAdmin));
+const STAFF = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
 
 /**
- * Editable member list for a new composition. A System Administrator account
- * can never be added — it holds no procurement authority.
+ * Editable member list for a new composition. Members are chosen from the BPMS
+ * user directory — the position is pulled from the person's profile and is not
+ * typed by hand, so an Office Order can never record a position the profile
+ * does not hold. A System Administrator account can never be added: it holds no
+ * procurement authority.
  */
 export function MemberEditor({
   kind,
@@ -85,15 +94,11 @@ export function MemberEditor({
     onChange(members.map((member) => (member.key === key ? { ...member, ...patch } : member)));
   }
 
-  function addBlank() {
-    onChange([...members, { key: newId("mem"), name: "", position: "", role: defaultRole, voting: isVotingRole(defaultRole, kind), since }]);
-  }
-
   function addStaff(userId: string) {
     const user = STAFF.find((candidate) => candidate.id === userId);
 
     if (user) {
-      onChange([...members, { key: newId("mem"), userId: user.id, name: user.name, position: user.title, role: defaultRole, voting: isVotingRole(defaultRole, kind), since }]);
+      onChange([...members, { key: newId("mem"), userId: user.id, name: user.name, position: positionOf(user), role: defaultRole, voting: isVotingRole(defaultRole, kind), since }]);
     }
   }
 
@@ -101,7 +106,7 @@ export function MemberEditor({
     <div className="space-y-3">
       <div className="hidden grid-cols-12 gap-3 px-1 text-xs font-medium text-slate-500 sm:grid">
         <span className="col-span-4">Name</span>
-        <span className="col-span-4">Position</span>
+        <span className="col-span-4">Position (from the BPMS profile)</span>
         <span className="col-span-3">Role</span>
       </div>
       <ul className="space-y-2">
@@ -109,17 +114,19 @@ export function MemberEditor({
           <li key={member.key} className="rounded-lg border border-slate-200 p-2.5 sm:border-0 sm:p-0">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center sm:gap-3">
               <div className="sm:col-span-4">
-                {member.userId ? (
-                  <p className="flex items-center gap-1.5 py-2 text-sm font-medium text-slate-900">
-                    {member.name}
-                    <BadgeCheck className="size-4 text-slate-400" aria-label="Has a BPMS account" />
-                  </p>
-                ) : (
-                  <Input aria-label="Member name" placeholder="Full name" value={member.name} invalid={Boolean(errors?.rows[member.key]) && member.name.trim().length < 3} onChange={(event) => update(member.key, { name: event.target.value })} />
-                )}
+                <p className="flex items-center gap-1.5 py-2 text-sm font-medium text-slate-900">
+                  {member.name || <span className="font-normal text-slate-400">No member chosen</span>}
+                  {member.userId ? <BadgeCheck className="size-4 text-slate-400" aria-label="Has a BPMS account" /> : null}
+                </p>
               </div>
               <div className="sm:col-span-4">
-                <Input aria-label="Position" placeholder="Position and office" value={member.position} onChange={(event) => update(member.key, { position: event.target.value })} />
+                <p
+                  className="truncate rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 ring-1 ring-slate-200 ring-inset"
+                  title={member.position}
+                  aria-label={`Position of ${member.name}`}
+                >
+                  {member.position || "—"}
+                </p>
               </div>
               <div className="sm:col-span-3">
                 <Select
@@ -140,21 +147,25 @@ export function MemberEditor({
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" icon={UserPlus} onClick={addBlank}>
-          Add member
-        </Button>
-        {available.length > 0 ? (
+      {available.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+            <UserPlus className="size-4 text-slate-400" aria-hidden />
+            Add member
+          </span>
           <Select
-            aria-label="Add staff with a BPMS account"
-            className="w-auto min-w-56 py-1.5"
+            aria-label="Add a member from the BPMS user directory"
+            className="w-auto min-w-72 py-1.5"
             value=""
-            placeholder="Add staff with a BPMS account…"
-            options={available.map((user) => ({ value: user.id, label: `${user.name} — ${user.title}` }))}
+            placeholder="Choose a BPMS user…"
+            options={available.map((user) => ({ value: user.id, label: `${user.name} — ${positionOf(user)}` }))}
             onChange={(event) => addStaff(event.target.value)}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">Every eligible BPMS user is already listed.</p>
+      )}
+      <p className="text-xs text-slate-500">The position is taken from the person’s BPMS profile and cannot be typed here. Correct it on the user’s profile if it is out of date.</p>
       {errors && errors.general.length > 0 ? (
         <ul className="space-y-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
           {errors.general.map((message) => (

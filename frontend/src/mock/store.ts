@@ -1,3 +1,4 @@
+import { registerRoleEditReader, type RoleEdit } from "@/mock/access/role-edit-source";
 import { timestampFromToday } from "@/mock/clock";
 import { MOCK_MODULES } from "@/mock/modules";
 import type { AnyRecord, AuditEvent, NotificationItem } from "@/mock/types";
@@ -17,6 +18,9 @@ const STORAGE_KEY = "bpms.mockup.state.v1";
 
 let current: MockState | null = null;
 let serverSnapshot: MockState | null = null;
+
+// Role edits are read from the loaded state only — never from a seed still being built.
+registerRoleEditReader(() => (current?.collections.roleOverrides ?? []) as unknown as RoleEdit[]);
 let seedSignature: string | null = null;
 const listeners = new Set<() => void>();
 
@@ -109,6 +113,15 @@ export function getMockState(): MockState {
     current = readStorage() ?? seed;
   }
 
+  return current;
+}
+
+/**
+ * The loaded state, or null while the seed is still being built. Modules read
+ * through this so that reading never triggers seeding — a seed that seeded
+ * itself would never finish.
+ */
+export function peekMockState(): MockState | null {
   return current;
 }
 

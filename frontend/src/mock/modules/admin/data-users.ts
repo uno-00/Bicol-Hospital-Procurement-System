@@ -1,4 +1,4 @@
-import { roleName, ROLES_BY_CODE } from "@/mock/access/roles";
+import { roleName, BASE_ROLES_BY_CODE } from "@/mock/access/roles";
 import { daysFromToday, timestampFromToday } from "@/mock/clock";
 import { USERS, USERS_BY_ID } from "@/mock/people";
 import { historyEntry } from "@/mock/seed-helpers";
@@ -30,7 +30,7 @@ function actorRoleOf(id: string): string | undefined {
 
   const code = USERS_BY_ID.get(id)?.roleCodes[0];
 
-  return code ? ROLES_BY_CODE.get(code)?.name : undefined;
+  return code ? BASE_ROLES_BY_CODE.get(code)?.name : undefined;
 }
 
 interface AssignmentSeed {

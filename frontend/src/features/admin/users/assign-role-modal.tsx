@@ -11,7 +11,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/format";
 import { permissionLabel, STEP_UP_PERMISSIONS, ADMIN_FORBIDDEN_PERMISSIONS } from "@/mock/access/permission-catalog";
-import { ROLES, ROLES_BY_CODE, SCOPE_LABELS } from "@/mock/access/roles";
+import { allRoles, roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { newId, nowIso } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
 import type { RoleAssignment, UserAccount } from "@/mock/modules/admin/types";
@@ -71,14 +71,14 @@ function AssignRoleBody({ account, onClose }: { account: UserAccount; onClose: (
 
   const actor = actorOf(user);
   const held = heldRoleCodes(account);
-  const role = form.roleCode ? ROLES_BY_CODE.get(form.roleCode) : undefined;
+  const role = form.roleCode ? roleByCode(form.roleCode) : undefined;
   const conflict = role ? platformConflict([...held, role.code]) : null;
   const duplicate = role ? held.includes(role.code) : false;
   const isSelf = user.id === account.id;
   const disabledAccount = account.status === "disabled";
   const blocked = isSelf || disabledAccount || conflict !== null || duplicate;
 
-  const options = ROLES.map((item) => {
+  const options = allRoles().map((item) => {
     const notes: string[] = [];
 
     if (held.includes(item.code)) notes.push("already held");

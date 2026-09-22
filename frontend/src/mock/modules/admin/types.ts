@@ -289,3 +289,51 @@ export interface AuditDetail {
   before?: Record<string, string>;
   after?: Record<string, string>;
 }
+
+/* ------------------------------------------------------------------ */
+/* Role edits and office head designations                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * An edit applied on top of a seeded role bundle. The role code never changes,
+ * so every account that already holds the role keeps it — editing a role never
+ * recreates it and never touches role assignments.
+ */
+export interface RoleOverride extends MockRecord {
+  /** Same as the role code it edits. */
+  id: string;
+  status: "edited";
+  officeId: null;
+  roleCode: string;
+  name: string;
+  description: string;
+  scope: ScopeType;
+  permissions: string[];
+  reason: string;
+  updatedByName: string;
+}
+
+export type HeadRole = "head_of_division" | "head_of_unit";
+
+/**
+ * A designation of a person as Head of Division or Head of Unit for one
+ * office. Only one designation of each kind is active per office; an earlier
+ * one is ended (never deleted) when a new one is recorded.
+ */
+export interface OfficeHead extends MockRecord {
+  status: "active" | "ended";
+  officeId: string;
+  headRole: HeadRole;
+  userId: string;
+  userName: string;
+  position: string;
+  /** YYYY-MM-DD */
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  basis: string;
+  assignedById: string;
+  assignedByName: string;
+  endedByName?: string;
+  endedAt?: string;
+  endReason?: string;
+}

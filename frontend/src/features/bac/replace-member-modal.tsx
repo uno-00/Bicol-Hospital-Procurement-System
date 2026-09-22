@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Field, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { addNotification, newId, nowIso } from "@/mock/actions";
@@ -12,9 +12,14 @@ import { useCollection } from "@/mock/hooks";
 import { assignmentHref } from "@/mock/modules/bac/links";
 import { versionOn } from "@/mock/modules/bac/selectors";
 import type { BacCommittee, TwgAssignment, TwgAssignmentMember } from "@/mock/modules/bac/types";
+import { BASE_ROLES_BY_CODE } from "@/mock/access/roles";
+import { USERS } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
+import { positionOf } from "./member-editor";
 
 const OTHER = "__other__";
+
+const STAFF = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
 
 function Body({ assignment, member, onClose }: { assignment: TwgAssignment; member: TwgAssignmentMember; onClose: () => void }) {
   const { user } = useSession();
@@ -23,8 +28,7 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
   const committee = committees.find((candidate) => candidate.id === assignment.committeeId);
   const pool = committee ? versionOn(committee, DEMO_TODAY).members.filter((candidate) => !assignment.members.some((item) => item.key === candidate.key)) : [];
   const [choice, setChoice] = useState(pool[0]?.key ?? OTHER);
-  const [name, setName] = useState("");
-  const [position, setPosition] = useState("");
+  const [replacementUserId, setReplacementUserId] = useState("");
   const [reason, setReason] = useState(member.declaration.status === "conflict" ? "Member inhibited after declaring a conflict of interest." : "");
   const [error, setError] = useState<string | null>(null);
 
@@ -34,16 +38,17 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
     }
 
     const fromPool = pool.find((candidate) => candidate.key === choice);
+    const fromDirectory = fromPool ? undefined : STAFF.find((candidate) => candidate.id === replacementUserId);
 
-    if (!fromPool && (name.trim().length < 3 || position.trim().length < 3)) return setError("Enter the replacement's full name and position.");
+    if (!fromPool && !fromDirectory) return setError("Choose the replacement from the list of BPMS users.");
     if (reason.trim().length < 5) return setError("Give the reason for the replacement (at least 5 characters).");
 
     const at = nowIso();
     const replacement: TwgAssignmentMember = {
       key: fromPool?.key ?? newId("twg"),
-      userId: fromPool?.userId,
-      name: fromPool?.name ?? name.trim(),
-      position: fromPool?.position ?? position.trim(),
+      userId: fromPool?.userId ?? fromDirectory?.id,
+      name: fromPool?.name ?? fromDirectory!.name,
+      position: fromPool?.position ?? positionOf(fromDirectory!),
       role: member.role,
       declaration: { status: "pending" },
     };
@@ -106,14 +111,18 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
           />
         </Field>
         {choice === OTHER ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Full name" htmlFor="rep-name" required>
-              <Input id="rep-name" value={name} placeholder="e.g. Engr. Noel Barcena" onChange={(event) => setName(event.target.value)} />
-            </Field>
-            <Field label="Position" htmlFor="rep-position" required>
-              <Input id="rep-position" value={position} placeholder="e.g. Engineer II, EFMS" onChange={(event) => setPosition(event.target.value)} />
-            </Field>
-          </div>
+          <Field label="BPMS user" htmlFor="rep-user" required hint="The position is taken from the person’s BPMS profile.">
+            <Select
+              id="rep-user"
+              value={replacementUserId}
+              placeholder="Choose a BPMS user…"
+              options={STAFF.filter((candidate) => !assignment.members.some((item) => item.userId === candidate.id)).map((candidate) => ({ value: candidate.id, label: `${candidate.name} — ${positionOf(candidate)}` }))}
+              onChange={(event) => {
+                setReplacementUserId(event.target.value);
+                setError(null);
+              }}
+            />
+          </Field>
         ) : null}
         <Field label="Reason" htmlFor="rep-reason" required>
           <Textarea id="rep-reason" rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />

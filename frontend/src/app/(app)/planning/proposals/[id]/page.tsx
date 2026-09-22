@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
+import { RichText } from "@/components/ui/rich-text";
 import { Tabs } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
@@ -18,9 +19,10 @@ import { TraceabilityChain } from "@/components/workflow/lifecycle";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
+import { DiscussionBoard } from "@/features/planning/discussion-board";
 import { PROPOSAL_VIEW, SECTION_PERMISSIONS } from "@/features/planning/permissions";
 import { DetailsForm, HgdgForm, ItemsForm, MarketForm, TorForm, WfpForm } from "@/features/planning/proposal-forms";
-import { CompletenessChecklist, HgdgView, LineItemsTable, MarketView, sectionState, TorView, WfpView, YearAmountsList } from "@/features/planning/proposal-views";
+import { CompletenessChecklist, ExpenseClassSummary, HgdgView, LineItemsTable, MarketView, sectionState, TorView, WfpView, YearAmountsList } from "@/features/planning/proposal-views";
 import { patchPlanningRecord } from "@/features/planning/store-ops";
 import { LinkedRecordList, LinkedRef, NotFoundCard, NotYet, PlanningStatusCard, type LinkedItem } from "@/features/planning/ui";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -28,7 +30,6 @@ import { newId, nowIso } from "@/mock/actions";
 import { useCollection, useRecord } from "@/mock/hooks";
 import {
   appLabel,
-  EXPENSE_CLASS_LABELS,
   fyAmount,
   latestDecisions,
   ppmpLabel,
@@ -134,13 +135,15 @@ function ProposalContent() {
     setEditing(key);
   }
 
+  // A check on each tab whose part passes validation; it updates as the parts are edited.
+  const doneOf = (key: CompletenessKey) => (inPreparation ? byKey.get(key)?.complete : undefined);
   const tabs = [
-    { id: "overview", label: "Overview" },
-    { id: "amounts", label: "Items & amounts" },
-    { id: "hgdg", label: "HGDG" },
-    { id: "marketScoping", label: "Market scoping" },
-    { id: "tor", label: "TOR" },
-    { id: "wfp", label: "WFP" },
+    { id: "overview", label: "Overview", done: doneOf("details") },
+    { id: "amounts", label: "Items & amounts", done: doneOf("amounts") },
+    { id: "hgdg", label: "HGDG", done: doneOf("hgdg") },
+    { id: "marketScoping", label: "Market scoping", done: doneOf("marketScoping") },
+    { id: "tor", label: "TOR", done: doneOf("tor") },
+    { id: "wfp", label: "WFP", done: doneOf("wfp") },
     { id: "documents", label: "Documents", count: proposal.documents.length },
     { id: "history", label: "History" },
   ];
@@ -227,13 +230,17 @@ function ProposalContent() {
     </PlanningStatusCard>
   );
 
-  const linkedRecords =
-    planningTrail.length > 0 || proposal.spineKey ? (
-      <Card title="Linked records">
-        {planningTrail.length > 0 ? <LinkedRecordList items={planningTrail} /> : null}
-        {proposal.spineKey ? <TraceabilityChain projectKey={proposal.spineKey} variant="list" className={planningTrail.length > 0 ? "mt-2 border-t border-slate-100 pt-2" : undefined} /> : null}
-      </Card>
-    ) : undefined;
+  const linkedRecords = (
+    <>
+      <DiscussionBoard proposal={proposal} />
+      {planningTrail.length > 0 || proposal.spineKey ? (
+        <Card title="Linked records">
+          {planningTrail.length > 0 ? <LinkedRecordList items={planningTrail} /> : null}
+          {proposal.spineKey ? <TraceabilityChain projectKey={proposal.spineKey} variant="list" className={planningTrail.length > 0 ? "mt-2 border-t border-slate-100 pt-2" : undefined} /> : null}
+        </Card>
+      ) : null}
+    </>
+  );
 
   return (
     <div className="space-y-6">
@@ -272,12 +279,13 @@ function ProposalContent() {
               <DescriptionList
                 columns={3}
                 items={[
-                  { label: "Objective", value: proposal.objective, span: 3 },
-                  { label: "Justification", value: proposal.justification, span: 3 },
+                  { label: "Objective", value: <RichText html={proposal.objective} />, span: 3 },
+                  { label: "Justification", value: <RichText html={proposal.justification} />, span: 3 },
+                  { label: "Beneficiaries", value: proposal.beneficiaries || "—", span: 3 },
                   { label: "Requesting office", value: officeName(proposal.officeId) },
                   { label: "Proponent", value: proposal.proponentName },
                   { label: "Category", value: proposal.category },
-                  { label: "Expense class", value: EXPENSE_CLASS_LABELS[proposal.expenseClass] },
+                  { label: "Expense class", value: <ExpenseClassSummary proposal={proposal} /> },
                   { label: "Target quarter", value: QUARTER_LABELS[proposal.targetQuarter] },
                   { label: "Proponent's priority", value: PRIORITY_META[proposal.priority].label },
                   ...milestones.map((item) => ({ label: item.label, value: formatDateTime(item.at) })),
@@ -319,7 +327,7 @@ function ProposalContent() {
             <MarketForm proposal={proposal} onClose={() => setEditing(null)} />
           ) : (
             <SectionPanel title="Market scoping" item={byKey.get("marketScoping")} canEdit={canEdit("marketScoping")} onEdit={() => edit("marketScoping")}>
-              <MarketView section={proposal.sections.marketScoping} estimate={proposal.estimatedAmount} referenceDate={quotationReferenceDate(proposal)} />
+              <MarketView section={proposal.sections.marketScoping} estimate={proposal.estimatedAmount} referenceDate={quotationReferenceDate(proposal)} proposal={proposal} />
             </SectionPanel>
           )
         ) : null}
@@ -339,7 +347,7 @@ function ProposalContent() {
             <WfpForm proposal={proposal} onClose={() => setEditing(null)} />
           ) : (
             <SectionPanel title={`Work and Financial Plan, FY ${proposal.fiscalYear}`} item={byKey.get("wfp")} canEdit={canEdit("wfp")} onEdit={() => edit("wfp")}>
-              <WfpView section={proposal.sections.wfp} fiscalYear={proposal.fiscalYear} fiscalYearAmount={amount} />
+              <WfpView section={proposal.sections.wfp} fiscalYear={proposal.fiscalYear} fiscalYearAmount={amount} proposal={proposal} />
             </SectionPanel>
           )
         ) : null}

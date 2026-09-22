@@ -21,7 +21,7 @@ import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatLabel, formatRelative } from "@/lib/format";
 import { ADMIN_FORBIDDEN_PERMISSIONS, permissionLabel } from "@/mock/access/permission-catalog";
-import { ROLES_BY_CODE, SCOPE_LABELS } from "@/mock/access/roles";
+import { roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { newId, nowIso } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
 import { useMockState, useRecord } from "@/mock/hooks";
@@ -148,7 +148,7 @@ export function UserDetail({ id }: { id: string }) {
 
     if (isSelf) return "You cannot change your own roles.";
 
-    const role = ROLES_BY_CODE.get(ending.roleCode);
+    const role = roleByCode(ending.roleCode);
     const at = nowIso();
     const wasScheduled = assignmentState(ending) === "scheduled";
 
@@ -322,7 +322,7 @@ export function UserDetail({ id }: { id: string }) {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {assignments.map((assignment) => {
-                        const role = ROLES_BY_CODE.get(assignment.roleCode);
+                        const role = roleByCode(assignment.roleCode);
                         const itemState = assignmentState(assignment);
                         const meta = ASSIGNMENT_STATE_META[itemState];
 
@@ -492,7 +492,7 @@ export function UserDetail({ id }: { id: string }) {
         message={
           ending ? (
             <p>
-              {ROLES_BY_CODE.get(ending.roleCode)?.name ?? ending.roleCode} will stop applying to {account.name}
+              {roleByCode(ending.roleCode)?.name ?? ending.roleCode} will stop applying to {account.name}
               {assignmentState(ending) === "scheduled" ? " before it starts" : " today"}. The assignment stays on record.
             </p>
           ) : undefined

@@ -3,7 +3,7 @@ import { routes } from "@/config/routes";
 import { formatLabel, formatMoney } from "@/lib/format";
 import { isValidAmount } from "@/lib/decimal";
 import { ADMIN_FORBIDDEN_PERMISSIONS, MODULE_LABELS, PERMISSIONS_BY_CODE, type ModuleCode, type PermissionDef } from "@/mock/access/permission-catalog";
-import { ROLES_BY_CODE, type RoleDef } from "@/mock/access/roles";
+import { roleByCode, type RoleDef } from "@/mock/access/roles";
 import { DEMO_TODAY, toDate } from "@/mock/clock";
 import { MOCK_MODULES, RECORD_SOURCES } from "@/mock/modules";
 import type { NumberingScheme, Policy, PolicyRule, PolicyValidation, PolicyVersion, ReferenceItem, RoleAssignment, UserAccount } from "@/mock/modules/admin/types";
@@ -60,7 +60,7 @@ export function heldRoleCodes(account: UserAccount): string[] {
 }
 
 export function rolesOf(codes: string[]): RoleDef[] {
-  return codes.map((code) => ROLES_BY_CODE.get(code)).filter((role): role is RoleDef => role !== undefined);
+  return codes.map((code) => roleByCode(code)).filter((role): role is RoleDef => role !== undefined);
 }
 
 /** What the account can do today. A disabled account holds nothing. */

@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { FileSpreadsheet, RefreshCw } from "lucide-react";
+import { FileSpreadsheet, Printer, RefreshCw } from "lucide-react";
 import { FullPageLoader, RequirePermission } from "@/components/access/guards";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, TH_CLASS, THEAD_CLASS, type Column } from "@/components/ui/data-table";
 import { Alert, EmptyState } from "@/components/ui/feedback";
+import { Select } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { Tabs } from "@/components/ui/tabs";
@@ -18,14 +19,15 @@ import { HistoryTimeline } from "@/components/workflow/history";
 import { routes } from "@/config/routes";
 import { BP202_VIEW } from "@/features/planning/permissions";
 import { addPlanningRecord, historyItem, patchPlanningRecord, readCollection } from "@/features/planning/store-ops";
+import { Bp202Form, WfpForm, wfpGroupOf, type WfpFormGroup } from "@/features/planning/official-forms";
 import { FySwitcher, RecordLink } from "@/features/planning/ui";
 import { cn } from "@/lib/cn";
 import { sumAmounts } from "@/lib/decimal";
 import { formatDateTime, formatMoney, formatMoneyCompact } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { useCollection } from "@/mock/hooks";
-import { bp202Label, buildBp202, latestVersion, ppmpLabel, QUARTERS } from "@/mock/modules/planning/logic";
-import type { Bp202Line, Bp202Package, BudgetCall, IndicativePpmp, Proposal, WfpLine } from "@/mock/modules/planning/types";
+import { bp202Label, buildBp202, firstRanks, latestVersion, ppmpLabel, QUARTERS } from "@/mock/modules/planning/logic";
+import type { Bp202Line, Bp202Package, BudgetCall, IndicativePpmp, Proposal, RankingRound, WfpLine } from "@/mock/modules/planning/types";
 import { ppmpWorkflow } from "@/mock/modules/planning/workflows";
 import { officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
@@ -38,8 +40,11 @@ function Bp202Content() {
   const packages = useCollection<Bp202Package>("bp202Packages");
   const ppmps = useCollection<IndicativePpmp>("indicativePpmps");
   const calls = useCollection<BudgetCall>("budgetCalls");
+  const proposals = useCollection<Proposal>("proposals");
+  const rounds = useCollection<RankingRound>("rankingRounds");
   const [fy, setFy] = useState<string | null>(null);
   const [tab, setTab] = useState("bp202");
+  const [profileId, setProfileId] = useState("");
   const [confirming, setConfirming] = useState(false);
 
   if (!user) {
@@ -72,6 +77,17 @@ function Bp202Content() {
   });
   const laterYears = sumAmounts(yearTotals.filter((row) => row.year > activeFy).map((row) => row.total));
   const quarterTotals = QUARTERS.map((_, index) => sumAmounts((current?.wfpLines ?? []).map((line) => line.quarters[index] ?? "0")));
+  const proposalsById = new Map(proposals.map((proposal) => [proposal.id, proposal]));
+  const ranks = firstRanks(rounds, activeFy);
+  // The consolidated Work and Financial Plan: one Key Result Area per office, one program item per project.
+  const wfpGroups: WfpFormGroup[] = (current?.wfpLines ?? []).flatMap((line, index) => {
+    const proposal = proposalsById.get(line.proposalId);
+
+    return proposal ? [{ ...wfpGroupOf(proposal, index === 0 ? "Key Result Area 1" : ""), programItem: `${index + 1}. ${line.description}` }] : [];
+  });
+  const profileLines = (current?.bp202Lines ?? []).filter((line) => proposalsById.has(line.proposalId));
+  const profileLine = profileLines.find((line) => line.id === profileId) ?? profileLines[0];
+  const profileProposal = profileLine ? proposalsById.get(profileLine.proposalId) : undefined;
 
   function generate(): string | void {
     if (!source || blocked) {
@@ -177,16 +193,24 @@ function Bp202Content() {
 
   return (
     <div className="space-y-6">
+      <div className="space-y-6 print:hidden">
       <PageHeader
         title="BP202 and Work and Financial Plan"
         description="BP Form 202 and the quarterly Work and Financial Plan, generated from the agency-wide Indicative PPMP."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "BP202 / WFP" }]}
         actions={
-          can("planning.bp202.generate") ? (
-            <Button icon={RefreshCw} onClick={() => setConfirming(true)} disabled={blocked !== null} title={blocked ?? undefined}>
-              Generate from {source ? ppmpLabel(source) : "the agency PPMP"}
-            </Button>
-          ) : undefined
+          <>
+            {current ? (
+              <Button variant="secondary" icon={Printer} onClick={() => window.print()}>
+                Print {tab === "wfp" ? "WFP form" : "BP Form 202"}
+              </Button>
+            ) : null}
+            {can("planning.bp202.generate") ? (
+              <Button icon={RefreshCw} onClick={() => setConfirming(true)} disabled={blocked !== null} title={blocked ?? undefined}>
+                Generate from {source ? ppmpLabel(source) : "the agency PPMP"}
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -294,12 +318,30 @@ function Bp202Content() {
                 />
               ) : null}
 
+              {tab === "bp202" && profileLine && profileProposal ? (
+                <Card
+                  title="BP Form 202 — Profile for Locally-Funded Projects"
+                  description="One profile per project, in the form's layout. Print produces every profile."
+                  padded={false}
+                >
+                  <div className="border-b border-slate-100 px-4 py-3">
+                    <Select aria-label="Project profile" className="max-w-xl py-1.5" value={profileLine.id} options={profileLines.map((line) => ({ value: line.id, label: `${line.proposalNo} — ${line.description}` }))} onChange={(event) => setProfileId(event.target.value)} />
+                  </div>
+                  <div className="overflow-x-auto p-4">
+                    <Bp202Form proposal={profileProposal} fiscalYear={activeFy} rank={ranks.get(profileProposal.id)} generatedAt={current.generatedAt} />
+                  </div>
+                </Card>
+              ) : null}
+
               {tab === "wfp" ? (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 sm:grid-cols-4">
                     {QUARTERS.map((quarter, index) => (
                       <StatCard key={quarter} label={`${quarter} obligations`} value={formatMoney(quarterTotals[index])} tone="neutral" />
                     ))}
+                  </div>
+                  <div className="overflow-x-auto scroll-thin">
+                    <WfpForm header={{ proponent: "Bicol Regional Hospital and Medical Center", fiscalYear: activeFy, overallObjective: `Consolidated Work and Financial Plan for FY ${activeFy}, generated from ${current.sourcePpmpNumber} · v${current.sourcePpmpVersion}.`, planLevel: "Draft Budget" }} groups={wfpGroups} preparedBy={{ name: current.generatedByName, title: "Planning Unit", date: current.generatedAt }} />
                   </div>
                   <DataTable
                     rows={current.wfpLines}
@@ -372,6 +414,26 @@ function Bp202Content() {
         confirmLabel="Generate"
         onConfirm={() => generate()}
       />
+      </div>
+
+      {/* Printed as the official forms: the WFP tab prints Annex C, any other tab prints one BP Form 202 per project. */}
+      {current ? (
+        <div className="hidden print:block">
+          {tab === "wfp" ? (
+            <WfpForm header={{ proponent: "Bicol Regional Hospital and Medical Center", fiscalYear: activeFy, overallObjective: `Consolidated Work and Financial Plan for FY ${activeFy}, generated from ${current.sourcePpmpNumber} · v${current.sourcePpmpVersion}.`, planLevel: "Draft Budget" }} groups={wfpGroups} preparedBy={{ name: current.generatedByName, title: "Planning Unit", date: current.generatedAt }} />
+          ) : (
+            profileLines.map((line) => {
+              const proposal = proposalsById.get(line.proposalId);
+
+              return proposal ? (
+                <div key={line.id} className="break-after-page">
+                  <Bp202Form proposal={proposal} fiscalYear={activeFy} rank={ranks.get(proposal.id)} generatedAt={current.generatedAt} />
+                </div>
+              ) : null;
+            })
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

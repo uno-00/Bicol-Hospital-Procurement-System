@@ -12,7 +12,7 @@ import { DEMO_PASSWORD } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/data-display";
 import { Field, Input } from "@/components/ui/form";
 import { routes } from "@/config/routes";
-import { ROLES_BY_CODE, SCOPE_LABELS } from "@/mock/access/roles";
+import { roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { officeName, USERS } from "@/mock/people";
 import { signInAs, useSession } from "@/mock/session";
 import type { DemoUser } from "@/mock/types";
@@ -43,7 +43,7 @@ function findUser(email: string): DemoUser | undefined {
 }
 
 function roleOf(user: DemoUser) {
-  return ROLES_BY_CODE.get(user.roleCodes[0]);
+  return roleByCode(user.roleCodes[0]);
 }
 
 /** Role accounts for the dropdown, grouped by area of work. */

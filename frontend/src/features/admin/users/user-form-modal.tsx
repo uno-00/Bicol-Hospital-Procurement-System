@@ -11,7 +11,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
 import { formatDate } from "@/lib/format";
-import { ROLES, ROLES_BY_CODE, SCOPE_LABELS } from "@/mock/access/roles";
+import { allRoles, roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { newId, nowIso, recordAudit } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
@@ -129,7 +129,7 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
   const actor = actorOf(user);
   const canAssignScope = can("identity.scope.assign");
   const canAssignRole = can("identity.role.assign");
-  const role = form.roleCode ? ROLES_BY_CODE.get(form.roleCode) : undefined;
+  const role = form.roleCode ? roleByCode(form.roleCode) : undefined;
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -369,7 +369,7 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
                       id="user-role"
                       value={form.roleCode}
                       onChange={(event) => set("roleCode", event.target.value)}
-                      options={ROLES.map((item) => ({ value: item.code, label: item.name }))}
+                      options={allRoles().map((item) => ({ value: item.code, label: item.name }))}
                       placeholder="No role yet — assign later"
                     />
                   </Field>

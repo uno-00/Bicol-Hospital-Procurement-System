@@ -2,29 +2,30 @@
 
 import { CheckCircle2, Circle, CircleDashed } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
-import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
+import { DescriptionList } from "@/components/ui/data-display";
 import { TH_CLASS, THEAD_CLASS } from "@/components/ui/data-table";
-import { ProgressBar } from "@/components/ui/feedback";
+import { RichText, richTextToPlain } from "@/components/ui/rich-text";
 import { cn } from "@/lib/cn";
 import { compareAmounts, percentOf, sumAmounts } from "@/lib/decimal";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { toDate } from "@/mock/clock";
-import { supplierName } from "@/mock/directory";
+import { officeById, officeName, userById } from "@/mock/people";
 import {
+  classesOf,
+  classTotals,
+  EXPENSE_CLASS_LABELS,
+  EXPENSE_CLASS_SHORT,
   fundLabel,
   HGDG_ELEMENTS,
   HGDG_MAX_SCORE,
   hgdgBand,
   hgdgScore,
-  MIN_QUOTATIONS,
-  QUARTER_LABELS,
-  QUARTERS,
   QUOTATION_VALIDITY_DAYS,
-  quotationStats,
   type CompletenessItem,
   type CompletenessKey,
 } from "@/mock/modules/planning/logic";
 import type { HgdgSection, MarketScopingSection, Proposal, TorSection, WfpSection, YearAmount } from "@/mock/modules/planning/types";
+import { MarketScopingChecklist, WfpForm, wfpGroupOf } from "./official-forms";
 import { PendingValidation } from "./ui";
 
 const DAY_MS = 86_400_000;
@@ -72,7 +73,14 @@ export function CompletenessChecklist({ items, onSelect }: { items: Completeness
   );
 }
 
-export function LineItemsTable({ proposal }: { proposal: Pick<Proposal, "lineItems" | "estimatedAmount"> }) {
+/** Line items in one section per expense class, each with its subtotal. */
+export function LineItemsTable({ proposal }: { proposal: Pick<Proposal, "lineItems" | "estimatedAmount" | "expenseClass"> }) {
+  const lines = proposal.lineItems.map((line) => ({ ...line, expenseClass: line.expenseClass ?? proposal.expenseClass }));
+  const classes = classesOf(lines);
+  const subtotals = classTotals(lines);
+  // Row numbers run across the sections, so they are assigned before rendering.
+  const numbered = new Map(classes.flatMap((expenseClass) => lines.filter((line) => line.expenseClass === expenseClass)).map((line, index) => [line.id, index + 1]));
+
   return (
     <div className="overflow-x-auto scroll-thin rounded-lg border border-slate-200">
       <table className="min-w-full divide-y divide-slate-100 text-sm">
@@ -95,19 +103,31 @@ export function LineItemsTable({ proposal }: { proposal: Pick<Proposal, "lineIte
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
-          {proposal.lineItems.map((line, index) => (
-            <tr key={line.id}>
-              <td className="px-4 py-2.5 tabular-nums text-slate-500">{index + 1}</td>
-              <td className="px-4 py-2.5 text-slate-800">{line.description}</td>
-              <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-slate-700">
-                {formatNumber(line.quantity)} {line.unit}
-              </td>
-              <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-slate-700">{formatMoney(line.unitCost)}</td>
-              <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">{formatMoney(line.amount)}</td>
+        {classes.map((expenseClass) => (
+          <tbody key={expenseClass} className="divide-y divide-slate-100">
+            <tr className="bg-slate-50/70">
+              <th scope="rowgroup" colSpan={4} className="px-4 py-2 text-left text-xs font-semibold text-slate-700">
+                {EXPENSE_CLASS_LABELS[expenseClass]}
+              </th>
+              <td className="whitespace-nowrap px-4 py-2 text-right text-xs font-semibold tabular-nums text-slate-700">{classes.length > 1 ? formatMoney(subtotals[expenseClass]) : null}</td>
             </tr>
-          ))}
-        </tbody>
+            {lines
+              .filter((line) => line.expenseClass === expenseClass)
+              .map((line) => {
+                return (
+                  <tr key={line.id}>
+                    <td className="px-4 py-2.5 tabular-nums text-slate-500">{numbered.get(line.id)}</td>
+                    <td className="px-4 py-2.5 text-slate-800">{line.description}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-slate-700">
+                      {formatNumber(line.quantity)} {line.unit}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-slate-700">{formatMoney(line.unitCost)}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">{formatMoney(line.amount)}</td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        ))}
         <tfoot className="border-t border-slate-200">
           <tr>
             <td colSpan={4} className="px-4 py-2.5 text-right text-sm text-slate-600">
@@ -143,10 +163,33 @@ export function YearAmountsList({ yearAmounts, fiscalYear, total }: { yearAmount
 export function HgdgView({ section }: { section: HgdgSection }) {
   const score = hgdgScore(section.scores);
   const band = hgdgBand(score);
+  const eligible = section.eligible ?? null;
+
+  if (eligible === null) {
+    return <p className="text-sm text-slate-500">Not yet indicated whether the project is eligible for HGDG.</p>;
+  }
+
+  if (!eligible) {
+    return (
+      <DescriptionList
+        columns={1}
+        items={[
+          { label: "Eligible for HGDG?", value: <StatusBadge label="No" tone="neutral" /> },
+          { label: "Checklist", value: <Placeholder>Not required — the project is recorded as not eligible for HGDG.</Placeholder> },
+        ]}
+      />
+    );
+  }
 
   return (
     <div className="space-y-5">
-      <DescriptionList columns={1} items={[{ label: "Gender issue or concern", value: section.genderIssue || <Placeholder>Not described yet.</Placeholder> }]} />
+      <DescriptionList
+        columns={2}
+        items={[
+          { label: "Eligible for HGDG?", value: <StatusBadge label="Yes" tone="success" /> },
+          { label: "Gender issue or concern", value: section.genderIssue || <Placeholder>Not described yet.</Placeholder>, span: 2 },
+        ]}
+      />
       <ol className="divide-y divide-slate-100 rounded-lg border border-slate-200">
         {HGDG_ELEMENTS.map((element, index) => {
           const value = section.scores[index];
@@ -187,80 +230,28 @@ export function HgdgView({ section }: { section: HgdgSection }) {
   );
 }
 
-export function MarketView({ section, estimate, referenceDate }: { section: MarketScopingSection; estimate: string; referenceDate: string }) {
-  const stats = quotationStats(section.quotations);
+export function MarketView({ section, estimate, referenceDate, proposal }: { section: MarketScopingSection; estimate: string; referenceDate: string; proposal: Pick<Proposal, "title" | "officeId" | "proponentId" | "proponentName" | "status" | "submittedAt"> }) {
   const reference = toDate(referenceDate).getTime();
+  const stale = section.quotations.filter((quotation) => quotation.quotedOn && Math.round((reference - toDate(quotation.quotedOn).getTime()) / DAY_MS) > QUOTATION_VALIDITY_DAYS).length;
+  const proponent = userById(proposal.proponentId);
+  const office = officeById(proposal.officeId);
 
   return (
-    <div className="space-y-5">
-      <DescriptionList
-        columns={2}
-        items={[
-          { label: "Method", value: section.method || "—" },
-          {
-            label: "Rule applied",
-            value: (
-              <span className="inline-flex flex-wrap items-center gap-1.5">
-                At least {MIN_QUOTATIONS} quotations, no older than {QUOTATION_VALIDITY_DAYS} days <PendingValidation />
-              </span>
-            ),
-          },
-        ]}
+    <div className="space-y-4">
+      <MarketScopingChecklist
+        section={section}
+        projectName={proposal.title}
+        officeId={proposal.officeId}
+        representative={{ name: proposal.proponentName, title: proponent?.title ?? "End-User representative" }}
+        estimate={estimate}
+        preparedBy={{ name: proposal.proponentName, title: proponent?.title ?? "", date: proposal.submittedAt }}
+        approvedBy={office?.headName ? { name: office.headName, title: `Head, ${office.shortName}` } : undefined}
       />
-      {section.quotations.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">No quotations recorded yet.</p>
-      ) : (
-        <div className="overflow-x-auto scroll-thin rounded-lg border border-slate-200">
-          <table className="min-w-full divide-y divide-slate-100 text-sm">
-            <thead className={THEAD_CLASS}>
-              <tr>
-                <th scope="col" className={cn(TH_CLASS, "text-left")}>
-                  Supplier
-                </th>
-                <th scope="col" className={cn(TH_CLASS, "text-left")}>
-                  Reference
-                </th>
-                <th scope="col" className={cn(TH_CLASS, "text-left")}>
-                  Date
-                </th>
-                <th scope="col" className={cn(TH_CLASS, "text-right")}>
-                  Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {section.quotations.map((quotation) => {
-                const age = quotation.quotedOn ? Math.round((reference - toDate(quotation.quotedOn).getTime()) / DAY_MS) : null;
-                const stale = age !== null && age > QUOTATION_VALIDITY_DAYS;
-
-                return (
-                  <tr key={quotation.id}>
-                    <td className="px-4 py-2.5 font-medium text-slate-800">{supplierName(quotation.supplierId)}</td>
-                    <td className="px-4 py-2.5 text-slate-600">{quotation.reference ? <RefCode>{quotation.reference}</RefCode> : "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">
-                      {formatDate(quotation.quotedOn)}
-                      {age !== null ? <span className={cn("ml-2 text-xs tabular-nums", stale ? "font-medium text-amber-700" : "text-slate-500")}>{age} days</span> : null}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">{formatMoney(quotation.amount)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {stats ? (
-        <DescriptionList
-          columns={4}
-          items={[
-            { label: "Lowest", value: <Money value={stats.lowest} className="font-semibold" /> },
-            { label: "Average", value: <Money value={stats.average} className="font-semibold" /> },
-            { label: "Highest", value: <Money value={stats.highest} className="font-semibold" /> },
-            { label: "Estimate", value: <Money value={estimate} className="font-semibold" /> },
-          ]}
-        />
-      ) : null}
-      {section.notes ? <p className="text-sm text-slate-600">{section.notes}</p> : null}
+      <p className="text-xs text-slate-500">
+        {section.quotations.length} price quotation{section.quotations.length === 1 ? "" : "s"} on file
+        {stale > 0 ? <span className="font-medium text-amber-700"> · {stale} older than {QUOTATION_VALIDITY_DAYS} days</span> : ""}
+        {section.notes ? ` · ${section.notes}` : ""}
+      </p>
     </div>
   );
 }
@@ -270,9 +261,9 @@ export function TorView({ section }: { section: TorSection }) {
     <DescriptionList
       columns={2}
       items={[
-        { label: "Scope", value: section.scope || <Placeholder>Not written yet.</Placeholder>, span: 2 },
+        { label: "I. Scope", value: section.scope ? <RichText html={section.scope} /> : <Placeholder>Not written yet.</Placeholder>, span: 2 },
         {
-          label: "Deliverables",
+          label: "II. Deliverables",
           value:
             section.deliverables.length === 0 ? (
               <Placeholder>None listed yet.</Placeholder>
@@ -285,44 +276,49 @@ export function TorView({ section }: { section: TorSection }) {
             ),
           span: 2,
         },
-        { label: "Timeline", value: section.timeline || "—" },
-        { label: "Warranty", value: section.warranty || "—" },
-        { label: "Key specifications", value: section.specifications || "—", span: 2 },
+        { label: "III. Timeline", value: section.timeline || "—" },
+        { label: "V. Warranty", value: section.warranty || "—" },
+        { label: "IV. Key specifications", value: section.specifications ? <RichText html={section.specifications} /> : "—", span: 2 },
       ]}
     />
   );
 }
 
-export function WfpView({ section, fiscalYear, fiscalYearAmount }: { section: WfpSection; fiscalYear: number; fiscalYearAmount: string }) {
+export function WfpView({ section, fiscalYear, fiscalYearAmount, proposal }: { section: WfpSection; fiscalYear: number; fiscalYearAmount: string; proposal: Pick<Proposal, "title" | "objective" | "sections" | "expenseClass" | "expenseClasses" | "officeId" | "proponentId" | "proponentName" | "submittedAt"> }) {
   const total = sumAmounts(section.quarters);
-  const max = section.quarters.reduce((highest, amount) => (compareAmounts(amount || "0", highest) > 0 ? amount : highest), "0");
+  const proponent = userById(proposal.proponentId);
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-4">
-        {QUARTERS.map((quarter, index) => {
-          const amount = section.quarters[index] ?? "0.00";
-
-          return (
-            <div key={quarter}>
-              <p className="text-[13px] text-slate-500">{QUARTER_LABELS[quarter]}</p>
-              <p className="mt-0.5 font-semibold tabular-nums text-slate-900">{formatMoney(amount)}</p>
-              <ProgressBar className="mt-2" value={compareAmounts(max, "0") > 0 ? percentOf(amount || "0", max) : 0} />
-            </div>
-          );
-        })}
-      </div>
-      <p className={cn("text-sm", compareAmounts(total, fiscalYearAmount) === 0 ? "text-slate-600" : "text-amber-700")}>
-        Quarters total {formatMoney(total)} against the FY {fiscalYear} amount of {formatMoney(fiscalYearAmount)}.
-      </p>
-      <DescriptionList
-        columns={2}
-        items={[
-          { label: "Physical targets", value: section.physicalTargets || "—", span: 2 },
-          { label: "Expected fund source", value: section.fundSource ? fundLabel(section.fundSource, fiscalYear) : "—" },
-          { label: "Last updated", value: section.updatedBy ? `${section.updatedBy}, ${formatDate(section.updatedAt)}` : "—" },
-        ]}
+    <div className="space-y-4">
+      <div className="overflow-x-auto scroll-thin">
+      <WfpForm
+        header={{ proponent: officeName(proposal.officeId), fiscalYear, cluster: section.cluster, overallObjective: richTextToPlain(proposal.objective), costStructure: section.costStructure, planLevel: section.planLevel, revisionNo: section.revisionNo }}
+        groups={[wfpGroupOf(proposal)]}
+        preparedBy={{ name: proposal.proponentName, title: proponent?.title ?? "", date: proposal.submittedAt }}
       />
+      </div>
+      <p className={cn("text-xs", compareAmounts(total, fiscalYearAmount) === 0 ? "text-slate-500" : "font-medium text-amber-700")}>
+        Total {formatMoney(total)} against the FY {fiscalYear} amount of {formatMoney(fiscalYearAmount)}
+        {section.fundSource ? ` · ${fundLabel(section.fundSource, fiscalYear)}` : ""}
+        {section.updatedBy ? ` · last updated by ${section.updatedBy}, ${formatDate(section.updatedAt)}` : ""}
+      </p>
     </div>
+  );
+}
+
+/** "Capital Outlay (CO) + MOOE" with the split, for a proposal charged to more than one class. */
+export function ExpenseClassSummary({ proposal }: { proposal: Pick<Proposal, "expenseClasses" | "expenseClass" | "lineItems"> }) {
+  const classes = proposal.expenseClasses ?? [proposal.expenseClass];
+  const totals = classTotals(proposal.lineItems.map((line) => ({ ...line, expenseClass: line.expenseClass ?? proposal.expenseClass })));
+
+  return (
+    <span>
+      {classes.map((expenseClass) => EXPENSE_CLASS_LABELS[expenseClass]).join(" + ")}
+      {classes.length > 1 ? (
+        <span className="mt-0.5 block text-xs text-slate-500">
+          {EXPENSE_CLASS_SHORT.CO} {formatMoney(totals.CO)} · {EXPENSE_CLASS_SHORT.MOOE} {formatMoney(totals.MOOE)} · listed under {EXPENSE_CLASS_SHORT[proposal.expenseClass]} in the plans
+        </span>
+      ) : null}
+    </span>
   );
 }

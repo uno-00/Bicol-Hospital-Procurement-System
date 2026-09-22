@@ -2,14 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Save } from "lucide-react";
+import { Lock, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Alert } from "@/components/ui/feedback";
+import { Field, Input, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
+import { isRichTextEmpty, linesToRichText, RichTextEditor, richTextToLines } from "@/components/ui/rich-text";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
+import { formatDate } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
+import { useCollection } from "@/mock/hooks";
 import type { BudgetCall } from "@/mock/modules/planning/types";
 import { actorOf, useSession } from "@/mock/session";
 import { addPlanningRecord, historyItem, patchPlanningRecord, readCollection } from "./store-ops";
@@ -25,24 +29,25 @@ interface BudgetCallFormProps {
 const THIS_YEAR = Number(DEMO_TODAY.slice(0, 4));
 const YEAR_OPTIONS = [1, 2, 3].map((offset) => ({ value: String(THIS_YEAR + offset), label: `FY ${THIS_YEAR + offset}` }));
 
-function linesOf(text: string): string[] {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+/** Only one Budget Call accepts proposals at a time; a new one waits until the open call is closed. */
+export function openBudgetCall(calls: BudgetCall[], exceptId?: string): BudgetCall | undefined {
+  return calls.find((item) => item.status === "open" && item.id !== exceptId);
 }
 
 function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
   const { user } = useSession();
   const router = useRouter();
   const toast = useToast();
+  const calls = useCollection<BudgetCall>("budgetCalls");
   const [fiscalYear, setFiscalYear] = useState(String(call?.fiscalYear ?? defaultFiscalYear));
   const [title, setTitle] = useState(call?.title ?? `Budget Call for FY ${defaultFiscalYear}`);
   const [opensOn, setOpensOn] = useState(call?.opensOn ?? "");
   const [closesOn, setClosesOn] = useState(call?.closesOn ?? "");
-  const [instructions, setInstructions] = useState(call?.instructions.join("\n") ?? "");
-  const [eligibility, setEligibility] = useState(call?.eligibility.join("\n") ?? "");
+  const [instructions, setInstructions] = useState(call?.instructionsHtml ?? linesToRichText(call?.instructions ?? []));
+  const [eligibility, setEligibility] = useState(call?.eligibilityHtml ?? linesToRichText(call?.eligibility ?? []));
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const stillOpen = call ? undefined : openBudgetCall(calls);
 
   function changeYear(value: string) {
     setFiscalYear(value);
@@ -59,11 +64,15 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
 
     const next: Record<string, string> = {};
 
+    // Checked again at save time, in case the call was opened in another tab.
+    const blocking = call ? undefined : openBudgetCall(readCollection<BudgetCall>("budgetCalls"));
+
+    if (blocking) next.active = `${blocking.title} (${blocking.number}) is still open — it closes on ${formatDate(blocking.closesOn)}. Close it before creating another Budget Call.`;
     if (title.trim().length < 10) next.title = "Enter a title of at least 10 characters.";
     if (!opensOn) next.opensOn = "Enter the date submissions open.";
     if (!closesOn) next.closesOn = "Enter the closing date.";
     else if (opensOn && closesOn <= opensOn) next.closesOn = "The closing date must be after the opening date.";
-    if (linesOf(instructions).length === 0) next.instructions = "Add at least one instruction for proponents (one per line).";
+    if (isRichTextEmpty(instructions)) next.instructions = "Add the instructions for proponents.";
 
     setErrors(next);
 
@@ -72,16 +81,15 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
     }
 
     const actor = actorOf(user);
+    const content = {
+      instructions: richTextToLines(instructions),
+      instructionsHtml: instructions,
+      eligibility: richTextToLines(eligibility),
+      eligibilityHtml: eligibility,
+    };
 
     if (call) {
-      patchPlanningRecord<BudgetCall>(
-        "budgetCalls",
-        call.id,
-        { title: title.trim(), opensOn, closesOn, instructions: linesOf(instructions), eligibility: linesOf(eligibility) },
-        actor,
-        `Edited ${call.number}`,
-        { historyAction: "Edited Budget Call details" },
-      );
+      patchPlanningRecord<BudgetCall>("budgetCalls", call.id, { title: title.trim(), opensOn, closesOn, ...content }, actor, `Edited ${call.number}`, { historyAction: "Edited Budget Call details" });
       toast.success("Budget Call updated");
       onClose();
 
@@ -101,8 +109,7 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
       fiscalYear: fy,
       opensOn,
       closesOn,
-      instructions: linesOf(instructions),
-      eligibility: linesOf(eligibility),
+      ...content,
       createdByName: user.name,
       documents: [],
       officeId: null,
@@ -129,31 +136,43 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={Save} onClick={save}>
+          <Button icon={Save} onClick={save} disabled={Boolean(stillOpen)} title={stillOpen ? "Close the open Budget Call first" : undefined}>
             {call ? "Save changes" : "Create draft"}
           </Button>
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Fiscal year" htmlFor="bc-fy" required hint={call ? "The fiscal year of an existing call cannot change." : undefined}>
-          <Select id="bc-fy" value={fiscalYear} options={call ? [{ value: String(call.fiscalYear), label: `FY ${call.fiscalYear}` }] : YEAR_OPTIONS} disabled={Boolean(call)} onChange={(event) => changeYear(event.target.value)} />
-        </Field>
-        <Field label="Title" htmlFor="bc-title" required error={errors.title}>
-          <Input id="bc-title" value={title} invalid={Boolean(errors.title)} onChange={(event) => setTitle(event.target.value)} />
-        </Field>
-        <Field label="Submissions open" htmlFor="bc-opens" required error={errors.opensOn}>
-          <Input id="bc-opens" type="date" value={opensOn} invalid={Boolean(errors.opensOn)} onChange={(event) => setOpensOn(event.target.value)} />
-        </Field>
-        <Field label="Closing date" htmlFor="bc-closes" required error={errors.closesOn}>
-          <Input id="bc-closes" type="date" value={closesOn} invalid={Boolean(errors.closesOn)} onChange={(event) => setClosesOn(event.target.value)} />
-        </Field>
-        <Field label="Instructions for proponents" htmlFor="bc-instructions" required error={errors.instructions} hint="One instruction per line." className="sm:col-span-2">
-          <Textarea id="bc-instructions" rows={5} value={instructions} invalid={Boolean(errors.instructions)} onChange={(event) => setInstructions(event.target.value)} />
-        </Field>
-        <Field label="Eligibility" htmlFor="bc-eligibility" hint="Optional. One rule per line." className="sm:col-span-2">
-          <Textarea id="bc-eligibility" rows={3} value={eligibility} onChange={(event) => setEligibility(event.target.value)} />
-        </Field>
+      <div className="space-y-4">
+        {stillOpen ? (
+          <Alert tone="warning" icon={Lock} title="Another Budget Call is still open">
+            Only one Budget Call can be active at a time. {stillOpen.title} ({stillOpen.number}) accepts proposals until {formatDate(stillOpen.closesOn)} — close it before creating a new one.
+          </Alert>
+        ) : errors.active ? (
+          <Alert tone="danger" icon={Lock} title="Cannot create this Budget Call">
+            {errors.active}
+          </Alert>
+        ) : null}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Fiscal year" htmlFor="bc-fy" required hint={call ? "The fiscal year of an existing call cannot change." : undefined}>
+            <Select id="bc-fy" value={fiscalYear} options={call ? [{ value: String(call.fiscalYear), label: `FY ${call.fiscalYear}` }] : YEAR_OPTIONS} disabled={Boolean(call)} onChange={(event) => changeYear(event.target.value)} />
+          </Field>
+          <Field label="Title" htmlFor="bc-title" required error={errors.title}>
+            <Input id="bc-title" value={title} invalid={Boolean(errors.title)} onChange={(event) => setTitle(event.target.value)} />
+          </Field>
+          <Field label="Submissions open" htmlFor="bc-opens" required error={errors.opensOn}>
+            <Input id="bc-opens" type="date" value={opensOn} invalid={Boolean(errors.opensOn)} onChange={(event) => setOpensOn(event.target.value)} />
+          </Field>
+          <Field label="Closing date" htmlFor="bc-closes" required error={errors.closesOn}>
+            <Input id="bc-closes" type="date" value={closesOn} invalid={Boolean(errors.closesOn)} onChange={(event) => setClosesOn(event.target.value)} />
+          </Field>
+          <Field label="Instructions for proponents" htmlFor="bc-instructions" required error={errors.instructions} hint="Use a numbered or bulleted list for step-by-step instructions." className="sm:col-span-2">
+            <RichTextEditor id="bc-instructions" rows={6} value={instructions} invalid={Boolean(errors.instructions)} placeholder="e.g. Submit one proposal per project, with the HGDG checklist and market scoping attached…" onChange={setInstructions} />
+          </Field>
+          <Field label="Eligibility" htmlFor="bc-eligibility" hint="Optional. Who may submit and what a proposal must include." className="sm:col-span-2">
+            <RichTextEditor id="bc-eligibility" rows={4} value={eligibility} placeholder="e.g. Proposals must be endorsed by the Division Head…" onChange={setEligibility} />
+          </Field>
+        </div>
       </div>
     </Modal>
   );

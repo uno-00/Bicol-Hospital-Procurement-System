@@ -9,12 +9,15 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DescriptionList, Money, Stepper } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
 import { Tabs } from "@/components/ui/tabs";
+import { richTextToPlain } from "@/components/ui/rich-text";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
 import { isValidAmount } from "@/lib/decimal";
+import { formatMoney } from "@/lib/format";
 import { newId, nowIso, runTransition } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
 import {
+  classTotals,
   defaultFundSource,
   draftItemsTotal,
   emptySections,
@@ -33,11 +36,12 @@ import {
   type FieldErrors,
   type ItemsDraft,
 } from "@/mock/modules/planning/logic";
-import type { BudgetCall, ExpenseClass, Priority, Proposal, Quarter } from "@/mock/modules/planning/types";
+import type { BudgetCall, Priority, Proposal, Quarter } from "@/mock/modules/planning/types";
 import { proposalWorkflow } from "@/mock/modules/planning/workflows";
 import { canSeeOffice, OFFICES, officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
 import {
+  blankLine,
   DetailsEditor,
   hgdgDraftOf,
   hgdgErrorsOf,
@@ -103,15 +107,16 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
     title: "",
     objective: "",
     justification: "",
+    beneficiaries: "",
     officeId: user?.officeId ?? "",
     category: "",
-    expenseClass: "",
+    expenseClasses: [],
     targetQuarter: "",
     priority: "",
   }));
   const [items, setItems] = useState<ItemsDraft>(() => ({
     structure: "single",
-    lineItems: [{ id: "line-1", description: "", unit: "", quantity: "1", unitCost: "" }],
+    lineItems: [],
     multiYear: false,
     yearAmounts: [{ fiscalYear: call.fiscalYear, amount: "0.00" }],
     requiresMyca: false,
@@ -152,14 +157,16 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
       title: details.title.trim(),
       objective: details.objective.trim(),
       justification: details.justification.trim(),
+      beneficiaries: details.beneficiaries.trim(),
       officeId: details.officeId,
       proponentId: sessionUser.id,
       proponentName: sessionUser.name,
       category: details.category,
-      expenseClass: (details.expenseClass || "MOOE") as ExpenseClass,
       targetQuarter: (details.targetQuarter || "Q1") as Quarter,
       priority: (details.priority || "medium") as Priority,
       ...itemsFromDraft(items, call.fiscalYear),
+      // The classes chosen in the details, even before a line exists for each.
+      expenseClasses: details.expenseClasses,
       sections: {
         hgdg: hgdgFromDraft(hgdg, stamp),
         marketScoping: marketFromDraft(market, stamp),
@@ -186,6 +193,11 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
       setDetailErrors(errors);
 
       if (Object.keys(errors).length === 0) {
+        // Start each chosen class with one empty line, so the sections are ready to fill.
+        if (items.lineItems.length === 0) {
+          setItems({ ...items, lineItems: details.expenseClasses.map((expenseClass) => blankLine(expenseClass)) });
+        }
+
         setStep(1);
       }
 
@@ -193,7 +205,7 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
     }
 
     if (step === 1) {
-      const errors = validateItems(items);
+      const errors = validateItems(items, details.expenseClasses);
 
       setItemErrors(errors);
 
@@ -203,9 +215,11 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
 
       // Pre-fill the quarterly plan from the target quarter the first time.
       if (wfp.quarters.every((value) => !isValidAmount(value) || Number(value) === 0) && details.targetQuarter) {
-        const spread = details.expenseClass === "MOOE" ? "even" : details.targetQuarter;
+        // Operating expenses are spread over the year; anything with Capital Outlay lands in the target quarter.
+        const hasCo = details.expenseClasses.includes("CO");
+        const spread = hasCo ? details.targetQuarter : "even";
 
-        setWfp({ ...wfp, quarters: quarterSplit(fiscalYearAmount, spread), fundSource: wfp.fundSource || (details.expenseClass ? defaultFundSource(details.expenseClass) : "") });
+        setWfp({ ...wfp, quarters: quarterSplit(fiscalYearAmount, spread), fundSource: wfp.fundSource || (details.expenseClasses.length > 0 ? defaultFundSource(hasCo ? "CO" : "MOOE") : "") });
       }
 
       setStep(2);
@@ -269,23 +283,32 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
 
       {step === 1 ? (
         <Card title="Items and amounts" description="List what will be procured. The estimate is the sum of the line items.">
-          <ItemsEditor value={items} onChange={setItems} errors={itemErrors} fiscalYear={call.fiscalYear} />
+          <ItemsEditor value={items} onChange={setItems} errors={itemErrors} fiscalYear={call.fiscalYear} expenseClasses={details.expenseClasses} />
         </Card>
       ) : null}
 
       {step === 2 ? (
         <Card title="Planning sections" description="All four sections are needed to submit. You can save the draft now and finish them later.">
           <div className="space-y-5">
-            <Tabs
-              tabs={SECTION_TABS.map((tab) => ({ ...tab, label: `${tab.label}${Object.keys(sectionErrors[tab.id]).length === 0 ? " ✓" : ""}` }))}
-              value={sectionTab}
-              onChange={(id) => setSectionTab(id as SectionTab)}
-            />
+            <Tabs tabs={SECTION_TABS.map((tab) => ({ ...tab, done: Object.keys(sectionErrors[tab.id]).length === 0 }))} value={sectionTab} onChange={(id) => setSectionTab(id as SectionTab)} />
             {sectionTab === "hgdg" ? <HgdgEditor value={hgdg} onChange={setHgdg} errors={showSectionErrors ? sectionErrors.hgdg : {}} /> : null}
-            {sectionTab === "marketScoping" ? <MarketEditor value={market} onChange={setMarket} errors={showSectionErrors ? sectionErrors.marketScoping : {}} estimate={estimate} /> : null}
+            {sectionTab === "marketScoping" ? (
+              <MarketEditor value={market} onChange={setMarket} errors={showSectionErrors ? sectionErrors.marketScoping : {}} estimate={estimate} projectTitle={details.title} officeName={officeName(details.officeId)} representative={user.name} />
+            ) : null}
             {sectionTab === "tor" ? <TorEditor value={tor} onChange={setTor} errors={showSectionErrors ? sectionErrors.tor : {}} /> : null}
             {sectionTab === "wfp" ? (
-              <WfpEditor value={wfp} onChange={setWfp} errors={showSectionErrors ? sectionErrors.wfp : {}} fiscalYear={call.fiscalYear} fiscalYearAmount={fiscalYearAmount} targetQuarter={details.targetQuarter} />
+              <WfpEditor
+                value={wfp}
+                onChange={setWfp}
+                errors={showSectionErrors ? sectionErrors.wfp : {}}
+                fiscalYear={call.fiscalYear}
+                fiscalYearAmount={fiscalYearAmount}
+                targetQuarter={details.targetQuarter}
+                proponent={officeName(details.officeId)}
+                projectTitle={details.title}
+                objective={details.objective}
+                expenseClasses={details.expenseClasses}
+              />
             ) : null}
           </div>
         </Card>
@@ -297,14 +320,18 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
             <div className="space-y-5">
               <div>
                 <p className="text-lg font-semibold text-slate-900">{preview.title}</p>
-                <p className="mt-1 text-sm text-slate-600">{preview.objective}</p>
+                <p className="mt-1 text-sm text-slate-600">{richTextToPlain(preview.objective)}</p>
               </div>
               <DescriptionList
                 columns={2}
                 items={[
                   { label: "Requesting office", value: officeName(preview.officeId) },
                   { label: "Category", value: preview.category },
-                  { label: "Expense class", value: EXPENSE_CLASS_LABELS[preview.expenseClass] },
+                  {
+                    label: "Expense class",
+                    value: preview.expenseClasses.map((expenseClass) => EXPENSE_CLASS_LABELS[expenseClass]).join(" + "),
+                    hint: preview.expenseClasses.length > 1 ? `CO ${formatMoney(classTotals(preview.lineItems).CO)} · MOOE ${formatMoney(classTotals(preview.lineItems).MOOE)}` : undefined,
+                  },
                   { label: "Target quarter", value: QUARTER_LABELS[preview.targetQuarter] },
                   { label: "Priority", value: PRIORITY_META[preview.priority].label },
                   { label: "Line items", value: `${preview.lineItems.length}` },

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Users } from "lucide-react";
-import { MockBadge } from "@/components/ui/badge";
+import { ChevronDown, ChevronRight, UserCog, Users } from "lucide-react";
+import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, DescriptionList } from "@/components/ui/data-display";
@@ -12,14 +12,17 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/format";
 import { SCOPE_LABELS } from "@/mock/access/roles";
 import { useCollection } from "@/mock/hooks";
 import { SAMPLE_STRUCTURE_LABEL } from "@/mock/modules/admin/constants";
-import type { UserAccount } from "@/mock/modules/admin/types";
+import { HEAD_ROLE_LABELS, headRoleFor } from "@/mock/modules/admin/data-org";
+import type { HeadRole, OfficeHead, UserAccount } from "@/mock/modules/admin/types";
 import { canSeeOffice, descendantOfficeIds, officeById, officeChain, OFFICES } from "@/mock/people";
 import { useSession } from "@/mock/session";
 import type { Office, OfficeType } from "@/mock/types";
 import { adminCrumbs } from "../lib";
+import { AssignHeadModal } from "./assign-head-modal";
 
 const TYPE_LABEL: Record<OfficeType, string> = {
   agency: "Agency",
@@ -35,6 +38,11 @@ function childrenOf(id: string): Office[] {
   return OFFICES.filter((office) => office.parentId === id);
 }
 
+/** The designation in force for one office, or undefined when none has been recorded. */
+function activeHead(heads: OfficeHead[], officeId: string, headRole: HeadRole | null): OfficeHead | undefined {
+  return headRole ? heads.find((item) => item.officeId === officeId && item.headRole === headRole && item.status === "active") : undefined;
+}
+
 interface NodeProps {
   office: Office;
   depth: number;
@@ -44,10 +52,12 @@ interface NodeProps {
   onSelect: (id: string) => void;
   direct: Map<string, number>;
   total: Map<string, number>;
+  heads: OfficeHead[];
 }
 
-function OfficeNode({ office, depth, expanded, onToggle, selectedId, onSelect, direct, total }: NodeProps) {
+function OfficeNode({ office, depth, expanded, onToggle, selectedId, onSelect, direct, total, heads }: NodeProps) {
   const children = childrenOf(office.id);
+  const head = activeHead(heads, office.id, headRoleFor(office.type));
   const open = expanded.has(office.id);
   const selected = selectedId === office.id;
 
@@ -77,7 +87,7 @@ function OfficeNode({ office, depth, expanded, onToggle, selectedId, onSelect, d
             <span className={cn("block truncate text-sm text-slate-900", selected ? "font-semibold" : "font-medium")}>{office.name}</span>
             <span className="block truncate text-xs text-slate-500">
               {office.code}
-              {office.headName ? ` · Head: ${office.headName}` : ""}
+              {head ? ` · ${HEAD_ROLE_LABELS[head.headRole]}: ${head.userName}` : office.headName ? ` · Head: ${office.headName} (not designated)` : ""}
             </span>
           </span>
           <span className="text-xs text-slate-500">{TYPE_LABEL[office.type]}</span>
@@ -91,7 +101,7 @@ function OfficeNode({ office, depth, expanded, onToggle, selectedId, onSelect, d
       {children.length > 0 && open ? (
         <ul className="mt-0.5 space-y-0.5">
           {children.map((child) => (
-            <OfficeNode key={child.id} office={child} depth={depth + 1} expanded={expanded} onToggle={onToggle} selectedId={selectedId} onSelect={onSelect} direct={direct} total={total} />
+            <OfficeNode key={child.id} office={child} depth={depth + 1} expanded={expanded} onToggle={onToggle} selectedId={selectedId} onSelect={onSelect} direct={direct} total={total} heads={heads} />
           ))}
         </ul>
       ) : null}
@@ -104,6 +114,9 @@ export function OfficesView() {
   const accounts = useCollection<UserAccount>("userAccounts");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(OFFICES.filter((office) => ["agency", "office", "service"].includes(office.type)).map((office) => office.id)));
   const [selectedId, setSelectedId] = useState("off-medsvc");
+
+  const heads = useCollection<OfficeHead>("officeHeads");
+  const [assigning, setAssigning] = useState<HeadRole | null>(null);
 
   const active = useMemo(() => accounts.filter((account) => account.status !== "disabled"), [accounts]);
 
@@ -120,6 +133,10 @@ export function OfficesView() {
   }, [active]);
 
   const office = officeById(selectedId) ?? OFFICES[0];
+  const headRole = headRoleFor(office.type);
+  const head = activeHead(heads, office.id, headRole);
+  const pastHeads = heads.filter((item) => item.officeId === office.id && item.status === "ended").sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
+  const canManageOffices = can("identity.office.manage");
   const chain = officeChain(office.id);
   const people = active.filter((account) => account.officeId === office.id);
   const viewers = active.filter((account) => canSeeOffice(account, office.id));
@@ -157,7 +174,12 @@ export function OfficesView() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Offices" value={OFFICES.length} tone="neutral" hint="Agency, services, departments, sections, units" />
         <StatCard label="Services (divisions)" value={OFFICES.filter((item) => item.type === "service").length} tone="neutral" hint="Allocations are made per service" />
-        <StatCard label="Heads recorded" value={OFFICES.filter((item) => item.headName).length} tone="neutral" hint={`of ${OFFICES.length} offices`} />
+        <StatCard
+          label="Heads designated"
+          value={heads.filter((item) => item.status === "active").length}
+          tone="neutral"
+          hint={`of ${OFFICES.filter((item) => headRoleFor(item.type) !== null).length} offices that take a head`}
+        />
         <StatCard label="People with accounts" value={active.length} tone="neutral" hint="Excluding disabled accounts" />
       </div>
 
@@ -179,7 +201,7 @@ export function OfficesView() {
           }
         >
           <ul className="space-y-0.5 p-3" aria-label="Office hierarchy">
-            <OfficeNode office={root} depth={0} expanded={expanded} onToggle={toggle} selectedId={office.id} onSelect={setSelectedId} direct={direct} total={total} />
+            <OfficeNode office={root} depth={0} expanded={expanded} onToggle={toggle} selectedId={office.id} onSelect={setSelectedId} direct={direct} total={total} heads={heads} />
           </ul>
         </Card>
 
@@ -190,10 +212,54 @@ export function OfficesView() {
               items={[
                 { label: "Code", value: office.code },
                 { label: "Type", value: TYPE_LABEL[office.type] },
-                { label: "Head", value: office.headName ?? "Not recorded" },
                 { label: "Units below", value: String(descendantOfficeIds(office.id).length - 1) },
+                { label: "People in this office", value: String(direct.get(office.id) ?? 0) },
               ]}
             />
+
+            {headRole ? (
+              <div className="mt-5 rounded-lg border border-slate-200 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 text-[13px] font-medium text-slate-500">
+                      {HEAD_ROLE_LABELS[headRole]}
+                      <StatusBadge label={head ? "Designated" : "Not designated"} tone={head ? "success" : "neutral"} />
+                    </p>
+                    {head ? (
+                      <>
+                        <p className="mt-1 text-sm font-medium text-slate-900">{head.userName}</p>
+                        <p className="text-xs text-slate-500">
+                          {head.position} · since {formatDate(head.effectiveFrom)} · {head.basis}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-sm text-slate-600">
+                        {office.headName ? `${office.headName} is recorded against the office, but no designation has been made in BPMS.` : "No head has been designated."}
+                      </p>
+                    )}
+                  </div>
+                  {canManageOffices ? (
+                    <Button size="sm" variant="secondary" icon={UserCog} onClick={() => setAssigning(headRole)}>
+                      {head ? "Change" : "Designate"}
+                    </Button>
+                  ) : null}
+                </div>
+                {pastHeads.length > 0 ? (
+                  <details className="mt-3 border-t border-slate-100 pt-3">
+                    <summary className="cursor-pointer list-none text-xs font-medium text-slate-500 hover:text-slate-800">Earlier designations ({pastHeads.length})</summary>
+                    <ul className="mt-2 space-y-1.5">
+                      {pastHeads.map((item) => (
+                        <li key={item.id} className="text-xs text-slate-500">
+                          <span className="font-medium text-slate-700">{item.userName}</span> — {HEAD_ROLE_LABELS[item.headRole]}, {formatDate(item.effectiveFrom)} to{" "}
+                          {item.effectiveTo ? formatDate(item.effectiveTo) : "—"}
+                          {item.endReason ? ` · ${item.endReason}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+              </div>
+            ) : null}
             {childrenOf(office.id).length > 0 ? (
               <div className="mt-5">
                 <p className="text-[13px] text-slate-500">Reporting units</p>
@@ -265,6 +331,8 @@ export function OfficesView() {
           </Card>
         </div>
       </div>
+
+      <AssignHeadModal office={office} headRole={assigning} current={head} open={assigning !== null} onClose={() => setAssigning(null)} />
     </div>
   );
 }
