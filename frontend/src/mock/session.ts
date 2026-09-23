@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { ROLES_BY_CODE, type RoleDef } from "@/mock/access/roles";
+import { roleByCode, rolesVersion, type RoleDef } from "@/mock/access/roles";
+import { useMockState } from "@/mock/hooks";
 import { officeById, USERS_BY_ID } from "@/mock/people";
 import { SESSION_COOKIE_NAME, SESSION_STORAGE_KEY } from "@/mock/session-constants";
 import type { DemoUser, Office } from "@/mock/types";
@@ -128,7 +129,10 @@ export function signOut(): void {
 }
 
 export function buildSessionUser(userId: string): SessionUser | null {
-  const cached = sessionCache.get(userId);
+  // Keyed on the role edits in force: editing a role must change what the
+  // people who hold it can do, without them signing in again.
+  const key = `${userId}|${rolesVersion()}`;
+  const cached = sessionCache.get(key);
 
   if (cached) {
     return cached;
@@ -141,7 +145,7 @@ export function buildSessionUser(userId: string): SessionUser | null {
     return null;
   }
 
-  const roles = user.roleCodes.map((code) => ROLES_BY_CODE.get(code)).filter((role): role is RoleDef => role !== undefined);
+  const roles = user.roleCodes.map((code) => roleByCode(code)).filter((role): role is RoleDef => role !== undefined);
   const session: SessionUser = {
     ...user,
     office,
@@ -151,13 +155,15 @@ export function buildSessionUser(userId: string): SessionUser | null {
     isPlatformAdmin: roles.some((role) => role.isPlatformAdmin),
   };
 
-  sessionCache.set(userId, session);
+  sessionCache.set(key, session);
 
   return session;
 }
 
 export function useSession(): SessionValue {
   const userId = useSyncExternalStore(subscribe, readUserId, () => SERVER);
+  // Re-read when a role bundle is edited in Administration.
+  const roleEdits = useMockState().collections.roleOverrides;
 
   return useMemo(() => {
     if (userId === SERVER) {
@@ -173,7 +179,7 @@ export function useSession(): SessionValue {
       can: (permission: string) => granted.has(permission),
       canAny: (permissions: string[]) => permissions.length === 0 || permissions.some((permission) => granted.has(permission)),
     };
-  }, [userId]);
+  }, [userId, roleEdits]);
 }
 
 /** Actor context for workflow checks and audit entries. */

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, FilePlus2 } from "lucide-react";
 import { FullPageLoader, RequirePermission } from "@/components/access/guards";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { routes } from "@/config/routes";
 import { PPMP_VIEW } from "@/features/planning/permissions";
+import { OfficePpmpModal } from "@/features/planning/office-ppmp-modal";
 import { PreparePpmpModal } from "@/features/planning/plan-dialogs";
 import { FySwitcher } from "@/features/planning/ui";
 import { formatDate } from "@/lib/format";
@@ -26,7 +27,7 @@ import { useSession } from "@/mock/session";
 import { stateMeta } from "@/mock/workflow";
 
 function scopeLabel(ppmp: IndicativePpmp): string {
-  return ppmp.scope === "agency" ? "Agency-wide" : officeName(ppmp.divisionId);
+  return ppmp.scope === "agency" ? "Agency-wide" : ppmp.scope === "office" ? `${officeName(ppmp.officeId)} (office plan)` : officeName(ppmp.divisionId);
 }
 
 function PlanCard({ ppmp }: { ppmp: IndicativePpmp }) {
@@ -61,6 +62,7 @@ function PpmpListContent() {
   const calls = useCollection<BudgetCall>("budgetCalls");
   const [fy, setFy] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const [generating, setGenerating] = useState(false);
 
   if (!user) {
     return null;
@@ -76,6 +78,8 @@ function PpmpListContent() {
   const agency = latestVersion(visible.filter((item) => item.fiscalYear === summaryFy && item.scope === "agency"));
   const divisions = DIVISION_IDS.map((divisionId) => latestVersion(visible.filter((item) => item.fiscalYear === summaryFy && item.divisionId === divisionId))).filter((item): item is IndicativePpmp => item !== undefined);
   const consolidated = divisions.filter((item) => item.status === "consolidated").length;
+  const officePlan = latestVersion(visible.filter((item) => item.fiscalYear === summaryFy && item.scope === "office" && item.officeId === user.officeId));
+  const canGenerateOwn = can("planning.ppmp.prepare_own");
 
   const columns: Column<IndicativePpmp>[] = [
     {
@@ -111,7 +115,12 @@ function PpmpListContent() {
   ];
 
   const filters: TableFilter<IndicativePpmp>[] = [
-    { key: "scope", label: "Scope", options: [{ value: "agency", label: "Agency-wide" }, ...DIVISION_IDS.map((id) => ({ value: id, label: officeName(id, true) }))], predicate: (item, value) => (value === "agency" ? item.scope === "agency" : item.divisionId === value) },
+    {
+      key: "scope",
+      label: "Scope",
+      options: [{ value: "agency", label: "Agency-wide" }, { value: "office", label: "Office plans" }, ...DIVISION_IDS.map((id) => ({ value: id, label: officeName(id, true) }))],
+      predicate: (item, value) => (value === "agency" ? item.scope === "agency" : value === "office" ? item.scope === "office" : item.divisionId === value),
+    },
     { key: "status", label: "Status", options: Object.entries(ppmpWorkflow.states).map(([value, meta]) => ({ value, label: meta.label })), predicate: (item, value) => item.status === value },
   ];
 
@@ -122,11 +131,18 @@ function PpmpListContent() {
         description="Division plans assembled from approved proposals and consolidated into the agency-wide plan."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "Indicative PPMP" }]}
         actions={
-          can("planning.ppmp.consolidate") ? (
-            <Button icon={ClipboardList} onClick={() => setPreparing(true)}>
-              Prepare drafts
-            </Button>
-          ) : undefined
+          <>
+            {canGenerateOwn ? (
+              <Button icon={FilePlus2} onClick={() => setGenerating(true)}>
+                Generate my office’s PPMP
+              </Button>
+            ) : null}
+            {can("planning.ppmp.consolidate") ? (
+              <Button icon={ClipboardList} onClick={() => setPreparing(true)}>
+                Prepare drafts
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -141,8 +157,9 @@ function PpmpListContent() {
               : "Consolidated versions are read-only; changes go through a controlled revision."
           }
         />
-        {agency || divisions.length > 0 ? (
+        {agency || divisions.length > 0 || officePlan ? (
           <div key={summaryFy} className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {officePlan ? <PlanCard ppmp={officePlan} /> : null}
             {agency ? <PlanCard ppmp={agency} /> : null}
             {divisions.map((item) => (
               <PlanCard key={item.id} ppmp={item} />
@@ -170,6 +187,7 @@ function PpmpListContent() {
       />
 
       <PreparePpmpModal open={preparing} onClose={() => setPreparing(false)} defaultFiscalYear={activeFy === "all" ? (years[0] ?? summaryFy) : Number(activeFy)} />
+      <OfficePpmpModal open={generating} onClose={() => setGenerating(false)} defaultFiscalYear={activeFy === "all" ? (years[0] ?? summaryFy) : Number(activeFy)} />
     </div>
   );
 }

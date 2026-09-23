@@ -192,6 +192,7 @@ export function buildProposal(spec: ProposalSpec): Proposal {
     quantity,
     unitCost,
     amount: multiplyAmount(unitCost, quantity),
+    expenseClass: spec.cls,
   }));
   const estimatedAmount = sumAmounts(lineItems.map((line) => line.amount));
   const yearAmounts = spec.years ? spec.years.map(([fiscalYear, amount]) => ({ fiscalYear, amount })) : [{ fiscalYear: spec.fy, amount: estimatedAmount }];
@@ -265,6 +266,7 @@ export function buildProposal(spec: ProposalSpec): Proposal {
     proponentId: USERS_BY_ID.has(spec.proponent) ? spec.proponent : null,
     proponentName: actorName(spec.proponent),
     category: spec.category,
+    expenseClasses: [spec.cls],
     expenseClass: spec.cls,
     structure: lineItems.length > 1 ? "multi" : "single",
     lineItems,
@@ -276,6 +278,7 @@ export function buildProposal(spec: ProposalSpec): Proposal {
     sections: {
       hgdg: {
         complete: false,
+        eligible: hgdgRated === 0 ? null : true,
         genderIssue: hgdgRated === 0 ? "" : (spec.gender ?? GENDER_ISSUES[spec.hgdg ?? 1] ?? GENDER_ISSUES[1]),
         scores: HGDG_ELEMENTS.map((_, index) => (index < hgdgRated ? (pattern[index] ?? 1) : null)),
         notes: hgdgRated < HGDG_ELEMENTS.length ? "" : `Reviewed with the GAD Focal Point System on ${shiftDate(createdAt, 2)}.`,
@@ -291,6 +294,7 @@ export function buildProposal(spec: ProposalSpec): Proposal {
           amount: pct(estimatedAmount, percents[index] ?? 100),
           quotedOn: shiftDate(quotedOn, -index * 2),
           reference: `${supplierCode(supplierId)}-${spec.number.slice(-9)}-${index + 1}`,
+          attachment: { name: `Quotation-${supplierCode(supplierId)}-${spec.number.slice(-4)}.pdf`, fileType: "pdf" as const, sizeKb: 180 + index * 35, uploadedAt: t(shiftDate(quotedOn, -index * 2), "10:30"), uploadedBy: actorName(spec.proponent) },
         })),
         notes: quoteCount >= 3 ? "Estimate set close to the average of the indicative quotations, rounded up for price movement." : "Waiting for the remaining quotations.",
         updatedAt: createdAt,

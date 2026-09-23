@@ -62,6 +62,10 @@ export interface DocumentRef {
   uploadedBy: string;
   expiresAt?: string;
   sha256?: string;
+  /** Account type whose review the version is waiting for, e.g. "Budget Account". */
+  reviewBy?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
 }
 
 /** Every workflow-managed mock record. */

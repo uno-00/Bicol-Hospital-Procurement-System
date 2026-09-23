@@ -1,3 +1,4 @@
+import { richTextToPlain } from "@/components/ui/rich-text";
 import { routes } from "@/config/routes";
 import { compareAmounts, fromCentavos, isValidAmount, multiplyAmount, sumAmounts, toCentavos } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
@@ -20,12 +21,14 @@ import type {
   ProposalLineItem,
   ProposalSections,
   Quarter,
+  Quotation,
   RankingCriterion,
   RankingEntry,
   RankingRound,
   WfpLine,
   YearAmount,
 } from "./types";
+import { OTHER_SUPPLIER } from "./types";
 
 /**
  * Pure planning rules shared by the workflows, the seed data and the screens.
@@ -58,6 +61,33 @@ export const EXPENSE_CLASS_LABELS: Record<ExpenseClass, string> = {
   MOOE: "Maintenance and Other Operating Expenses (MOOE)",
   CO: "Capital Outlay (CO)",
 };
+
+/** Capital Outlay is listed first: it is the section that carries equipment and works. */
+export const EXPENSE_CLASSES: ExpenseClass[] = ["CO", "MOOE"];
+
+export const EXPENSE_CLASS_SHORT: Record<ExpenseClass, string> = { MOOE: "MOOE", CO: "Capital Outlay" };
+
+/** The classes charged by a set of line items, in the fixed CO, MOOE order. */
+export function classesOf(lineItems: Array<Pick<ProposalLineItem, "expenseClass">>): ExpenseClass[] {
+  return EXPENSE_CLASSES.filter((expenseClass) => lineItems.some((line) => line.expenseClass === expenseClass));
+}
+
+/** Estimate per expense class from the line items. */
+export function classTotals(lineItems: Array<Pick<ProposalLineItem, "expenseClass" | "amount">>): Record<ExpenseClass, string> {
+  return {
+    CO: sumAmounts(lineItems.filter((line) => line.expenseClass === "CO").map((line) => line.amount)),
+    MOOE: sumAmounts(lineItems.filter((line) => line.expenseClass === "MOOE").map((line) => line.amount)),
+  };
+}
+
+/** The class carrying the larger share of the estimate — the one downstream plans list a mixed project under. */
+export function primaryClass(lineItems: Array<Pick<ProposalLineItem, "expenseClass" | "amount">>, fallback: ExpenseClass = "MOOE"): ExpenseClass {
+  const totals = classTotals(lineItems);
+
+  if (lineItems.length === 0) return fallback;
+
+  return compareAmounts(totals.CO, totals.MOOE) >= 0 && compareAmounts(totals.CO, "0") > 0 ? "CO" : "MOOE";
+}
 
 export const QUARTERS: Quarter[] = ["Q1", "Q2", "Q3", "Q4"];
 
@@ -99,6 +129,55 @@ export const MARKET_METHODS = [
   "Canvass of published price lists",
   "Reference to recent contract prices",
 ];
+
+/** Section 3 of the Market Scoping Checklist, in the form's order. */
+export const MARKET_ACTIVITIES = [
+  {
+    code: "consultations",
+    label: "Consultations with suppliers / contractors / consultants/ professional associations or industry groups",
+    documentation: "Highlights of consultations or meetings/ Proof of attendance/ Reports / Summaries/ Screenshots / Brochures / Publications/ Price quotations/ Canvass sheets/ Market Analysis Report or similar document/s",
+  },
+  { code: "summits", label: "Participation in summits, fora, or conferences", documentation: "Highlights of consultations or meetings/ Proof of Attendance/ Reports" },
+  {
+    code: "reports",
+    label: "Review of technical, financial, or market/scientific reports",
+    documentation: "Reports / Summaries/ Screenshots / Brochures / Publications, Market Analysis Report or similar document/ Online Product Reviews",
+  },
+  {
+    code: "brochures",
+    label: "Review of product or service brochures, marketing materials, industry journals and publications or related materials",
+    documentation: "Reports / Summaries/ Screenshots / Brochures / Publications/ Online Product Reviews",
+  },
+  { code: "price_sourcing", label: "Price sourcing for quotations or cost estimates from suppliers, contractors, or consultants", documentation: "Price quotations/ Canvass sheets/ Online Product Reviews" },
+  { code: "philgeps", label: "Use of data from PhilGEPS or agency websites", documentation: "Reports / Summaries/ Screenshots, Price quotations/ Canvass sheets/ PhilGEPS Postings/ Online Product Reviews" },
+  { code: "other", label: "Other analogous market scoping activity/ies undertaken:", documentation: "" },
+] as const;
+
+/** Section 4 of the Market Scoping Checklist (IRR of RA 12009, Section 10.4). */
+export const MARKET_PARAMETERS = [
+  { code: "cost", letter: "a", label: "Project Cost Estimate", prompt: "Does the cost estimate align with current market prices?" },
+  { code: "design", letter: "b", label: "Project Design and Specification", prompt: "Does available supplier/s meet technical and financial requirements?" },
+  { code: "technical", letter: "c", label: "Technical Criteria", prompt: "Does the market support the proposed technical requirements?" },
+  { code: "lead_time", letter: "d", label: "Delivery Lead Time", prompt: "Are the timelines for delivery feasible?" },
+  { code: "storage", letter: "e", label: "Storage and Warehousing Requirements", prompt: "Can the storage/ warehousing needs be met considering specific conditions like temperature, humidity, and handling?" },
+  { code: "risks", letter: "f", label: "Identified Risk/s", prompt: "Were there any market risks identified? (e.g., limited suppliers, price volatility)" },
+] as const;
+
+export const MARKET_CONSIDERED_OPTIONS = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+  { value: "na", label: "Not Applicable" },
+] as const;
+
+/** The activity-based method summary, or the legacy single method, for the submission rule. */
+export function marketMethodOf(activities: string[], otherActivity: string, fallback: string): string {
+  const labels = MARKET_ACTIVITIES.filter((activity) => activities.includes(activity.code)).map((activity) => (activity.code === "other" ? otherActivity.trim() || activity.label : activity.label));
+
+  return labels.length > 0 ? labels.join("; ") : fallback;
+}
+
+/** PLAN LEVEL boxes of the Work and Financial Plan form, in the form's order. */
+export const WFP_PLAN_LEVELS = ["Draft Budget", "NEP Level", "GAA Level", "Realignment"];
 
 /** Action labels shared by the workflow definitions and the seeded history. */
 export const CALL_ACTIONS = { open: "Open Budget Call", close: "Close Budget Call" } as const;
@@ -183,9 +262,20 @@ export function hgdgBand(score: number): { label: string; tone: Tone } {
   return { label: "GAD is invisible", tone: "warning" };
 }
 
-export function validateHgdg(section: { genderIssue: string; scores: Array<number | null> }): FieldErrors {
+export function validateHgdg(section: { eligible: boolean | null; genderIssue: string; scores: Array<number | null> }): FieldErrors {
   const errors: FieldErrors = {};
   const unrated = HGDG_ELEMENTS.length - section.scores.filter((value) => value !== null && value !== undefined).length;
+
+  if (section.eligible === null || section.eligible === undefined) {
+    errors.eligible = "Indicate whether the project is eligible for HGDG.";
+
+    return errors;
+  }
+
+  // A project that is not eligible has no checklist to complete.
+  if (!section.eligible) {
+    return errors;
+  }
 
   if (section.genderIssue.trim().length < 20) {
     errors.genderIssue = "Describe the gender issue or concern the project addresses (at least 20 characters).";
@@ -206,8 +296,13 @@ export function validateHgdg(section: { genderIssue: string; scores: Array<numbe
 export const MIN_QUOTATIONS = 3;
 export const QUOTATION_VALIDITY_DAYS = 90;
 
+/** The registry id, or the typed name for a supplier outside the registry — what "different suppliers" is checked against. */
+export function quotationSupplierKey(quotation: Pick<Quotation, "supplierId" | "supplierName">): string {
+  return quotation.supplierId === OTHER_SUPPLIER ? `other:${(quotation.supplierName ?? "").trim().toLowerCase()}` : quotation.supplierId;
+}
+
 export function validateMarketScoping(
-  section: { method: string; quotations: Array<{ supplierId: string; amount: string; quotedOn: string }> },
+  section: { method: string; quotations: Array<Pick<Quotation, "supplierId" | "supplierName" | "amount" | "quotedOn" | "attachment">> },
   referenceDate: string,
 ): FieldErrors {
   const errors: FieldErrors = {};
@@ -219,6 +314,12 @@ export function validateMarketScoping(
   section.quotations.forEach((quotation, index) => {
     if (!quotation.supplierId) {
       errors[`q.${index}.supplierId`] = "Choose a supplier.";
+    } else if (quotation.supplierId === OTHER_SUPPLIER && (quotation.supplierName ?? "").trim().length < 3) {
+      errors[`q.${index}.supplierName`] = "Enter the supplier's name.";
+    }
+
+    if (!quotation.attachment) {
+      errors[`q.${index}.attachment`] = "Upload the quotation (PDF or image).";
     }
 
     if (!isValidAmount(quotation.amount) || compareAmounts(quotation.amount, "0") <= 0) {
@@ -234,7 +335,7 @@ export function validateMarketScoping(
     }
   });
 
-  const suppliers = section.quotations.map((quotation) => quotation.supplierId).filter(Boolean);
+  const suppliers = section.quotations.filter((quotation) => quotation.supplierId).map(quotationSupplierKey);
   const stale = section.quotations.filter((quotation) => quotation.quotedOn && daysBetween(quotation.quotedOn, referenceDate) > QUOTATION_VALIDITY_DAYS).length;
 
   if (section.quotations.length < MIN_QUOTATIONS) {
@@ -269,7 +370,7 @@ export function quotationStats(quotations: Array<{ amount: string }>): { lowest:
 export function validateTor(section: { scope: string; deliverables: string[]; timeline: string; specifications: string }): FieldErrors {
   const errors: FieldErrors = {};
 
-  if (section.scope.trim().length < 30) {
+  if (richTextToPlain(section.scope).length < 30) {
     errors.scope = "Describe the scope of work or supply (at least 30 characters).";
   }
 
@@ -281,7 +382,7 @@ export function validateTor(section: { scope: string; deliverables: string[]; ti
     errors.timeline = "State the delivery or implementation timeline.";
   }
 
-  if (section.specifications.trim().length < 20) {
+  if (richTextToPlain(section.specifications).length < 20) {
     errors.specifications = "Give the key technical specifications (at least 20 characters).";
   }
 
@@ -335,9 +436,11 @@ export interface DetailsDraft {
   title: string;
   objective: string;
   justification: string;
+  /** BP Form 202 item 9 — optional. */
+  beneficiaries: string;
   officeId: string;
   category: string;
-  expenseClass: ExpenseClass | "";
+  expenseClasses: ExpenseClass[];
   targetQuarter: Quarter | "";
   priority: Priority | "";
 }
@@ -347,11 +450,11 @@ export function validateDetails(draft: DetailsDraft): FieldErrors {
 
   if (!draft.budgetCallId) errors.budgetCallId = "Choose the Budget Call this proposal answers.";
   if (draft.title.trim().length < 10) errors.title = "Enter a descriptive title (at least 10 characters).";
-  if (draft.objective.trim().length < 30) errors.objective = "Describe the objective in at least 30 characters.";
-  if (draft.justification.trim().length < 30) errors.justification = "Explain why the project is needed (at least 30 characters).";
+  if (richTextToPlain(draft.objective).length < 30) errors.objective = "Describe the objective in at least 30 characters.";
+  if (richTextToPlain(draft.justification).length < 30) errors.justification = "Explain why the project is needed (at least 30 characters).";
   if (!draft.officeId) errors.officeId = "Choose the requesting office.";
   if (!draft.category) errors.category = "Choose a category.";
-  if (!draft.expenseClass) errors.expenseClass = "Choose the expense class.";
+  if (draft.expenseClasses.length === 0) errors.expenseClasses = "Choose at least one expense class.";
   if (!draft.targetQuarter) errors.targetQuarter = "Choose the target quarter.";
   if (!draft.priority) errors.priority = "Choose the proponent's priority.";
 
@@ -364,6 +467,7 @@ export interface LineItemDraft {
   unit: string;
   quantity: string;
   unitCost: string;
+  expenseClass: ExpenseClass;
 }
 
 export interface ItemsDraft {
@@ -390,11 +494,14 @@ export function draftItemsTotal(draft: ItemsDraft): string {
   return sumAmounts(draft.lineItems.map((line) => draftLineAmount(line) ?? "0"));
 }
 
-export function validateItems(draft: ItemsDraft): FieldErrors {
+export function validateItems(draft: ItemsDraft, expenseClasses: ExpenseClass[] = classesOf(draft.lineItems)): FieldErrors {
   const errors: FieldErrors = {};
+  const missing = expenseClasses.filter((expenseClass) => !draft.lineItems.some((line) => line.expenseClass === expenseClass));
 
   if (draft.lineItems.length === 0) {
     errors.lineItems = "Add at least one line item.";
+  } else if (missing.length > 0) {
+    errors.lineItems = `Add at least one ${missing.map((expenseClass) => EXPENSE_CLASS_SHORT[expenseClass]).join(" and one ")} item, or remove the class from the project details.`;
   } else if (draft.structure === "single" && draft.lineItems.length > 1) {
     errors.lineItems = "A single-item proposal has exactly one line item. Switch to multi-item to add more.";
   } else if (draft.structure === "multi" && draft.lineItems.length < 2) {
@@ -435,19 +542,20 @@ export function itemsFromDraft(draft: ItemsDraft, fiscalYear: number) {
     quantity: Number(line.quantity),
     unitCost: normalizeAmount(line.unitCost),
     amount: multiplyAmount(line.unitCost, Number(line.quantity)),
+    expenseClass: line.expenseClass,
   }));
   const estimatedAmount = sumAmounts(lineItems.map((line) => line.amount));
   const yearAmounts: YearAmount[] = draft.multiYear
     ? draft.yearAmounts.map((year) => ({ fiscalYear: year.fiscalYear, amount: normalizeAmount(year.amount) }))
     : [{ fiscalYear, amount: estimatedAmount }];
 
-  return { structure: draft.structure, lineItems, estimatedAmount, yearAmounts, requiresMyca: draft.requiresMyca };
+  return { structure: draft.structure, lineItems, estimatedAmount, yearAmounts, requiresMyca: draft.requiresMyca, expenseClasses: classesOf(lineItems), expenseClass: primaryClass(lineItems) };
 }
 
-export function draftFromItems(proposal: Pick<Proposal, "structure" | "lineItems" | "yearAmounts" | "requiresMyca">): ItemsDraft {
+export function draftFromItems(proposal: Pick<Proposal, "structure" | "lineItems" | "yearAmounts" | "requiresMyca" | "expenseClass">): ItemsDraft {
   return {
     structure: proposal.structure,
-    lineItems: proposal.lineItems.map((line) => ({ id: line.id, description: line.description, unit: line.unit, quantity: String(line.quantity), unitCost: line.unitCost })),
+    lineItems: proposal.lineItems.map((line) => ({ id: line.id, description: line.description, unit: line.unit, quantity: String(line.quantity), unitCost: line.unitCost, expenseClass: line.expenseClass ?? proposal.expenseClass })),
     multiYear: proposal.yearAmounts.length > 1,
     yearAmounts: proposal.yearAmounts.map((year) => ({ ...year })),
     requiresMyca: proposal.requiresMyca,
@@ -465,13 +573,37 @@ export function fyAmount(proposal: Pick<Proposal, "yearAmounts" | "fiscalYear" |
   return proposal.yearAmounts.length === 0 && fiscalYear === proposal.fiscalYear ? proposal.estimatedAmount : "0.00";
 }
 
+/**
+ * The fiscal-year amount split by expense class, in proportion to the line
+ * items of each class (a multi-year project charges each year in the same
+ * proportion as its items).
+ */
+export function fyClassAmounts(proposal: Pick<Proposal, "yearAmounts" | "fiscalYear" | "estimatedAmount" | "lineItems" | "expenseClass">, fiscalYear = proposal.fiscalYear): Record<ExpenseClass, string> {
+  const total = fyAmount(proposal, fiscalYear);
+  const totals = classTotals(proposal.lineItems);
+  const estimate = sumAmounts([totals.CO, totals.MOOE]);
+
+  if (compareAmounts(estimate, "0") <= 0) {
+    return { CO: proposal.expenseClass === "CO" ? total : "0.00", MOOE: proposal.expenseClass === "MOOE" ? total : "0.00" };
+  }
+
+  if (compareAmounts(estimate, total) === 0) {
+    return totals;
+  }
+
+  const co = fromCentavos((toCentavos(total) * toCentavos(totals.CO)) / toCentavos(estimate));
+
+  return { CO: co, MOOE: fromCentavos(toCentavos(total) - toCentavos(co)) };
+}
+
 /* ------------------------------------------------------------------ */
 /* Completeness (submission gate)                                      */
 /* ------------------------------------------------------------------ */
 
 export function emptySections(): ProposalSections {
+  // eligible starts unanswered so the question is asked before the checklist is shown.
   return {
-    hgdg: { complete: false, genderIssue: "", scores: HGDG_ELEMENTS.map(() => null), notes: "" },
+    hgdg: { complete: false, eligible: null, genderIssue: "", scores: HGDG_ELEMENTS.map(() => null), notes: "" },
     marketScoping: { complete: false, method: "", quotations: [], notes: "" },
     tor: { complete: false, scope: "", deliverables: [], timeline: "", specifications: "", warranty: "" },
     wfp: { complete: false, quarters: ["0.00", "0.00", "0.00", "0.00"], physicalTargets: "", fundSource: "" },
@@ -516,9 +648,10 @@ export function proposalCompleteness(proposal: Proposal): CompletenessItem[] {
     title: proposal.title,
     objective: proposal.objective,
     justification: proposal.justification,
+    beneficiaries: proposal.beneficiaries ?? "",
     officeId: proposal.officeId,
     category: proposal.category,
-    expenseClass: proposal.expenseClass,
+    expenseClasses: proposal.expenseClasses ?? [proposal.expenseClass],
     targetQuarter: proposal.targetQuarter,
     priority: proposal.priority,
   });
@@ -538,8 +671,8 @@ export function proposalCompleteness(proposal: Proposal): CompletenessItem[] {
       key: "hgdg",
       label: "HGDG",
       complete: Object.keys(hgdgErrors).length === 0,
-      started: hgdg.genderIssue.trim() !== "" || hgdg.scores.some((value) => value !== null),
-      hint: Object.keys(hgdgErrors).length === 0 ? `Score ${score} of ${HGDG_MAX_SCORE} · ${hgdgBand(score).label}` : firstError(hgdgErrors),
+      started: hgdg.eligible !== null || hgdg.genderIssue.trim() !== "" || hgdg.scores.some((value) => value !== null),
+      hint: Object.keys(hgdgErrors).length === 0 ? (hgdg.eligible ? `Score ${score} of ${HGDG_MAX_SCORE} · ${hgdgBand(score).label}` : "Not eligible for HGDG — no checklist needed") : firstError(hgdgErrors),
     },
     {
       key: "marketScoping",
@@ -552,7 +685,7 @@ export function proposalCompleteness(proposal: Proposal): CompletenessItem[] {
       key: "tor",
       label: "Terms of Reference",
       complete: Object.keys(torErrors).length === 0,
-      started: tor.scope.trim() !== "",
+      started: richTextToPlain(tor.scope) !== "",
       hint: Object.keys(torErrors).length === 0 ? `${tor.deliverables.length} deliverable${tor.deliverables.length === 1 ? "" : "s"} · ${tor.timeline}` : firstError(torErrors),
     },
     {
@@ -630,12 +763,17 @@ export function ppmpNumber(fiscalYear: number, divisionId: string | null): strin
   return `IPPMP-${fiscalYear}-${divisionId ? (officeById(divisionId)?.code ?? "DIV") : "AGENCY"}`;
 }
 
+/** Number of an office's own Indicative PPMP, e.g. IPPMP-2027-PATH. */
+export function officePpmpNumber(fiscalYear: number, officeId: string): string {
+  return `IPPMP-${fiscalYear}-${officeById(officeId)?.code ?? "OFFICE"}`;
+}
+
 export function ppmpLabel(ppmp: Pick<IndicativePpmp, "number" | "version">): string {
   return `${ppmp.number} · v${ppmp.version}`;
 }
 
-export function ppmpTitle(ppmp: Pick<IndicativePpmp, "fiscalYear" | "scope" | "divisionId">): string {
-  return `Indicative PPMP FY ${ppmp.fiscalYear} — ${ppmp.scope === "agency" ? "Agency-wide" : officeName(ppmp.divisionId, true)}`;
+export function ppmpTitle(ppmp: Pick<IndicativePpmp, "fiscalYear" | "scope" | "divisionId" | "officeId">): string {
+  return `Indicative PPMP FY ${ppmp.fiscalYear} — ${ppmp.scope === "agency" ? "Agency-wide" : ppmp.scope === "office" ? officeName(ppmp.officeId, true) : officeName(ppmp.divisionId, true)}`;
 }
 
 export function latestVersion<T extends { version: number }>(items: T[]): T | undefined {
@@ -654,33 +792,46 @@ export function eligibleForDivision(proposals: Proposal[], fiscalYear: number, d
   );
 }
 
+/** Approved, non-deferred proposals of a fiscal year filed by one office — the proponent's own plan. */
+export function eligibleForOffice(proposals: Proposal[], fiscalYear: number, officeId: string): Proposal[] {
+  return proposals.filter(
+    (proposal) => proposal.fiscalYear === fiscalYear && proposal.status === "approved" && !proposal.deferredTo && proposal.officeId === officeId && compareAmounts(fyAmount(proposal), "0") > 0,
+  );
+}
+
 function sortProposalsForPlan(proposals: Proposal[]): Proposal[] {
   return [...proposals].sort((a, b) => (OFFICE_ORDER.get(a.officeId) ?? 99) - (OFFICE_ORDER.get(b.officeId) ?? 99) || a.number.localeCompare(b.number));
 }
 
-export function lineFromProposal(id: string, lineNo: number, proposal: Proposal): PpmpLine {
-  const single = proposal.lineItems.length === 1 ? proposal.lineItems[0] : null;
+/** One PPMP line for one expense class of a proposal. A project with both CO and MOOE items gives one line per class. */
+export function lineFromProposal(id: string, lineNo: number, proposal: Proposal, expenseClass: ExpenseClass = proposal.expenseClass): PpmpLine {
+  const classes = proposal.expenseClasses ?? [proposal.expenseClass];
+  const mixed = classes.length > 1;
+  const items = proposal.lineItems.filter((line) => (line.expenseClass ?? proposal.expenseClass) === expenseClass);
+  const single = items.length === 1 ? items[0] : null;
 
   return {
     id,
     lineNo,
     proposalId: proposal.id,
     proposalNo: proposal.number,
-    description: proposal.title,
+    description: mixed ? `${proposal.title} — ${EXPENSE_CLASS_SHORT[expenseClass]}` : proposal.title,
     officeId: proposal.officeId,
     category: proposal.category,
-    expenseClass: proposal.expenseClass,
+    expenseClass,
     quantity: single ? single.quantity : 1,
     unit: single ? single.unit : "lot",
-    amount: fyAmount(proposal),
+    amount: mixed ? fyClassAmounts(proposal)[expenseClass] : fyAmount(proposal),
     schedule: proposal.targetQuarter,
     requiresMyca: proposal.requiresMyca,
-    fundSource: proposal.sections.wfp.fundSource || defaultFundSource(proposal.expenseClass),
+    fundSource: mixed ? defaultFundSource(expenseClass) : proposal.sections.wfp.fundSource || defaultFundSource(expenseClass),
   };
 }
 
 export function buildDivisionLines(ppmpId: string, proposals: Proposal[]): PpmpLine[] {
-  return sortProposalsForPlan(proposals).map((proposal, index) => lineFromProposal(`${ppmpId}-l${index + 1}`, index + 1, proposal));
+  return sortProposalsForPlan(proposals)
+    .flatMap((proposal) => (proposal.expenseClasses ?? [proposal.expenseClass]).map((expenseClass) => [proposal, expenseClass] as const))
+    .map(([proposal, expenseClass], index) => lineFromProposal(`${ppmpId}-l${index + 1}`, index + 1, proposal, expenseClass));
 }
 
 /** Latest consolidated division PPMP of each division for the fiscal year. */
@@ -848,7 +999,7 @@ export function latestDecisions(rounds: RankingRound[], fiscalYear: number): Map
   return map;
 }
 
-function firstRanks(rounds: RankingRound[], fiscalYear: number): Map<string, number> {
+export function firstRanks(rounds: RankingRound[], fiscalYear: number): Map<string, number> {
   const decided = rounds
     .filter((round) => round.fiscalYear === fiscalYear && round.status === "selection_recorded" && round.selection)
     .sort((a, b) => (a.selection?.decidedAt ?? "").localeCompare(b.selection?.decidedAt ?? ""));

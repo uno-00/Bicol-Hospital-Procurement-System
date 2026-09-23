@@ -9,7 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { addNotification, newId, nowIso } from "@/mock/actions";
 import { addRecord } from "@/mock/modules/bac/mutations";
-import { ROLES_BY_CODE } from "@/mock/access/roles";
+import { BASE_ROLES_BY_CODE } from "@/mock/access/roles";
 import { DEMO_TODAY } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
 import { MEMBER_ROLE_META } from "@/mock/modules/bac/labels";
@@ -23,7 +23,7 @@ import { SampleNote } from "./sample-note";
 import { useActivityDirectory } from "./use-activity-directory";
 
 const CLOSED_STAGES = new Set(["closed", "cancelled", "failed"]);
-const STAFF = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => ROLES_BY_CODE.get(code)?.isPlatformAdmin));
+const STAFF = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
 
 interface FormErrors {
   activityId?: string;

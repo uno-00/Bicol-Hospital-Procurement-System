@@ -3,6 +3,7 @@ import { formatDate } from "@/lib/format";
 import { defineSource, type MockModule } from "@/mock/module-types";
 import { officeName } from "@/mock/people";
 import { ADMIN_AUDIT_EVENTS, ADMIN_NOTIFICATIONS } from "./data-audit";
+import { OFFICE_HEADS, ROLE_OVERRIDES } from "./data-org";
 import { MODULE_SWITCHES, NOTIFICATION_DELIVERIES } from "./data-platform";
 import { POLICIES, POLICY_DRAFTS } from "./data-policies";
 import { HOLIDAYS, NUMBERING_SCHEMES, REFERENCE_LISTS } from "./data-reference";
@@ -29,6 +30,8 @@ export const adminModule: MockModule = {
   seed: {
     collections: {
       userAccounts: USER_ACCOUNTS,
+      roleOverrides: ROLE_OVERRIDES,
+      officeHeads: OFFICE_HEADS,
       policies: POLICIES,
       policyDrafts: POLICY_DRAFTS,
       referenceLists: REFERENCE_LISTS,

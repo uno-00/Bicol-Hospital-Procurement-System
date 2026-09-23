@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ClipboardList, GitBranch, RefreshCw } from "lucide-react";
+import { ClipboardList, GitBranch, Printer, RefreshCw } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Money, RefCode } from "@/components/ui/data-display";
@@ -32,6 +32,7 @@ import {
   consolidatedDivisionPpmps,
   divisionOf,
   eligibleForDivision,
+  eligibleForOffice,
   fundLabel,
   ppmpLabel,
   ppmpTitle,
@@ -73,12 +74,18 @@ function PpmpDetailContent() {
   const sessionUser = user;
   const versions = all.filter((item) => item.fiscalYear === ppmp.fiscalYear && item.scope === ppmp.scope && item.divisionId === ppmp.divisionId).sort((a, b) => b.version - a.version);
   const newer = versions.find((item) => item.previousVersionId === ppmp.id);
-  const editable = ppmp.status === "draft" && can("planning.ppmp.consolidate");
+  // A proponent may refresh the draft plan of their own office; the Planning Unit may refresh any draft.
+  const ownOffice = ppmp.scope === "office" && ppmp.officeId === user.officeId && can("planning.ppmp.prepare_own");
+  const editable = ppmp.status === "draft" && (can("planning.ppmp.consolidate") || ownOffice);
   const proposalsById = new Map(proposals.map((proposal) => [proposal.id, proposal]));
-  const staleLines = ppmp.scope === "division" ? ppmp.lines.filter((line) => proposalsById.get(line.proposalId)?.status !== "approved") : [];
+  const staleLines = ppmp.scope !== "agency" ? ppmp.lines.filter((line) => proposalsById.get(line.proposalId)?.status !== "approved") : [];
   const sourceDivisions = consolidatedDivisionPpmps(all, ppmp.fiscalYear);
   const refreshed: PpmpLine[] =
-    ppmp.scope === "division" && ppmp.divisionId ? buildDivisionLines(ppmp.id, eligibleForDivision(proposals, ppmp.fiscalYear, ppmp.divisionId)) : buildAgencyLines(ppmp.id, sourceDivisions);
+    ppmp.scope === "office" && ppmp.officeId
+      ? buildDivisionLines(ppmp.id, eligibleForOffice(proposals, ppmp.fiscalYear, ppmp.officeId))
+      : ppmp.scope === "division" && ppmp.divisionId
+        ? buildDivisionLines(ppmp.id, eligibleForDivision(proposals, ppmp.fiscalYear, ppmp.divisionId))
+        : buildAgencyLines(ppmp.id, sourceDivisions);
   const refreshedTotal = sumAmounts(refreshed.map((line) => line.amount));
   const mooe = sumAmounts(ppmp.lines.filter((line) => line.expenseClass === "MOOE").map((line) => line.amount));
   const co = sumAmounts(ppmp.lines.filter((line) => line.expenseClass === "CO").map((line) => line.amount));
@@ -282,11 +289,16 @@ function PpmpDetailContent() {
             record={ppmp}
             onDone={handleDone}
             extraActions={
-              editable ? (
-                <Button variant="secondary" icon={RefreshCw} onClick={() => setConfirmRefresh(true)}>
-                  Refresh lines
-                </Button>
-              ) : undefined
+              <>
+                {editable ? (
+                  <Button variant="secondary" icon={RefreshCw} onClick={() => setConfirmRefresh(true)}>
+                    Refresh lines
+                  </Button>
+                ) : null}
+                <LinkButton href={routes.indicativePpmpPrint(ppmp.id)} variant="secondary" icon={Printer}>
+                  Print PPMP form
+                </LinkButton>
+              </>
             }
           >
             {editable ? (
@@ -338,7 +350,7 @@ function PpmpDetailContent() {
           initialSort={{ key: "no", direction: "asc" }}
           pageSize={15}
           emptyTitle="No lines yet"
-          emptyDescription={ppmp.scope === "agency" ? "Refresh the lines once the division PPMPs are consolidated." : "Refresh the lines from the approved proposals of this division."}
+          emptyDescription={ppmp.scope === "agency" ? "Refresh the lines once the division PPMPs are consolidated." : `Refresh the lines from the approved proposals of this ${ppmp.scope === "office" ? "office" : "division"}.`}
           caption="Indicative PPMP lines"
         />
 
@@ -387,7 +399,7 @@ function PpmpDetailContent() {
         message={
           ppmp.scope === "agency"
             ? "The lines are rebuilt from the latest consolidated division PPMPs."
-            : "The lines are rebuilt from the currently approved proposals of this division. Manual schedule changes in this draft are replaced."
+            : `The lines are rebuilt from the currently approved proposals of this ${ppmp.scope === "office" ? "office" : "division"}. Manual schedule changes in this draft are replaced.`
         }
         confirmLabel="Refresh lines"
         onConfirm={() => refresh()}

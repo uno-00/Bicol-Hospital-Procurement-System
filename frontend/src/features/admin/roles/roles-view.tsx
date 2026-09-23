@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ShieldBan, ShieldCheck, Users } from "lucide-react";
+import { Pencil, ShieldBan, ShieldCheck, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, DescriptionList } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
@@ -22,14 +23,16 @@ import {
   type ModuleCode,
   type PermissionDef,
 } from "@/mock/access/permission-catalog";
-import { ROLES, ROLES_BY_CODE, SCOPE_LABELS, type RoleDef } from "@/mock/access/roles";
+import { allRoles, roleByCode, SCOPE_LABELS, type RoleDef } from "@/mock/access/roles";
 import { useCollection } from "@/mock/hooks";
 import { PROVISIONAL_ROLES_LABEL } from "@/mock/modules/admin/constants";
-import type { UserAccount } from "@/mock/modules/admin/types";
+import type { RoleOverride, UserAccount } from "@/mock/modules/admin/types";
 import { officeName } from "@/mock/people";
 import { useSession } from "@/mock/session";
+import { formatDateTime } from "@/lib/format";
 import { accountsHoldingRole, adminCrumbs } from "../lib";
 import { PermissionGroups, PermissionMarkers, ROW_TITLE_HOVER, RowButton } from "../ui";
+import { RoleEditModal } from "./role-edit-modal";
 
 const MODULES = Object.keys(MODULE_LABELS) as ModuleCode[];
 
@@ -77,15 +80,34 @@ interface RoleStat {
   holders: UserAccount[];
   stepUp: number;
   decisions: number;
+  edit?: RoleOverride;
 }
 
-function RoleDrawer({ stat, onClose, canSeeUsers }: { stat: RoleStat | null; onClose: () => void; canSeeUsers: boolean }) {
+function RoleDrawer({ stat, onClose, canSeeUsers, canManage, onEdit }: { stat: RoleStat | null; onClose: () => void; canSeeUsers: boolean; canManage: boolean; onEdit: () => void }) {
   const role = stat?.role;
 
   return (
     <Drawer open={stat !== null} onClose={onClose} width="lg" title={role?.name ?? ""} description={role?.description}>
       {role && stat ? (
         <div className="space-y-6">
+          {canManage ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button size="sm" variant="secondary" icon={Pencil} onClick={onEdit}>
+                Edit this role
+              </Button>
+              <span className="text-xs text-slate-500">
+                Updates the bundle in place — the {stat.holders.length} {stat.holders.length === 1 ? "person who holds" : "people who hold"} it keep it.
+              </span>
+            </div>
+          ) : null}
+          {stat.edit ? (
+            <Alert tone="info" title="Edited in Administration">
+              <p>“{stat.edit.reason}”</p>
+              <p className="mt-1 text-xs">
+                {stat.edit.updatedByName}, {formatDateTime(stat.edit.updatedAt)}
+              </p>
+            </Alert>
+          ) : null}
           <DescriptionList
             columns={3}
             items={[
@@ -158,22 +180,28 @@ function RoleDrawer({ stat, onClose, canSeeUsers }: { stat: RoleStat | null; onC
 export function RolesView() {
   const { can } = useSession();
   const accounts = useCollection<UserAccount>("userAccounts");
+  const edits = useCollection<RoleOverride>("roleOverrides");
   const [tab, setTab] = useState("bundles");
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
 
   const stats = useMemo<RoleStat[]>(
     () =>
-      ROLES.map((role) => ({
+      allRoles().map((role) => ({
         role,
         holders: accountsHoldingRole(accounts, role.code),
         stepUp: role.permissions.filter((code) => STEP_UP_PERMISSIONS.has(code)).length,
         decisions: role.permissions.filter((code) => ADMIN_FORBIDDEN_PERMISSIONS.has(code)).length,
+        edit: edits.find((item) => item.roleCode === role.code),
       })),
-    [accounts],
+    [accounts, edits],
   );
 
   const selected = stats.find((stat) => stat.role.code === selectedCode) ?? null;
   const canSeeCatalogue = can("identity.permission.view");
+  const canManage = can("identity.role.manage");
+  const editing = editingCode ? (stats.find((stat) => stat.role.code === editingCode)?.role ?? null) : null;
+  const editedCount = stats.filter((stat) => stat.edit).length;
 
   const permissionColumns: Column<PermissionDef>[] = [
     {
@@ -192,15 +220,15 @@ export function RolesView() {
     {
       key: "roles",
       header: "Held by",
-      sortValue: (permission) => ROLES.filter((role) => role.permissions.includes(permission.code)).length,
+      sortValue: (permission) => allRoles().filter((role) => role.permissions.includes(permission.code)).length,
       cell: (permission) => {
-        const holders = ROLES.filter((role) => role.permissions.includes(permission.code));
+        const holders = allRoles().filter((role) => role.permissions.includes(permission.code));
 
         return holders.length === 0 ? (
           <span className="text-xs text-slate-500">No role yet</span>
         ) : (
           <span className="text-xs text-slate-600" title={holders.map((role) => role.name).join(", ")}>
-            {holders.length === ROLES.length ? "Every role" : holders.length <= 2 ? holders.map((role) => role.name).join(", ") : `${holders.length} roles`}
+            {holders.length === allRoles().length ? "Every role" : holders.length <= 2 ? holders.map((role) => role.name).join(", ") : `${holders.length} roles`}
           </span>
         );
       },
@@ -223,8 +251,8 @@ export function RolesView() {
     {
       key: "role",
       label: "Role",
-      options: ROLES.map((role) => ({ value: role.code, label: role.name })),
-      predicate: (permission, value) => ROLES_BY_CODE.get(value)?.permissions.includes(permission.code) ?? false,
+      options: allRoles().map((role) => ({ value: role.code, label: role.name })),
+      predicate: (permission, value) => roleByCode(value)?.permissions.includes(permission.code) ?? false,
     },
   ];
 
@@ -241,7 +269,7 @@ export function RolesView() {
       </Alert>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Roles" value={ROLES.length} tone="neutral" hint="Provisional bundles" />
+        <StatCard label="Roles" value={stats.length} tone="neutral" hint={editedCount > 0 ? `${editedCount} edited here` : "Provisional bundles"} />
         <StatCard label="Permissions in the catalogue" value={PERMISSIONS.length} tone="neutral" hint={`${MODULES.length} modules`} />
         <StatCard label="Ask for step-up" value={STEP_UP_PERMISSIONS.size} tone="neutral" hint="Re-enter password when acting" />
         <StatCard label="Never for platform admin" value={ADMIN_FORBIDDEN_PERMISSIONS.size} tone="neutral" hint="docs/10 §4" />
@@ -249,7 +277,7 @@ export function RolesView() {
 
       <Tabs
         tabs={[
-          { id: "bundles", label: "Role bundles", count: ROLES.length },
+          { id: "bundles", label: "Role bundles", count: stats.length },
           { id: "matrix", label: "Role × module matrix" },
           ...(canSeeCatalogue ? [{ id: "catalogue", label: "Permission catalogue", count: PERMISSIONS.length }] : []),
         ]}
@@ -268,7 +296,10 @@ export function RolesView() {
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-sm font-semibold text-slate-900">{stat.role.name}</span>
-                {stat.role.isPlatformAdmin ? <ShieldCheck className="size-4 shrink-0 text-slate-400" aria-label="Platform administration" /> : null}
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {stat.edit ? <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">Edited</span> : null}
+                  {stat.role.isPlatformAdmin ? <ShieldCheck className="size-4 text-slate-400" aria-label="Platform administration" /> : null}
+                </span>
               </div>
               <p className="mt-2 line-clamp-3 flex-1 text-sm text-slate-600">{stat.role.description}</p>
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
@@ -363,7 +394,17 @@ export function RolesView() {
         />
       ) : null}
 
-      <RoleDrawer stat={selected} onClose={() => setSelectedCode(null)} canSeeUsers={can("identity.user.view")} />
+      <RoleDrawer
+        stat={selected}
+        onClose={() => setSelectedCode(null)}
+        canSeeUsers={can("identity.user.view")}
+        canManage={canManage}
+        onEdit={() => {
+          setEditingCode(selected?.role.code ?? null);
+          setSelectedCode(null);
+        }}
+      />
+      <RoleEditModal role={editing} accounts={accounts} open={editing !== null} onClose={() => setEditingCode(null)} />
     </div>
   );
 }

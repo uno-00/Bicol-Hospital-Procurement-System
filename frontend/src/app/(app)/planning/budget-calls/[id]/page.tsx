@@ -11,6 +11,7 @@ import { Money, RefCode, Stepper } from "@/components/ui/data-display";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { ProgressBar } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
+import { RichText } from "@/components/ui/rich-text";
 import { StatCard } from "@/components/ui/stat-card";
 import { TextLink } from "@/components/ui/text-link";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
@@ -20,6 +21,7 @@ import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { BudgetCallFormModal } from "@/features/planning/budget-call-form";
 import { APP_VIEW, BP202_VIEW, BUDGET_CALL_VIEW, DBM_VIEW, PPMP_VIEW, RANKING_VIEW } from "@/features/planning/permissions";
+import { accountTypeOf, reviewerAccountFor } from "@/features/planning/review-accounts";
 import { patchPlanningRecord } from "@/features/planning/store-ops";
 import { LinkedRecordList, LinkedRef, NotFoundCard, NotYet, PlanningStatusCard } from "@/features/planning/ui";
 import { sumAmounts } from "@/lib/decimal";
@@ -106,6 +108,8 @@ function BudgetCallContent() {
   const elapsed = Math.min(windowDays, Math.max(0, windowDays - daysFromToday(call.closesOn)));
   const canStartProposal = call.status === "open" && can("planning.proposal.create");
   const canEditCall = call.status === "draft" && can("planning.budget_call.create");
+  const accountType = accountTypeOf(user);
+  const pendingForMe = call.documents.filter((document) => document.status === "pending_review" && document.reviewBy === accountType).length;
 
   const columns: Column<Proposal>[] = [
     {
@@ -299,14 +303,20 @@ function BudgetCallContent() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <Card title="Instructions to proponents">
-            <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">
-              {call.instructions.map((instruction) => (
-                <li key={instruction}>{instruction}</li>
-              ))}
-            </ol>
+            {call.instructionsHtml ? (
+              <RichText html={call.instructionsHtml} />
+            ) : (
+              <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">
+                {call.instructions.map((instruction) => (
+                  <li key={instruction}>{instruction}</li>
+                ))}
+              </ol>
+            )}
           </Card>
           <Card title="Eligibility">
-            {call.eligibility.length === 0 ? (
+            {call.eligibilityHtml ? (
+              <RichText html={call.eligibilityHtml} emptyText="No eligibility rules recorded." />
+            ) : call.eligibility.length === 0 ? (
               <p className="text-sm text-slate-500">No eligibility rules recorded.</p>
             ) : (
               <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
@@ -318,19 +328,38 @@ function BudgetCallContent() {
           </Card>
         </div>
 
-        <Card title="Documents">
+        <Card
+          title="Documents"
+          description={pendingForMe > 0 ? `${pendingForMe} version${pendingForMe === 1 ? " is" : "s are"} waiting for the review of your ${accountType}.` : "A version uploaded by Planning waits for the Budget Account’s review, and the other way round."}
+        >
           <DocumentList
             documents={call.documents}
-            canUpload={can("planning.budget_call.create") && can("document.version.upload")}
+            canUpload={(can("planning.budget_call.create") || can("planning.proposal.review")) && can("document.version.upload")}
             kinds={["Budget Call memorandum", "Template", "Advisory"]}
             onUpload={(file, kind) =>
               patchPlanningRecord<BudgetCall>(
                 "budgetCalls",
                 current.id,
-                (record) => ({ documents: [...record.documents, documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" })] }),
+                (record) => ({
+                  documents: [
+                    ...record.documents,
+                    { ...documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" }), reviewBy: reviewerAccountFor(accountType) },
+                  ],
+                }),
                 actorOf(sessionUser),
-                `Uploaded ${file.name} to ${current.number}`,
-                { historyAction: `Uploaded document: ${file.name}` },
+                `Uploaded ${file.name} to ${current.number} — pending review of the ${reviewerAccountFor(accountType)}`,
+                { historyAction: `Uploaded document: ${file.name} (pending review of the ${reviewerAccountFor(accountType)})` },
+              )
+            }
+            canReview={(document) => can("document.version.approve") && document.reviewBy === accountType}
+            onReview={(document) =>
+              patchPlanningRecord<BudgetCall>(
+                "budgetCalls",
+                current.id,
+                (record) => ({ documents: record.documents.map((item) => (item.id === document.id ? { ...item, status: "approved" as const, reviewedBy: sessionUser.name, reviewedAt: nowIso() } : item)) }),
+                actorOf(sessionUser),
+                `Reviewed ${document.name} on ${current.number} as the ${accountType}`,
+                { historyAction: `Document reviewed: ${document.name} (${accountType})`, auditAction: "document.version.approve" },
               )
             }
           />

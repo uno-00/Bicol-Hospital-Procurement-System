@@ -1,4 +1,4 @@
-import { ROLES_BY_CODE } from "@/mock/access/roles";
+import { BASE_ROLES_BY_CODE } from "@/mock/access/roles";
 import { USERS_BY_ID } from "@/mock/people";
 import type { DocumentRef, HistoryEntry } from "@/mock/types";
 
@@ -20,7 +20,7 @@ export function historyEntry(
     at,
     actorId,
     actorName: options.actorName ?? user?.name ?? actorId,
-    actorRole: options.actorRole ?? (user ? ROLES_BY_CODE.get(user.roleCodes[0])?.name : undefined),
+    actorRole: options.actorRole ?? (user ? BASE_ROLES_BY_CODE.get(user.roleCodes[0])?.name : undefined),
     action,
     actionCode: options.code,
     fromStatus: options.from,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
-import type { LucideIcon } from "lucide-react";
+import { CheckCircle2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export interface TabDef {
@@ -9,6 +9,8 @@ export interface TabDef {
   label: string;
   count?: number;
   icon?: LucideIcon;
+  /** Completion of the part the tab holds: true shows a check, false leaves the tab plain, undefined means not tracked. */
+  done?: boolean;
 }
 
 const EDGE_FADE = 24;
@@ -125,6 +127,7 @@ export function Tabs({ tabs, value, onChange, className }: { tabs: TabDef[]; val
             >
               {Icon ? <Icon className="size-4" aria-hidden /> : null}
               {tab.label}
+              {tab.done === true ? <CheckCircle2 className="size-4 text-emerald-600" aria-label="Complete" /> : null}
               {tab.count !== undefined ? (
                 <span className={cn("rounded-md px-1.5 py-px text-[11px] font-semibold tabular-nums transition-colors", selected ? "bg-slate-200/80 text-slate-700" : "bg-slate-100 text-slate-500")}>{tab.count}</span>
               ) : null}

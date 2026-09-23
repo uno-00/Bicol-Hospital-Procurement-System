@@ -13,7 +13,7 @@ import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { ROLES, ROLES_BY_CODE, SCOPE_LABELS } from "@/mock/access/roles";
+import { allRoles, roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { runTransition } from "@/mock/actions";
 import { useCollection } from "@/mock/hooks";
 import type { UserAccount } from "@/mock/modules/admin/types";
@@ -27,7 +27,7 @@ import { UserFormModal } from "./user-form-modal";
 const DISABLE_ACTION = userAccountWorkflow.actions.find((action) => action.code === "disable");
 
 function roleNames(codes: string[]): string {
-  return codes.map((code) => ROLES_BY_CODE.get(code)?.name ?? code).join(", ");
+  return codes.map((code) => roleByCode(code)?.name ?? code).join(", ");
 }
 
 export function UsersList() {
@@ -97,7 +97,7 @@ export function UsersList() {
             {current.length > 0 ? <p className={cn(account.status === "disabled" ? "text-slate-500" : "text-slate-800")}>{roleNames(current)}</p> : null}
             {scheduled.length > 0 ? (
               <p className="text-xs text-slate-500" title="Scheduled — starts later">
-                {scheduled.map((code) => `${ROLES_BY_CODE.get(code)?.name ?? code} (scheduled)`).join(", ")}
+                {scheduled.map((code) => `${roleByCode(code)?.name ?? code} (scheduled)`).join(", ")}
               </p>
             ) : null}
           </div>
@@ -161,7 +161,7 @@ export function UsersList() {
   const officesInUse = OFFICES.filter((office) => visible.some((account) => account.officeId === office.id));
 
   const filters: TableFilter<UserAccount>[] = [
-    { key: "role", label: "Role", options: ROLES.map((role) => ({ value: role.code, label: role.name })), predicate: (account, value) => heldRoleCodes(account).includes(value) },
+    { key: "role", label: "Role", options: allRoles().map((role) => ({ value: role.code, label: role.name })), predicate: (account, value) => heldRoleCodes(account).includes(value) },
     { key: "office", label: "Office", options: officesInUse.map((office) => ({ value: office.id, label: office.name })), predicate: (account, value) => account.officeId === value },
     {
       key: "status",
