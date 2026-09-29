@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Pencil, ShieldBan, ShieldCheck, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, DescriptionList } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
@@ -288,17 +288,35 @@ export function RolesView() {
       {tab === "bundles" ? (
         <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {stats.map((stat) => (
-            <button
+            <div
               key={stat.role.code}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => setSelectedCode(stat.role.code)}
-              className="lift flex flex-col rounded-lg border border-slate-200 bg-white p-5 text-left hover:border-slate-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600"
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setSelectedCode(stat.role.code);
+                }
+              }}
+              className="lift flex cursor-pointer flex-col rounded-lg border border-slate-200 bg-white p-5 text-left hover:border-slate-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-600"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-sm font-semibold text-slate-900">{stat.role.name}</span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   {stat.edit ? <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">Edited</span> : null}
                   {stat.role.isPlatformAdmin ? <ShieldCheck className="size-4 text-slate-400" aria-label="Platform administration" /> : null}
+                  {canManage ? (
+                    <IconButton
+                      icon={Pencil}
+                      label={`Edit ${stat.role.name}`}
+                      size="sm"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setEditingCode(stat.role.code);
+                      }}
+                    />
+                  ) : null}
                 </span>
               </div>
               <p className="mt-2 line-clamp-3 flex-1 text-sm text-slate-600">{stat.role.description}</p>
@@ -312,7 +330,7 @@ export function RolesView() {
                 {stat.stepUp > 0 ? <span className="text-slate-700">{stat.stepUp} step-up</span> : null}
                 {stat.role.isPlatformAdmin ? <span>No procurement authority</span> : null}
               </div>
-            </button>
+            </div>
           ))}
         </div>
       ) : null}
