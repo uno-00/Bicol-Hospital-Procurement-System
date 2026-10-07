@@ -63,12 +63,19 @@ export interface SectionMeta {
   updatedBy?: string;
 }
 
-/** Harmonized Gender and Development Guidelines — design checklist (10 elements, 0–2 each). */
+export type HgdgResponse = "no" | "partly" | "yes";
+
+/** Harmonized Gender and Development Guidelines — Box 5 and Box 6 checklist (10 elements, 0–2 each). */
 export interface HgdgSection extends SectionMeta {
   /** Whether the project is eligible for HGDG. The checklist is only asked for when it is; null = not yet answered. */
   eligible: boolean | null;
   genderIssue: string;
+  /** One score per element, worked out from the answers; null until every item of the element is answered. */
   scores: Array<number | null>;
+  /** Answer per checklist item, keyed by item code. Optional so earlier records still open. */
+  responses?: Record<string, HgdgResponse>;
+  /** Column 4 of the checklist — gender issues identified or remarks, keyed by item code. */
+  remarks?: Record<string, string>;
   notes: string;
 }
 
@@ -161,6 +168,40 @@ export interface ProposalSections {
   wfp: WfpSection;
 }
 
+/** One row of section 5 (Work Plan and Timetable) of the Project Proposal form. */
+export interface ProposalWorkPlanRow {
+  id: string;
+  activity: string;
+  targetOutput: string;
+  responsible: string;
+  date: string;
+}
+
+/** One row of section 6 (Program of Activities) of the Project Proposal form. */
+export interface ProposalProgramRow {
+  id: string;
+  time: string;
+  topic: string;
+  responsible: string;
+}
+
+/** Fields of the official Project Proposal form that the record does not otherwise hold. */
+export interface ProposalFormDetails {
+  purpose: "budget_proposal" | "project_implementation" | "";
+  /** Asked only when the purpose is a budget proposal. */
+  fundManagement: "centrally_managed" | "decentralized" | "";
+  projectType: string;
+  schedule: string;
+  venueMode: "online" | "onsite" | "hybrid" | "";
+  venue: string;
+  participantsInternal: string;
+  participantsExternal: string;
+  gadResultStatement: string;
+  workPlan: ProposalWorkPlanRow[];
+  program: ProposalProgramRow[];
+  fundSource: string;
+}
+
 /** One post on a proposal's discussion board; replies point at the post they answer. */
 export interface DiscussionPost {
   id: string;
@@ -198,6 +239,8 @@ export interface Proposal extends MockRecord {
   targetQuarter: Quarter;
   priority: Priority;
   sections: ProposalSections;
+  /** Project Proposal form fields. Optional so earlier records still open. */
+  formDetails?: ProposalFormDetails;
   documents: DocumentRef[];
   /** Threaded comments between reviewers and the proponent. */
   discussion?: DiscussionPost[];

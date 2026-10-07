@@ -2,10 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
-import { FileText, Lock, Pencil } from "lucide-react";
+import { FileText, Lock, Pencil, Printer } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
@@ -20,8 +20,9 @@ import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { DiscussionBoard } from "@/features/planning/discussion-board";
+import { ProjectProposalForm } from "@/features/planning/official-forms";
 import { PROPOSAL_VIEW, SECTION_PERMISSIONS } from "@/features/planning/permissions";
-import { DetailsForm, HgdgForm, ItemsForm, MarketForm, TorForm, WfpForm } from "@/features/planning/proposal-forms";
+import { DetailsForm, FormDetailsForm, HgdgForm, ItemsForm, MarketForm, TorForm, WfpForm } from "@/features/planning/proposal-forms";
 import { CompletenessChecklist, ExpenseClassSummary, HgdgView, LineItemsTable, MarketView, sectionState, TorView, WfpView, YearAmountsList } from "@/features/planning/proposal-views";
 import { patchPlanningRecord } from "@/features/planning/store-ops";
 import { LinkedRecordList, LinkedRef, NotFoundCard, NotYet, PlanningStatusCard, type LinkedItem } from "@/features/planning/ui";
@@ -47,8 +48,8 @@ import { documentRef } from "@/mock/seed-helpers";
 import { actorOf, useSession } from "@/mock/session";
 import { stateMeta } from "@/mock/workflow";
 
-type TabId = "overview" | "amounts" | "hgdg" | "marketScoping" | "tor" | "wfp" | "documents" | "history";
-type EditKey = "details" | "amounts" | "hgdg" | "marketScoping" | "tor" | "wfp";
+type TabId = "overview" | "form" | "amounts" | "hgdg" | "marketScoping" | "tor" | "wfp" | "documents" | "history";
+type EditKey = "details" | "form" | "amounts" | "hgdg" | "marketScoping" | "tor" | "wfp";
 
 const TAB_FOR: Record<CompletenessKey, TabId> = { details: "overview", amounts: "amounts", hgdg: "hgdg", marketScoping: "marketScoping", tor: "tor", wfp: "wfp" };
 
@@ -139,6 +140,7 @@ function ProposalContent() {
   const doneOf = (key: CompletenessKey) => (inPreparation ? byKey.get(key)?.complete : undefined);
   const tabs = [
     { id: "overview", label: "Overview", done: doneOf("details") },
+    { id: "form", label: "Proposal form" },
     { id: "amounts", label: "Items & amounts", done: doneOf("amounts") },
     { id: "hgdg", label: "HGDG", done: doneOf("hgdg") },
     { id: "marketScoping", label: "Market scoping", done: doneOf("marketScoping") },
@@ -295,6 +297,33 @@ function ProposalContent() {
           )
         ) : null}
 
+        {tab === "form" ? (
+          editing === "form" ? (
+            <FormDetailsForm proposal={proposal} onClose={() => setEditing(null)} />
+          ) : (
+            <Card
+              title="Project Proposal form"
+              description="The proposal in the official form layout. Signatory names and designations are placeholders until BRHMC confirms them."
+              actions={
+                <>
+                  {canEdit("form") ? (
+                    <Button size="sm" variant="secondary" icon={Pencil} onClick={() => edit("form")}>
+                      Edit
+                    </Button>
+                  ) : null}
+                  <LinkButton size="sm" variant="secondary" icon={Printer} href={routes.proposalPrint(proposal.id)}>
+                    Print
+                  </LinkButton>
+                </>
+              }
+            >
+              <div className="overflow-x-auto">
+                <ProjectProposalForm proposal={proposal} />
+              </div>
+            </Card>
+          )
+        ) : null}
+
         {tab === "amounts" ? (
           editing === "amounts" ? (
             <ItemsForm proposal={proposal} onClose={() => setEditing(null)} />
@@ -316,8 +345,8 @@ function ProposalContent() {
           editing === "hgdg" ? (
             <HgdgForm proposal={proposal} onClose={() => setEditing(null)} />
           ) : (
-            <SectionPanel title="HGDG design checklist" item={byKey.get("hgdg")} canEdit={canEdit("hgdg")} onEdit={() => edit("hgdg")}>
-              <HgdgView section={proposal.sections.hgdg} />
+            <SectionPanel title="HGDG checklist" item={byKey.get("hgdg")} canEdit={canEdit("hgdg")} onEdit={() => edit("hgdg")}>
+              <HgdgView section={proposal.sections.hgdg} projectName={proposal.title} fiscalYear={proposal.fiscalYear} fiscalYearAmount={amount} />
             </SectionPanel>
           )
         ) : null}

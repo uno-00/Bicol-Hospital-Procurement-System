@@ -21,11 +21,15 @@ import {
   EXPENSE_CLASS_SHORT,
   EXPENSE_CLASSES,
   FUND_SOURCES,
-  HGDG_ELEMENTS,
+  HGDG_CHECKLIST,
   HGDG_MAX_SCORE,
-  HGDG_RATINGS,
+  HGDG_RESPONSES,
+  HGDG_STAGE_LABELS,
   hgdgBand,
+  hgdgElementScore,
+  hgdgResponsesOf,
   hgdgScore,
+  hgdgScoresOf,
   MARKET_ACTIVITIES,
   MARKET_CONSIDERED_OPTIONS,
   MARKET_PARAMETERS,
@@ -52,6 +56,7 @@ import {
 import {
   OTHER_SUPPLIER,
   type ExpenseClass,
+  type HgdgResponse,
   type HgdgSection,
   type MarketScopingResult,
   type MarketScopingSection,
@@ -72,7 +77,8 @@ import { PendingValidation } from "./ui";
 export interface HgdgDraft {
   eligible: boolean | null;
   genderIssue: string;
-  scores: Array<number | null>;
+  responses: Record<string, HgdgResponse>;
+  remarks: Record<string, string>;
   notes: string;
 }
 
@@ -126,7 +132,7 @@ interface Stamp {
 }
 
 export function hgdgDraftOf(section: HgdgSection): HgdgDraft {
-  return { eligible: section.eligible ?? null, genderIssue: section.genderIssue, scores: HGDG_ELEMENTS.map((_, index) => section.scores[index] ?? null), notes: section.notes };
+  return { eligible: section.eligible ?? null, genderIssue: section.genderIssue, responses: hgdgResponsesOf(section), remarks: section.remarks ?? {}, notes: section.notes };
 }
 
 export function marketDraftOf(section: MarketScopingSection): MarketDraft {
@@ -182,7 +188,9 @@ export function deliverablesOf(text: string): string[] {
 }
 
 export function hgdgFromDraft(draft: HgdgDraft, stamp: Stamp): HgdgSection {
-  return { complete: false, eligible: draft.eligible, genderIssue: draft.genderIssue.trim(), scores: draft.scores, notes: draft.notes.trim(), updatedAt: stamp.at, updatedBy: stamp.by };
+  const remarks = Object.fromEntries(Object.entries(draft.remarks).flatMap(([code, text]) => (text.trim() ? [[code, text.trim()]] : [])));
+
+  return { complete: false, eligible: draft.eligible, genderIssue: draft.genderIssue.trim(), scores: hgdgScoresOf(draft.responses), responses: draft.responses, remarks, notes: draft.notes.trim(), updatedAt: stamp.at, updatedBy: stamp.by };
 }
 
 export function marketFromDraft(draft: MarketDraft, stamp: Stamp): MarketScopingSection {
@@ -266,7 +274,7 @@ export function wfpFromDraft(draft: WfpDraft, stamp: Stamp): WfpSection {
 }
 
 export function hgdgErrorsOf(draft: HgdgDraft): FieldErrors {
-  return validateHgdg(draft);
+  return validateHgdg({ ...draft, scores: hgdgScoresOf(draft.responses) });
 }
 
 export function marketErrorsOf(draft: MarketDraft, referenceDate: string): FieldErrors {
@@ -577,20 +585,19 @@ export function ItemsEditor({
 /* HGDG                                                                */
 /* ------------------------------------------------------------------ */
 
-function RatingPicker({ value, onChange, label }: { value: number | null; onChange: (value: number) => void; label: string }) {
+function ResponsePicker({ value, onChange, label }: { value: HgdgResponse | undefined; onChange: (value: HgdgResponse) => void; label: string }) {
   return (
     <div className="inline-flex shrink-0 rounded-lg bg-slate-100 p-0.5" role="radiogroup" aria-label={label}>
-      {HGDG_RATINGS.map((rating) => (
+      {HGDG_RESPONSES.map((option) => (
         <button
-          key={rating.value}
+          key={option.value}
           type="button"
           role="radio"
-          aria-checked={value === rating.value}
-          title={rating.label}
-          onClick={() => onChange(rating.value)}
-          className={cn("min-w-8 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition", value === rating.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}
+          aria-checked={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn("min-w-12 rounded-md px-2.5 py-1 text-xs font-semibold transition", value === option.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}
         >
-          {rating.value}
+          {option.label}
         </button>
       ))}
     </div>
@@ -624,9 +631,10 @@ export function YesNoPicker({ value, onChange, name, invalid, yesHint, noHint }:
 }
 
 export function HgdgEditor({ value, onChange, errors = {} }: { value: HgdgDraft; onChange: (next: HgdgDraft) => void; errors?: FieldErrors }) {
-  const score = hgdgScore(value.scores);
+  const scores = hgdgScoresOf(value.responses);
+  const score = hgdgScore(scores);
   const band = hgdgBand(score);
-  const rated = value.scores.filter((entry) => entry !== null).length;
+  const rated = scores.filter((entry) => entry !== null).length;
 
   return (
     <div className="space-y-5">
@@ -635,7 +643,7 @@ export function HgdgEditor({ value, onChange, errors = {} }: { value: HgdgDraft;
           name="hgdg-eligible"
           value={value.eligible}
           invalid={Boolean(errors.eligible)}
-          yesHint="Complete the design checklist below."
+          yesHint="Complete the HGDG checklist below."
           noHint="No checklist is required for this proposal."
           onChange={(eligible) => onChange({ ...value, eligible })}
         />
@@ -653,37 +661,58 @@ export function HgdgEditor({ value, onChange, errors = {} }: { value: HgdgDraft;
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium text-slate-700">
-                Design checklist<span className="ml-0.5 text-red-600">*</span>
+                HGDG checklist<span className="ml-0.5 text-red-600">*</span>
               </p>
               <span className="text-xs text-slate-500">
-                {rated} of {HGDG_ELEMENTS.length} rated · 0 not done, 1 partly done, 2 fully done
+                {rated} of {HGDG_CHECKLIST.length} elements complete · each element scores up to 2
               </span>
             </div>
-            <ol className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
-              {HGDG_ELEMENTS.map((element, index) => (
-                <li key={element} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
-                  <span className="min-w-0 flex-1 text-sm text-slate-700">
-                    <span className="mr-2 tabular-nums text-slate-500">{index + 1}.</span>
-                    {element}
-                  </span>
-                  <RatingPicker
-                    label={element}
-                    value={value.scores[index] ?? null}
-                    onChange={(rating) => onChange({ ...value, scores: value.scores.map((entry, position) => (position === index ? rating : entry)) })}
-                  />
-                </li>
-              ))}
-            </ol>
+            {(["identification", "design"] as const).map((stage) => (
+              <div key={stage} className="mt-3">
+                <p className="text-xs font-semibold text-slate-600">{HGDG_STAGE_LABELS[stage]}</p>
+                <ol className="mt-1.5 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                  {HGDG_CHECKLIST.filter((element) => element.stage === stage).map((element) => {
+                    const elementScore = hgdgElementScore(element, value.responses);
+
+                    return (
+                      <li key={element.number} className="px-3 py-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="text-sm font-medium text-slate-900">
+                            <span className="mr-2 tabular-nums text-slate-500">{element.number}.</span>
+                            {element.title}
+                          </p>
+                          <span className="text-xs tabular-nums text-slate-500">{elementScore === null ? "Not complete" : `Score ${elementScore.toFixed(2)} of 2`}</span>
+                        </div>
+                        <ul className="mt-2 space-y-3">
+                          {element.items.map((item) => (
+                            <li key={item.code} className="space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-3">
+                                <span className="min-w-0 flex-1 text-sm text-slate-700">{element.items.length > 1 ? `${item.code} ${item.text}` : item.text}</span>
+                                <ResponsePicker label={item.text} value={value.responses[item.code]} onChange={(response) => onChange({ ...value, responses: { ...value.responses, [item.code]: response } })} />
+                              </div>
+                              <Input
+                                aria-label={`Gender issues identified or remarks, item ${item.code}`}
+                                placeholder="Gender issues identified / remarks — name the means of verification"
+                                value={value.remarks[item.code] ?? ""}
+                                onChange={(event) => onChange({ ...value, remarks: { ...value.remarks, [item.code]: event.target.value } })}
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ))}
             {errors.scores ? <p className="mt-1.5 text-xs font-medium text-red-600">{errors.scores}</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-700">
             <span>
-              Score <span className="font-semibold tabular-nums text-slate-900">{score}</span> of {HGDG_MAX_SCORE}
+              Score <span className="font-semibold tabular-nums text-slate-900">{score.toFixed(2)}</span> of {HGDG_MAX_SCORE}
             </span>
             <StatusBadge label={band.label} tone={band.tone} />
-            <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-              Score bands <PendingValidation />
-            </span>
+            <span className="text-xs text-slate-500">{band.attribution}% of the year’s budget may be attributed to the GAD budget</span>
           </div>
           <Field label="Notes" htmlFor="hgdg-notes" hint="Optional — e.g. when it was reviewed with the GAD Focal Point System.">
             <Textarea id="hgdg-notes" rows={2} value={value.notes} onChange={(event) => onChange({ ...value, notes: event.target.value })} />

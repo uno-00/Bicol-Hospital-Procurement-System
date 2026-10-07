@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 1 Answers Check</title>
+<style>
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --fg:#1b2230; --muted:#5b6575; --rule:#d9dee6; --head:#f1f3f6;
+  --ok:#2f7d4f; --ok-soft:#e5f3ea; --warn:#a46a12; --warn-soft:#fbf1df; --bad:#b03a3a; --bad-soft:#fbe6e6;
+  --font:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#13171d; --surface:#1a1f27; --fg:#e4e8ee; --muted:#9ea7b4; --rule:#2e3542; --head:#20262f;
+  --ok:#6fcf97; --ok-soft:#173326; --warn:#e3b05a; --warn-soft:#3a2d17; --bad:#ef7f7b; --bad-soft:#3d2224; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.55;padding-inline:16px}
+.wrap{max-width:960px;margin:0 auto;padding-block:32px 56px}
+h1{font-size:1.6rem;margin:0}
+h2{font-size:1.15rem;margin:36px 0 10px}
+p{margin:0 0 10px;max-width:72ch}
+.meta{color:var(--muted);font-size:.88rem;margin-top:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:20px}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:12px 14px}
+.card .n{font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.card .k{font-size:.85rem;color:var(--muted)}
+.card.bad .n{color:var(--bad)} .card.warn .n{color:var(--warn)} .card.ok .n{color:var(--ok)}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--rule);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:.88rem}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--rule)}
+th{background:var(--head);font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.ref{white-space:nowrap;font-weight:600;color:var(--muted)}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.85em}
+footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--rule);color:var(--muted);font-size:.84rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Phase 1: BRHMC answers vs the system</h1>
+  <p class="meta">Checked 7 October 2026 against the Phase 1 Remaining Information Request returned by BRHMC, and the <code>main</code> branch. Page codes such as B3 and C2 refer to items in that request.</p>
+
+  <div class="cards">
+    <div class="card bad"><div class="n">10</div><div class="k">Conflicts with the system or design</div></div>
+    <div class="card warn"><div class="n">10</div><div class="k">Answers that need clarification</div></div>
+    <div class="card warn"><div class="n">5</div><div class="k">Forms with problems</div></div>
+    <div class="card ok"><div class="n">8</div><div class="k">Answers that already match</div></div>
+  </div>
+
+  <h2>1. Official form links</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Item</th><th>Form</th><th>Status</th><th>What we found</th></tr></thead>
+    <tbody>
+      <tr><td class="ref">D1</td><td>Project Proposal</td><td><span class="pill ok">OK</span></td><td>Correct form: NMP-ODG-F-012, effective 26 Nov 2024, version 2024-001.</td></tr>
+      <tr><td class="ref">D2</td><td>HGDG</td><td><span class="pill ok">OK</span></td><td>Guidelines on gender-responsive project proposals.</td></tr>
+      <tr><td class="ref">D3</td><td>Market Scoping</td><td><span class="pill ok">OK</span></td><td>Market Scoping Checklist.</td></tr>
+      <tr><td class="ref">D4</td><td>Terms of Reference</td><td><span class="pill bad">Wrong link</span></td><td>Opens the BP Form 202 tab, not a TOR form. Need the TOR form.</td></tr>
+      <tr><td class="ref">D5</td><td>Work and Financial Plan</td><td><span class="pill ok">OK</span></td><td>Correct form: Work and Financial Plan.</td></tr>
+      <tr><td class="ref">D6</td><td>Indicative PPMP</td><td><span class="pill bad">Wrong link</span></td><td>Same spreadsheet as BP202. It has no PPMP form. Need the PPMP form.</td></tr>
+      <tr><td class="ref">D7</td><td>BP202</td><td><span class="pill warn">Not blank</span></td><td>Revised BP Form 202 (2024 Budget Tier 2) is correct, but the extra tab <code>Sheet1</code> holds real project amounts. Need a blank copy.</td></tr>
+      <tr><td class="ref">D8 / U15</td><td>Indicative APP (GPPB)</td><td><span class="pill bad">No access</span></td><td>The Google Doc is private. Share as "Anyone with the link can view" or send the file.</td></tr>
+      <tr><td class="ref">D9</td><td>DBM cover sheet / checklist</td><td><span class="pill bad">Missing</span></td><td>Not provided.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>2. Conflicts with the system or design</h2>
+  <p>"Built" means the backend already works this way. "Design" means the step is not built yet but the plan says otherwise.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Item</th><th>BRHMC answer</th><th>System now</th><th>Change needed</th></tr></thead>
+    <tbody>
+      <tr><td class="ref">E1</td><td>The same person may create, endorse and approve a proposal, and rank, generate, approve and lock the APP.</td><td><span class="pill bad">Built</span> The submitter cannot endorse, and the submitter or endorser cannot approve.</td><td>Remove these checks. Get this in writing first, because it removes the only check that someone else reviewed the proposal.</td></tr>
+      <tr><td class="ref">C4</td><td>The Budget Officer opens and closes the Budget Call.</td><td><span class="pill bad">Built</span> The Planning Officer role does this.</td><td>Give the Budget Call permissions to a Budget Officer role.</td></tr>
+      <tr><td class="ref">C4</td><td>A Budget Call must contain a memorandum or policy.</td><td><span class="pill bad">Built</span> Only fiscal year, title, instructions and dates.</td><td>Add a memorandum attachment to the Budget Call.</td></tr>
+      <tr><td class="ref">C1</td><td>HGDG is not mandatory. Market Scoping, TOR and WFP are.</td><td><span class="pill bad">Built</span> All four sections are required before submitting.</td><td>Make HGDG optional. The proposal form says to attach it only when the project is gender-responsive.</td></tr>
+      <tr><td class="ref">C2</td><td>No Planning review. Budget reviews after the Division Head. Final state is "Evaluated Work and Financial Plan".</td><td><span class="pill bad">Built</span> Division Head endorses, then the Planning Officer approves.</td><td>Change the approver to Budget and rename the final state. See clarification 2.</td></tr>
+      <tr><td class="ref">B3</td><td>The Division Head consolidates the division PPMP.</td><td><span class="pill bad">Built</span> The Planning Officer does.</td><td>Give division consolidation to the Division Head, for their own division only.</td></tr>
+      <tr><td class="ref">B3</td><td>The BAC Secretariat consolidates the agency PPMP.</td><td><span class="pill bad">Built</span> The Planning Officer does.</td><td>Give agency consolidation to the BAC Secretariat.</td></tr>
+      <tr><td class="ref">B3</td><td>The Budget Officer generates BP202 / WFP.</td><td><span class="pill bad">Built</span> The Planning Officer does.</td><td>Give BP202 generation to the Budget Officer.</td></tr>
+      <tr><td class="ref">B2a, B3</td><td>HoPE alone enters the rank. Budget / Planning reviews the Indicative APP before HoPE approves.</td><td><span class="pill warn">Design</span> A separate "ranking users" group ranks, and there is no review step before approval.</td><td>Remove the ranking-users lane and add a Budget / Planning review step before HoPE approval.</td></tr>
+      <tr><td class="ref">B3, B4</td><td>The Budget Officer prepares the DBM package and marks it "submitted" manually, with evidence.</td><td><span class="pill warn">Design</span> The BAC Secretariat prepares it, and it is never marked submitted.</td><td>Move it to the Budget Officer. Allow a manual "submitted" status only with evidence attached, shown as recorded by the Budget Officer, not sent by the system.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>3. Answers that need clarification</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Item</th><th>What BRHMC said</th><th>Question to send back</th></tr></thead>
+    <tbody>
+      <tr><td class="ref">B1</td><td>EPA is Early Procurement Activity. The blocked modes are cited as Sections 51, 52, 53.2 and 53.9.</td><td>Those section numbers are from RA 9184. What are the matching rules under RA 12009 and its IRR?</td></tr>
+      <tr><td class="ref">B1</td><td>EPA requires Final PPMP, Purchase Request and CAF.</td><td>EPA runs on the Indicative APP, before the Final PPMP exists. Which documents are required at the Indicative APP stage?</td></tr>
+      <tr><td class="ref">B1</td><td>The system blocks posting an EPA invitation on PhilGEPS without HoPE sign-off.</td><td>The system does not post to PhilGEPS. Should it block recording the posting instead? Note that most EPA blocks belong to Phase 3 (award), not Phase 1.</td></tr>
+      <tr><td class="ref">C2</td><td>The route changes "per submission of realignment".</td><td>What is the rule? Which amounts or project types change the route, and to whom?</td></tr>
+      <tr><td class="ref">C2</td><td>Final state is "Evaluated Work and Financial Plan".</td><td>Who evaluates the WFP, and can they return or reject the proposal?</td></tr>
+      <tr><td class="ref">C3</td><td>MYCA is needed "if the project is applicable with 3 year contract". Budget and the BAC Chair review it.</td><td>Exactly 3 years, or any contract longer than one year? Do both reviewers have to approve, and in what order?</td></tr>
+      <tr><td class="ref">C4</td><td>Yes, there are eligibility rules on which divisions may submit.</td><td>What are the rules?</td></tr>
+      <tr><td class="ref">B4</td><td>Record "fields, attachments, reference numbers, dates".</td><td>List the exact fields and attachments for the DBM package.</td></tr>
+      <tr><td class="ref">B2d</td><td>"No same rank policy will be implemented."</td><td>Confirm this means two projects can never share a rank number, so the system blocks duplicates.</td></tr>
+      <tr><td class="ref">D, F4</td><td>Printable PDF and form version date left blank. A legacy Indicative APP spreadsheet exists.</td><td>Must printouts match the official layout? What is the form version date? Please send the legacy spreadsheet.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>4. Answers that already match</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Item</th><th>Answer</th><th>System</th></tr></thead>
+    <tbody>
+      <tr><td class="ref">U1</td><td>A proposal can be single-project or multi-item.</td><td><span class="pill ok">Built</span> Both structures are supported.</td></tr>
+      <tr><td class="ref">U3</td><td>Multi-year projects show the amount per year.</td><td><span class="pill ok">Built</span> Per-year amounts are stored.</td></tr>
+      <tr><td class="ref">U4</td><td>One Indicative PPMP per division, plus an agency PPMP.</td><td><span class="pill ok">Built</span> Matches.</td></tr>
+      <tr><td class="ref">U6</td><td>Only one Budget Call open at a time.</td><td><span class="pill ok">Built</span> Enforced and tested.</td></tr>
+      <tr><td class="ref">E2</td><td>Password re-entry is acceptable approval evidence.</td><td><span class="pill ok">Built</span> Step-up re-authentication exists in the platform.</td></tr>
+      <tr><td class="ref">E3</td><td>Division staff and heads see only their own division.</td><td><span class="pill ok">Built</span> Own-office scope. Budget and Director roles still need to be set up with agency-wide view.</td></tr>
+      <tr><td class="ref">B2e, B2f, F2</td><td>HoPE may skip or exclude projects with a written reason. Excluded projects stay in history.</td><td><span class="pill ok">Design</span> Matches the plan for ranking and selection.</td></tr>
+      <tr><td class="ref">F3</td><td>Changes after lock go through a revision or supplemental APP.</td><td><span class="pill ok">Design</span> Matches the plan for a controlled revision.</td></tr>
+    </tbody>
+  </table></div>
+
+  <footer>System sources: <code>backend/database/seeders/PlanningFoundationSeeder.php</code>, <code>backend/app/Domain/Planning/ProposalCompletenessChecker.php</code>, <code>backend/app/Models/BudgetCall.php</code>, <code>docs/diagrams/01-phase1-planning.md</code>.</footer>
+</div>
+</body>
+</html>

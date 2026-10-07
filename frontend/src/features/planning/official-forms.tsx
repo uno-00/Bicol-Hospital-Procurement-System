@@ -2,16 +2,36 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { sumAmounts, toCentavos, fromCentavos } from "@/lib/decimal";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
-import { richTextToPlain } from "@/components/ui/rich-text";
+import { RichText, richTextToPlain } from "@/components/ui/rich-text";
 import { supplierName } from "@/mock/directory";
-import { EXPENSE_CLASS_LABELS, fyAmount, fyClassAmounts, MARKET_ACTIVITIES, MARKET_CONSIDERED_OPTIONS, MARKET_PARAMETERS, QUARTERS, WFP_PLAN_LEVELS } from "@/mock/modules/planning/logic";
-import { OTHER_SUPPLIER, type MarketScopingSection, type Proposal, type WfpRow } from "@/mock/modules/planning/types";
+import {
+  EXPENSE_CLASS_LABELS,
+  fyAmount,
+  fyClassAmounts,
+  HGDG_CHECKLIST,
+  HGDG_MAX_SCORE,
+  HGDG_RESPONSES,
+  HGDG_STAGE_LABELS,
+  hgdgAttributedAmount,
+  hgdgBand,
+  hgdgElementScore,
+  hgdgResponsesOf,
+  hgdgScore,
+  hgdgStageScore,
+  MARKET_ACTIVITIES,
+  MARKET_CONSIDERED_OPTIONS,
+  MARKET_PARAMETERS,
+  QUARTERS,
+  WFP_PLAN_LEVELS,
+  type HgdgStage,
+} from "@/mock/modules/planning/logic";
+import { OTHER_SUPPLIER, type HgdgSection, type MarketScopingSection, type Proposal, type WfpRow } from "@/mock/modules/planning/types";
 import { officeName, USERS } from "@/mock/people";
 
 /**
  * The official forms, rendered read-only for the record page and for print:
- * the Market Scoping Checklist, the Work and Financial Plan (Annex C) and
- * BP Form 202. Labels, section order and columns follow the documents on file;
+ * the Project Proposal, the HGDG Checklist, the Market Scoping Checklist, the
+ * Work and Financial Plan (Annex C) and BP Form 202. Labels, section order and columns follow the documents on file;
  * the editors in proposal-editors.tsx use the same layout with inputs.
  */
 
@@ -994,6 +1014,408 @@ export function Bp202Form({ proposal, fiscalYear, rank, generatedAt }: { proposa
           </tr>
         </tbody>
       </table>
+    </FormSheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Project Proposal                                                    */
+/* ------------------------------------------------------------------ */
+
+const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+const SCALES = ["", " Thousand", " Million", " Billion", " Trillion"];
+
+function hundredsInWords(value: number): string {
+  const hundreds = Math.floor(value / 100);
+  const rest = value % 100;
+  const tail = rest < 20 ? ONES[rest] : [TENS[Math.floor(rest / 10)], ONES[rest % 10]].filter(Boolean).join("-");
+
+  return [hundreds ? `${ONES[hundreds]} Hundred` : "", tail].filter(Boolean).join(" ");
+}
+
+/** "1250.50" → "One Thousand Two Hundred Fifty Pesos and 50/100", as section 8 of the form asks. */
+export function pesosInWords(amount: string): string {
+  const centavos = toCentavos(amount);
+  const sen = Number(centavos % BigInt(100));
+  let pesos = centavos / BigInt(100);
+
+  if (centavos <= BigInt(0)) return "";
+
+  const groups: string[] = [];
+
+  for (let scale = 0; pesos > BigInt(0) && scale < SCALES.length; scale += 1) {
+    const group = Number(pesos % BigInt(1000));
+
+    if (group > 0) groups.unshift(`${hundredsInWords(group)}${SCALES[scale]}`);
+    pesos /= BigInt(1000);
+  }
+
+  return `${groups.join(" ") || "Zero"} Pesos${sen ? ` and ${String(sen).padStart(2, "0")}/100` : ""}`;
+}
+
+export const PROPOSAL_PURPOSE_LABELS = { budget_proposal: "For Budget Proposal", project_implementation: "For Project Implementation" } as const;
+export const FUND_MANAGEMENT_LABELS = { centrally_managed: "Centrally Managed Fund", decentralized: "Decentralized Fund" } as const;
+export const VENUE_MODE_LABELS = { online: "Online", onsite: "Onsite", hybrid: "Hybrid" } as const;
+
+function ProposalHeading({ children }: { children: ReactNode }) {
+  return <h2 className="mt-5 mb-1.5 text-[11px] font-bold">{children}</h2>;
+}
+
+function InfoRow({ label, children }: { label: string; children?: ReactNode }) {
+  return (
+    <tr>
+      <th scope="row" className={cn(F_LABEL, "w-40 text-left")}>
+        {label}
+      </th>
+      <td className={F_CELL}>{children || " "}</td>
+    </tr>
+  );
+}
+
+function BlankRow({ columns }: { columns: number }) {
+  return (
+    <tr>
+      {Array.from({ length: columns }, (_, index) => (
+        <td key={index} className={cn(F_CELL, "h-7")} />
+      ))}
+    </tr>
+  );
+}
+
+/**
+ * The Project Proposal in the layout of the form on file. Signatories carry
+ * the role only: the names and designations BRHMC signs with are not confirmed yet.
+ */
+export function ProjectProposalForm({ proposal }: { proposal: Proposal }) {
+  const details = proposal.formDetails;
+  const fundSource = details?.fundSource || proposal.sections.wfp.fundSource;
+  const grandTotal = sumAmounts(proposal.lineItems.map((item) => item.amount));
+  const venue = [details?.venueMode ? VENUE_MODE_LABELS[details.venueMode] : "", details?.venue].filter(Boolean).join(": ");
+  const budgetProposal = details?.purpose === "budget_proposal";
+  const centrallyManaged = budgetProposal && details?.fundManagement === "centrally_managed";
+
+  return (
+    <FormSheet>
+      <div className="grid grid-cols-[1fr_minmax(16rem,1fr)]">
+        <div className="flex items-center border border-slate-500 border-r-0 px-3 text-[11px] font-semibold uppercase">{AGENCY_NAME}</div>
+        <table className="w-full border-collapse">
+          <tbody>
+            <tr>
+              <td colSpan={2} className={cn(F_CELL, "text-center font-semibold uppercase")}>
+                Project Proposal
+              </td>
+            </tr>
+            {["Document Reference No.", "Effectivity Date", "Version No."].map((label) => (
+              <tr key={label}>
+                <td className={cn(F_CELL, "text-center")}>{label}</td>
+                <td className={cn(F_CELL, "text-center")}>{" "}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <ProposalHeading>1. Basic Information</ProposalHeading>
+      <table className="w-full border-collapse">
+        <tbody>
+          <tr>
+            <th scope="row" className={cn(F_LABEL, "w-40 text-left")}>
+              Purpose
+            </th>
+            <td className={F_CELL}>
+              <p className="flex items-center gap-2">
+                {CHECK(budgetProposal)} {PROPOSAL_PURPOSE_LABELS.budget_proposal}
+              </p>
+              <p className="mt-1 ml-6 flex items-center gap-2">
+                {CHECK(centrallyManaged)} {FUND_MANAGEMENT_LABELS.centrally_managed}
+              </p>
+              <p className="mt-1 ml-6 flex items-center gap-2">
+                {CHECK(budgetProposal && details?.fundManagement === "decentralized")} {FUND_MANAGEMENT_LABELS.decentralized}
+              </p>
+              <p className="mt-1 flex items-center gap-2">
+                {CHECK(details?.purpose === "project_implementation")} {PROPOSAL_PURPOSE_LABELS.project_implementation}
+              </p>
+            </td>
+          </tr>
+          <InfoRow label="Type of Project">{details?.projectType || proposal.category}</InfoRow>
+          <InfoRow label="Title">{proposal.title}</InfoRow>
+          <InfoRow label="Schedule">{details?.schedule}</InfoRow>
+          <InfoRow label="Venue / Area">{venue}</InfoRow>
+          <InfoRow label="Total Cost">{money(proposal.estimatedAmount)}</InfoRow>
+          <InfoRow label="Fund Source">{fundSource}</InfoRow>
+          <tr>
+            <th scope="row" className={cn(F_LABEL, "text-left")}>
+              Target Participants
+            </th>
+            <td className={F_CELL}>
+              <p>Internal : {details?.participantsInternal}</p>
+              <p>External : {details?.participantsExternal}</p>
+            </td>
+          </tr>
+          <InfoRow label="Proponent">{`${proposal.proponentName} — ${officeName(proposal.officeId)}`}</InfoRow>
+        </tbody>
+      </table>
+
+      <ProposalHeading>2. Rationale</ProposalHeading>
+      <RichText html={proposal.justification} className="text-[11px]" emptyText=" " />
+
+      <ProposalHeading>3. Objectives</ProposalHeading>
+      <RichText html={proposal.objective} className="text-[11px]" emptyText=" " />
+
+      <ProposalHeading>4. GAD Result Statement</ProposalHeading>
+      {details?.gadResultStatement ? <p className="text-[11px] whitespace-pre-line">{details.gadResultStatement}</p> : null}
+      <p className="mt-1 text-[10px] italic text-slate-600">[If the proposed program is Gender-responsive, attach the accomplished HGDG Checklist]</p>
+
+      <ProposalHeading>5. Work Plan and Timetable</ProposalHeading>
+      <table className="w-full border-collapse">
+        <thead>
+          <tr>
+            <th className={F_HEAD}>Activity</th>
+            <th className={F_HEAD}>Target output</th>
+            <th className={F_HEAD}>Division/ Person</th>
+            <th className={cn(F_HEAD, "w-28")}>Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {details?.workPlan.length ? (
+            details.workPlan.map((row) => (
+              <tr key={row.id}>
+                <td className={F_CELL}>{row.activity}</td>
+                <td className={F_CELL}>{row.targetOutput}</td>
+                <td className={F_CELL}>{row.responsible}</td>
+                <td className={F_CELL}>{row.date}</td>
+              </tr>
+            ))
+          ) : (
+            <BlankRow columns={4} />
+          )}
+        </tbody>
+      </table>
+
+      <ProposalHeading>6. Program of Activities (if applicable)</ProposalHeading>
+      <table className="w-full border-collapse">
+        <thead>
+          <tr>
+            <th className={cn(F_HEAD, "w-28")}>Time</th>
+            <th className={F_HEAD}>Topic</th>
+            <th className={F_HEAD}>Responsible Person</th>
+          </tr>
+        </thead>
+        <tbody>
+          {details?.program.length ? (
+            details.program.map((row) => (
+              <tr key={row.id}>
+                <td className={F_CELL}>{row.time}</td>
+                <td className={F_CELL}>{row.topic}</td>
+                <td className={F_CELL}>{row.responsible}</td>
+              </tr>
+            ))
+          ) : (
+            <BlankRow columns={3} />
+          )}
+        </tbody>
+      </table>
+
+      <ProposalHeading>7. Budgetary Requirements</ProposalHeading>
+      <p className="mb-1.5 text-[11px]">Estimated funding requirements for the activities are as follows:</p>
+      <table className="w-full border-collapse">
+        <thead>
+          <tr>
+            <th className={F_HEAD}>Object of Expenditures</th>
+            <th className={F_HEAD}>Particulars / Item</th>
+            <th className={cn(F_HEAD, "w-16")}>Quantity</th>
+            <th className={cn(F_HEAD, "w-24")}>Unit Cost</th>
+            <th className={cn(F_HEAD, "w-28")}>Total Cost (Php)</th>
+            <th className={F_HEAD}>Funding Source</th>
+            <th className={F_HEAD}>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {proposal.lineItems.length > 0 ? (
+            proposal.lineItems.map((item) => (
+              <tr key={item.id}>
+                <td className={F_CELL}>{EXPENSE_CLASS_LABELS[item.expenseClass]}</td>
+                <td className={F_CELL}>{item.description}</td>
+                <td className={cn(F_CELL, "text-right tabular-nums")}>{`${formatNumber(item.quantity)} ${item.unit}`.trim()}</td>
+                <td className={cn(F_CELL, "whitespace-nowrap text-right tabular-nums")}>{money(item.unitCost)}</td>
+                <td className={cn(F_CELL, "whitespace-nowrap text-right tabular-nums")}>{money(item.amount)}</td>
+                <td className={F_CELL}>{fundSource}</td>
+                <td className={F_CELL} />
+              </tr>
+            ))
+          ) : (
+            <BlankRow columns={7} />
+          )}
+          <tr>
+            <td colSpan={4} className={cn(F_CELL, "text-right font-bold")}>
+              Grand Total
+            </td>
+            <td className={cn(F_CELL, "whitespace-nowrap text-right font-bold tabular-nums")}>{money(grandTotal)}</td>
+            <td className={F_CELL} />
+            <td className={F_CELL} />
+          </tr>
+        </tbody>
+      </table>
+
+      <ProposalHeading>8. Fund Source</ProposalHeading>
+      <p className="text-[11px]">
+        The budget amounting to <span className="font-semibold">{pesosInWords(grandTotal) || "[Amount in words]"}</span> ({money(grandTotal) || "PHP 0.00"}) is needed for the conduct of the proposed activities and shall be charged against the{" "}
+        <span className="font-semibold">{fundSource || "[Fund Source]"}</span>.
+      </p>
+
+      <div className="mt-8 grid grid-cols-3 gap-x-10 gap-y-6">
+        <Signatory caption="Prepared by :" name={proposal.proponentName} position="Project Proponent" date={proposal.submittedAt} />
+        <Signatory caption="Reviewed by :" position="Division Head" date={proposal.endorsedAt} />
+        <Signatory caption="Recommending Approval by :" position="Budget Officer" />
+        {centrallyManaged ? <Signatory caption="Noted by :" role="(Centrally Managed Fund only)" position="Fund Manager" /> : null}
+        <Signatory caption="Approved by :" position="Head of the Procuring Entity" />
+      </div>
+
+      <p className="mt-6 text-center text-[9px] text-slate-600">
+        This document contains information of the {AGENCY_NAME}.
+        <br />
+        Any disclosure and reproduction are prohibited except upon written permission by the {AGENCY_NAME}.
+      </p>
+    </FormSheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* HGDG checklist — Box 5 and Box 6                                    */
+/* ------------------------------------------------------------------ */
+
+function score2(value: number | null | undefined): string {
+  return value === null || value === undefined ? "" : value.toFixed(2);
+}
+
+function HgdgBox({ stage, section }: { stage: HgdgStage; section: HgdgSection }) {
+  const responses = hgdgResponsesOf(section);
+  const elements = HGDG_CHECKLIST.filter((element) => element.stage === stage);
+
+  return (
+    <table className="mt-3 w-full border-collapse">
+      <caption className="mb-1 text-left text-[11px] font-bold">{HGDG_STAGE_LABELS[stage]}</caption>
+      <thead>
+        <tr>
+          <th rowSpan={2} className={F_HEAD}>
+            Element and Item/Question
+            <br />
+            <span className="font-normal">(Col. 1)</span>
+          </th>
+          <th colSpan={3} className={F_HEAD}>
+            Response <span className="font-normal">(Col. 2)</span>
+          </th>
+          <th rowSpan={2} className={cn(F_HEAD, "w-16")}>
+            Score for an Element
+            <br />
+            <span className="font-normal">(Col. 3)</span>
+          </th>
+          <th rowSpan={2} className={cn(F_HEAD, "w-44")}>
+            Gender Issues identified / Remarks
+            <br />
+            <span className="font-normal">(Col. 4)</span>
+          </th>
+        </tr>
+        <tr>
+          {HGDG_RESPONSES.map((option) => (
+            <th key={option.value} className={cn(F_HEAD, "w-11 px-1")}>
+              {option.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {elements.map((element) => {
+          const single = element.items.length === 1;
+          const elementScore = hgdgElementScore(element, responses);
+
+          return element.items.map((item, index) => (
+            <tr key={item.code}>
+              <td className={F_CELL}>
+                {index === 0 ? (
+                  <span className="block font-semibold">
+                    {element.number}. {element.title}
+                  </span>
+                ) : null}
+                {single ? (item.text === element.title ? null : item.text) : <span className="block pl-3">{`${item.code} ${item.text}`}</span>}
+              </td>
+              {HGDG_RESPONSES.map((option) => (
+                <td key={option.value} className={cn(F_CELL, "text-center")}>
+                  {responses[item.code] === option.value ? "✓" : ""}
+                </td>
+              ))}
+              {index === 0 ? (
+                <td rowSpan={element.items.length} className={cn(F_CELL, "text-center align-middle font-semibold tabular-nums")}>
+                  {score2(elementScore)}
+                </td>
+              ) : null}
+              <td className={F_CELL}>{section.remarks?.[item.code]}</td>
+            </tr>
+          ));
+        })}
+        <tr>
+          <td colSpan={4} className={cn(F_CELL, "text-right font-bold uppercase")}>
+            Total GAD score — project {stage === "identification" ? "identification" : "design"} stage
+          </td>
+          <td className={cn(F_CELL, "text-center font-bold tabular-nums")}>{score2(hgdgStageScore(section.scores, stage))}</td>
+          <td className={F_CELL} />
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+/** The accomplished HGDG checklist with its totals, interpretation and GAD attribution. */
+export function HgdgChecklistForm({ section, projectName, fiscalYear, fiscalYearAmount }: { section: HgdgSection; projectName?: string; fiscalYear?: number; fiscalYearAmount?: string }) {
+  const total = hgdgScore(section.scores);
+  const band = hgdgBand(total);
+  const complete = section.scores.length > 0 && section.scores.every((value) => value !== null && value !== undefined);
+  const attributed = fiscalYearAmount ? hgdgAttributedAmount(total, fiscalYearAmount) : "";
+
+  return (
+    <FormSheet>
+      <h1 className="text-center text-xs font-bold uppercase">HGDG Checklist</h1>
+      <p className="text-center text-[11px]">Harmonized Gender and Development Guidelines — {AGENCY_NAME}</p>
+      {projectName ? (
+        <p className="mt-3 text-[11px]">
+          <span className="font-semibold">Program / Project / Activity:</span> {projectName}
+        </p>
+      ) : null}
+      {section.genderIssue ? (
+        <p className="mt-1 text-[11px]">
+          <span className="font-semibold">Gender issue or concern addressed:</span> {section.genderIssue}
+        </p>
+      ) : null}
+
+      <HgdgBox stage="identification" section={section} />
+      <HgdgBox stage="design" section={section} />
+
+      <table className="mt-3 w-full border-collapse">
+        <tbody>
+          <tr>
+            <th scope="row" className={cn(F_LABEL, "text-left uppercase")}>
+              Total GAD score
+            </th>
+            <td className={cn(F_CELL, "w-40 text-center font-bold tabular-nums")}>{complete ? `${total.toFixed(2)} of ${HGDG_MAX_SCORE}` : " "}</td>
+          </tr>
+          <tr>
+            <th scope="row" className={cn(F_LABEL, "text-left uppercase")}>
+              Interpretation of the GAD score
+            </th>
+            <td className={cn(F_CELL, "text-center")}>{complete ? band.label : " "}</td>
+          </tr>
+          <tr>
+            <th scope="row" className={cn(F_LABEL, "text-left uppercase")}>
+              Budget{fiscalYear ? ` for FY ${fiscalYear}` : " for the year"} that may be attributed to the GAD budget
+            </th>
+            <td className={cn(F_CELL, "text-center tabular-nums")}>{complete ? `${band.attribution}%${attributed ? ` — ${formatMoney(attributed)}` : ""}` : " "}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p className="mt-2 text-[10px] text-slate-600">The division’s self-rating is not final. It is pre-evaluated by the GAD Focal Point System, with the means of verification named in the remarks attached.</p>
+      {section.notes ? <p className="mt-1 text-[11px]">{section.notes}</p> : null}
     </FormSheet>
   );
 }

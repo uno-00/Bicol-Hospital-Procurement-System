@@ -42,6 +42,7 @@ import {
   wfpFromDraft,
   WfpEditor,
 } from "./proposal-editors";
+import { cleanFormDetails, FormDetailsEditor, formDetailsOf } from "./proposal-form-details";
 import { patchPlanningRecord } from "./store-ops";
 
 /**
@@ -167,6 +168,28 @@ export function DetailsForm({ proposal, onClose }: FormProps) {
   );
 }
 
+export function FormDetailsForm({ proposal, onClose }: FormProps) {
+  const { user } = useSession();
+  const toast = useToast();
+  const [draft, setDraft] = useState(() => formDetailsOf(proposal));
+
+  function save() {
+    if (!user) {
+      return;
+    }
+
+    saveProposal(proposal, actorOf(user), "Updated Project Proposal form", () => ({ formDetails: cleanFormDetails(draft) }));
+    toast.success("Project Proposal form saved");
+    onClose();
+  }
+
+  return (
+    <FormCard title="Edit Project Proposal form" description="Title, rationale, objectives and budgetary requirements come from the project details and the items and amounts." onCancel={onClose} onSave={save}>
+      <FormDetailsEditor value={draft} onChange={setDraft} />
+    </FormCard>
+  );
+}
+
 export function ItemsForm({ proposal, onClose }: FormProps) {
   const { user } = useSession();
   const toast = useToast();
@@ -217,7 +240,7 @@ export function HgdgForm({ proposal, onClose }: FormProps) {
   }
 
   return (
-    <FormCard title="Edit HGDG design checklist" description="Harmonized Gender and Development Guidelines — design stage." onCancel={onClose} onSave={save}>
+    <FormCard title="Edit HGDG checklist" description="Harmonized Gender and Development Guidelines — Box 5 (project identification) and Box 6 (project design)." onCancel={onClose} onSave={save}>
       <HgdgEditor value={draft} onChange={setDraft} errors={errors} />
     </FormCard>
   );

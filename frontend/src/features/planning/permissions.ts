@@ -19,6 +19,7 @@ export const DBM_VIEW = ["planning.dbm_package.prepare", "planning.dbm_package.r
 export const SECTION_PERMISSIONS = {
   details: "planning.proposal.update",
   amounts: "planning.proposal.update",
+  form: "planning.proposal.update",
   hgdg: "planning.hgdg.manage",
   marketScoping: "planning.market_scoping.manage",
   tor: "planning.tor.manage",

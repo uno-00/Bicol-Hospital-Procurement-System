@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BPMS Phase 1 Status</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column for the report, with the swimlane breaking out full-width in its own horizontal scroller */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --fg:#1b2230; --muted:#5b6575; --rule:#d9dee6;
+  --accent:#1f6f8b; --accent-soft:#e3f0f5;
+  --ok:#2f7d4f; --ok-soft:#e5f3ea; --warn:#a46a12; --warn-soft:#fbf1df; --bad:#b03a3a; --bad-soft:#fbe6e6;
+  --lane-a:#ffffff; --lane-b:#f3f5f8; --edge:#2d3748; --planned:#9aa3b0;
+  --box:#ffffff; --box-s:#2d3748; --rev:#fdf3e3; --rev-s:#d99a3a; --risk:#fde8e8; --risk-s:#d9534f;
+  --lock:#e6f0fb; --lock-s:#4a90d9; --sys:#eef0f3; --sys-s:#9aa3ae; --ghost:#f4f5f7; --ghost-s:#a7afbb; --ghost-t:#6b7484;
+  --hatch:rgba(120,130,145,.10); --badge:#1b2230; --badge-t:#ffffff; --lbl-bg:#ffffff;
+  --l-pb:#2563a8; --l-eu:#2f7d4f; --l-sys:#56606e; --l-dh:#8a5a1c; --l-rk:#6b4fa0; --l-hp:#b03a3a; --l-bac:#2c7a7b;
+  --f-body:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13171d; --surface:#1a1f27; --fg:#e4e8ee; --muted:#9ea7b4; --rule:#2e3542;
+  --accent:#6cc0dc; --accent-soft:#1a3440;
+  --ok:#6fcf97; --ok-soft:#173326; --warn:#e3b05a; --warn-soft:#3a2d17; --bad:#ef7f7b; --bad-soft:#3d2224;
+  --lane-a:#1a1f27; --lane-b:#1f252e; --edge:#c8ced8; --planned:#6b7482;
+  --box:#232933; --box-s:#a3acb9; --rev:#3a2f1c; --rev-s:#d9a04a; --risk:#3d2224; --risk-s:#e06a66;
+  --lock:#1d2d42; --lock-s:#5a9ee6; --sys:#2a2f37; --sys-s:#7d8693; --ghost:#1d222a; --ghost-s:#4f5866; --ghost-t:#8d96a3;
+  --hatch:rgba(160,170,185,.07); --badge:#e4e8ee; --badge-t:#13171d; --lbl-bg:#232933; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13171d; --surface:#1a1f27; --fg:#e4e8ee; --muted:#9ea7b4; --rule:#2e3542;
+  --accent:#6cc0dc; --accent-soft:#1a3440;
+  --ok:#6fcf97; --ok-soft:#173326; --warn:#e3b05a; --warn-soft:#3a2d17; --bad:#ef7f7b; --bad-soft:#3d2224;
+  --lane-a:#1a1f27; --lane-b:#1f252e; --edge:#c8ced8; --planned:#6b7482;
+  --box:#232933; --box-s:#a3acb9; --rev:#3a2f1c; --rev-s:#d9a04a; --risk:#3d2224; --risk-s:#e06a66;
+  --lock:#1d2d42; --lock-s:#5a9ee6; --sys:#2a2f37; --sys-s:#7d8693; --ghost:#1d222a; --ghost-s:#4f5866; --ghost-t:#8d96a3;
+  --hatch:rgba(160,170,185,.07); --badge:#e4e8ee; --badge-t:#13171d; --lbl-bg:#232933; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6;padding-inline:16px}
+.wrap{max-width:900px;margin:0 auto;padding-block:36px 64px}
+h1,h2,h3{text-wrap:balance;line-height:1.25;margin:0}
+h1{font-size:1.9rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.3rem;font-weight:700;margin-top:44px;margin-bottom:12px}
+h3{font-size:1.02rem;font-weight:700;margin-top:24px;margin-bottom:8px}
+p{margin:0 0 12px;max-width:68ch}
+.eyebrow{font-size:.75rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+.meta{color:var(--muted);font-size:.88rem;margin-top:8px}
+code,.mono{font-family:var(--f-mono);font-size:.84em}
+code{background:var(--accent-soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--accent)}
+
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:22px}
+.tile{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;min-width:0}
+.tile .k{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tile .v{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.tile .d{font-size:.86rem;color:var(--muted)}
+.tile.ok .v{color:var(--ok)} .tile.warn .v{color:var(--warn)} .tile.bad .v{color:var(--bad)}
+
+.diagram{margin-top:16px;margin-inline:calc(50% - 50vw + 16px);}
+.diagram .cap{max-width:900px;margin:0 auto 8px;color:var(--muted);font-size:.86rem}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--surface)}
+.scroll svg{display:block;max-width:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;max-width:900px;margin:10px auto 0;font-size:.82rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:22px;height:14px;border-radius:3px;border:1.5px solid}
+.ln{width:30px;height:0;border-top:2px solid var(--edge)}
+.ln.p{border-top-color:var(--planned)} .ln.d{border-top-style:dashed}
+
+svg .lane-a{fill:var(--lane-a)} svg .lane-b{fill:var(--lane-b)} svg .rule{stroke:var(--rule)}
+svg .lane-t{fill:#ffffff;font:700 12.5px var(--f-body)}
+svg .edge{fill:none;stroke:var(--edge);stroke-width:1.5}
+svg .edge.plan{stroke:var(--planned)} svg .edge.dash{stroke-dasharray:5 4}
+svg .ah{fill:var(--edge)} svg .ahp{fill:var(--planned)}
+svg .box{fill:var(--box);stroke:var(--box-s);stroke-width:1.4}
+svg .box.review{fill:var(--rev);stroke:var(--rev-s)} svg .box.risk{fill:var(--risk);stroke:var(--risk-s)}
+svg .box.lock{fill:var(--lock);stroke:var(--lock-s)} svg .box.sys{fill:var(--sys);stroke:var(--sys-s)}
+svg .box.ghost{fill:var(--ghost);stroke:var(--ghost-s);stroke-dasharray:5 3}
+svg .box.term{fill:var(--surface);stroke:var(--ghost-s);stroke-dasharray:3 3}
+svg .box.note{fill:var(--warn-soft);stroke:var(--warn);stroke-dasharray:4 3}
+svg .bt{fill:var(--fg);font:11.5px var(--f-body)}
+svg .bt.sm{fill:var(--muted);font-size:10px;font-style:italic}
+svg .bt.gh{fill:var(--ghost-t)} svg .bt.tt{fill:var(--muted);font-style:italic}
+svg .bt.nt{fill:var(--fg);font-size:11px}
+svg .badge{fill:var(--badge)} svg .badge-t{fill:var(--badge-t);font:700 10.5px var(--f-body)}
+svg .badge.gh{fill:var(--ghost-s)}
+svg .lbl-bg{fill:var(--lbl-bg);stroke:var(--rule)} svg .lbl{fill:var(--fg);font:italic 10px var(--f-body)}
+svg .hatch{fill:url(#hatch)} svg .hatch-line{stroke:var(--hatch);stroke-width:6}
+svg .zone-t{fill:var(--muted);font:600 11px var(--f-body);letter-spacing:.06em}
+svg .divider{stroke:var(--ghost-s);stroke-width:1.5;stroke-dasharray:6 4}
+
+.tbl{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--surface);margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:640px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--rule)}
+th{font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--lane-b)}
+tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;font-weight:700;width:2.5em}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)}
+
+ul,ol{padding-left:1.3em;margin:0 0 12px} li{margin-bottom:6px;max-width:68ch}
+.callout{border:1px solid var(--rule);border-left:4px solid var(--warn);background:var(--surface);border-radius:6px;padding:12px 16px;margin:14px 0}
+.callout.bad{border-left-color:var(--bad)}
+.callout p:last-child{margin-bottom:0}
+pre{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;overflow-x:auto;font-family:var(--f-mono);font-size:.82rem;line-height:1.5}
+.check li{list-style:none;margin-left:-1.3em;padding-left:1.6em;position:relative}
+.check li::before{content:"";position:absolute;left:0;top:.35em;width:12px;height:12px;border:1.5px solid var(--muted);border-radius:3px}
+.qa-status{font-size:.86rem;color:var(--muted)}
+.qa-list{display:grid;gap:12px;margin-top:6px}
+.qa{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;min-width:0}
+.qa.answered{border-color:var(--ok)}
+.qa-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.qa-head h3{margin:0;flex:1 1 240px;min-width:0}
+.qa-n{font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.qa-ctx{color:var(--muted);font-size:.9rem;margin:6px 0 10px}
+.qa label{display:block;font-size:.74rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.qa textarea,.qa input[type=text]{width:100%;font:inherit;font-size:.92rem;color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
+.qa textarea{min-height:76px;resize:vertical}
+.qa textarea:focus,.qa input:focus,.qa button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.qa textarea[readonly],.qa input[readonly]{background:var(--surface)}
+.qa-row{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:640px){.qa-row{grid-template-columns:2fr 1fr}}
+.qa-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:10px}
+.qa-foot .who{font-size:.82rem;color:var(--muted);flex:1 1 200px;min-width:0}
+.qa-foot label.chk{display:inline-flex;align-items:center;gap:6px;margin:0;text-transform:none;letter-spacing:0;font-size:.86rem;color:var(--fg);font-weight:400}
+.qa button{font:inherit;font-size:.88rem;font-weight:600;background:var(--accent);color:var(--bg);border:0;border-radius:6px;padding:7px 16px;cursor:pointer}
+.qa button:disabled{opacity:.45;cursor:default}
+.qa-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:4px 0 10px}
+.qa-tools button{font:inherit;font-size:.86rem;font-weight:600;border-radius:6px;padding:6px 14px;cursor:pointer;background:var(--accent);color:var(--bg);border:1px solid var(--accent)}
+.qa-tools button.ghost{background:transparent;color:var(--accent)}
+.qa-tools button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--rule);color:var(--muted);font-size:.84rem}
+@media (max-width:520px){h1{font-size:1.5rem}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">BRHMC BPMS · Phase 1 Planning and Indicative APP</div>
+  <h1>Phase 1 as built: swimlane and status</h1>
+  <p class="meta">Prepared 7 October 2026 from the <span class="mono">main</span> branch at commit <span class="mono">8967581b</span>. This page shows what the code does today, step by step, and what is still missing.</p>
+
+  <div class="summary">
+    <div class="tile ok"><div class="k">Built in backend</div><div class="v">Steps 1–10</div><div class="d">Budget Call through BP202 / WFP, with API, workflow, gates and audit</div></div>
+    <div class="tile bad"><div class="k">Not built</div><div class="v">Steps 11–17</div><div class="d">Ranking, HoPE selection, Indicative APP, lock, DBM package</div></div>
+    <div class="tile warn"><div class="k">Frontend</div><div class="v">Mock data</div><div class="d">Phase 1 screens are not connected to the backend yet</div></div>
+  </div>
+</div>
+
+<div class="diagram">
+  <p class="cap">Scroll sideways to see the whole flow. Steps 1–10 match the backend workflow in <span class="mono">PlanningFoundationSeeder</span>. Steps in the hatched area have screens with sample data only. There is no API or workflow behind them.</p>
+  <div class="scroll" id="lane-scroll"><svg id="swimlane" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Phase 1 swimlane as built" viewBox="0 0 3345 700" width="3345" height="700">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="14" class="hatch-line"/></pattern></defs>
+<rect x="150" y="0" width="3195" height="100" class="lane-a"></rect>
+<line x1="0" y1="100" x2="3345" y2="100" class="rule"></line>
+<rect x="0" y="0" width="150" height="100" style="fill:var(--l-pb)"></rect>
+<text x="75" y="46" class="lane-t" text-anchor="middle">Planning / Budget</text>
+<text x="75" y="62" class="lane-t" text-anchor="middle">Unit</text>
+<rect x="150" y="100" width="3195" height="100" class="lane-b"></rect>
+<line x1="0" y1="200" x2="3345" y2="200" class="rule"></line>
+<rect x="0" y="100" width="150" height="100" style="fill:var(--l-eu)"></rect>
+<text x="75" y="146" class="lane-t" text-anchor="middle">End User / Project</text>
+<text x="75" y="162" class="lane-t" text-anchor="middle">Proponent</text>
+<rect x="150" y="200" width="3195" height="100" class="lane-a"></rect>
+<line x1="0" y1="300" x2="3345" y2="300" class="rule"></line>
+<rect x="0" y="200" width="150" height="100" style="fill:var(--l-sys)"></rect>
+<text x="75" y="254" class="lane-t" text-anchor="middle">System</text>
+<rect x="150" y="300" width="3195" height="100" class="lane-b"></rect>
+<line x1="0" y1="400" x2="3345" y2="400" class="rule"></line>
+<rect x="0" y="300" width="150" height="100" style="fill:var(--l-dh)"></rect>
+<text x="75" y="354" class="lane-t" text-anchor="middle">Division Head</text>
+<rect x="150" y="400" width="3195" height="100" class="lane-a"></rect>
+<line x1="0" y1="500" x2="3345" y2="500" class="rule"></line>
+<rect x="0" y="400" width="150" height="100" style="fill:var(--l-rk)"></rect>
+<text x="75" y="446" class="lane-t" text-anchor="middle">Authorised Ranking</text>
+<text x="75" y="462" class="lane-t" text-anchor="middle">Users</text>
+<rect x="150" y="500" width="3195" height="100" class="lane-b"></rect>
+<line x1="0" y1="600" x2="3345" y2="600" class="rule"></line>
+<rect x="0" y="500" width="150" height="100" style="fill:var(--l-hp)"></rect>
+<text x="75" y="554" class="lane-t" text-anchor="middle">HoPE</text>
+<rect x="150" y="600" width="3195" height="100" class="lane-a"></rect>
+<line x1="0" y1="700" x2="3345" y2="700" class="rule"></line>
+<rect x="0" y="600" width="150" height="100" style="fill:var(--l-bac)"></rect>
+<text x="75" y="646" class="lane-t" text-anchor="middle">BAC Secretariat /</text>
+<text x="75" y="662" class="lane-t" text-anchor="middle">BAC</text>
+<rect x="1926" y="0" width="1419" height="700" class="hatch"></rect>
+<line x1="1926" y1="0" x2="1926" y2="700" class="divider"></line>
+<text x="1940" y="22" class="zone-t">NOT YET BUILT · SCREENS USE SAMPLE DATA · NO API OR WORKFLOW</text>
+<text x="1914" y="22" class="zone-t" text-anchor="end">BUILT IN BACKEND ←</text>
+<path d="M340,50 L352,50 L352,150 L365,150" class="edge" marker-end="url(#ah)"></path>
+<path d="M515,150 L540,150" class="edge" marker-end="url(#ah)"></path>
+<path d="M690,150 L715,150" class="edge" marker-end="url(#ah)"></path>
+<path d="M865,150 L890,150" class="edge" marker-end="url(#ah)"></path>
+<path d="M1040,150 L1052,150 L1052,250 L1065,250" class="edge" marker-end="url(#ah)"></path>
+<path d="M1215,250 L1227,250 L1227,350 L1240,350" class="edge" marker-end="url(#ah)"></path>
+<path d="M1280,322 L1280,178" class="edge" marker-end="url(#ah)"></path>
+<rect x="1250.6" y="236" width="58.8" height="16" rx="2" class="lbl-bg"></rect>
+<text x="1280" y="247.5" class="lbl" text-anchor="middle">returned</text>
+<path d="M1240,150 L1140,150 L1140,222" class="edge" marker-end="url(#ah)"></path>
+<rect x="1110.6" y="186" width="58.8" height="16" rx="2" class="lbl-bg"></rect>
+<text x="1140" y="197.5" class="lbl" text-anchor="middle">resubmit</text>
+<path d="M1390,338 L1402,338 L1402,50 L1415,50" class="edge" marker-end="url(#ah)"></path>
+<rect x="1372.6" y="260" width="58.8" height="16" rx="2" class="lbl-bg"></rect>
+<text x="1402" y="271.5" class="lbl" text-anchor="middle">endorsed</text>
+<path d="M1390,362 L1415,362" class="edge" marker-end="url(#ah)"></path>
+<path d="M1525,78 L1525,322" class="edge" marker-end="url(#ah)"></path>
+<rect x="1495.6" y="242" width="58.8" height="16" rx="2" class="lbl-bg"></rect>
+<text x="1525" y="253.5" class="lbl" text-anchor="middle">rejected</text>
+<path d="M1565,50 L1590,50" class="edge" marker-end="url(#ah)"></path>
+<path d="M1740,50 L1765,50" class="edge" marker-end="url(#ah)"></path>
+<path d="M1915,50 L1927,50 L1927,450 L1940,450" class="edge plan" marker-end="url(#ahp)"></path>
+<path d="M2090,450 L2102,450 L2102,550 L2115,550" class="edge plan" marker-end="url(#ahp)"></path>
+<path d="M2265,550 L2290,550" class="edge plan" marker-end="url(#ahp)"></path>
+<path d="M2440,550 L2452,550 L2452,650 L2465,650" class="edge plan" marker-end="url(#ahp)"></path>
+<path d="M2615,650 L2627,650 L2627,550 L2640,550" class="edge plan" marker-end="url(#ahp)"></path>
+<path d="M2790,550 L2802,550 L2802,650 L2815,650" class="edge plan" marker-end="url(#ahp)"></path>
+<path d="M2965,650 L2990,650" class="edge plan" marker-end="url(#ahp)"></path>
+<path d="M3140,650 L3165,650" class="edge plan" marker-end="url(#ahp)"></path>
+<rect x="190" y="22" width="150" height="56" rx="5" class="box "></rect>
+<text x="265" y="40.5" class="bt" text-anchor="middle">Create and open</text>
+<text x="265" y="54" class="bt" text-anchor="middle">Budget Call</text>
+<text x="265" y="67.5" class="bt sm" text-anchor="middle">one open at a time</text>
+<circle cx="193" cy="23" r="10" class="badge"></circle>
+<text x="193" y="27" class="badge-t" text-anchor="middle">1</text>
+<rect x="365" y="122" width="150" height="56" rx="5" class="box "></rect>
+<text x="440" y="140.5" class="bt" text-anchor="middle">Create Project</text>
+<text x="440" y="154" class="bt" text-anchor="middle">Proposal</text>
+<text x="440" y="167.5" class="bt sm" text-anchor="middle">only while call is open</text>
+<circle cx="368" cy="123" r="10" class="badge"></circle>
+<text x="368" y="127" class="badge-t" text-anchor="middle">2</text>
+<rect x="540" y="122" width="150" height="56" rx="5" class="box "></rect>
+<text x="615" y="140.5" class="bt" text-anchor="middle">Complete HGDG, Market</text>
+<text x="615" y="154" class="bt" text-anchor="middle">Scoping, TOR, WFP</text>
+<text x="615" y="167.5" class="bt sm" text-anchor="middle">sections of the proposal</text>
+<circle cx="543" cy="123" r="10" class="badge"></circle>
+<text x="543" y="127" class="badge-t" text-anchor="middle">3</text>
+<rect x="715" y="122" width="150" height="56" rx="5" class="box "></rect>
+<text x="790" y="147.25" class="bt" text-anchor="middle">Flag MYCA</text>
+<text x="790" y="160.75" class="bt" text-anchor="middle">if multi-year</text>
+<circle cx="718" cy="123" r="10" class="badge"></circle>
+<text x="718" y="127" class="badge-t" text-anchor="middle">4</text>
+<rect x="890" y="122" width="150" height="56" rx="5" class="box "></rect>
+<text x="965" y="154" class="bt" text-anchor="middle">Submit proposal</text>
+<circle cx="893" cy="123" r="10" class="badge"></circle>
+<text x="893" y="127" class="badge-t" text-anchor="middle">5</text>
+<rect x="1065" y="222" width="150" height="56" rx="5" class="box risk"></rect>
+<text x="1140" y="240.5" class="bt" text-anchor="middle">Gate: call open and</text>
+<text x="1140" y="254" class="bt" text-anchor="middle">sections complete;</text>
+<text x="1140" y="267.5" class="bt" text-anchor="middle">snapshot saved</text>
+<circle cx="1068" cy="223" r="10" class="badge"></circle>
+<text x="1068" y="227" class="badge-t" text-anchor="middle">6</text>
+<rect x="1240" y="322" width="150" height="56" rx="5" class="box review"></rect>
+<text x="1315" y="340.5" class="bt" text-anchor="middle">Review: endorse,</text>
+<text x="1315" y="354" class="bt" text-anchor="middle">return or reject</text>
+<text x="1315" y="367.5" class="bt sm" text-anchor="middle">not the submitter</text>
+<circle cx="1243" cy="323" r="10" class="badge"></circle>
+<text x="1243" y="327" class="badge-t" text-anchor="middle">7</text>
+<rect x="1240" y="122" width="150" height="56" rx="5" class="box "></rect>
+<text x="1315" y="147.25" class="bt" text-anchor="middle">Correct and resubmit</text>
+<text x="1315" y="160.75" class="bt sm" text-anchor="middle">snapshot kept on return</text>
+<rect x="1415" y="322" width="150" height="56" rx="28" class="box term"></rect>
+<text x="1490" y="347.25" class="bt tt" text-anchor="middle">Rejected: record</text>
+<text x="1490" y="360.75" class="bt tt" text-anchor="middle">kept, not used further</text>
+<rect x="1415" y="22" width="150" height="56" rx="5" class="box review"></rect>
+<text x="1490" y="40.5" class="bt" text-anchor="middle">Review endorsed</text>
+<text x="1490" y="54" class="bt" text-anchor="middle">proposal: approve</text>
+<text x="1490" y="67.5" class="bt" text-anchor="middle">or reject</text>
+<circle cx="1418" cy="23" r="10" class="badge"></circle>
+<text x="1418" y="27" class="badge-t" text-anchor="middle">8</text>
+<rect x="1590" y="22" width="150" height="56" rx="5" class="box "></rect>
+<text x="1665" y="40.5" class="bt" text-anchor="middle">Consolidate Indicative</text>
+<text x="1665" y="54" class="bt" text-anchor="middle">PPMP per division</text>
+<text x="1665" y="67.5" class="bt" text-anchor="middle">and agency-wide</text>
+<circle cx="1593" cy="23" r="10" class="badge"></circle>
+<text x="1593" y="27" class="badge-t" text-anchor="middle">9</text>
+<rect x="1765" y="22" width="150" height="56" rx="5" class="box "></rect>
+<text x="1840" y="40.5" class="bt" text-anchor="middle">Generate BP202</text>
+<text x="1840" y="54" class="bt" text-anchor="middle">and WFP</text>
+<text x="1840" y="67.5" class="bt sm" text-anchor="middle">needs agency PPMP</text>
+<circle cx="1768" cy="23" r="10" class="badge"></circle>
+<text x="1768" y="27" class="badge-t" text-anchor="middle">10</text>
+<rect x="1415" y="522" width="325" height="56" rx="5" class="box note"></rect>
+<text x="1577.5" y="540.5" class="bt nt" text-anchor="middle">Open question: should HoPE also review</text>
+<text x="1577.5" y="554" class="bt nt" text-anchor="middle">each proposal after step 8? Today HoPE</text>
+<text x="1577.5" y="567.5" class="bt nt" text-anchor="middle">first sees the project at step 12.</text>
+<rect x="1940" y="422" width="150" height="56" rx="5" class="box ghost"></rect>
+<text x="2015" y="447.25" class="bt gh" text-anchor="middle">Rank eligible projects</text>
+<text x="2015" y="460.75" class="bt sm" text-anchor="middle">blocked: method undecided</text>
+<circle cx="1943" cy="423" r="10" class="badge gh"></circle>
+<text x="1943" y="427" class="badge-t" text-anchor="middle">11</text>
+<rect x="2115" y="522" width="150" height="56" rx="5" class="box ghost"></rect>
+<text x="2190" y="547.25" class="bt gh" text-anchor="middle">Review ranked</text>
+<text x="2190" y="560.75" class="bt gh" text-anchor="middle">projects</text>
+<circle cx="2118" cy="523" r="10" class="badge gh"></circle>
+<text x="2118" y="527" class="badge-t" text-anchor="middle">12</text>
+<rect x="2290" y="522" width="150" height="56" rx="5" class="box ghost"></rect>
+<text x="2365" y="547.25" class="bt gh" text-anchor="middle">Record selection:</text>
+<text x="2365" y="560.75" class="bt gh" text-anchor="middle">selected and not</text>
+<circle cx="2293" cy="523" r="10" class="badge gh"></circle>
+<text x="2293" y="527" class="badge-t" text-anchor="middle">13</text>
+<rect x="2465" y="622" width="150" height="56" rx="5" class="box ghost"></rect>
+<text x="2540" y="647.25" class="bt gh" text-anchor="middle">Generate agency-wide</text>
+<text x="2540" y="660.75" class="bt gh" text-anchor="middle">Indicative APP</text>
+<circle cx="2468" cy="623" r="10" class="badge gh"></circle>
+<text x="2468" y="627" class="badge-t" text-anchor="middle">14</text>
+<rect x="2640" y="522" width="150" height="56" rx="5" class="box ghost"></rect>
+<text x="2715" y="547.25" class="bt gh" text-anchor="middle">Approve Indicative</text>
+<text x="2715" y="560.75" class="bt gh" text-anchor="middle">APP</text>
+<circle cx="2643" cy="523" r="10" class="badge gh"></circle>
+<text x="2643" y="527" class="badge-t" text-anchor="middle">15</text>
+<rect x="2815" y="622" width="150" height="56" rx="5" class="box ghost"></rect>
+<text x="2890" y="647.25" class="bt gh" text-anchor="middle">Lock approved</text>
+<text x="2890" y="660.75" class="bt gh" text-anchor="middle">Indicative APP</text>
+<circle cx="2818" cy="623" r="10" class="badge gh"></circle>
+<text x="2818" y="627" class="badge-t" text-anchor="middle">16</text>
+<rect x="2990" y="622" width="150" height="56" rx="5" class="box ghost"></rect>
+<text x="3065" y="640.5" class="bt gh" text-anchor="middle">Prepare DBM</text>
+<text x="3065" y="654" class="bt gh" text-anchor="middle">submission package</text>
+<text x="3065" y="667.5" class="bt sm" text-anchor="middle">record only</text>
+<circle cx="2993" cy="623" r="10" class="badge gh"></circle>
+<text x="2993" y="627" class="badge-t" text-anchor="middle">17</text>
+<rect x="3165" y="622" width="150" height="56" rx="28" class="box term"></rect>
+<text x="3240" y="654" class="bt tt" text-anchor="middle">To Phase 2</text>
+</svg></div>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--box);border-color:var(--box-s)"></i>Step</span>
+    <span><i class="sw" style="background:var(--rev);border-color:var(--rev-s)"></i>Review / decision</span>
+    <span><i class="sw" style="background:var(--risk);border-color:var(--risk-s)"></i>System gate (blocks)</span>
+    <span><i class="sw" style="background:var(--ghost);border-color:var(--ghost-s);border-style:dashed"></i>Not built yet</span>
+    <span><i class="sw" style="background:var(--warn-soft);border-color:var(--warn);border-style:dashed"></i>Open question</span>
+    <span><i class="ln"></i>Record moves</span>
+    <span><i class="ln p"></i>Planned flow</span>
+  </div>
+</div>
+
+<div class="wrap" style="padding-top:0">
+
+  <h2>What changed from the earlier system swimlane</h2>
+  <ol>
+    <li><strong>New System lane with the submission gate (step 6).</strong> Submitting is blocked unless the Budget Call is open and every required section is complete. The system also saves a copy of the proposal on every submit and every return.</li>
+    <li><strong>Reject paths added.</strong> The Division Head can reject a submitted proposal, and Planning can reject an endorsed one. The old diagram only showed endorse and return.</li>
+    <li><strong>No return at Planning review (step 8).</strong> In the code, Planning can only approve or reject. If BRHMC wants Planning to send proposals back for correction, the workflow has to change.</li>
+    <li><strong>Steps 11–17 marked as not built.</strong> The old diagram drew them like finished steps. They exist only as screens with sample data.</li>
+    <li><strong>HoPE question shown on the diagram.</strong> See the open questions below.</li>
+  </ol>
+
+  <h2>Response to MDR's review comments</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Comment</th><th>Status</th><th>Where it stands</th></tr></thead>
+    <tbody>
+      <tr><td>Budget Call is missing as the first step</td><td><span class="pill ok">Done</span></td><td>Step 1 in the system. It is also added to the RA 12009 swimlane. A proposal cannot be created or submitted unless a Budget Call is open.</td></tr>
+      <tr><td>Step 2 should be Project Proposal, not Market Scoping</td><td><span class="pill ok">Done</span></td><td>Step 2 is Create Project Proposal. Market Scoping is one of four sections inside the proposal, together with HGDG, TOR and WFP (step 3).</td></tr>
+      <tr><td>The proposal review should go up to HoPE</td><td><span class="pill warn">Needs decision</span></td><td>Today the chain is Division Head, then Planning, then approved. HoPE first sees a project at the ranking stage (step 12), and that stage is not built yet. See open question 1.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>What is built, step by step</h2>
+  <p>Each step below has an API endpoint, permission checks, office scope checks, and an audit record. The evidence column lists the automated test that covers it, from <span class="mono">backend/tests/Feature/Planning</span>.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Step</th><th>Who (permission)</th><th>What the system enforces</th><th>Test</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1</td><td>Create and open Budget Call</td><td>Planning Officer <code>planning.budget_call.open</code></td><td>Draft, then open, then closed. Only one Budget Call can be open at a time.</td><td><code>only_one_budget_call_can_be_open_at_a_time</code></td></tr>
+      <tr><td class="n">2</td><td>Create Project Proposal</td><td>Project Proponent <code>planning.proposal.create</code></td><td>Blocked when no Budget Call is open. Multi-item proposals need line items.</td><td><code>proposal_cannot_be_created_when_budget_call_is_not_open</code></td></tr>
+      <tr><td class="n">3</td><td>Complete HGDG, Market Scoping, TOR, WFP</td><td>Proponent, one permission per section, e.g. <code>planning.market_scoping.manage</code></td><td>Each section is saved separately and can have documents attached. A completeness check lists anything missing.</td><td><code>proponent_can_update_section_with_section_permission</code></td></tr>
+      <tr><td class="n">4</td><td>Flag MYCA if multi-year</td><td>Proponent</td><td>The flag is stored on the proposal now. The MYCA gate itself belongs to Phase 3.</td><td>covered in proposal create tests</td></tr>
+      <tr><td class="n">5–6</td><td>Submit, passing the system gate</td><td>Proponent <code>planning.proposal.submit</code></td><td>Gates: Budget Call open, and proposal sections complete. A snapshot is saved on submit.</td><td><code>submit_is_blocked_when_planning_sections_are_incomplete</code>, <code>submit_and_return_create_preservation_snapshots</code></td></tr>
+      <tr><td class="n">7</td><td>Division Head review: endorse, return or reject</td><td>Division Head <code>planning.proposal.endorse</code> / <code>.return</code> / <code>.reject</code></td><td>The submitter cannot review their own proposal. A return saves a snapshot, so the earlier version is kept.</td><td><code>proponent_cannot_endorse_own_submission</code></td></tr>
+      <tr><td class="n">8</td><td>Planning review: approve or reject</td><td>Planning Officer <code>planning.proposal.approve</code></td><td>The approver must be a different person from both the submitter and the endorser.</td><td><code>division_head_endorses_and_planning_reviewer_approves</code></td></tr>
+      <tr><td class="n">9</td><td>Consolidate Indicative PPMP</td><td>Planning Officer <code>planning.ppmp.consolidate</code></td><td>Only approved proposals are included. There is one PPMP per division per Budget Call, plus an agency-wide one. Re-consolidating adds newly approved proposals without duplicating any.</td><td>5 tests in <code>IndicativePpmpTest</code></td></tr>
+      <tr><td class="n">10</td><td>Generate BP202 and WFP</td><td>Planning Officer <code>planning.bp202.generate</code></td><td>Refused until the agency-wide PPMP has been consolidated.</td><td>4 tests in <code>Bp202WfpConsolidationTest</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>What is not built</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Step</th><th>Status</th><th>Blocker</th></tr></thead>
+    <tbody>
+      <tr><td class="n">11</td><td>Rank eligible projects</td><td><span class="pill bad">Not built</span></td><td><strong>Blocked.</strong> The ranking method is undecided: criteria, scoring, ties, and whether HoPE can override. This is Decision Register Part 2, item 2.</td></tr>
+      <tr><td class="n">12–13</td><td>HoPE reviews ranking and records selection</td><td><span class="pill bad">Not built</span></td><td>Depends on step 11.</td></tr>
+      <tr><td class="n">14</td><td>Generate agency-wide Indicative APP</td><td><span class="pill bad">Not built</span></td><td>Depends on step 13. The official layout is still needed from BRHMC.</td></tr>
+      <tr><td class="n">15–16</td><td>HoPE approves, then the APP is locked</td><td><span class="pill bad">Not built</span></td><td>Depends on step 14.</td></tr>
+      <tr><td class="n">17</td><td>Prepare DBM submission package</td><td><span class="pill bad">Not built</span></td><td>It will be stored as a package only. The system must not say "submitted to DBM" unless a real integration does the submission.</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout bad">
+    <p><strong>The frontend is not connected to the backend.</strong> Every Phase 1 screen, including Budget Calls, Proposals, PPMP, BP202, Ranking and APP, reads from the in-browser mock store (<span class="mono">frontend/src/mock</span>). An API client exists in <span class="mono">frontend/src/lib/api/planning.ts</span>, but no screen uses it. A demo through the UI shows the intended design, not the real workflow. To test the real workflow, call the API directly or run the backend tests.</p>
+  </div>
+
+  <h2>Open questions for BRHMC</h2>
+  <p>Type the answer under each question and press Save. Answers are saved in this browser on this computer. To share them, use Export answers and send the file; the other person uses Import answers.</p>
+  <div class="qa-tools"><button type="button" id="qa-export">Export answers</button><button type="button" id="qa-import-btn" class="ghost">Import answers</button><input type="file" id="qa-import" accept="application/json,.json" hidden><span class="qa-status" id="qa-status" role="status"></span></div>
+  <div class="qa-list">
+    <section class="qa" data-q="q1">
+      <div class="qa-head"><span class="qa-n">1</span><h3>Does HoPE review each proposal?</h3><span class="pill warn qa-pill">Open</span></div>
+      <p class="qa-ctx">MDR said the review goes up to HoPE. The system has HoPE choosing from the ranked list (step 13), not approving each proposal. If HoPE must approve each one, a new workflow step is needed after step 8. Decision Register Part 2, item 5 (approval route).</p>
+    </section>
+    <section class="qa" data-q="q2">
+      <div class="qa-head"><span class="qa-n">2</span><h3>Can Planning return a proposal?</h3><span class="pill warn qa-pill">Open</span></div>
+      <p class="qa-ctx">Right now Planning can only approve or reject an endorsed proposal.</p>
+    </section>
+    <section class="qa" data-q="q3">
+      <div class="qa-head"><span class="qa-n">3</span><h3>What is the ranking method?</h3><span class="pill warn qa-pill">Open</span></div>
+      <p class="qa-ctx">Criteria, scoring, how ties are broken, and whether HoPE can override the order. Step 11 cannot be built until this is answered.</p>
+    </section>
+    <section class="qa" data-q="q4">
+      <div class="qa-head"><span class="qa-n">4</span><h3>Which planning documents are mandatory at submission?</h3><span class="pill warn qa-pill">Open</span></div>
+      <p class="qa-ctx">HGDG, Market Scoping, TOR and WFP are all checked today. Say which ones can be optional.</p>
+    </section>
+    <section class="qa" data-q="q5">
+      <div class="qa-head"><span class="qa-n">5</span><h3>Where are the official layouts?</h3><span class="pill warn qa-pill">Open</span></div>
+      <p class="qa-ctx">PPMP, BP202, WFP and the Indicative APP printouts need BRHMC's official forms.</p>
+    </section>
+    <section class="qa" data-q="q6">
+      <div class="qa-head"><span class="qa-n">6</span><h3>What does "EPA" mean at the Indicative APP stage?</h3><span class="pill warn qa-pill">Open</span></div>
+      <p class="qa-ctx">It is mentioned in the specification but never defined.</p>
+    </section>
+  </div>
+
+  <h2>Gaps compared with the RA 12009 swimlane</h2>
+  <p>The RA 12009 swimlane has these Phase 1 steps that the system does not have. Each one should be checked against the actual IRR text before it is added. They are listed here as items to verify, not as requirements.</p>
+  <ul>
+    <li>BAC reviews the Indicative APP and recommends a procurement mode for each project.</li>
+    <li>Securing MYCA from DBM for multi-year projects. The system only stores the flag in Phase 1.</li>
+    <li>Revising proposals and PPMP after the budget is filed, and consolidating an updated Indicative APP.</li>
+    <li>Posting the updated Indicative APP on the agency website. The system would record posting evidence only, and would not claim to have posted it.</li>
+  </ul>
+  <p>The RA 12009 swimlane has problems of its own. Budget Call and Project Proposal are BRHMC and DBM budget-process steps, not IRR steps, so they should be labelled "agency process" rather than tagged with an IRR section. It also has no Division Head lane, and IRR sections are tagged per phase instead of per step as the prompt asked.</p>
+
+  <h2>Testing plan for tonight</h2>
+  <p>Run the automated tests with the local toolchain:</p>
+<pre>. .\scripts\dev-env.ps1
+. .\scripts\start-mysql.ps1
+cd backend
+php artisan test tests/Feature/Planning</pre>
+  <p>Expect 20 tests across 4 files. Then walk the flow through the API with the seeded accounts:</p>
+  <ul class="check">
+    <li><span class="mono">planner@bpms.local</span>: create and open a Budget Call. Try to open a second one; it should be refused.</li>
+    <li><span class="mono">proponent@bpms.local</span>: create a proposal, try to submit with a section empty (should be blocked), complete the four sections, then submit.</li>
+    <li>As the proponent, try to endorse your own proposal. It should be refused.</li>
+    <li><span class="mono">divisionhead@bpms.local</span>: return the proposal with a reason, check that a snapshot exists, then resubmit as the proponent and endorse.</li>
+    <li><span class="mono">planningreviewer@bpms.local</span>: approve the proposal.</li>
+    <li><span class="mono">planner@bpms.local</span>: consolidate the division PPMP and the agency PPMP, then generate BP202 / WFP.</li>
+    <li>Check the audit trail for every step above, and close the Budget Call to confirm submissions are then blocked.</li>
+  </ul>
+
+  <footer>Sources: <span class="mono">backend/database/seeders/PlanningFoundationSeeder.php</span> (workflow and roles), <span class="mono">backend/routes/api.php</span>, <span class="mono">backend/app/Application/Planning</span>, <span class="mono">backend/tests/Feature/Planning</span>, <span class="mono">TASKS.md</span> Stage 2, <span class="mono">docs/diagrams/01-phase1-planning.md</span>, <span class="mono">docs/09-decision-register.md</span>.</footer>
+</div>
+
+
+
+<script>
+(function(){
+  var KEY="bpms.phase1.openQuestions.v1";
+  var statusEl=document.getElementById("qa-status");
+  var cards=[].slice.call(document.querySelectorAll(".qa"));
+  var storageOk=true;
+
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||"{}")||{}; }catch(e){ storageOk=false; return {}; } }
+  function store(s){ try{ localStorage.setItem(KEY,JSON.stringify(s)); return true; }catch(e){ storageOk=false; return false; } }
+  var state=load();
+
+  function fmt(iso){ try{ return new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}); }catch(e){ return ""; } }
+
+  cards.forEach(function(card){
+    var q=card.getAttribute("data-q");
+    var wrap=document.createElement("div");
+    wrap.innerHTML=
+      '<div class="qa-row">'+
+        '<div><label for="'+q+'-a">Answer</label><textarea id="'+q+'-a" placeholder="Type the answer here"></textarea></div>'+
+        '<div><label for="'+q+'-s">Answered by / source</label><input type="text" id="'+q+'-s" placeholder="e.g. MDR, meeting 8 Oct"></div>'+
+      '</div>'+
+      '<div class="qa-foot">'+
+        '<span class="who" id="'+q+'-w"></span>'+
+        '<label class="chk"><input type="checkbox" id="'+q+'-r"> Resolved</label>'+
+        '<button type="button" id="'+q+'-b" disabled>Save</button>'+
+      '</div>';
+    card.appendChild(wrap);
+    var a=document.getElementById(q+"-a"), s=document.getElementById(q+"-s"), r=document.getElementById(q+"-r"), b=document.getElementById(q+"-b");
+    function mark(){ b.disabled=false; b.textContent="Save"; }
+    a.addEventListener("input",mark); s.addEventListener("input",mark); r.addEventListener("change",mark);
+    b.addEventListener("click",function(){
+      state[q]={answer:a.value.trim(),source:s.value.trim(),resolved:r.checked,updatedAt:new Date().toISOString()};
+      if(store(state)){ b.disabled=true; b.textContent="Saved"; statusEl.textContent=""; }
+      else statusEl.textContent="This browser is blocking storage, so answers can't be saved here. Use Export answers before closing the page.";
+      render();
+    });
+  });
+
+  function render(){
+    cards.forEach(function(card){
+      var q=card.getAttribute("data-q"), d=state[q]||{};
+      document.getElementById(q+"-a").value=d.answer||"";
+      document.getElementById(q+"-s").value=d.source||"";
+      document.getElementById(q+"-r").checked=!!d.resolved;
+      var pill=card.querySelector(".qa-pill"), done=!!d.resolved;
+      pill.textContent=done?"Resolved":(d.answer?"Answered":"Open");
+      pill.className="pill qa-pill "+(d.answer||done?"ok":"warn");
+      card.classList.toggle("answered",done);
+      document.getElementById(q+"-w").textContent=d.updatedAt?"Last saved "+fmt(d.updatedAt):"";
+    });
+  }
+  render();
+  if(!storageOk) statusEl.textContent="This browser is blocking storage, so answers can't be saved here. Use Export answers before closing the page.";
+
+  document.getElementById("qa-export").addEventListener("click",function(){
+    var blob=new Blob([JSON.stringify({page:"BPMS Phase 1 Status",exportedAt:new Date().toISOString(),answers:state},null,2)],{type:"application/json"});
+    var url=URL.createObjectURL(blob), link=document.createElement("a");
+    link.href=url; link.download="phase1-answers-"+new Date().toISOString().slice(0,10)+".json";
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+    statusEl.textContent="Answers exported.";
+  });
+
+  var fileIn=document.getElementById("qa-import");
+  document.getElementById("qa-import-btn").addEventListener("click",function(){ fileIn.click(); });
+  fileIn.addEventListener("change",function(){
+    var f=fileIn.files&&fileIn.files[0]; if(!f) return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{
+        var data=JSON.parse(rd.result), incoming=data&&data.answers;
+        if(!incoming||typeof incoming!=="object") throw new Error("shape");
+        var n=0;
+        cards.forEach(function(card){
+          var q=card.getAttribute("data-q"), d=incoming[q];
+          if(d&&typeof d==="object"){ state[q]={answer:String(d.answer||""),source:String(d.source||""),resolved:!!d.resolved,updatedAt:String(d.updatedAt||new Date().toISOString())}; n++; }
+        });
+        store(state); render();
+        statusEl.textContent="Imported "+n+" answer"+(n===1?"":"s")+".";
+      }catch(e){ statusEl.textContent="That file isn't an answers export from this page."; }
+      fileIn.value="";
+    };
+    rd.readAsText(f);
+  });
+})();
+</script>
+</body>
+</html>

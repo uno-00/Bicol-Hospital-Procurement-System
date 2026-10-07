@@ -15,6 +15,7 @@ export const routes = {
   proposals: "/planning/proposals",
   newProposal: "/planning/proposals/new",
   proposal: (id: string) => `/planning/proposals/${id}`,
+  proposalPrint: (id: string) => `/planning/proposals/${id}/print`,
   indicativePpmp: "/planning/ppmp",
   indicativePpmpDetail: (id: string) => `/planning/ppmp/${id}`,
   indicativePpmpPrint: (id: string) => `/planning/ppmp/${id}/print`,

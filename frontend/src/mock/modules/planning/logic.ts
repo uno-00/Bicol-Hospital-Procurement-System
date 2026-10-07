@@ -13,6 +13,7 @@ import type {
   Bp202Package,
   DbmComponents,
   ExpenseClass,
+  HgdgResponse,
   IndicativeApp,
   IndicativePpmp,
   PpmpLine,
@@ -228,38 +229,173 @@ function averageAmount(values: string[]): string {
 /* HGDG                                                                */
 /* ------------------------------------------------------------------ */
 
-export const HGDG_ELEMENTS = [
-  "Participation of women and men in identifying the need",
-  "Collection of sex-disaggregated data and gender information",
-  "Analysis of the gender issues the project will address",
-  "Gender equality goals, outcomes and outputs",
-  "Activities that respond to the gender issues identified",
-  "Gender-sensitive monitoring indicators and targets",
-  "Monitoring and evaluation system covers GAD results",
-  "Resources and budget for GAD-related activities",
-  "Link to the agency's GAD agenda and plan",
-  "Equal access for women, men and vulnerable patients",
-];
+export type HgdgStage = "identification" | "design";
 
-export const HGDG_MAX_SCORE = HGDG_ELEMENTS.length * 2;
-
-export const HGDG_RATINGS = [
-  { value: 0, label: "0 — Not done" },
-  { value: 1, label: "1 — Partly done" },
-  { value: 2, label: "2 — Fully done" },
-];
-
-export function hgdgScore(scores: Array<number | null>): number {
-  return scores.reduce<number>((total, value) => total + (value ?? 0), 0);
+export interface HgdgChecklistItem {
+  /** Key of the answer and remark stored for this item, e.g. "6.2". */
+  code: string;
+  text: string;
 }
 
-/** HGDG design-stage bands. The bands are sample values pending BRHMC confirmation. */
-export function hgdgBand(score: number): { label: string; tone: Tone } {
-  if (score >= 15) return { label: "Gender-responsive", tone: "success" };
-  if (score >= 8) return { label: "Gender-sensitive", tone: "neutral" };
-  if (score >= 4) return { label: "Promising GAD prospects", tone: "neutral" };
+export interface HgdgChecklistElement {
+  number: number;
+  stage: HgdgStage;
+  title: string;
+  /** An element with one item is answered as a whole. */
+  items: HgdgChecklistItem[];
+}
 
-  return { label: "GAD is invisible", tone: "warning" };
+/**
+ * The HGDG checklist on file: Box 5 (project identification, elements 1–3)
+ * and Box 6 (project design, elements 4–10). Every element scores up to 2,
+ * shared equally by its items. The form on file numbers some rows out of
+ * order and repeats the monitoring row; the elements are numbered 1 to 10 here.
+ */
+export const HGDG_CHECKLIST: HgdgChecklistElement[] = [
+  {
+    number: 1,
+    stage: "identification",
+    title: "Involvement of women and men",
+    items: [
+      { code: "1.1", text: "Participation of women and men in beneficiary groups in problem identification" },
+      { code: "1.2", text: "Participation of women and men in beneficiary groups in project design" },
+    ],
+  },
+  { number: 2, stage: "identification", title: "Collection of sex-disaggregated data and gender-related information", items: [{ code: "2", text: "Collection of sex-disaggregated data and gender-related information" }] },
+  {
+    number: 3,
+    stage: "identification",
+    title: "Conduct of gender analysis and identification of gender issues",
+    items: [
+      { code: "3.1", text: "Analysis of gender gaps and inequalities related to gender roles, perspectives and needs, or access to and control of resources" },
+      { code: "3.2", text: "Analysis of constraints and opportunities related to women and men’s participation in the project" },
+    ],
+  },
+  { number: 4, stage: "design", title: "Gender equality goals, outcomes and outputs", items: [{ code: "4", text: "Does the project have clearly stated gender equality goals, objectives, outcomes or outputs?" }] },
+  { number: 5, stage: "design", title: "Matching of strategies with gender issues", items: [{ code: "5", text: "Do the strategies and activities match the gender issues and gender equality goals identified?" }] },
+  {
+    number: 6,
+    stage: "design",
+    title: "Gender analysis of likely impacts of the project",
+    items: [
+      { code: "6.1", text: "Are women and girl children among the direct or indirect beneficiaries?" },
+      { code: "6.2", text: "Has the project considered its long-term impact on women’s socioeconomic status and empowerment?" },
+      { code: "6.3", text: "Has the project included strategies for avoiding or minimizing negative impact on women’s status and welfare?" },
+    ],
+  },
+  { number: 7, stage: "design", title: "Monitoring targets and indicators", items: [{ code: "7", text: "Does the project include gender equality targets and indicators to measure gender equality outputs and outcomes?" }] },
+  { number: 8, stage: "design", title: "Sex-disaggregated database requirement", items: [{ code: "8", text: "Sex-disaggregated database requirement" }] },
+  {
+    number: 9,
+    stage: "design",
+    title: "Resources",
+    items: [
+      { code: "9.1", text: "Is the project’s budget allotment sufficient for gender equality promotion or integration? Or, will the project tap counterpart funds from LGUs or partners for its GAD efforts?" },
+      { code: "9.2", text: "Does the project have the expertise in promoting gender equality and women’s empowerment? Or, does the project commit itself to investing project staff time in building capacities within the project to integrate GAD or promote gender equality?" },
+    ],
+  },
+  {
+    number: 10,
+    stage: "design",
+    title: "Relationship with the agency’s GAD efforts",
+    items: [
+      { code: "10.1", text: "Will the project build on or strengthen the agency, PCW or government’s commitment to the empowerment of women?" },
+      { code: "10.2", text: "Will the project build on the initiatives or actions of other organizations in the area?" },
+      { code: "10.3", text: "Does the project have an exit plan that will ensure the sustainability of GAD efforts and benefits?" },
+    ],
+  },
+];
+
+export const HGDG_STAGE_LABELS: Record<HgdgStage, string> = { identification: "Box 5 — GAD checklist for project identification", design: "Box 6 — GAD checklist for designing the project" };
+
+export const HGDG_ELEMENTS = HGDG_CHECKLIST.map((element) => element.title);
+
+const HGDG_ELEMENT_MAX = 2;
+
+export const HGDG_MAX_SCORE = HGDG_CHECKLIST.length * HGDG_ELEMENT_MAX;
+
+export const HGDG_RESPONSES: Array<{ value: HgdgResponse; label: string }> = [
+  { value: "no", label: "No" },
+  { value: "partly", label: "Partly" },
+  { value: "yes", label: "Yes" },
+];
+
+const RESPONSE_SHARE: Record<HgdgResponse, number> = { no: 0, partly: 0.5, yes: 1 };
+
+function twoPlaces(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/** Score of one item: its share of the element's 2 points — 0.67 for a Yes in a three-item element. */
+export function hgdgItemScore(element: HgdgChecklistElement, response: HgdgResponse | undefined): number | null {
+  return response ? twoPlaces((HGDG_ELEMENT_MAX / element.items.length) * RESPONSE_SHARE[response]) : null;
+}
+
+/** Score of an element, or null until every item in it is answered. Three Yes answers score exactly 2. */
+export function hgdgElementScore(element: HgdgChecklistElement, responses: Record<string, HgdgResponse>): number | null {
+  let share = 0;
+
+  for (const item of element.items) {
+    const response = responses[item.code];
+
+    if (!response) return null;
+
+    share += RESPONSE_SHARE[response];
+  }
+
+  return twoPlaces((HGDG_ELEMENT_MAX * share) / element.items.length);
+}
+
+/** One score per element, in checklist order — what the record keeps in `scores`. */
+export function hgdgScoresOf(responses: Record<string, HgdgResponse>): Array<number | null> {
+  return HGDG_CHECKLIST.map((element) => hgdgElementScore(element, responses));
+}
+
+/** Answers of a record: as saved, or read back from element scores of 0, 1 or 2 kept by earlier records. */
+export function hgdgResponsesOf(section: { responses?: Record<string, HgdgResponse>; scores: Array<number | null> }): Record<string, HgdgResponse> {
+  if (section.responses) return section.responses;
+
+  const responses: Record<string, HgdgResponse> = {};
+
+  HGDG_CHECKLIST.forEach((element, index) => {
+    const score = section.scores[index];
+    const response = score === 0 ? "no" : score === 1 ? "partly" : score === 2 ? "yes" : undefined;
+
+    if (response) element.items.forEach((item) => (responses[item.code] = response));
+  });
+
+  return responses;
+}
+
+export function hgdgScore(scores: Array<number | null>): number {
+  return twoPlaces(scores.reduce<number>((total, value) => total + (value ?? 0), 0));
+}
+
+/** Total of one stage: Box 5 (identification) or Box 6 (design). */
+export function hgdgStageScore(scores: Array<number | null>, stage: HgdgStage): number {
+  return hgdgScore(scores.filter((_, index) => HGDG_CHECKLIST[index]?.stage === stage));
+}
+
+export interface HgdgBand {
+  label: string;
+  tone: Tone;
+  /** Percent of the year's project budget that may be attributed to the GAD budget. */
+  attribution: number;
+}
+
+/** The HGDG Score Chart of the guidelines on file. */
+export function hgdgBand(score: number): HgdgBand {
+  if (score >= 20) return { label: "Fully gender-responsive", tone: "success", attribution: 100 };
+  if (score >= 15) return { label: "Gender-responsive", tone: "success", attribution: 75 };
+  if (score >= 8) return { label: "Gender-sensitive", tone: "neutral", attribution: 50 };
+  if (score >= 4) return { label: "Promising GAD prospects (conditional pass)", tone: "neutral", attribution: 25 };
+
+  return { label: "GAD is invisible", tone: "warning", attribution: 0 };
+}
+
+/** The amount of the year's budget that may be attributed to the GAD budget at this score. */
+export function hgdgAttributedAmount(score: number, fiscalYearAmount: string): string {
+  return fromCentavos((toCentavos(fiscalYearAmount) * BigInt(hgdgBand(score).attribution)) / BigInt(100));
 }
 
 export function validateHgdg(section: { eligible: boolean | null; genderIssue: string; scores: Array<number | null> }): FieldErrors {
@@ -282,7 +418,7 @@ export function validateHgdg(section: { eligible: boolean | null; genderIssue: s
   }
 
   if (unrated > 0) {
-    errors.scores = `Rate every checklist element — ${unrated} not rated yet.`;
+    errors.scores = `Answer every checklist item — ${unrated} ${unrated === 1 ? "element is" : "elements are"} not complete yet.`;
   }
 
   return errors;

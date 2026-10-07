@@ -16,17 +16,12 @@ import {
   EXPENSE_CLASS_LABELS,
   EXPENSE_CLASS_SHORT,
   fundLabel,
-  HGDG_ELEMENTS,
-  HGDG_MAX_SCORE,
-  hgdgBand,
-  hgdgScore,
   QUOTATION_VALIDITY_DAYS,
   type CompletenessItem,
   type CompletenessKey,
 } from "@/mock/modules/planning/logic";
 import type { HgdgSection, MarketScopingSection, Proposal, TorSection, WfpSection, YearAmount } from "@/mock/modules/planning/types";
-import { MarketScopingChecklist, WfpForm, wfpGroupOf } from "./official-forms";
-import { PendingValidation } from "./ui";
+import { HgdgChecklistForm, MarketScopingChecklist, WfpForm, wfpGroupOf } from "./official-forms";
 
 const DAY_MS = 86_400_000;
 
@@ -160,9 +155,7 @@ export function YearAmountsList({ yearAmounts, fiscalYear, total }: { yearAmount
   );
 }
 
-export function HgdgView({ section }: { section: HgdgSection }) {
-  const score = hgdgScore(section.scores);
-  const band = hgdgBand(score);
+export function HgdgView({ section, projectName, fiscalYear, fiscalYearAmount }: { section: HgdgSection; projectName?: string; fiscalYear?: number; fiscalYearAmount?: string }) {
   const eligible = section.eligible ?? null;
 
   if (eligible === null) {
@@ -182,50 +175,8 @@ export function HgdgView({ section }: { section: HgdgSection }) {
   }
 
   return (
-    <div className="space-y-5">
-      <DescriptionList
-        columns={2}
-        items={[
-          { label: "Eligible for HGDG?", value: <StatusBadge label="Yes" tone="success" /> },
-          { label: "Gender issue or concern", value: section.genderIssue || <Placeholder>Not described yet.</Placeholder>, span: 2 },
-        ]}
-      />
-      <ol className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-        {HGDG_ELEMENTS.map((element, index) => {
-          const value = section.scores[index];
-
-          return (
-            <li key={element} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-              <span className="text-slate-700">
-                <span className="mr-2 tabular-nums text-slate-500">{index + 1}.</span>
-                {element}
-              </span>
-              {value === null || value === undefined ? (
-                <span className="shrink-0 text-xs text-slate-500">Not rated</span>
-              ) : (
-                <span
-                  className={cn(
-                    "inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-                    value === 0 ? "text-slate-500 ring-1 ring-inset ring-slate-200" : "bg-slate-100 text-slate-800",
-                  )}
-                >
-                  {value}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-700">
-        <span>
-          Score <span className="font-semibold tabular-nums text-slate-900">{score}</span> of {HGDG_MAX_SCORE}
-        </span>
-        <StatusBadge label={band.label} tone={band.tone} />
-        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-          Score bands <PendingValidation />
-        </span>
-      </div>
-      {section.notes ? <p className="text-sm text-slate-600">{section.notes}</p> : null}
+    <div className="overflow-x-auto">
+      <HgdgChecklistForm section={section} projectName={projectName} fiscalYear={fiscalYear} fiscalYearAmount={fiscalYearAmount} />
     </div>
   );
 }
