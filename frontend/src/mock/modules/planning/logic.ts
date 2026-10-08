@@ -156,12 +156,12 @@ export const MARKET_ACTIVITIES = [
 
 /** Section 4 of the Market Scoping Checklist (IRR of RA 12009, Section 10.4). */
 export const MARKET_PARAMETERS = [
-  { code: "cost", letter: "a", label: "Project Cost Estimate", prompt: "Does the cost estimate align with current market prices?" },
-  { code: "design", letter: "b", label: "Project Design and Specification", prompt: "Does available supplier/s meet technical and financial requirements?" },
-  { code: "technical", letter: "c", label: "Technical Criteria", prompt: "Does the market support the proposed technical requirements?" },
-  { code: "lead_time", letter: "d", label: "Delivery Lead Time", prompt: "Are the timelines for delivery feasible?" },
-  { code: "storage", letter: "e", label: "Storage and Warehousing Requirements", prompt: "Can the storage/ warehousing needs be met considering specific conditions like temperature, humidity, and handling?" },
-  { code: "risks", letter: "f", label: "Identified Risk/s", prompt: "Were there any market risks identified? (e.g., limited suppliers, price volatility)" },
+  { code: "cost", number: 1, label: "Project Cost Estimate", prompt: "Does the cost estimate align with current market prices?" },
+  { code: "design", number: 2, label: "Project Design and Specification", prompt: "Does available supplier/s meet technical and financial requirements?" },
+  { code: "technical", number: 3, label: "Technical Criteria", prompt: "Does the market support the proposed technical requirements?" },
+  { code: "lead_time", number: 4, label: "Delivery Lead Time", prompt: "Are the timelines for delivery feasible?" },
+  { code: "storage", number: 5, label: "Storage and Warehousing Requirements", prompt: "Can the storage/ warehousing needs be met considering specific conditions like temperature, humidity, and handling?" },
+  { code: "risks", number: 6, label: "Identified Risk/s", prompt: "Were there any market risks identified? (e.g., limited suppliers, price volatility)" },
 ] as const;
 
 export const MARKET_CONSIDERED_OPTIONS = [

@@ -1013,7 +1013,7 @@ export function MarketEditor({
                 <tr key={parameter.code}>
                   <td className={F_CELL}>
                     <span className="font-semibold">
-                      {parameter.letter}. {parameter.label}
+                      {parameter.number}. {parameter.label}
                     </span>
                     <span className="block pl-3 text-slate-600">[{parameter.prompt}]</span>
                   </td>
