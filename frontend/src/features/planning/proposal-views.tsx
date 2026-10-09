@@ -159,7 +159,7 @@ export function HgdgView({ section, projectName, fiscalYear, fiscalYearAmount }:
   const eligible = section.eligible ?? null;
 
   if (eligible === null) {
-    return <p className="text-sm text-slate-500">Not yet indicated whether the project is eligible for HGDG.</p>;
+    return <p className="text-sm text-slate-500">Not answered. The HGDG checklist is optional; accomplish it when the project is gender-responsive.</p>;
   }
 
   if (!eligible) {

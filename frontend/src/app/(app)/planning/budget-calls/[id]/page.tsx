@@ -29,7 +29,7 @@ import { formatDate } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { daysFromToday, toDate } from "@/mock/clock";
 import { useCollection, useRecord } from "@/mock/hooks";
-import { appLabel, bp202Label, fyAmount, latestVersion, ppmpLabel } from "@/mock/modules/planning/logic";
+import { appLabel, bp202Label, BUDGET_CALL_DOCUMENT_KINDS, fyAmount, latestVersion, ppmpLabel } from "@/mock/modules/planning/logic";
 import type { Bp202Package, BudgetCall, DbmPackage, IndicativeApp, IndicativePpmp, Proposal, RankingRound } from "@/mock/modules/planning/types";
 import { appWorkflow, budgetCallWorkflow, dbmWorkflow, ppmpWorkflow, proposalWorkflow, rankingWorkflow } from "@/mock/modules/planning/workflows";
 import { canSeeOffice, officeName } from "@/mock/people";
@@ -335,7 +335,7 @@ function BudgetCallContent() {
           <DocumentList
             documents={call.documents}
             canUpload={(can("planning.budget_call.create") || can("planning.proposal.review")) && can("document.version.upload")}
-            kinds={["Budget Call memorandum", "Template", "Advisory"]}
+            kinds={BUDGET_CALL_DOCUMENT_KINDS}
             onUpload={(file, kind) =>
               patchPlanningRecord<BudgetCall>(
                 "budgetCalls",

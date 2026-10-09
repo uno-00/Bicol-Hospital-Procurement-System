@@ -638,7 +638,7 @@ export function HgdgEditor({ value, onChange, errors = {} }: { value: HgdgDraft;
 
   return (
     <div className="space-y-5">
-      <Field label="Eligible for HGDG?" required error={errors.eligible} hint="Answer Yes when the project must be assessed with the Harmonized Gender and Development Guidelines. The checklist is shown only then.">
+      <Field label="Eligible for HGDG?" error={errors.eligible} hint="Optional. Answer Yes when the project is gender-responsive and must be assessed with the Harmonized Gender and Development Guidelines. The checklist is shown only then.">
         <YesNoPicker
           name="hgdg-eligible"
           value={value.eligible}

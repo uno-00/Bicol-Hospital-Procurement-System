@@ -119,7 +119,7 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
     };
 
     addPlanningRecord("budgetCalls", record, actor, `Created Budget Call ${number}`);
-    toast.success("Budget Call created", `${number} is saved as a draft. Open it when the submission window starts.`);
+    toast.success("Budget Call created", `${number} is saved as a draft. Attach the memorandum or policy under Documents, then open it when the submission window starts.`);
     onClose();
     router.push(routes.budgetCall(id));
   }

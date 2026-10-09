@@ -180,6 +180,14 @@ export function marketMethodOf(activities: string[], otherActivity: string, fall
 /** PLAN LEVEL boxes of the Work and Financial Plan form, in the form's order. */
 export const WFP_PLAN_LEVELS = ["Draft Budget", "NEP Level", "GAA Level", "Realignment"];
 
+/** Document kinds of a Budget Call. The first two are the issuance the call is opened under. */
+export const BUDGET_CALL_DOCUMENT_KINDS = ["Budget Call memorandum", "Policy", "Template", "Advisory"];
+
+/** Whether the call carries its memorandum or policy — required before it can be opened. */
+export function hasCallIssuance(call: { documents: Array<{ kind: string; status: string }> }): boolean {
+  return call.documents.some((document) => /memorandum|policy/i.test(document.kind) && document.status !== "rejected");
+}
+
 /** Action labels shared by the workflow definitions and the seeded history. */
 export const CALL_ACTIONS = { open: "Open Budget Call", close: "Close Budget Call" } as const;
 
@@ -402,13 +410,7 @@ export function validateHgdg(section: { eligible: boolean | null; genderIssue: s
   const errors: FieldErrors = {};
   const unrated = HGDG_ELEMENTS.length - section.scores.filter((value) => value !== null && value !== undefined).length;
 
-  if (section.eligible === null || section.eligible === undefined) {
-    errors.eligible = "Indicate whether the project is eligible for HGDG.";
-
-    return errors;
-  }
-
-  // A project that is not eligible has no checklist to complete.
+  // HGDG is not mandatory: left unanswered, or answered No, there is no checklist to complete.
   if (!section.eligible) {
     return errors;
   }
@@ -808,7 +810,14 @@ export function proposalCompleteness(proposal: Proposal): CompletenessItem[] {
       label: "HGDG",
       complete: Object.keys(hgdgErrors).length === 0,
       started: hgdg.eligible !== null || hgdg.genderIssue.trim() !== "" || hgdg.scores.some((value) => value !== null),
-      hint: Object.keys(hgdgErrors).length === 0 ? (hgdg.eligible ? `Score ${score} of ${HGDG_MAX_SCORE} · ${hgdgBand(score).label}` : "Not eligible for HGDG — no checklist needed") : firstError(hgdgErrors),
+      hint:
+        Object.keys(hgdgErrors).length > 0
+          ? firstError(hgdgErrors)
+          : hgdg.eligible
+            ? `Score ${score} of ${HGDG_MAX_SCORE} · ${hgdgBand(score).label}`
+            : hgdg.eligible === false
+              ? "Not eligible for HGDG — no checklist needed"
+              : "Optional — accomplish it when the project is gender-responsive",
     },
     {
       key: "marketScoping",

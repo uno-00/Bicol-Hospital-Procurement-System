@@ -10,6 +10,7 @@ import {
   computeRanking,
   DBM_ACTIONS,
   dbmReadiness,
+  hasCallIssuance,
   isFullyScored,
   PPMP_ACTIONS,
   PROPOSAL_ACTIONS,
@@ -61,6 +62,7 @@ export const budgetCallWorkflow = defineWorkflow<BudgetCall>({
       guard: (call) => {
         if (call.instructions.length === 0) return "Add the submission instructions before opening the call.";
         if (call.closesOn <= call.opensOn) return "The closing date must be after the opening date.";
+        if (!hasCallIssuance(call)) return "Attach the Budget Call memorandum or policy under Documents before opening the call.";
 
         // Only one Budget Call is active at a time, whatever its fiscal year.
         const other = read<BudgetCall>("budgetCalls").find((item) => item.id !== call.id && item.status === "open");
