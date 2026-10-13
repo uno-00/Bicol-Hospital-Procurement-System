@@ -44,7 +44,6 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
   const [opensOn, setOpensOn] = useState(call?.opensOn ?? "");
   const [closesOn, setClosesOn] = useState(call?.closesOn ?? "");
   const [instructions, setInstructions] = useState(call?.instructionsHtml ?? linesToRichText(call?.instructions ?? []));
-  const [eligibility, setEligibility] = useState(call?.eligibilityHtml ?? linesToRichText(call?.eligibility ?? []));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const stillOpen = call ? undefined : openBudgetCall(calls);
@@ -84,8 +83,6 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
     const content = {
       instructions: richTextToLines(instructions),
       instructionsHtml: instructions,
-      eligibility: richTextToLines(eligibility),
-      eligibilityHtml: eligibility,
     };
 
     if (call) {
@@ -110,6 +107,7 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
       opensOn,
       closesOn,
       ...content,
+      eligibility: [],
       createdByName: user.name,
       documents: [],
       officeId: null,
@@ -168,9 +166,6 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
           </Field>
           <Field label="Instructions for proponents" htmlFor="bc-instructions" required error={errors.instructions} hint="Use a numbered or bulleted list for step-by-step instructions." className="sm:col-span-2">
             <RichTextEditor id="bc-instructions" rows={6} value={instructions} invalid={Boolean(errors.instructions)} placeholder="e.g. Submit one proposal per project, with the HGDG checklist and market scoping attached…" onChange={setInstructions} />
-          </Field>
-          <Field label="Eligibility" htmlFor="bc-eligibility" hint="Optional. Who may submit and what a proposal must include." className="sm:col-span-2">
-            <RichTextEditor id="bc-eligibility" rows={4} value={eligibility} placeholder="e.g. Proposals must be endorsed by the Division Head…" onChange={setEligibility} />
           </Field>
         </div>
       </div>

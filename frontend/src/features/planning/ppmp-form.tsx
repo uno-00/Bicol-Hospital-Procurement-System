@@ -122,6 +122,9 @@ function Row({ line, proposal, fiscalYear, ppmp }: RowProps) {
 
 const GROUP_HEAD = cn(F_HEAD, "uppercase");
 
+/** Width of columns 1 to 12, in percent. The description and quantity columns get the room so rows stay short in print. */
+const COLUMN_WIDTHS = [12.5, 7, 15, 8, 7, 6.5, 6.5, 7.5, 7, 9.5, 8, 5.5];
+
 export function PpmpPrintForm({
   ppmp,
   proposals,
@@ -166,7 +169,12 @@ export function PpmpPrintForm({
         </div>
       </dl>
 
-      <table className="mt-3 w-full border-collapse">
+      <table className="mt-3 w-full table-fixed border-collapse [&_th]:[overflow-wrap:anywhere] print:[&_td]:px-1 print:[&_td]:text-[9.5px] print:[&_th]:px-1 print:[&_th]:text-[9px]">
+        <colgroup>
+          {COLUMN_WIDTHS.map((width, index) => (
+            <col key={index} style={{ width: `${width}%` }} />
+          ))}
+        </colgroup>
         <thead>
           <tr>
             <th colSpan={5} className={GROUP_HEAD}>
@@ -178,43 +186,43 @@ export function PpmpPrintForm({
             <th colSpan={2} className={GROUP_HEAD}>
               Funding Details
             </th>
-            <th rowSpan={2} className={cn(GROUP_HEAD, "w-28 align-middle")}>
+            <th rowSpan={2} className={cn(GROUP_HEAD, "align-middle")}>
               Attached
               <br />
               Supporting
               <br />
               Documents
             </th>
-            <th rowSpan={2} className={cn(GROUP_HEAD, "w-40 align-middle")}>
+            <th rowSpan={2} className={cn(GROUP_HEAD, "align-middle")}>
               Remarks
             </th>
           </tr>
           <tr>
-            <th className={cn(F_HEAD, "w-48")}>
+            <th className={F_HEAD}>
               General Description and Objective
               <br />
               of the Project to be Procured
             </th>
-            <th className={cn(F_HEAD, "w-28")}>
+            <th className={F_HEAD}>
               Type of the Project
               <br />
               to be Procured
               <br />
               (whether Goods, Infrastructure and Consulting Services)
             </th>
-            <th className={cn(F_HEAD, "w-44")}>
+            <th className={F_HEAD}>
               Quantity and Size of the Project
               <br />
               to be Procured
             </th>
-            <th className={cn(F_HEAD, "w-28")}>
+            <th className={F_HEAD}>
               Recommended
               <br />
               Mode of
               <br />
               Procurement
             </th>
-            <th className={cn(F_HEAD, "w-20")}>
+            <th className={F_HEAD}>
               Pre-Procurement
               <br />
               Conference,
@@ -223,29 +231,29 @@ export function PpmpPrintForm({
               <br />
               (Yes/No)
             </th>
-            <th className={cn(F_HEAD, "w-20")}>
+            <th className={F_HEAD}>
               Start of
               <br />
               Procurement
               <br />
               Activity
             </th>
-            <th className={cn(F_HEAD, "w-20")}>
+            <th className={F_HEAD}>
               End of
               <br />
               Procurement
               <br />
               Activity
             </th>
-            <th className={cn(F_HEAD, "w-24")}>
+            <th className={F_HEAD}>
               Expected
               <br />
               Delivery/
               <br />
               Implementation Period
             </th>
-            <th className={cn(F_HEAD, "w-28")}>Source of Funds</th>
-            <th className={cn(F_HEAD, "w-28")}>
+            <th className={F_HEAD}>Source of Funds</th>
+            <th className={F_HEAD}>
               Estimated
               <br />
               Budget /
@@ -286,7 +294,7 @@ export function PpmpPrintForm({
         </tbody>
       </table>
 
-      <div className="mt-6 grid max-w-2xl grid-cols-2 gap-16 px-10">
+      <div className="mt-6 grid max-w-2xl break-inside-avoid grid-cols-2 gap-16 px-10">
         <Signatory caption="Prepared by:" name={preparedBy} position={preparedPosition} unitLabel="End-User or Implementing Unit" date={preparedOn} />
         <Signatory caption="Submitted by:" name={head} position={head && office ? `Head, ${office.shortName}` : undefined} unitLabel="Head of the End-User or Implementing Unit" />
       </div>

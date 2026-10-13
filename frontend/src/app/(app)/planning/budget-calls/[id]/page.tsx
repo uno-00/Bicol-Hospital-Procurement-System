@@ -301,7 +301,7 @@ function BudgetCallContent() {
           />
         </section>
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div>
           <Card title="Instructions to proponents">
             {call.instructionsHtml ? (
               <RichText html={call.instructionsHtml} />
@@ -311,19 +311,6 @@ function BudgetCallContent() {
                   <li key={instruction}>{instruction}</li>
                 ))}
               </ol>
-            )}
-          </Card>
-          <Card title="Eligibility">
-            {call.eligibilityHtml ? (
-              <RichText html={call.eligibilityHtml} emptyText="No eligibility rules recorded." />
-            ) : call.eligibility.length === 0 ? (
-              <p className="text-sm text-slate-500">No eligibility rules recorded.</p>
-            ) : (
-              <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
-                {call.eligibility.map((rule) => (
-                  <li key={rule}>{rule}</li>
-                ))}
-              </ul>
             )}
           </Card>
         </div>

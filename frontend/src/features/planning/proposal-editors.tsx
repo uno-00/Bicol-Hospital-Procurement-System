@@ -1087,30 +1087,19 @@ export function TorEditor({ value, onChange, errors = {} }: { value: TorDraft; o
 }
 
 /* ------------------------------------------------------------------ */
-/* Work and Financial Plan — Annex C form                              */
+/* Work and Financial Plan                                             */
 /* ------------------------------------------------------------------ */
 
 const FUND_OPTIONS: SelectOption[] = FUND_SOURCES.map((value) => ({ value, label: value }));
 const PLAN_LEVEL_OPTIONS: SelectOption[] = WFP_PLAN_LEVELS.map((value) => ({ value, label: value }));
 const OE_OPTIONS: SelectOption[] = EXPENSE_CLASSES.map((value) => ({ value: EXPENSE_CLASS_LABELS[value], label: EXPENSE_CLASS_LABELS[value] }));
-const CELL_INPUT = "w-full min-w-0 border-0 bg-transparent px-1 py-0.5 text-[12px] text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-brand-600";
-
-function HeadCell({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <th scope="row" className={cn(F_LABEL, "w-32 bg-slate-100 text-left text-[11px] uppercase")}>
-        {label}
-      </th>
-      <td className={cn(F_CELL, "py-1")}>{children}</td>
-    </>
-  );
-}
 
 /**
- * The proposal's Work and Financial Plan laid out as the form: the header
- * block, then the work plan and financial plan columns [1]–[8] with one
- * Activity/Process row per line. The TOTAL row is what the submission rule
- * checks against the fiscal-year amount.
+ * The proposal's Work and Financial Plan as a fill-in form: the plan details,
+ * then one card per Activity/Process with its quarterly targets and amounts.
+ * The record page and the printout show the same data in the official layout.
+ * The quarterly totals are what the submission rule checks against the
+ * fiscal-year amount.
  */
 export function WfpEditor({
   value,
@@ -1138,6 +1127,7 @@ export function WfpEditor({
   const rows = value.rows;
   const totals = wfpQuarterTotals(rows);
   const total = rowTotal(totals);
+  const balanced = compareAmounts(total, fiscalYearAmount) === 0;
 
   function setRows(next: WfpRow[]) {
     onChange({ ...value, rows: next, quarters: wfpQuarterTotals(next), fundSource: next.find((row) => row.fundSource)?.fundSource ?? value.fundSource });
@@ -1161,7 +1151,7 @@ export function WfpEditor({
     setRows([...rows, blankWfpRow(first?.fundSource ?? value.fundSource, expenseClasses.length === 1 ? EXPENSE_CLASS_LABELS[expenseClasses[0]] : "")]);
   }
 
-  /** Puts the fiscal-year amount on the first row: spread evenly, or all in one quarter. */
+  /** Puts the fiscal-year amount on the first activity: spread evenly, or all in one quarter. */
   function fill(mode: "even" | Quarter) {
     const first = rows[0] ?? blankWfpRow(value.fundSource);
     const split = quarterSplit(fiscalYearAmount, mode).map((amount) => (Number(amount) === 0 ? "" : amount));
@@ -1170,218 +1160,136 @@ export function WfpEditor({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-slate-900">Work and Financial Plan</h3>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" size="xs" icon={Split} onClick={() => fill("even")}>
-            Spread evenly
-          </Button>
-          {targetQuarter ? (
-            <Button variant="ghost" size="xs" onClick={() => fill(targetQuarter)}>
-              All in {targetQuarter}
-            </Button>
-          ) : null}
-        </div>
+    <div className="space-y-6">
+      <DescriptionList
+        columns={2}
+        items={[
+          { label: "Proponent", value: proponent || "From the project details" },
+          { label: "Fiscal year", value: `FY ${fiscalYear}` },
+          { label: "Program / project", value: projectTitle || "From the project details", span: 2 },
+          { label: "Overall objective", value: objective ? richTextToPlain(objective) : "From the project details", span: 2 },
+        ]}
+      />
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Cluster" htmlFor="wfp-cluster">
+          <Input id="wfp-cluster" value={value.cluster} placeholder="e.g. Medical cluster" onChange={(event) => onChange({ ...value, cluster: event.target.value })} />
+        </Field>
+        <Field label="Cost structure" htmlFor="wfp-cost-structure">
+          <Input id="wfp-cost-structure" value={value.costStructure} placeholder="e.g. Operations" onChange={(event) => onChange({ ...value, costStructure: event.target.value })} />
+        </Field>
+        <Field label="Plan level" htmlFor="wfp-plan-level">
+          <Select id="wfp-plan-level" value={value.planLevel} placeholder="Choose a plan level" options={PLAN_LEVEL_OPTIONS} onChange={(event) => onChange({ ...value, planLevel: event.target.value })} />
+        </Field>
+        <Field label="Revision no." htmlFor="wfp-revision">
+          <Input id="wfp-revision" value={value.revisionNo} onChange={(event) => onChange({ ...value, revisionNo: event.target.value })} />
+        </Field>
       </div>
 
-      <table className="w-full border-collapse text-sm">
-        <tbody>
-          <tr>
-            <HeadCell label="Proponent">
-              <span className="uppercase">{proponent || <span className="normal-case text-slate-500">From the project details</span>}</span>
-            </HeadCell>
-            <HeadCell label="Fiscal Year">FY {fiscalYear}</HeadCell>
-            <th className={cn(F_HEAD, "w-40 text-[11px] uppercase")}>Plan Level</th>
-            <th className={cn(F_HEAD, "w-32 text-[11px] uppercase")}>Revision No.</th>
-          </tr>
-          <tr>
-            <th scope="row" rowSpan={2} className={cn(F_LABEL, "w-32 bg-slate-100 text-left text-[11px] uppercase")}>
-              Overall Objective
-            </th>
-            <td rowSpan={2} className={cn(F_CELL, "py-1")}>
-              {objective ? richTextToPlain(objective) : <span className="text-slate-500">From the project details</span>}
-            </td>
-            <HeadCell label="Cluster">
-              <Input aria-label="Cluster" className="py-1" value={value.cluster} placeholder="e.g. Medical cluster" onChange={(event) => onChange({ ...value, cluster: event.target.value })} />
-            </HeadCell>
-            <td rowSpan={2} className={cn(F_CELL, "py-1 align-middle")}>
-              <Select aria-label="Plan level" className="py-1" value={value.planLevel} placeholder="—" options={PLAN_LEVEL_OPTIONS} onChange={(event) => onChange({ ...value, planLevel: event.target.value })} />
-            </td>
-            <td rowSpan={2} className={cn(F_CELL, "py-1 align-middle")}>
-              <Input aria-label="Revision number" className="py-1" value={value.revisionNo} onChange={(event) => onChange({ ...value, revisionNo: event.target.value })} />
-            </td>
-          </tr>
-          <tr>
-            <HeadCell label="Cost Structure">
-              <Input aria-label="Cost structure" className="py-1" value={value.costStructure} placeholder="e.g. Operations" onChange={(event) => onChange({ ...value, costStructure: event.target.value })} />
-            </HeadCell>
-          </tr>
-        </tbody>
-      </table>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">Activities</h3>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" size="xs" icon={Split} onClick={() => fill("even")}>
+              Spread FY amount evenly
+            </Button>
+            {targetQuarter ? (
+              <Button variant="ghost" size="xs" onClick={() => fill(targetQuarter)}>
+                All in {targetQuarter}
+              </Button>
+            ) : null}
+          </div>
+        </div>
 
-      <div className="overflow-x-auto scroll-thin">
-        <table className="w-full min-w-[1180px] border-collapse text-sm">
-          <thead>
-            <tr>
-              <th colSpan={8} className={cn(F_HEAD, "bg-slate-800 text-[11px] uppercase text-white")}>
-                Work Plan (Per Key Result Area)
-              </th>
-              <th colSpan={7} className={cn(F_HEAD, "bg-slate-800 text-[11px] uppercase text-white")}>
-                Financial Plan
-              </th>
-              <th rowSpan={3} className={cn(F_HEAD, "w-28 bg-slate-800 text-[11px] uppercase text-white")}>
-                Remarks
-              </th>
-              <th rowSpan={4} className="w-8 border-0" />
-            </tr>
-            <tr>
-              <th rowSpan={2} className={cn(F_HEAD, "w-36")}>
-                Specific Objective
-              </th>
-              <th rowSpan={2} className={cn(F_HEAD, "w-36")}>
-                Program/Project Item
-                <br />
-                per Key Result Area
-              </th>
-              <th rowSpan={2} className={cn(F_HEAD, "w-44")}>
-                Activity/Process
-              </th>
-              <th colSpan={5} className={F_HEAD}>
-                Physical Target
-              </th>
-              <th rowSpan={2} className={cn(F_HEAD, "w-36")}>
-                Object of Expenditure
-              </th>
-              <th colSpan={5} className={F_HEAD}>
-                Amount (in Php)
-              </th>
-              <th rowSpan={2} className={cn(F_HEAD, "w-36")}>
-                Fund Source
-              </th>
-            </tr>
-            <tr>
-              {["Q1", "Q2", "Q3", "Q4", "TOTAL"].map((label) => (
-                <th key={`pt-${label}`} className={cn(F_HEAD, "w-14 px-1")}>
-                  {label}
-                </th>
-              ))}
-              {["Q1", "Q2", "Q3", "Q4", "TOTAL"].map((label) => (
-                <th key={`am-${label}`} className={cn(F_HEAD, "w-28 px-1")}>
-                  {label}
-                </th>
-              ))}
-            </tr>
-            <tr>
-              {["[1]", "[2]", "[3]"].map((label) => (
-                <th key={label} className={cn(F_HEAD, "font-normal")}>
-                  {label}
-                </th>
-              ))}
-              <th colSpan={5} className={cn(F_HEAD, "font-normal")}>
-                [4]
-              </th>
-              <th className={cn(F_HEAD, "font-normal")}>[5]</th>
-              <th colSpan={5} className={cn(F_HEAD, "font-normal")}>
-                [6]
-              </th>
-              <th className={cn(F_HEAD, "font-normal")}>[7]</th>
-              <th className={cn(F_HEAD, "font-normal")}>[8]</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={row.id}>
-                {index === 0 ? (
-                  <td rowSpan={rows.length} className={cn(F_CELL, "text-[12px]")}>
-                    {objective ? richTextToPlain(objective) : ""}
-                  </td>
-                ) : null}
-                {index === 0 ? (
-                  <td rowSpan={rows.length} className={cn(F_CELL, "text-[12px]")}>
-                    <span className="mb-1 block font-bold uppercase underline">Key Result Area 1</span>
-                    1. {projectTitle || "Program/Project 1 Title"}
-                  </td>
-                ) : null}
-                <td className={cn(F_CELL, "p-0")}>
-                  <textarea aria-label={`Activity/Process ${index + 1}`} rows={2} className={cn(CELL_INPUT, "resize-none")} placeholder={`1.${index + 1}. Activity Title`} value={row.activity} onChange={(event) => updateRow(row.id, { activity: event.target.value })} />
-                </td>
-                {QUARTERS.map((quarter, position) => (
-                  <td key={quarter} className={cn(F_CELL, "p-0")}>
-                    <input aria-label={`Physical target ${quarter}, row ${index + 1}`} inputMode="numeric" className={cn(CELL_INPUT, "text-right tabular-nums")} value={row.physicalTargets[position] ?? ""} onChange={(event) => setCell(row.id, "physicalTargets", position, event.target.value.replace(/[^\d]/g, ""))} />
-                  </td>
-                ))}
-                <td className={cn(F_CELL, "text-right tabular-nums")}>{targetTotal(row.physicalTargets)}</td>
-                <td className={cn(F_CELL, "p-0")}>
-                  <input aria-label={`Object of expenditure, row ${index + 1}`} list="wfp-oe-options" className={CELL_INPUT} placeholder="OE" value={row.objectOfExpenditure} onChange={(event) => updateRow(row.id, { objectOfExpenditure: event.target.value })} />
-                </td>
-                {QUARTERS.map((quarter, position) => (
-                  <td key={quarter} className={cn(F_CELL, "p-0")}>
-                    <input aria-label={`Amount ${quarter}, row ${index + 1}`} inputMode="decimal" className={cn(CELL_INPUT, "text-right tabular-nums", errors.quarters ? "bg-red-50" : "")} value={row.amounts[position] ?? ""} onChange={(event) => setCell(row.id, "amounts", position, event.target.value.replace(/[^\d.]/g, ""))} />
-                  </td>
-                ))}
-                <td className={cn(F_CELL, "whitespace-nowrap text-right tabular-nums")}>{Number(rowTotal(row.amounts)) === 0 ? "" : formatMoney(rowTotal(row.amounts))}</td>
-                <td className={cn(F_CELL, "p-0")}>
-                  <select aria-label={`Fund source, row ${index + 1}`} className={cn(CELL_INPUT, errors.fundSource ? "bg-red-50" : "")} value={row.fundSource} onChange={(event) => updateRow(row.id, { fundSource: event.target.value })}>
-                    <option value="">—</option>
-                    {FUND_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
+        {rows.map((row, index) => {
+          const key = `wfp-${row.id}`;
+          const rowAmount = rowTotal(row.amounts);
+
+          return (
+            <fieldset key={row.id} className="rounded-lg border border-slate-200 bg-white p-4">
+              <legend className="sr-only">Activity {index + 1}</legend>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-slate-900">Activity {index + 1}</p>
+                {rows.length > 1 ? <IconButton icon={Trash2} label={`Remove activity ${index + 1}`} size="sm" onClick={() => setRows(rows.filter((item) => item.id !== row.id))} /> : null}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Activity / process" htmlFor={`${key}-activity`} required className="sm:col-span-2">
+                  <Textarea id={`${key}-activity`} rows={2} value={row.activity} placeholder={`1.${index + 1}. Activity title`} invalid={Boolean(errors.physicalTargets) && row.activity.trim() === ""} onChange={(event) => updateRow(row.id, { activity: event.target.value })} />
+                </Field>
+                <Field label="Object of expenditure" htmlFor={`${key}-oe`}>
+                  <Input id={`${key}-oe`} list="wfp-oe-options" value={row.objectOfExpenditure} placeholder="e.g. Capital Outlay" onChange={(event) => updateRow(row.id, { objectOfExpenditure: event.target.value })} />
+                </Field>
+                <Field label="Fund source" htmlFor={`${key}-fund`} required>
+                  <Select id={`${key}-fund`} value={row.fundSource} placeholder="Choose a fund source" options={FUND_OPTIONS} invalid={Boolean(errors.fundSource) && !row.fundSource} onChange={(event) => updateRow(row.id, { fundSource: event.target.value })} />
+                </Field>
+
+                <div className="sm:col-span-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-sm font-medium text-slate-700">Physical target per quarter</p>
+                    <p className="text-xs tabular-nums text-slate-500">Total {targetTotal(row.physicalTargets) || "0"}</p>
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {QUARTERS.map((quarter, position) => (
+                      <Field key={quarter} label={quarter} htmlFor={`${key}-target-${quarter}`}>
+                        <Input id={`${key}-target-${quarter}`} inputMode="numeric" className="text-right tabular-nums" value={row.physicalTargets[position] ?? ""} onChange={(event) => setCell(row.id, "physicalTargets", position, event.target.value.replace(/[^\d]/g, ""))} />
+                      </Field>
                     ))}
-                  </select>
-                </td>
-                <td className={cn(F_CELL, "p-0")}>
-                  <input aria-label={`Remarks, row ${index + 1}`} className={CELL_INPUT} value={row.remarks} onChange={(event) => updateRow(row.id, { remarks: event.target.value })} />
-                </td>
-                <td className="border-0 px-1 text-center">{rows.length > 1 ? <IconButton icon={Trash2} label={`Remove row ${index + 1}`} size="sm" onClick={() => setRows(rows.filter((item) => item.id !== row.id))} /> : null}</td>
-              </tr>
-            ))}
-            <tr>
-              <td colSpan={9} className={cn(F_CELL, "text-right font-bold uppercase")}>
-                Total
-              </td>
-              {totals.map((amount, position) => (
-                <td key={QUARTERS[position]} className={cn(F_CELL, "whitespace-nowrap bg-yellow-100 text-right font-bold tabular-nums")}>
-                  {Number(amount) === 0 ? "" : formatMoney(amount)}
-                </td>
-              ))}
-              <td className={cn(F_CELL, "whitespace-nowrap bg-yellow-100 text-right font-bold tabular-nums")}>{Number(total) === 0 ? "" : formatMoney(total)}</td>
-              <td className={F_CELL} />
-              <td className={F_CELL} />
-              <td className="border-0" />
-            </tr>
-          </tbody>
-        </table>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-sm font-medium text-slate-700">Amount per quarter</p>
+                    <p className="text-xs tabular-nums text-slate-500">Total {formatMoney(rowAmount)}</p>
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {QUARTERS.map((quarter, position) => (
+                      <Field key={quarter} label={quarter} htmlFor={`${key}-amount-${quarter}`}>
+                        <MoneyInput id={`${key}-amount-${quarter}`} value={row.amounts[position] ?? ""} invalid={Boolean(errors.quarters)} onChange={(next) => setCell(row.id, "amounts", position, next.replace(/[^\d.]/g, ""))} />
+                      </Field>
+                    ))}
+                  </div>
+                </div>
+
+                <Field label="Remarks" htmlFor={`${key}-remarks`} className="sm:col-span-2">
+                  <Input id={`${key}-remarks`} value={row.remarks} onChange={(event) => updateRow(row.id, { remarks: event.target.value })} />
+                </Field>
+              </div>
+            </fieldset>
+          );
+        })}
+
         <datalist id="wfp-oe-options">
           {OE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value} />
           ))}
         </datalist>
+
+        <Button variant="secondary" size="sm" icon={Plus} onClick={addRow}>
+          Add activity
+        </Button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="secondary" size="sm" icon={Plus} onClick={addRow}>
-          Add Activity/Process
-        </Button>
-        <p className="text-xs tabular-nums text-slate-500">
-          Total {formatMoney(total)} · FY {fiscalYear} amount {formatMoney(fiscalYearAmount)}
+      <div className={cn("rounded-lg px-4 py-3", balanced ? "bg-slate-50" : "bg-amber-50")}>
+        <p className="text-sm font-medium text-slate-900">Quarterly totals</p>
+        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+          {QUARTERS.map((quarter, position) => (
+            <div key={quarter}>
+              <dt className="text-xs text-slate-500">{quarter}</dt>
+              <dd className="tabular-nums text-slate-900">{formatMoney(totals[position])}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-sm tabular-nums text-slate-700">
+          Total <span className="font-semibold text-slate-900">{formatMoney(total)}</span> of the FY {fiscalYear} amount <span className="font-semibold text-slate-900">{formatMoney(fiscalYearAmount)}</span>
+          {balanced ? "" : ` — ${formatMoney(subtractAmounts(fiscalYearAmount, total))} left to plan`}
         </p>
       </div>
-      {errors.quarters ? <p className="text-xs font-medium text-red-600">{errors.quarters}</p> : null}
-      {errors.physicalTargets ? <p className="text-xs font-medium text-red-600">Name each Activity/Process and its physical targets.</p> : null}
-      {errors.fundSource ? <p className="text-xs font-medium text-red-600">{errors.fundSource}</p> : null}
 
-      <div className="grid gap-6 border-t border-slate-200 pt-4 text-xs text-slate-700 sm:grid-cols-4">
-        {["Prepared by :", "Evaluated by :", "Recommending Approval by :", "Approved by :"].map((caption) => (
-          <p key={caption}>
-            {caption}
-            <span className="mt-6 block border-t border-slate-400 pt-0.5 text-center font-semibold">[SIGNATURE OVER PRINTED NAME]</span>
-            <span className="block text-center">[Position/Designation]</span>
-            <span className="block text-center">[Date Signed]</span>
-          </p>
-        ))}
-      </div>
+      {errors.quarters ? <p className="text-xs font-medium text-red-600">{errors.quarters}</p> : null}
+      {errors.physicalTargets ? <p className="text-xs font-medium text-red-600">Name each activity and its physical targets.</p> : null}
+      {errors.fundSource ? <p className="text-xs font-medium text-red-600">{errors.fundSource}</p> : null}
     </div>
   );
 }
