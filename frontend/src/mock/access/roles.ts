@@ -6,6 +6,12 @@ import { ADMIN_FORBIDDEN_PERMISSIONS, PERMISSIONS } from "./permission-catalog";
  * Provisional role bundles derived from docs/10 §15 — NOT the approved BRHMC
  * approval and delegation matrix (question C2). Roles are permission bundles
  * only; nothing in the UI checks a role name.
+ *
+ * Phase 1 planning duties follow BRHMC's returned information request
+ * (items B3, C2 and C4): the Budget Officer runs the Budget Call, approves
+ * endorsed proposals, generates BP202 / WFP and prepares the DBM package; the
+ * Division Head consolidates the division PPMP; the BAC Secretariat
+ * consolidates the agency-wide PPMP.
  */
 export interface RoleDef {
   code: string;
@@ -55,14 +61,14 @@ const SEEDS: RoleSeed[] = [
   {
     code: "division_head",
     name: "Division Head",
-    description: "Endorses, returns or rejects proposals and purchase requests of the division and prepares the division's Final PPMP.",
+    description: "Endorses, returns or rejects proposals and purchase requests of the division, consolidates the division's Indicative PPMP and prepares its Final PPMP.",
     scope: "own_and_descendants",
     isPlatformAdmin: false,
     tone: "neutral",
     grants: [
       "planning.budget_call.view", "planning.proposal.view", "planning.proposal.endorse", "planning.proposal.return",
-      "planning.proposal.reject", "planning.ppmp.view", "planning.app.view", "budget.allocation.view", "budget.balance.view",
-      "budget.final_ppmp.manage", "procurement.pr.view", "procurement.pr.review", "procurement.pr.return",
+      "planning.proposal.reject", "planning.ppmp.view", "planning.ppmp.consolidate", "planning.app.view", "budget.allocation.view",
+      "budget.balance.view", "budget.final_ppmp.manage", "procurement.pr.view", "procurement.pr.review", "procurement.pr.return",
       "procurement.activity.view", "procurement.calendar.view", "myca.request.view", "myca.request.endorse",
       "contract.record.view", "report.operational.run", "report.budget.run",
     ],
@@ -70,17 +76,14 @@ const SEEDS: RoleSeed[] = [
   {
     code: "planning_officer",
     name: "Planning Officer",
-    description: "Runs the Budget Call, reviews proposals, consolidates PPMPs, generates BP202/WFP, runs project ranking and records funds.",
+    description: "Supports the planning cycle: follows proposals, makes controlled PPMP revisions, runs project ranking and records funds.",
     scope: "agency_wide",
     isPlatformAdmin: false,
     tone: "neutral",
     grants: [
-      "planning.budget_call.view", "planning.budget_call.create", "planning.budget_call.open", "planning.budget_call.close",
-      "planning.proposal.view", "planning.proposal.review", "planning.proposal.approve", "planning.proposal.return",
-      "planning.proposal.reject", "planning.ppmp.view", "planning.ppmp.consolidate", "planning.ppmp.revise",
-      "planning.bp202.generate", "planning.ranking.view", "planning.ranking.create", "planning.ranking.record",
-      "planning.ranking.complete", "planning.selection.view", "planning.app.view", "planning.app.generate",
-      "planning.dbm_package.prepare", "planning.dbm_package.record_submission", "budget.fund.view", "budget.fund.record",
+      "planning.budget_call.view", "planning.proposal.view", "planning.ppmp.view", "planning.ppmp.revise",
+      "planning.ranking.view", "planning.ranking.create", "planning.ranking.record", "planning.ranking.complete",
+      "planning.selection.view", "planning.app.view", "budget.fund.view", "budget.fund.record",
       "budget.fund.update", "budget.allocation.view", "budget.allocation.create", "budget.balance.view",
       "budget.supplemental_app.initiate", "myca.request.view", "report.operational.run", "report.budget.run",
       "report.export.pdf", "report.export.data", "document.version.upload",
@@ -89,12 +92,15 @@ const SEEDS: RoleSeed[] = [
   {
     code: "budget_officer",
     name: "Budget Officer",
-    description: "Confirms allocations, validates funding, approves Final PPMPs and issues the Certificate of Availability of Funds (CAF).",
+    description: "Runs the Budget Call, reviews and approves endorsed proposals, generates BP202 / WFP, prepares the DBM package, confirms allocations, validates funding, approves Final PPMPs and issues the Certificate of Availability of Funds (CAF).",
     scope: "agency_wide",
     isPlatformAdmin: false,
     tone: "neutral",
     grants: [
-      "budget.fund.view", "budget.allocation.view", "budget.allocation.confirm", "budget.allocation.revise",
+      "planning.budget_call.view", "planning.budget_call.create", "planning.budget_call.open", "planning.budget_call.close",
+      "planning.proposal.view", "planning.proposal.review", "planning.proposal.approve", "planning.proposal.return",
+      "planning.proposal.reject", "planning.bp202.generate", "planning.dbm_package.prepare", "planning.dbm_package.record_submission",
+      "document.version.upload", "budget.fund.view", "budget.allocation.view", "budget.allocation.confirm", "budget.allocation.revise",
       "budget.balance.view", "budget.validation.run", "budget.validation.view", "budget.final_ppmp.approve",
       "budget.caf.view", "budget.caf.prepare", "budget.caf.issue", "budget.caf.print", "budget.caf.supersede",
       "planning.app.view", "planning.ppmp.view", "procurement.pr.view", "procurement.activity.view",
@@ -104,12 +110,12 @@ const SEEDS: RoleSeed[] = [
   {
     code: "bac_secretariat",
     name: "BAC Secretariat",
-    description: "Administers procurement activities: APP consolidation, calendar, postings, bulletins, bid intake, supplier registration review and BAC records.",
+    description: "Administers procurement activities: agency-wide PPMP and APP consolidation, calendar, postings, bulletins, bid intake, supplier registration review and BAC records.",
     scope: "agency_wide",
     isPlatformAdmin: false,
     tone: "neutral",
     grants: [
-      "planning.app.view", "planning.app.generate", "planning.app.lock", "planning.ppmp.view", "procurement.pr.view",
+      "planning.app.view", "planning.app.generate", "planning.app.lock", "planning.ppmp.view", "planning.ppmp.consolidate", "procurement.pr.view",
       "procurement.activity.view", "procurement.activity.open", "procurement.activity.close", "procurement.activity.suspend",
       "procurement.activity.resume", "procurement.mode.view", "procurement.mode.request", "procurement.calendar.view",
       "procurement.calendar.manage", "procurement.bulletin.view", "procurement.bulletin.issue",

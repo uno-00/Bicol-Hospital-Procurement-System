@@ -74,9 +74,11 @@ function PpmpDetailContent() {
   const sessionUser = user;
   const versions = all.filter((item) => item.fiscalYear === ppmp.fiscalYear && item.scope === ppmp.scope && item.divisionId === ppmp.divisionId).sort((a, b) => b.version - a.version);
   const newer = versions.find((item) => item.previousVersionId === ppmp.id);
-  // A proponent may refresh the draft plan of their own office; the Planning Unit may refresh any draft.
+  // A proponent may refresh the draft plan of their own office. The Division Head refreshes the division draft and the
+  // BAC Secretariat the agency-wide one; only an agency-wide user may change the agency-wide draft.
   const ownOffice = ppmp.scope === "office" && ppmp.officeId === user.officeId && can("planning.ppmp.prepare_own");
-  const editable = ppmp.status === "draft" && (can("planning.ppmp.consolidate") || ownOffice);
+  const consolidator = can("planning.ppmp.consolidate") && (ppmp.scope !== "agency" || user.scope === "agency_wide");
+  const editable = ppmp.status === "draft" && (consolidator || ownOffice);
   const proposalsById = new Map(proposals.map((proposal) => [proposal.id, proposal]));
   const staleLines = ppmp.scope !== "agency" ? ppmp.lines.filter((line) => proposalsById.get(line.proposalId)?.status !== "approved") : [];
   const sourceDivisions = consolidatedDivisionPpmps(all, ppmp.fiscalYear);

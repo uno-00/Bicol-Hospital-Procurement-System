@@ -40,7 +40,7 @@ import { stateMeta } from "@/mock/workflow";
 const CYCLE = [
   { id: "prepared", label: "Call prepared", description: "Dates and instructions" },
   { id: "open", label: "Open for proposals", description: "Proponents submit" },
-  { id: "review", label: "Review and approval", description: "Division, then Planning" },
+  { id: "review", label: "Review and approval", description: "Division, then Budget" },
   { id: "ppmp", label: "Indicative PPMP", description: "Consolidated agency-wide" },
   { id: "ranking", label: "Ranking & selection", description: "HoPE decides" },
   { id: "app", label: "Indicative APP", description: "Approved and locked" },
@@ -253,7 +253,7 @@ function BudgetCallContent() {
             {call.status === "open" ? <ProgressBar value={elapsed} max={windowDays} tone={daysLeft <= 7 ? "warning" : "neutral"} label={`${daysLeft} days left of ${windowDays}`} showValue /> : null}
             {call.status === "closed" && pendingReview > 0 ? (
               <p className="text-sm text-slate-600">
-                Review continues: {pendingReview} proposal{pendingReview === 1 ? " is" : "s are"} still with the Division Heads or the Planning Unit.
+                Review continues: {pendingReview} proposal{pendingReview === 1 ? " is" : "s are"} still with the Division Heads or the Budget Officer.
               </p>
             ) : null}
           </PlanningStatusCard>

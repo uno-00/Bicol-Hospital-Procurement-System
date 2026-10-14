@@ -182,7 +182,7 @@ function PpmpListContent() {
         filters={filters}
         initialSort={{ key: "plan", direction: "desc" }}
         emptyTitle="No Indicative PPMP versions"
-        emptyDescription="Versions appear here once the Planning Unit prepares the division drafts."
+        emptyDescription="Versions appear here once the division drafts are prepared."
         caption="Indicative PPMP versions"
       />
 

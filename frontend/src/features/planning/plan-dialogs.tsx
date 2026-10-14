@@ -30,7 +30,7 @@ import {
 } from "@/mock/modules/planning/logic";
 import type { BudgetCall, DbmPackage, IndicativeApp, IndicativePpmp, Proposal, RankingEntry, RankingRound } from "@/mock/modules/planning/types";
 import { appWorkflow, ppmpWorkflow } from "@/mock/modules/planning/workflows";
-import { officeName } from "@/mock/people";
+import { canSeeOffice, officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
 import { stateMeta } from "@/mock/workflow";
 import { addPlanningRecord, historyItem } from "./store-ops";
@@ -80,7 +80,8 @@ function PreparePpmpBody({ onClose, defaultFiscalYear }: DialogProps & { default
 
   const sessionUser = user;
   const year = Number(fy);
-  const rows = DIVISION_IDS.map((divisionId) => {
+  // A Division Head prepares only the divisions in their scope; the agency-wide draft needs an agency-wide user.
+  const rows = DIVISION_IDS.filter((divisionId) => canSeeOffice(user, divisionId)).map((divisionId) => {
     const eligible = eligibleForDivision(proposals, year, divisionId);
     const versions = ppmps.filter((item) => item.fiscalYear === year && item.divisionId === divisionId);
     const active = latestVersion(versions.filter((item) => item.status !== "superseded"));
@@ -89,7 +90,8 @@ function PreparePpmpBody({ onClose, defaultFiscalYear }: DialogProps & { default
   }).filter((row) => row.eligible.length > 0 || row.active);
   const agencyVersions = ppmps.filter((item) => item.fiscalYear === year && item.scope === "agency");
   const agencyActive = latestVersion(agencyVersions.filter((item) => item.status !== "superseded"));
-  const createAgency = !agencyActive && rows.length > 0;
+  const agencyWide = user.scope === "agency_wide";
+  const createAgency = agencyWide && !agencyActive && rows.length > 0;
   const toCreate = rows.filter((row) => row.create);
 
   function prepare() {
@@ -177,7 +179,7 @@ function PreparePpmpBody({ onClose, defaultFiscalYear }: DialogProps & { default
         </Field>
         {rows.length === 0 ? (
           <Alert tone="info" title={`No approved FY ${year} proposals yet`}>
-            Division drafts can be prepared once the Planning Unit approves proposals for this fiscal year.
+            Division drafts can be prepared once the Budget Officer approves proposals for this fiscal year.
           </Alert>
         ) : (
           <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
@@ -192,10 +194,12 @@ function PreparePpmpBody({ onClose, defaultFiscalYear }: DialogProps & { default
                 <PlanOutcome active={row.active} />
               </li>
             ))}
-            <li className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 px-4 py-3 text-sm">
-              <span className="font-medium text-slate-900">Agency-wide Indicative PPMP</span>
-              <PlanOutcome active={agencyActive} />
-            </li>
+            {agencyWide ? (
+              <li className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 px-4 py-3 text-sm">
+                <span className="font-medium text-slate-900">Agency-wide Indicative PPMP</span>
+                <PlanOutcome active={agencyActive} />
+              </li>
+            ) : null}
           </ul>
         )}
         {rows.length > 0 && toCreate.length === 0 && !createAgency ? <Alert tone="neutral">Every division already has an active version for FY {year}. Changes to a consolidated version are made through a controlled revision.</Alert> : null}

@@ -26,7 +26,7 @@ function yearsOf(calls: BudgetCall[], proposals: Proposal[]): number[] {
 /**
  * Lets a proponent assemble the Indicative PPMP of their own office from the
  * office's approved proposals for a fiscal year (planning.ppmp.prepare_own).
- * The plan is a draft the office can print; the Planning Unit still prepares
+ * The plan is a draft the office can print; the Division Head still prepares
  * and consolidates the division and agency-wide plans.
  */
 function Body({ onClose, defaultFiscalYear }: { onClose: () => void; defaultFiscalYear: number }) {
@@ -111,11 +111,11 @@ function Body({ onClose, defaultFiscalYear }: { onClose: () => void; defaultFisc
 
         {activeDraft ? (
           <Alert tone="info" title={`${ppmpLabel(activeDraft)} is still a draft`}>
-            Open it to refresh its lines or print it. A new version can be generated once this draft is consolidated by the Planning Unit.
+            Open it to refresh its lines or print it. A new version can be generated once this draft is consolidated by the Division Head.
           </Alert>
         ) : eligible.length === 0 ? (
           <Alert tone="info" title={`No approved FY ${year} proposals for ${officeName(officeId, true)}`}>
-            The plan is assembled from approved proposals only. Submit your proposals and wait for the Planning Unit’s approval.
+            The plan is assembled from approved proposals only. Submit your proposals and wait for the Budget Officer’s approval.
           </Alert>
         ) : (
           <div className="rounded-lg border border-slate-200">

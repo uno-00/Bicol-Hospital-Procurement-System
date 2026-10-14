@@ -30,7 +30,7 @@ function NewProposalContent() {
       {openCall ? (
         <>
           <Alert tone="info" icon={CalendarClock} title={`${openCall.title} is open`}>
-            Submissions close on {formatDate(openCall.closesOn)} — {Math.max(0, daysFromToday(openCall.closesOn))} days from today. Your Division Head endorses the proposal before the Planning Unit reviews it.
+            Submissions close on {formatDate(openCall.closesOn)} — {Math.max(0, daysFromToday(openCall.closesOn))} days from today. Your Division Head endorses the proposal before the Budget Officer reviews it.
           </Alert>
           <ProposalWizard call={openCall} />
         </>
@@ -41,8 +41,8 @@ function NewProposalContent() {
             title="No Budget Call is open"
             description={
               latest
-                ? `${latest.title} ${latest.status === "closed" ? `closed on ${formatDate(latest.closesOn)}` : "has not been opened yet"}. New proposals can be prepared when the Planning Unit opens the next call.`
-                : "New proposals can be prepared when the Planning Unit opens a Budget Call."
+                ? `${latest.title} ${latest.status === "closed" ? `closed on ${formatDate(latest.closesOn)}` : "has not been opened yet"}. New proposals can be prepared when the Budget Officer opens the next call.`
+                : "New proposals can be prepared when the Budget Officer opens a Budget Call."
             }
             action={
               <LinkButton href={routes.budgetCalls} variant="secondary">

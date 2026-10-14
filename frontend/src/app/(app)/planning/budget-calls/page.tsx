@@ -152,7 +152,7 @@ function BudgetCallsContent() {
         filters={filters}
         initialSort={{ key: "fy", direction: "desc" }}
         emptyTitle="No Budget Calls yet"
-        emptyDescription="The Planning Unit creates a Budget Call to start the planning cycle for a fiscal year."
+        emptyDescription="The Budget Officer creates a Budget Call to start the planning cycle for a fiscal year."
         caption="Budget Calls"
       />
 

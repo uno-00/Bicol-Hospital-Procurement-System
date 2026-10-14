@@ -137,7 +137,7 @@ function ProposalsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Project Proposals"
-        description="Proposals under each Budget Call, from draft to division endorsement and Planning Unit approval."
+        description="Proposals under each Budget Call, from draft to division endorsement and Budget Officer approval."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Planning" }, { label: "Project Proposals" }]}
         actions={
           can("planning.proposal.create") ? (
@@ -157,7 +157,7 @@ function ProposalsContent() {
           href={openCall ? routes.budgetCall(openCall.id) : routes.budgetCalls}
         />
         <StatCard label="Awaiting endorsement" value={count("submitted")} tone="neutral" hint="With the Division Heads" />
-        <StatCard label="Awaiting planning approval" value={count("endorsed")} tone="neutral" hint="With the Planning Unit" />
+        <StatCard label="Awaiting budget approval" value={count("endorsed")} tone="neutral" hint="With the Budget Officer" />
         <StatCard label="Returned for correction" value={count("returned")} tone="warning" hint="Proponents to correct and resubmit" />
       </div>
 

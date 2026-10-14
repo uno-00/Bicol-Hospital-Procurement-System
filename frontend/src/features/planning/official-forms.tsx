@@ -750,7 +750,7 @@ export function Bp202Form({ proposal, fiscalYear, rank, generatedAt }: { proposa
           </tr>
           <tr>
             <td className={F_CELL}>{" "}</td>
-            <td className={F_CELL}>Planning Unit — approval</td>
+            <td className={F_CELL}>Budget Officer — approval</td>
             <td className={cn(F_CELL, "text-center")}>{proposal.approvedAt ? "✓" : ""}</td>
             <td className={F_CELL} />
             <td className={F_CELL} />

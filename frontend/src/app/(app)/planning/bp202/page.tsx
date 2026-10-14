@@ -341,7 +341,7 @@ function Bp202Content() {
                     ))}
                   </div>
                   <div className="overflow-x-auto scroll-thin">
-                    <WfpForm header={{ proponent: "Bicol Regional Hospital and Medical Center", fiscalYear: activeFy, overallObjective: `Consolidated Work and Financial Plan for FY ${activeFy}, generated from ${current.sourcePpmpNumber} · v${current.sourcePpmpVersion}.`, planLevel: "Draft Budget" }} groups={wfpGroups} preparedBy={{ name: current.generatedByName, title: "Planning Unit", date: current.generatedAt }} />
+                    <WfpForm header={{ proponent: "Bicol Regional Hospital and Medical Center", fiscalYear: activeFy, overallObjective: `Consolidated Work and Financial Plan for FY ${activeFy}, generated from ${current.sourcePpmpNumber} · v${current.sourcePpmpVersion}.`, planLevel: "Draft Budget" }} groups={wfpGroups} preparedBy={{ name: current.generatedByName, title: "Budget Officer", date: current.generatedAt }} />
                   </div>
                   <DataTable
                     rows={current.wfpLines}
@@ -420,7 +420,7 @@ function Bp202Content() {
       {current ? (
         <div className="hidden print:block">
           {tab === "wfp" ? (
-            <WfpForm header={{ proponent: "Bicol Regional Hospital and Medical Center", fiscalYear: activeFy, overallObjective: `Consolidated Work and Financial Plan for FY ${activeFy}, generated from ${current.sourcePpmpNumber} · v${current.sourcePpmpVersion}.`, planLevel: "Draft Budget" }} groups={wfpGroups} preparedBy={{ name: current.generatedByName, title: "Planning Unit", date: current.generatedAt }} />
+            <WfpForm header={{ proponent: "Bicol Regional Hospital and Medical Center", fiscalYear: activeFy, overallObjective: `Consolidated Work and Financial Plan for FY ${activeFy}, generated from ${current.sourcePpmpNumber} · v${current.sourcePpmpVersion}.`, planLevel: "Draft Budget" }} groups={wfpGroups} preparedBy={{ name: current.generatedByName, title: "Budget Officer", date: current.generatedAt }} />
           ) : (
             profileLines.map((line) => {
               const proposal = proposalsById.get(line.proposalId);

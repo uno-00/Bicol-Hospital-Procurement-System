@@ -38,6 +38,8 @@ export interface WorkflowActionDef<R extends MockRecord = MockRecord> {
   successMessage?: string;
   /** Segregation of duties: refuse if this actor performed any of these action codes on the record. */
   forbidSameActorAs?: string[];
+  /** True when only an agency-wide user may take the action on this record, e.g. consolidating the agency-wide PPMP. */
+  agencyWideOnly?: (record: R) => boolean;
   /** A business gate. Return a message to block the action, or null to allow it. */
   guard?: (record: R) => string | null;
   /** Extra fields to set on the record when the action runs. */
@@ -119,6 +121,9 @@ export function evaluateActions<R extends MockRecord>(
 
       if (!canSeeOffice(actor, record.officeId)) {
         reasons.push("This record is outside your office scope.");
+        blockedBy.push("scope");
+      } else if (action.agencyWideOnly?.(record) && actor.scope !== "agency_wide") {
+        reasons.push("Only an agency-wide user can take this action on an agency-wide record.");
         blockedBy.push("scope");
       }
 

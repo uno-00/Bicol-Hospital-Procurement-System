@@ -47,7 +47,7 @@ export const budgetCallWorkflow = defineWorkflow<BudgetCall>({
   entityLabel: "Budget Call",
   collection: "budgetCalls",
   states: {
-    draft: { label: "Draft", tone: "neutral", description: "Being configured by the Planning Unit. Proponents cannot submit under it yet." },
+    draft: { label: "Draft", tone: "neutral", description: "Being configured by the Budget Officer. Proponents cannot submit under it yet." },
     open: { label: "Open", tone: "info", description: "Accepting project proposals until the closing date." },
     closed: { label: "Closed", tone: "neutral", description: "No new submissions. Proposals already submitted continue through review.", terminal: true },
   },
@@ -114,7 +114,7 @@ export const proposalWorkflow = defineWorkflow<Proposal>({
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Being prepared by the proponent. Complete every planning section, then submit." },
     submitted: { label: "Submitted", tone: "info", description: "Awaiting endorsement by the Division Head." },
-    endorsed: { label: "Endorsed", tone: "info", description: "Endorsed by the division; awaiting Planning Unit review and approval." },
+    endorsed: { label: "Endorsed", tone: "info", description: "Endorsed by the division; awaiting the Budget Officer's review and approval." },
     approved: { label: "Approved", tone: "success", description: "Approved. Eligible for the Indicative PPMP and the ranking round.", terminal: true },
     returned: { label: "Returned", tone: "warning", description: "Returned to the proponent with a reason. Correct and resubmit while the Budget Call is open." },
     rejected: { label: "Rejected", tone: "danger", description: "Rejected with a recorded reason. Kept for the record; not used downstream.", terminal: true },
@@ -151,9 +151,9 @@ export const proposalWorkflow = defineWorkflow<Proposal>({
       to: "endorsed",
       permission: "planning.proposal.endorse",
       forbidSameActorAs: ["submit", "resubmit"],
-      confirmMessage: "The proposal moves to the Planning Unit for review and approval.",
+      confirmMessage: "The proposal moves to the Budget Officer for review and approval.",
       patch: (_proposal, context) => ({ endorsedAt: context.at }),
-      notify: { roleCodes: ["planning_officer"], title: "Proposal endorsed — awaiting planning approval" },
+      notify: { roleCodes: ["budget_officer"], title: "Proposal endorsed — awaiting budget approval" },
       successMessage: "Proposal endorsed.",
     },
     {
@@ -214,6 +214,7 @@ export const ppmpWorkflow = defineWorkflow<IndicativePpmp>({
       from: ["draft"],
       to: "consolidated",
       permission: "planning.ppmp.consolidate",
+      agencyWideOnly: (ppmp) => ppmp.scope === "agency",
       confirmMessage: "This version becomes read-only. Later changes need a controlled revision.",
       guard: (ppmp) => {
         if (ppmp.lines.length === 0) return "There are no lines yet. Refresh the lines from approved proposals first.";
