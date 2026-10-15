@@ -14,7 +14,9 @@ use App\Domain\Workflow\Gates\GateRegistry;
 use App\Infrastructure\Document\ClamAvDocumentScanner;
 use App\Infrastructure\Document\FilesystemDocumentStorage;
 use App\Infrastructure\Document\NullDocumentScanner;
+use App\Application\Planning\IndicativeAppTransitionSideEffect;
 use App\Application\Planning\PlanningProposalTransitionSideEffect;
+use App\Infrastructure\Workflow\Gates\EpaRuleGate;
 use App\Application\Workflow\WorkflowTransitionPipeline;
 use App\Infrastructure\Workflow\Gates\AllowGate;
 use App\Infrastructure\Workflow\Gates\BlockGate;
@@ -74,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
             $registry->register(new OverrideRequiredGate);
             $registry->register(new BudgetCallOpenGate);
             $registry->register($app->make(ProposalSubmissionReadyGate::class));
+            $registry->register($app->make(EpaRuleGate::class));
 
             return $registry;
         });
@@ -82,6 +85,7 @@ class AppServiceProvider extends ServiceProvider
             ->needs('$sideEffects')
             ->give(fn ($app): array => [
                 $app->make(PlanningProposalTransitionSideEffect::class),
+                $app->make(IndicativeAppTransitionSideEffect::class),
             ]);
     }
 

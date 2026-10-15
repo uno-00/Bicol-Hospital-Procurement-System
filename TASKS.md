@@ -151,11 +151,12 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Proposal review / return / reject workflow
 - [x] Consolidated Indicative PPMP per division
 - [x] Consolidated BP202 and WFP
-- [ ] Project ranking portal
-- [ ] HoPE selection of projects
-- [ ] Consolidated Indicative APP (agency-wide, BAC users)
-- [ ] Indicative APP lock
-- [ ] DBM submission package record
+- [~] Project ranking portal *(backend done and tested; real ranking method blocked on decision register item 2)*
+- [x] HoPE selection of projects *(backend)*
+- [x] Consolidated Indicative APP (agency-wide, BAC users) *(backend; approval waits on EPA, item 1)*
+- [x] Indicative APP lock *(backend)*
+- [~] DBM submission package record *(backend done; official DBM format unconfirmed)*
+- [ ] Connect the frontend Phase 1 screens to the new backend endpoints *(see `docs/PHASE-1-BACKEND-STATUS.md`)*
 
 ### Review gate 3
 - [ ] **Demo Phase 1 to BRHMC** — highest-value feedback point

@@ -197,6 +197,7 @@ final class WorkflowTransitionPipeline
             'platform_probe' => '/platform/workflow/probes/'.$entityId,
             'platform_document_probe' => '/platform/documents/probes/'.$entityId,
             'project_proposal' => '/planning/proposals/'.$entityId,
+            'app_version' => '/planning/indicative-app/'.$entityId,
             default => '/records/'.$entityType.'/'.$entityId,
         };
     }

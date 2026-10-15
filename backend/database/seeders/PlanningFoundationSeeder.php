@@ -7,6 +7,8 @@ namespace Database\Seeders;
 use App\Domain\Identity\AuthStatus;
 use App\Domain\Planning\PlanningPermissions;
 use App\Models\Module;
+use App\Models\NotificationEventMapping;
+use App\Models\NotificationTemplate;
 use App\Models\NumberingScheme;
 use App\Models\Office;
 use App\Models\Permission;
@@ -26,7 +28,11 @@ final class PlanningFoundationSeeder extends Seeder
         foreach (PlanningPermissions::definitions() as $definition) {
             Permission::query()->updateOrCreate(
                 ['code' => $definition['code']],
-                ['name' => $definition['name']],
+                [
+                    'name' => $definition['name'],
+                    'requires_step_up' => $definition['requires_step_up'] ?? false,
+                    'forbidden_for_platform_admin' => $definition['forbidden_for_platform_admin'] ?? false,
+                ],
             );
         }
 
@@ -113,6 +119,70 @@ final class PlanningFoundationSeeder extends Seeder
             ],
         );
 
+        NumberingScheme::query()->updateOrCreate(
+            ['code' => 'planning.indicative_app'],
+            [
+                'name' => 'Indicative APP Number',
+                'format_template' => '{prefix}-{fiscal_year}-{sequence:3}',
+                'scope' => 'agency',
+                'reset_period' => 'fiscal_year',
+                'config' => ['prefix' => 'IAPP'],
+                'status' => 'active',
+            ],
+        );
+
+        WorkflowDefinition::query()->updateOrCreate(
+            ['code' => 'planning.indicative_app', 'version' => 1],
+            [
+                'name' => 'Indicative APP Approval and Lock',
+                'status' => 'active',
+                'definition' => [
+                    'initial_state' => 'draft',
+                    'module_code' => 'planning',
+                    'transitions' => [
+                        [
+                            'code' => 'submit',
+                            'from' => 'draft',
+                            'to' => 'submitted',
+                            'permission' => 'planning.app.generate',
+                            'assignment_role' => 'hope',
+                        ],
+                        [
+                            'code' => 'submit',
+                            'from' => 'returned',
+                            'to' => 'submitted',
+                            'permission' => 'planning.app.generate',
+                            'assignment_role' => 'hope',
+                        ],
+                        [
+                            'code' => 'return',
+                            'from' => 'submitted',
+                            'to' => 'returned',
+                            'permission' => 'planning.app.approve',
+                            'forbids_same_actor_after' => ['submit'],
+                        ],
+                        [
+                            'code' => 'approve',
+                            'from' => 'submitted',
+                            'to' => 'approved',
+                            'permission' => 'planning.app.approve',
+                            'gates' => ['planning.app.epa'],
+                            'forbids_same_actor_after' => ['submit'],
+                            'assignment_role' => 'bac_secretariat',
+                        ],
+                        [
+                            'code' => 'lock',
+                            'from' => 'approved',
+                            'to' => 'locked',
+                            'permission' => 'planning.app.lock',
+                        ],
+                    ],
+                ],
+            ],
+        );
+
+        $this->seedNotificationMappings();
+
         $rootOffice = Office::query()->where('code', 'BRHMC')->firstOrFail();
         $planningOffice = Office::query()->where('code', 'PLANNING')->firstOrFail();
 
@@ -145,6 +215,48 @@ final class PlanningFoundationSeeder extends Seeder
                 'planning.ppmp.view',
                 'planning.ppmp.consolidate',
                 'planning.bp202.generate',
+                'planning.ranking.view',
+                'planning.ranking.create',
+                'planning.ranking.record',
+                'planning.ranking.complete',
+                'planning.selection.view',
+                'planning.app.view',
+            ])->pluck('id'),
+        );
+
+        $hopeRole = Role::query()->updateOrCreate(
+            ['code' => 'hope'],
+            ['name' => 'Head of Procuring Entity', 'is_platform_admin' => false, 'status' => 'active'],
+        );
+
+        $hopeRole->permissions()->sync(
+            Permission::query()->whereIn('code', [
+                'planning.budget_call.view',
+                'planning.ppmp.view',
+                'planning.ranking.view',
+                'planning.selection.view',
+                'planning.selection.record',
+                'planning.app.view',
+                'planning.app.approve',
+            ])->pluck('id'),
+        );
+
+        $bacSecretariatRole = Role::query()->updateOrCreate(
+            ['code' => 'bac_secretariat'],
+            ['name' => 'BAC Secretariat', 'is_platform_admin' => false, 'status' => 'active'],
+        );
+
+        $bacSecretariatRole->permissions()->sync(
+            Permission::query()->whereIn('code', [
+                'planning.budget_call.view',
+                'planning.ppmp.view',
+                'planning.ranking.view',
+                'planning.selection.view',
+                'planning.app.view',
+                'planning.app.generate',
+                'planning.app.lock',
+                'planning.dbm_package.prepare',
+                'planning.dbm_package.record_submission',
             ])->pluck('id'),
         );
 
@@ -270,5 +382,91 @@ final class PlanningFoundationSeeder extends Seeder
             ],
             ['office_id' => null, 'effective_to' => null],
         );
+
+        $this->seedAgencyWideUser('hope@bpms.local', 'Head of Procuring Entity', $rootOffice->id, $hopeRole);
+        $this->seedAgencyWideUser('bacsec@bpms.local', 'BAC Secretariat', $rootOffice->id, $bacSecretariatRole);
+    }
+
+    private function seedAgencyWideUser(string $email, string $name, int $officeId, Role $role): void
+    {
+        $user = User::query()->updateOrCreate(
+            ['email' => $email],
+            [
+                'name' => $name,
+                'password' => Hash::make('password'),
+                'office_id' => $officeId,
+                'auth_status' => AuthStatus::Active,
+            ],
+        );
+
+        UserRole::query()->updateOrCreate(
+            ['user_id' => $user->id, 'role_id' => $role->id, 'effective_from' => '2026-01-01'],
+            ['effective_to' => null],
+        );
+
+        UserOfficeScope::query()->updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'scope_type' => OfficeScopeType::AgencyWide->value,
+                'effective_from' => '2026-01-01',
+            ],
+            ['office_id' => null, 'effective_to' => null],
+        );
+    }
+
+    private function seedNotificationMappings(): void
+    {
+        $mappings = [
+            [
+                'event_type' => 'planning.ranking.completed',
+                'name' => 'Project Ranking Completed',
+                'subject' => 'Ranked projects ready for selection',
+                'body' => '{{actor_name}} completed the project ranking ({{project_count}} projects). The ranked list is ready for HoPE selection.',
+                'recipient_rule' => 'role:hope',
+            ],
+            [
+                'event_type' => 'workflow.planning.indicative_app.submit',
+                'name' => 'Indicative APP Submitted',
+                'subject' => 'Indicative APP submitted for approval',
+                'body' => '{{actor_name}} submitted the Indicative APP for approval.',
+                'recipient_rule' => 'role:hope',
+            ],
+            [
+                'event_type' => 'workflow.planning.indicative_app.return',
+                'name' => 'Indicative APP Returned',
+                'subject' => 'Indicative APP returned',
+                'body' => '{{actor_name}} returned the Indicative APP for correction.',
+                'recipient_rule' => 'role:bac_secretariat',
+            ],
+            [
+                'event_type' => 'workflow.planning.indicative_app.approve',
+                'name' => 'Indicative APP Approved',
+                'subject' => 'Indicative APP approved and ready to lock',
+                'body' => '{{actor_name}} approved the Indicative APP. It can now be locked.',
+                'recipient_rule' => 'role:bac_secretariat',
+            ],
+        ];
+
+        foreach ($mappings as $mapping) {
+            $template = NotificationTemplate::query()->updateOrCreate(
+                ['code' => $mapping['event_type']],
+                [
+                    'name' => $mapping['name'],
+                    'subject_template' => $mapping['subject'],
+                    'body_template' => $mapping['body'],
+                    'status' => 'active',
+                ],
+            );
+
+            NotificationEventMapping::query()->updateOrCreate(
+                ['event_type' => $mapping['event_type']],
+                [
+                    'notification_template_id' => $template->id,
+                    'channels' => ['in_app'],
+                    'recipient_rule' => $mapping['recipient_rule'],
+                    'enabled' => true,
+                ],
+            );
+        }
     }
 }
