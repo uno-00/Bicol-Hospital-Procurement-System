@@ -91,6 +91,7 @@ final class PlanningFoundationSeeder extends Seeder
                             'from' => 'submitted',
                             'to' => 'returned',
                             'permission' => 'planning.proposal.return',
+                            'reason_required' => true,
                             'forbids_same_actor_after' => ['submit'],
                         ],
                         [
@@ -98,6 +99,7 @@ final class PlanningFoundationSeeder extends Seeder
                             'from' => 'submitted',
                             'to' => 'rejected',
                             'permission' => 'planning.proposal.reject',
+                            'reason_required' => true,
                             'forbids_same_actor_after' => ['submit'],
                         ],
                         [
@@ -112,6 +114,7 @@ final class PlanningFoundationSeeder extends Seeder
                             'from' => 'endorsed',
                             'to' => 'rejected',
                             'permission' => 'planning.proposal.reject',
+                            'reason_required' => true,
                             'forbids_same_actor_after' => ['submit', 'endorse'],
                         ],
                     ],
@@ -159,6 +162,7 @@ final class PlanningFoundationSeeder extends Seeder
                             'from' => 'submitted',
                             'to' => 'returned',
                             'permission' => 'planning.app.approve',
+                            'reason_required' => true,
                             'forbids_same_actor_after' => ['submit'],
                         ],
                         [
@@ -214,6 +218,7 @@ final class PlanningFoundationSeeder extends Seeder
                 'planning.proposal.reject',
                 'planning.ppmp.view',
                 'planning.ppmp.consolidate',
+                'planning.ppmp.revise',
                 'planning.bp202.generate',
                 'planning.ranking.view',
                 'planning.ranking.create',
@@ -290,6 +295,9 @@ final class PlanningFoundationSeeder extends Seeder
                 'planning.proposal.endorse',
                 'planning.proposal.return',
                 'planning.proposal.reject',
+                'planning.ppmp.view',
+                'planning.ppmp.prepare_own',
+                'planning.ppmp.revise',
             ])->pluck('id'),
         );
 

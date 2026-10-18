@@ -64,6 +64,14 @@ final class WorkflowTransitionPipeline
 
         $this->segregationOfDutiesChecker->assertAllowed($instance, $transition, $command->actor);
 
+        if ($transition->reasonRequired && trim((string) $command->reason) === '') {
+            throw new BusinessValidationException(
+                'REASON_REQUIRED',
+                'A reason is required for this action.',
+                ['reason' => ['Give the reason for this action.']],
+            );
+        }
+
         $gateEvaluations = $this->gateRegistry->evaluateAll(
             $transition->gates,
             new GateContext($instance, $transition->code, $command->actor),

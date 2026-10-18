@@ -34,10 +34,7 @@ final class Bp202WfpConsolidationService
             );
         }
 
-        $agencyPpmp = IndicativePpmpVersion::query()
-            ->where('budget_call_id', $budgetCallId)
-            ->where('scope', PpmpScope::Agency->value)
-            ->first();
+        $agencyPpmp = IndicativePpmpService::currentAgencyVersion($budgetCallId);
 
         if ($agencyPpmp === null || $agencyPpmp->status !== IndicativePpmpStatus::Consolidated->value) {
             throw new BusinessValidationException(

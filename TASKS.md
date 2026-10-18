@@ -149,7 +149,9 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Work and Financial Plan
 - [x] Multi-Year Contract Authority flag on proposal
 - [x] Proposal review / return / reject workflow
-- [x] Consolidated Indicative PPMP per division
+- [x] Consolidated Indicative PPMP per division *(Division Head prepares own division; controlled revision)*
+- [x] Database triggers protecting Phase 1 decision records *(selection, ranking, APP, DBM package)*
+- [x] Reasons required on proposal return / reject and APP return
 - [x] Consolidated BP202 and WFP
 - [~] Project ranking portal *(backend done and tested; real ranking method blocked on decision register item 2)*
 - [x] HoPE selection of projects *(backend)*

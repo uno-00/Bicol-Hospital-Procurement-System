@@ -1,10 +1,10 @@
 # Phase 1 Backend — Status and Remaining Work
 
-Updated 2026-10-16. Covers the backend for Phase 1, Planning and Indicative APP.
+Updated 2026-10-19. Covers the backend for Phase 1, Planning and Indicative APP.
 
 ## Where Phase 1 stands
 
-The whole Phase 1 chain now exists in the backend, from Budget Call to the DBM package. All 106 backend tests pass. The new Phase 1 tests also pass against MySQL 8.
+The whole Phase 1 chain now exists in the backend, from Budget Call to the DBM package. All 118 backend tests pass. The Planning and Audit tests also pass against MySQL 8.
 
 Two parts cannot run in production until BRHMC answers open questions. The code is built so those answers are entered as settings, not written into the code.
 
@@ -54,6 +54,23 @@ BAC Secretariat submits and locks. The HoPE approves or returns. The person who 
 
 **Audit and notifications.** Every step writes an audit event. In-app notifications go to the HoPE when ranking completes and when an APP is submitted. They go to BAC Secretariat when an APP is returned or approved.
 
+## Added on 19 October
+
+**Division PPMP by the Division Head.** A Division Head can now prepare and consolidate their own division's Indicative PPMP. This matches BRHMC answer B3. They cannot touch another division's PPMP or the agency PPMP. PPMP lists and details are now filtered by office scope, so a Division Head sees only their own division.
+
+**Controlled PPMP revision.** A consolidated PPMP can be revised with a reason. The revision is a new draft version that points at the old one, and the old version is kept unchanged. The agency PPMP is fixed once BP202 / WFP has been generated from it.
+
+**Database protection.** The database now refuses direct edits that bypass the application:
+
+- HoPE decisions, APP lines and APP revisions cannot be changed or deleted.
+- A completed ranking and its entries cannot be changed.
+- A locked APP cannot be changed, and no APP version can be deleted.
+- A DBM package cannot be changed once its external reference is recorded.
+
+These rules work on both MySQL and SQLite, so the normal test run checks them.
+
+**Required reasons.** Returning or rejecting a proposal, and returning an APP, now require a reason. Each workflow's list of available actions says which actions need one, so screens can ask for it.
+
 ## New API endpoints
 
 All are under `/api/v1/planning` and need an internal login.
@@ -69,6 +86,7 @@ All are under `/api/v1/planning` and need an internal login.
 | GET | `/indicative-app/{id}` | `planning.app.view` |
 | POST | `/indicative-app/{id}/transitions/{submit,return,approve,lock}` | Set by the workflow |
 | POST | `/indicative-app/{id}/revise` | `planning.app.generate` |
+| POST | `/indicative-ppmp/{id}/revise` | `planning.ppmp.revise` |
 | POST | `/indicative-app/{id}/dbm-package` | `planning.dbm_package.prepare` |
 | GET | `/dbm-packages/{id}` | `planning.app.view` |
 | POST | `/dbm-packages/{id}/external-submission` | `planning.dbm_package.record_submission` |
@@ -102,8 +120,22 @@ The existing `planner@bpms.local` can now also run ranking rounds. These role bu
 2. **Admin screen for policies.** Ranking and EPA policies can be created through the existing policy API, but no screen exists for it.
 3. **Printable outputs**, once the layouts are confirmed.
 4. **Supplemental re-ranking.** Only one ranking round per Budget Call is allowed. A rule for re-ranking after a locked APP is not specified, so none was built.
-5. **Database-level protection.** Selection decisions, APP items and locked APPs are protected in code. Unlike the audit trail, they have no database triggers yet. Adding triggers would match the audit approach.
-6. **OpenAPI and TypeScript types** for the new endpoints, as part of the open P0.1 task.
+5. **OpenAPI and TypeScript types** for the new endpoints, as part of the open P0.1 task.
+6. **Duplicate-request protection** on the ranking, APP and DBM commands, using the existing idempotency-key guard.
+
+### Changes from BRHMC's answers that are not built yet
+
+`docs/reports/phase1-brhmc-answers-check.html` on main compares BRHMC's answers with the system. These answers change who does what in the backend. None of them is built yet.
+
+1. **Budget Officer role.** The Budget Officer opens and closes the Budget Call (C4) and generates BP202 / WFP (B3). Today the Planning Officer does both.
+2. **BAC Secretariat consolidates the agency PPMP** (B3). Today the Planning Officer does.
+3. **HoPE alone enters the ranks** (B2a). Today the Planning Officer ranks.
+4. **Budget or Planning reviews the Indicative APP before the HoPE approves** (B3). The APP workflow has no such step yet.
+5. **The Budget Officer prepares the DBM package and records it as submitted, with evidence attached** (B3, B4). Today the BAC Secretariat prepares it, and no evidence upload exists.
+6. **A memorandum on the Budget Call, HGDG optional, and a Budget reviewer for proposals** (C1, C2, C4). These were changed in the frontend mock-up only.
+7. **Separation of duties removed** (E1). BRHMC says one person may create, endorse and approve. Get this in writing before removing the checks.
+8. **"No same rank"** (B2d) already matches the default: two projects cannot share a rank.
+9. **EPA means Early Procurement Activity** (B1), but the rules cited are from RA 9184. The matching RA 12009 rules are still needed before the placeholder gate is replaced.
 
 ### Phase 1 demo
 

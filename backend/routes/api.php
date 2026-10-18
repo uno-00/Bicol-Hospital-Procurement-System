@@ -219,14 +219,19 @@ Route::prefix('v1')
             Route::get('/planning/budget-calls/{budgetCall}/indicative-ppmp', [IndicativePpmpController::class, 'index'])
                 ->middleware(['authorize:planning.ppmp.view,planning', 'module.enabled:planning']);
 
+            // Create and consolidate authorize in the service: agency PPMPs need
+            // planning.ppmp.consolidate, division PPMPs accept planning.ppmp.prepare_own.
             Route::post('/planning/indicative-ppmp', [IndicativePpmpController::class, 'store'])
-                ->middleware(['authorize:planning.ppmp.consolidate,planning', 'module.enabled:planning']);
+                ->middleware(['module.enabled:planning']);
 
             Route::get('/planning/indicative-ppmp/{ppmp}', [IndicativePpmpController::class, 'show'])
                 ->middleware(['authorize:planning.ppmp.view,planning', 'module.enabled:planning']);
 
             Route::post('/planning/indicative-ppmp/{ppmp}/consolidate', [IndicativePpmpController::class, 'consolidate'])
-                ->middleware(['authorize:planning.ppmp.consolidate,planning', 'module.enabled:planning']);
+                ->middleware(['module.enabled:planning']);
+
+            Route::post('/planning/indicative-ppmp/{ppmp}/revise', [IndicativePpmpController::class, 'revise'])
+                ->middleware(['authorize:planning.ppmp.revise,planning', 'module.enabled:planning']);
 
             Route::get('/planning/budget-calls/{budgetCall}/bp202-wfp', [Bp202WfpController::class, 'showForBudgetCall'])
                 ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);

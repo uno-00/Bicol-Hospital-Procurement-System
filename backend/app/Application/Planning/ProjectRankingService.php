@@ -72,14 +72,9 @@ final class ProjectRankingService
                 );
             }
 
-            $ppmp = IndicativePpmpVersion::query()
-                ->with('items')
-                ->where('budget_call_id', $budgetCall->id)
-                ->where('scope', PpmpScope::Agency->value)
-                ->where('status', IndicativePpmpStatus::Consolidated->value)
-                ->first();
+            $ppmp = IndicativePpmpService::currentAgencyVersion($budgetCall->id)?->load('items');
 
-            if ($ppmp === null) {
+            if ($ppmp === null || $ppmp->status !== IndicativePpmpStatus::Consolidated->value) {
                 throw new BusinessValidationException(
                     'AGENCY_PPMP_NOT_READY',
                     'Consolidate the agency Indicative PPMP before ranking projects.',

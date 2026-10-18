@@ -78,6 +78,7 @@ final class PermittedTransitionResolver
             'to_state' => $transition->to,
             'permission' => $transition->permission,
             'permitted' => $permitted,
+            'reason_required' => $transition->reasonRequired,
             'blocked_reasons' => $reasons,
             'gates' => array_map(
                 fn (GateEvaluation $evaluation): array => [

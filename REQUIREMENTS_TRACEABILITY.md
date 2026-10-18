@@ -56,7 +56,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P1-004 | Market Scoping | PARTIAL | Section API + content; official print deferred |
 | P1-005 | TOR | PARTIAL | Section API + content; official print deferred |
 | P1-006 | WFP | PARTIAL | Section API + content; official print deferred |
-| P1-007 | Indicative PPMP | IMPLEMENTED | Division and agency consolidation from approved proposals |
+| P1-007 | Indicative PPMP | IMPLEMENTED | Division and agency consolidation from approved proposals; Division Head prepares own division (B3); scope-filtered reads; controlled revision with reason, agency PPMP fixed after BP202: `PpmpDivisionAndRevisionTest` |
 | P1-008 | Project Ranking | PARTIAL | Round, eligible list, rank recording, completion with frozen hashed order: `ProjectRankingTest`, `RankingRulesTest`. Cannot run in production until BRHMC sets the ranking method (decision register item 2); unconfigured rules fail closed (no ties, no deviation) |
 | P1-009 | HoPE Selection | IMPLEMENTED | Append-only selected / not-selected decisions with reasons and supersession; order-deviation rule from ranking policy; admin exclusion: `HopeSelectionTest` |
 | P1-010 | Indicative APP | IMPLEMENTED | Generated only from selected projects via agency PPMP items, `planning.indicative_app` workflow (submit / return / approve / lock): `IndicativeAppTest`. Approval passes the EPA placeholder gate only by authorized override until item 1 is defined |

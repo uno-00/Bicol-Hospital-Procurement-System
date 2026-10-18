@@ -16,6 +16,7 @@ final readonly class TransitionDefinition
         public ?string $assignmentRole = null,
         /** @var list<string> */
         public array $forbidsSameActorAfter = [],
+        public bool $reasonRequired = false,
     ) {}
 
     /** @param  array<string, mixed>  $raw */
@@ -29,6 +30,7 @@ final readonly class TransitionDefinition
             gates: array_values($raw['gates'] ?? []),
             assignmentRole: isset($raw['assignment_role']) ? (string) $raw['assignment_role'] : null,
             forbidsSameActorAfter: array_values($raw['forbids_same_actor_after'] ?? []),
+            reasonRequired: ($raw['reason_required'] ?? false) === true,
         );
     }
 }
