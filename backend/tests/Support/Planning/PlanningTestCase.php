@@ -44,6 +44,9 @@ abstract class PlanningTestCase extends TestCase
         $this->seed(BudgetFoundationSeeder::class);
         $this->seed(PlanningFoundationSeeder::class);
 
+        // Step-up is enforced by the pipeline; these tests act as already re-authenticated.
+        $this->app->instance(\App\Application\Identity\StepUp\StepUpAuthProvider::class, new \Tests\Support\Identity\VerifiedStepUpAuthProvider);
+
         $this->planningOfficer = User::query()->where('email', 'planner@bpms.local')->firstOrFail();
         $this->proponent = User::query()->where('email', 'proponent@bpms.local')->firstOrFail();
         $this->divisionHead = User::query()->where('email', 'divisionhead@bpms.local')->firstOrFail();

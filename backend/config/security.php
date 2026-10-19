@@ -35,4 +35,14 @@ return [
             'decay_minutes' => 1,
         ],
     ],
+
+    /*
+     * Step-up re-authentication (ADR-013). The final mechanism is not decided.
+     * "password_reconfirm" re-checks the password for a short window and is
+     * refused in production; leave "none" there until BRHMC decides.
+     */
+    'step_up' => [
+        'provider' => env('STEP_UP_PROVIDER', 'none'),
+        'ttl_seconds' => (int) env('STEP_UP_TTL_SECONDS', 300),
+    ],
 ];

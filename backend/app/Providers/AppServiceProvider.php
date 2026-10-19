@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Application\Identity\StepUp\NullStepUpAuthProvider;
+use App\Application\Identity\StepUp\PasswordReconfirmStepUpProvider;
 use App\Application\Identity\StepUp\StepUpAuthProvider;
 use App\Application\Audit\AuditEventRecorder;
 use App\Application\Document\DocumentVersionService;
@@ -39,7 +40,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Clock::class, SystemClock::class);
-        $this->app->singleton(StepUpAuthProvider::class, NullStepUpAuthProvider::class);
+        $this->app->singleton(StepUpAuthProvider::class, fn ($app): StepUpAuthProvider => config('security.step_up.provider') === 'password_reconfirm'
+            ? new PasswordReconfirmStepUpProvider($app->make(Clock::class), (int) config('security.step_up.ttl_seconds'), $app->isProduction())
+            : new NullStepUpAuthProvider);
 
         $this->app->singleton('document.storage', fn (): DocumentStorage => new FilesystemDocumentStorage(
             (string) config('documents.disk'),

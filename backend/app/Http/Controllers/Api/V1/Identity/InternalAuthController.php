@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Identity;
 
+use App\Application\Audit\AuditEventRecorder;
 use App\Application\Identity\PermissionResolver;
+use App\Application\Identity\StepUp\PasswordReconfirmStepUpProvider;
+use App\Application\Identity\StepUp\StepUpAuthProvider;
+use App\Domain\Audit\AuditRecord;
+use Illuminate\Support\Facades\Hash;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Api\ApiResponse;
@@ -41,6 +46,33 @@ final class InternalAuthController extends Controller
         $request->session()->regenerate();
 
         return ApiResponse::data($this->sessionPayload($user));
+    }
+
+    /**
+     * Step-up re-authentication by password, for the interim provider only
+     * (ADR-013). Refused when another provider, or none, is configured.
+     */
+    public function stepUp(Request $request, StepUpAuthProvider $provider, AuditEventRecorder $audit): JsonResponse
+    {
+        $validated = $request->validate(['password' => ['required', 'string']]);
+
+        if (! $provider instanceof PasswordReconfirmStepUpProvider || ! $provider->isEnabled()) {
+            throw new ForbiddenApiException('STEP_UP_UNAVAILABLE', 'Step-up authentication is not configured for this environment.');
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            $audit->record(new AuditRecord('internal_user', (string) $user->id, 'identity.step_up.failed', 'user', (string) $user->id, $user->office_id));
+
+            throw ValidationException::withMessages(['password' => ['The password is not correct.']]);
+        }
+
+        $provider->markVerified($request, $user);
+        $audit->record(new AuditRecord('internal_user', (string) $user->id, 'identity.step_up.verified', 'user', (string) $user->id, $user->office_id));
+
+        return ApiResponse::data(['step_up' => 'verified', 'valid_for_seconds' => (int) config('security.step_up.ttl_seconds')]);
     }
 
     public function logout(Request $request): JsonResponse

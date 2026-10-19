@@ -102,6 +102,7 @@ final class WorkflowFoundationTest extends WorkflowTransitionTestCase
     #[Test]
     public function authorized_override_allows_approval_with_reason(): void
     {
+        $this->app->instance(\App\Application\Identity\StepUp\StepUpAuthProvider::class, new \Tests\Support\Identity\VerifiedStepUpAuthProvider);
         $create = $this->createProbe($this->submitter);
         $probeId = $create->json('data.id');
 
@@ -129,5 +130,19 @@ final class WorkflowFoundationTest extends WorkflowTransitionTestCase
             ->assertOk()
             ->assertJsonPath('data.workflow.permitted_actions.0.code', 'submit')
             ->assertJsonPath('data.workflow.permitted_actions.0.permitted', true);
+    }
+
+    #[Test]
+    public function an_override_needs_step_up_re_authentication(): void
+    {
+        $create = $this->createProbe($this->submitter);
+        $probeId = $create->json('data.id');
+        $this->transitionProbe($this->submitter, $probeId, 'submit', $create->json('data.workflow.record_version'))->assertOk();
+
+        $this->transitionProbe($this->approver, $probeId, 'approve', 2, 'Reviewed.')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'STEP_UP_UNAVAILABLE');
+
+        $this->assertDatabaseMissing('gate_overrides', ['reason' => 'Reviewed.']);
     }
 }

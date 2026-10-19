@@ -45,6 +45,7 @@ Route::prefix('v1')
                 ->middleware('throttle:auth');
             Route::post('/logout', [InternalAuthController::class, 'logout'])->middleware('auth:internal');
             Route::get('/me', [InternalAuthController::class, 'me'])->middleware(['auth:internal', 'guard.internal']);
+            Route::post('/step-up', [InternalAuthController::class, 'stepUp'])->middleware(['auth:internal', 'guard.internal', 'throttle:auth']);
         });
 
         Route::prefix('supplier/auth')->group(function (): void {

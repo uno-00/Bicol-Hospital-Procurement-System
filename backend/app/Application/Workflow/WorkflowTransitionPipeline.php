@@ -22,6 +22,9 @@ use App\Models\WorkflowTransitionHistory;
 use App\Support\Api\Concurrency\OptimisticLock;
 use App\Support\Api\Exceptions\BusinessValidationException;
 use App\Support\Clock;
+use App\Application\Identity\StepUp\StepUpAuthProvider;
+use App\Models\Permission;
+use App\Support\Api\Exceptions\ForbiddenApiException;
 use Illuminate\Support\Facades\DB;
 
 final class WorkflowTransitionPipeline
@@ -34,6 +37,7 @@ final class WorkflowTransitionPipeline
         private readonly AuditEventRecorder $auditRecorder,
         private readonly NotificationDispatcher $notificationDispatcher,
         private readonly Clock $clock,
+        private readonly StepUpAuthProvider $stepUp,
         /** @var iterable<WorkflowTransitionSideEffect> */
         private readonly iterable $sideEffects = [],
     ) {}
@@ -61,6 +65,8 @@ final class WorkflowTransitionPipeline
             recordOfficeId: $instance->office_id,
             moduleCode: $schema->moduleCode,
         );
+
+        $this->assertStepUp($transition->permission);
 
         $this->segregationOfDutiesChecker->assertAllowed($instance, $transition, $command->actor);
 
@@ -252,6 +258,24 @@ final class WorkflowTransitionPipeline
                 recordOfficeId: null,
                 moduleCode: 'workflow',
             );
+
+            $this->assertStepUp('workflow.gate.override');
+        }
+    }
+
+    /** docs/10 §3: high-risk permissions need step-up re-authentication at the moment of acting. */
+    private function assertStepUp(string $permissionCode): void
+    {
+        if (! Permission::query()->where('code', $permissionCode)->where('requires_step_up', true)->exists()) {
+            return;
+        }
+
+        if (! $this->stepUp->isEnabled()) {
+            throw new ForbiddenApiException('STEP_UP_UNAVAILABLE', 'Step-up authentication is not configured for this environment.');
+        }
+
+        if (! $this->stepUp->isVerified(request())) {
+            throw new ForbiddenApiException('STEP_UP_REQUIRED', 'Confirm your identity again to continue.');
         }
     }
 }
