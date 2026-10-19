@@ -15,12 +15,15 @@ use Illuminate\Http\Request;
 
 final class IndicativePpmpController extends Controller
 {
-    public function index(string $budgetCall, IndicativePpmpService $ppmp): JsonResponse
+    public function index(string $budgetCall, Request $request, IndicativePpmpService $ppmp): JsonResponse
     {
-        $scope = request()->query('scope');
+        /** @var User $user */
+        $user = $request->user();
+        $scope = $request->query('scope');
 
         $versions = $ppmp->listForBudgetCall(
             $budgetCall,
+            $user,
             $scope !== null ? PpmpScope::from((string) $scope) : null,
         );
 
@@ -49,9 +52,31 @@ final class IndicativePpmpController extends Controller
         return ApiResponse::data($this->detailPayload($version), status: 201);
     }
 
-    public function show(string $ppmp, IndicativePpmpService $service): JsonResponse
+    public function show(string $ppmp, Request $request, IndicativePpmpService $service): JsonResponse
     {
-        return ApiResponse::data($this->detailPayload($service->find($ppmp)));
+        /** @var User $user */
+        $user = $request->user();
+
+        return ApiResponse::data($this->detailPayload($service->findVisible($ppmp, $user)));
+    }
+
+    public function revise(string $ppmp, Request $request, IndicativePpmpService $service): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $version = $service->revise(
+            source: $service->find($ppmp),
+            reason: $validated['reason'],
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+        );
+
+        return ApiResponse::data($this->detailPayload($version), status: 201);
     }
 
     public function consolidate(string $ppmp, Request $request, IndicativePpmpService $service): JsonResponse
@@ -80,6 +105,9 @@ final class IndicativePpmpController extends Controller
             'scope' => $version->scope,
             'version_number' => $version->version_number,
             'status' => $version->status,
+            'supersedes_ppmp_version_id' => $version->supersedes_ppmp_version_id,
+            'superseded_by_ppmp_version_id' => $version->supersededBy?->id,
+            'revision_reason' => $version->revision_reason,
             'record_version' => $version->record_version,
         ];
     }

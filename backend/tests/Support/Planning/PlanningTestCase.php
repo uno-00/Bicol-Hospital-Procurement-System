@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Support\Planning;
 
+use App\Domain\Planning\RankingMethodRules;
+use App\Models\LegalPolicy;
+use App\Models\LegalPolicyVersion;
+use App\Models\LegalRule;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
+use App\Models\UserRole;
 use Database\Seeders\DocumentFoundationSeeder;
 use Database\Seeders\IdentityFoundationSeeder;
 use Database\Seeders\PlanningFoundationSeeder;
@@ -38,6 +45,235 @@ abstract class PlanningTestCase extends TestCase
         $this->proponent = User::query()->where('email', 'proponent@bpms.local')->firstOrFail();
         $this->divisionHead = User::query()->where('email', 'divisionhead@bpms.local')->firstOrFail();
         $this->planningReviewer = User::query()->where('email', 'planningreviewer@bpms.local')->firstOrFail();
+        $this->hope = User::query()->where('email', 'hope@bpms.local')->firstOrFail();
+        $this->bacSecretariat = User::query()->where('email', 'bacsec@bpms.local')->firstOrFail();
+    }
+
+    protected User $hope;
+
+    protected User $bacSecretariat;
+
+    /**
+     * Stand-in for BRHMC activating a ranking methodology. The rule values
+     * are test inputs, not a claim about what BRHMC will decide.
+     *
+     * @param  array<string, mixed>  $rules
+     */
+    protected function activatePolicy(string $code, array $rules = [], string $legalSource = 'Test configuration'): LegalPolicyVersion
+    {
+        $policy = LegalPolicy::query()->firstOrCreate(
+            ['code' => $code],
+            ['title' => $code, 'status' => 'active'],
+        );
+
+        $next = (int) LegalPolicyVersion::query()->where('legal_policy_id', $policy->id)->max('version_number') + 1;
+
+        $version = LegalPolicyVersion::query()->create([
+            'legal_policy_id' => $policy->id,
+            'version_number' => $next,
+            'legal_source' => $legalSource,
+            'effective_from' => '2026-01-01',
+            'status' => 'active',
+            'activated_by' => $this->planningOfficer->id,
+            'activated_at' => now(),
+            'record_version' => 1,
+        ]);
+
+        foreach ($rules as $parameter => $value) {
+            LegalRule::query()->create([
+                'legal_policy_version_id' => $version->id,
+                'parameter' => $parameter,
+                'value' => $value,
+            ]);
+        }
+
+        return $version;
+    }
+
+    /** @param  array<string, mixed>  $rules */
+    protected function activateRankingMethod(array $rules = []): LegalPolicyVersion
+    {
+        return $this->activatePolicy(RankingMethodRules::POLICY_CODE, $rules);
+    }
+
+    protected function grantPermission(User $user, string $permissionCode): void
+    {
+        $role = Role::query()->firstOrCreate(
+            ['code' => 'test_extra_'.$user->id],
+            ['name' => 'Test extra permissions', 'is_platform_admin' => false, 'status' => 'active'],
+        );
+
+        $role->permissions()->syncWithoutDetaching(
+            Permission::query()->where('code', $permissionCode)->pluck('id'),
+        );
+
+        UserRole::query()->firstOrCreate(
+            ['user_id' => $user->id, 'role_id' => $role->id, 'effective_from' => '2026-01-01'],
+            ['effective_to' => null],
+        );
+    }
+
+    /**
+     * Budget Call with approved proposals, a consolidated agency PPMP and a
+     * BP202 / WFP package: the state from which ranking can start.
+     *
+     * @return array{call_id: string, proposal_ids: list<string>, agency_ppmp_id: string}
+     */
+    protected function preparePlanningReadyForRanking(int $proposalCount = 2): array
+    {
+        $context = $this->createOpenBudgetCallWithCompleteProposal($this->proponent);
+        $this->approveProposal($context['proposal_id'], $context['create']->json('data.workflow.record_version'));
+        $proposalIds = [$context['proposal_id']];
+
+        for ($i = 2; $i <= $proposalCount; $i++) {
+            $proposal = $this->createProposal($this->proponent, $context['call_id'], [
+                'title' => 'Project '.$i,
+                'total_estimated_amount' => (string) (100000 * $i).'.00',
+                'year_amounts' => [['fiscal_year' => 2027, 'amount' => (string) (100000 * $i).'.00']],
+            ])->assertCreated();
+            $this->approveProposal($proposal->json('data.id'), $proposal->json('data.workflow.record_version'));
+            $proposalIds[] = $proposal->json('data.id');
+        }
+
+        $ppmp = $this->createAgencyPpmp($context['call_id'])->assertCreated();
+        $this->consolidatePpmp($ppmp->json('data.id'), $ppmp->json('data.record_version'))->assertOk();
+        $this->generateBp202Wfp($context['call_id'])->assertCreated();
+
+        return [
+            'call_id' => $context['call_id'],
+            'proposal_ids' => $proposalIds,
+            'agency_ppmp_id' => $ppmp->json('data.id'),
+        ];
+    }
+
+    protected function createRanking(string $budgetCallId, ?User $actor = null): TestResponse
+    {
+        $this->actingAs($actor ?? $this->planningOfficer, 'internal');
+
+        return $this->postJson('/api/v1/planning/budget-calls/'.$budgetCallId.'/ranking');
+    }
+
+    /** @param  list<array<string, mixed>>  $entries */
+    protected function recordRanks(string $rankingId, array $entries, int $recordVersion): TestResponse
+    {
+        $this->actingAs($this->planningOfficer, 'internal');
+
+        return $this->putJson(
+            '/api/v1/planning/rankings/'.$rankingId.'/entries',
+            ['entries' => $entries],
+            ['If-Match' => '"'.$recordVersion.'"'],
+        );
+    }
+
+    protected function completeRanking(string $rankingId, int $recordVersion): TestResponse
+    {
+        $this->actingAs($this->planningOfficer, 'internal');
+
+        return $this->postJson(
+            '/api/v1/planning/rankings/'.$rankingId.'/complete',
+            [],
+            ['If-Match' => '"'.$recordVersion.'"'],
+        );
+    }
+
+    /** @param  list<array<string, mixed>>  $decisions */
+    protected function recordSelections(string $rankingId, array $decisions, ?User $actor = null): TestResponse
+    {
+        $this->actingAs($actor ?? $this->hope, 'internal');
+
+        return $this->postJson('/api/v1/planning/rankings/'.$rankingId.'/selections', ['decisions' => $decisions]);
+    }
+
+    /**
+     * Ranks projects in the given order (first = rank 1) and completes the round.
+     *
+     * @param  list<string>  $proposalIdsInRankOrder
+     */
+    protected function rankAndComplete(string $budgetCallId, array $proposalIdsInRankOrder): string
+    {
+        $ranking = $this->createRanking($budgetCallId)->assertCreated();
+        $rankingId = $ranking->json('data.id');
+
+        $entries = [];
+
+        foreach ($proposalIdsInRankOrder as $index => $proposalId) {
+            $entries[] = ['project_proposal_id' => $proposalId, 'rank' => $index + 1];
+        }
+
+        $recorded = $this->recordRanks($rankingId, $entries, $ranking->json('data.record_version'))->assertOk();
+        $this->completeRanking($rankingId, $recorded->json('data.record_version'))->assertOk();
+
+        return $rankingId;
+    }
+
+    /**
+     * Full path to a completed ranking where every project is selected.
+     *
+     * @return array{call_id: string, proposal_ids: list<string>, ranking_id: string}
+     */
+    protected function prepareSelectedProjects(int $proposalCount = 2): array
+    {
+        $this->activateRankingMethod();
+        $context = $this->preparePlanningReadyForRanking($proposalCount);
+        $rankingId = $this->rankAndComplete($context['call_id'], $context['proposal_ids']);
+
+        $this->recordSelections($rankingId, array_map(
+            static fn (string $id): array => ['project_proposal_id' => $id, 'decision' => 'selected'],
+            $context['proposal_ids'],
+        ))->assertOk();
+
+        return [...$context, 'ranking_id' => $rankingId];
+    }
+
+    protected function generateIndicativeApp(string $budgetCallId, ?User $actor = null): TestResponse
+    {
+        $this->actingAs($actor ?? $this->bacSecretariat, 'internal');
+
+        return $this->postJson('/api/v1/planning/budget-calls/'.$budgetCallId.'/indicative-app');
+    }
+
+    protected function transitionApp(
+        User $actor,
+        string $appId,
+        string $transition,
+        int $workflowRecordVersion,
+        array $payload = [],
+    ): TestResponse {
+        $this->actingAs($actor, 'internal');
+
+        return $this->postJson(
+            '/api/v1/planning/indicative-app/'.$appId.'/transitions/'.$transition,
+            $payload,
+            ['If-Match' => '"'.$workflowRecordVersion.'"'],
+        );
+    }
+
+    /**
+     * Generates, submits, approves (EPA confirmed by override) and locks.
+     *
+     * @return array{call_id: string, proposal_ids: list<string>, ranking_id: string, app_id: string}
+     */
+    protected function prepareLockedApp(int $proposalCount = 2): array
+    {
+        $context = $this->prepareSelectedProjects($proposalCount);
+        $this->activatePolicy('planning.epa');
+        $this->grantPermission($this->hope, 'workflow.gate.override');
+
+        $app = $this->generateIndicativeApp($context['call_id'])->assertCreated();
+        $appId = $app->json('data.id');
+
+        $this->lockGeneratedApp($appId, $app->json('data.workflow.record_version'));
+
+        return [...$context, 'app_id' => $appId];
+    }
+
+    protected function lockGeneratedApp(string $appId, int $workflowVersion): void
+    {
+        $this->transitionApp($this->bacSecretariat, $appId, 'submit', $workflowVersion)->assertOk();
+        $this->transitionApp($this->hope, $appId, 'approve', $workflowVersion + 1, [
+            'override_reason' => 'EPA compliance confirmed by HoPE.',
+        ])->assertOk();
+        $this->transitionApp($this->bacSecretariat, $appId, 'lock', $workflowVersion + 2)->assertOk();
     }
 
     protected function createBudgetCall(User $actor, int $fiscalYear = 2027, string $title = 'FY 2027 Budget Call'): TestResponse

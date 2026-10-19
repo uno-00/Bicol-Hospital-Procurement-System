@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class IndicativePpmpVersion extends Model
 {
@@ -23,6 +24,8 @@ class IndicativePpmpVersion extends Model
         'status',
         'created_by',
         'record_version',
+        'supersedes_ppmp_version_id',
+        'revision_reason',
     ];
 
     protected function casts(): array
@@ -45,5 +48,10 @@ class IndicativePpmpVersion extends Model
     public function items(): HasMany
     {
         return $this->hasMany(IndicativePpmpItem::class)->orderBy('line_number');
+    }
+
+    public function supersededBy(): HasOne
+    {
+        return $this->hasOne(self::class, 'supersedes_ppmp_version_id');
     }
 }

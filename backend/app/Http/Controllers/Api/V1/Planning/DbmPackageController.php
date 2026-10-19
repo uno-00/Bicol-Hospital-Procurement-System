@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Planning;
+
+use App\Application\Planning\DbmPackageService;
+use App\Application\Planning\IndicativeAppService;
+use App\Http\Controllers\Controller;
+use App\Http\Middleware\AssignRequestId;
+use App\Models\PlanningDbmPackage;
+use App\Models\User;
+use App\Support\Api\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class DbmPackageController extends Controller
+{
+    public function store(string $app, Request $request, IndicativeAppService $apps, DbmPackageService $packages): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $package = $packages->prepare($apps->find($app), $user, $request->attributes->get(AssignRequestId::ATTRIBUTE));
+
+        return ApiResponse::data(self::payload($package), status: 201);
+    }
+
+    public function show(string $package, DbmPackageService $packages): JsonResponse
+    {
+        return ApiResponse::data(self::payload($packages->find($package)));
+    }
+
+    public function recordExternalSubmission(string $package, Request $request, DbmPackageService $packages): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'external_reference' => ['required', 'string', 'max:128'],
+            'submitted_on' => ['required', 'date_format:Y-m-d'],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $record = $packages->recordExternalSubmission(
+            package: $packages->find($package),
+            externalReference: $validated['external_reference'],
+            submittedOn: $validated['submitted_on'],
+            remarks: $validated['remarks'] ?? null,
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+            ifMatchHeader: $request->header('If-Match'),
+        );
+
+        return ApiResponse::data(self::payload($record));
+    }
+
+    /** @return array<string, mixed> */
+    private static function payload(PlanningDbmPackage $package): array
+    {
+        return [
+            'id' => $package->id,
+            'budget_call_id' => $package->budget_call_id,
+            'app_version_id' => $package->app_version_id,
+            'ppmp_version_id' => $package->ppmp_version_id,
+            'bp202_wfp_package_id' => $package->bp202_wfp_package_id,
+            'status' => $package->status,
+            'manifest' => $package->manifest,
+            'manifest_hash' => $package->manifest_hash,
+            'prepared_by' => $package->prepared_by,
+            'prepared_at' => $package->prepared_at?->toIso8601String(),
+            'external_submission' => $package->external_reference === null ? null : [
+                'reference' => $package->external_reference,
+                'submitted_on' => $package->external_submitted_on?->format('Y-m-d'),
+                'remarks' => $package->external_remarks,
+                'recorded_by' => $package->external_recorded_by,
+                'recorded_at' => $package->external_recorded_at?->toIso8601String(),
+                'confirmed_by_integration' => false,
+            ],
+            'submitted_to_dbm_by_system' => false,
+            'record_version' => $package->record_version,
+        ];
+    }
+}

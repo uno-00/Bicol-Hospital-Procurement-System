@@ -16,7 +16,11 @@ use App\Http\Controllers\Api\V1\Notification\PlatformDeadlineProbeController;
 use App\Http\Controllers\Api\V1\Document\PlatformDocumentProbeController;
 use App\Http\Controllers\Api\V1\Planning\BudgetCallController;
 use App\Http\Controllers\Api\V1\Planning\Bp202WfpController;
+use App\Http\Controllers\Api\V1\Planning\DbmPackageController;
+use App\Http\Controllers\Api\V1\Planning\HopeSelectionController;
+use App\Http\Controllers\Api\V1\Planning\IndicativeAppController;
 use App\Http\Controllers\Api\V1\Planning\IndicativePpmpController;
+use App\Http\Controllers\Api\V1\Planning\ProjectRankingController;
 use App\Http\Controllers\Api\V1\Planning\PlanningSectionController;
 use App\Http\Controllers\Api\V1\Planning\ProjectProposalController;
 use App\Http\Controllers\Api\V1\Policy\CalendarController;
@@ -215,14 +219,19 @@ Route::prefix('v1')
             Route::get('/planning/budget-calls/{budgetCall}/indicative-ppmp', [IndicativePpmpController::class, 'index'])
                 ->middleware(['authorize:planning.ppmp.view,planning', 'module.enabled:planning']);
 
+            // Create and consolidate authorize in the service: agency PPMPs need
+            // planning.ppmp.consolidate, division PPMPs accept planning.ppmp.prepare_own.
             Route::post('/planning/indicative-ppmp', [IndicativePpmpController::class, 'store'])
-                ->middleware(['authorize:planning.ppmp.consolidate,planning', 'module.enabled:planning']);
+                ->middleware(['module.enabled:planning']);
 
             Route::get('/planning/indicative-ppmp/{ppmp}', [IndicativePpmpController::class, 'show'])
                 ->middleware(['authorize:planning.ppmp.view,planning', 'module.enabled:planning']);
 
             Route::post('/planning/indicative-ppmp/{ppmp}/consolidate', [IndicativePpmpController::class, 'consolidate'])
-                ->middleware(['authorize:planning.ppmp.consolidate,planning', 'module.enabled:planning']);
+                ->middleware(['module.enabled:planning']);
+
+            Route::post('/planning/indicative-ppmp/{ppmp}/revise', [IndicativePpmpController::class, 'revise'])
+                ->middleware(['authorize:planning.ppmp.revise,planning', 'module.enabled:planning']);
 
             Route::get('/planning/budget-calls/{budgetCall}/bp202-wfp', [Bp202WfpController::class, 'showForBudgetCall'])
                 ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);
@@ -232,6 +241,51 @@ Route::prefix('v1')
 
             Route::get('/planning/bp202-wfp/{package}', [Bp202WfpController::class, 'show'])
                 ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/budget-calls/{budgetCall}/ranking', [ProjectRankingController::class, 'showForBudgetCall'])
+                ->middleware(['authorize:planning.ranking.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/budget-calls/{budgetCall}/ranking', [ProjectRankingController::class, 'store'])
+                ->middleware(['authorize:planning.ranking.create,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/rankings/{ranking}', [ProjectRankingController::class, 'show'])
+                ->middleware(['authorize:planning.ranking.view,planning', 'module.enabled:planning']);
+
+            Route::put('/planning/rankings/{ranking}/entries', [ProjectRankingController::class, 'recordEntries'])
+                ->middleware(['authorize:planning.ranking.record,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/rankings/{ranking}/complete', [ProjectRankingController::class, 'complete'])
+                ->middleware(['authorize:planning.ranking.complete,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/rankings/{ranking}/selections', [HopeSelectionController::class, 'index'])
+                ->middleware(['authorize:planning.selection.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/rankings/{ranking}/selections', [HopeSelectionController::class, 'store'])
+                ->middleware(['authorize:planning.selection.record,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/budget-calls/{budgetCall}/indicative-app', [IndicativeAppController::class, 'index'])
+                ->middleware(['authorize:planning.app.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/budget-calls/{budgetCall}/indicative-app', [IndicativeAppController::class, 'store'])
+                ->middleware(['authorize:planning.app.generate,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/indicative-app/{app}', [IndicativeAppController::class, 'show'])
+                ->middleware(['authorize:planning.app.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/indicative-app/{app}/transitions/{transition}', [IndicativeAppController::class, 'transition'])
+                ->middleware(['module.enabled:planning']);
+
+            Route::post('/planning/indicative-app/{app}/revise', [IndicativeAppController::class, 'revise'])
+                ->middleware(['authorize:planning.app.generate,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/indicative-app/{app}/dbm-package', [DbmPackageController::class, 'store'])
+                ->middleware(['authorize:planning.dbm_package.prepare,planning', 'module.enabled:planning']);
+
+            Route::get('/planning/dbm-packages/{package}', [DbmPackageController::class, 'show'])
+                ->middleware(['authorize:planning.app.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/dbm-packages/{package}/external-submission', [DbmPackageController::class, 'recordExternalSubmission'])
+                ->middleware(['authorize:planning.dbm_package.record_submission,planning', 'module.enabled:planning']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])
