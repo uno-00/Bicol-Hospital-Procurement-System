@@ -193,6 +193,7 @@ No permission exists to edit or delete an audit entry, for anyone. There is no c
 | `planning.proposal.approve` | Approve a proposal |
 | `planning.proposal.return` | Return a proposal with reason |
 | `planning.proposal.reject` | Reject a proposal with reason |
+| `planning.proposal.discuss` | Post in a proposal discussion thread |
 | `planning.hgdg.manage` | Maintain HGDG information |
 | `planning.market_scoping.manage` | Maintain market scoping information |
 | `planning.tor.manage` | Create or attach Terms of Reference |
@@ -207,6 +208,7 @@ No permission exists to edit or delete an audit entry, for anyone. There is no c
 | `planning.ppmp.prepare_own` | Generate the Indicative PPMP of own office (proponent; office scope only) |
 | `planning.ppmp.consolidate` | Consolidate an Indicative PPMP |
 | `planning.ppmp.revise` | Create a controlled PPMP revision |
+| `planning.bp202.view` | View consolidated BP202 and WFP |
 | `planning.bp202.generate` | Generate consolidated BP202 and WFP |
 | `planning.app.view` | View APP versions |
 | `planning.app.generate` | Generate an APP from the approved source set |

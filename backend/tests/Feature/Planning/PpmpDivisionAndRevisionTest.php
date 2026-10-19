@@ -78,7 +78,7 @@ final class PpmpDivisionAndRevisionTest extends PlanningTestCase
 
         $this->createPpmpAs($context['call_id'], 'agency')
             ->assertForbidden()
-            ->assertJsonPath('error.code', 'PERMISSION_DENIED');
+            ->assertJsonPath('error.code', 'SCOPE_DENIED');
     }
 
     #[Test]

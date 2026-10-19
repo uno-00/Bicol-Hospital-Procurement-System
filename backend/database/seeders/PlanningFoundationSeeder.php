@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Domain\Identity\AuthStatus;
 use App\Domain\Planning\PlanningPermissions;
+use App\Domain\Planning\PlanningRoleBundles;
 use App\Models\Module;
 use App\Models\NotificationEventMapping;
 use App\Models\NotificationTemplate;
@@ -217,126 +218,23 @@ final class PlanningFoundationSeeder extends Seeder
             ],
         );
 
-        $planningOfficerRole = Role::query()->updateOrCreate(
-            ['code' => 'planning_officer'],
-            ['name' => 'Planning Officer', 'is_platform_admin' => false, 'status' => 'active'],
-        );
+        $roles = [];
 
-        // Role bundles follow BRHMC's returned information request (B2a, B3, C2,
-        // C4). They are still provisional until the delegation matrix is approved.
-        $planningOfficerRole->permissions()->sync(
-            Permission::query()->whereIn('code', [
-                'planning.budget_call.view',
-                'planning.proposal.view',
-                'planning.ppmp.view',
-                'planning.ppmp.revise',
-                'planning.ranking.view',
-                'planning.selection.view',
-                'planning.app.view',
-            ])->pluck('id'),
-        );
+        foreach (PlanningRoleBundles::all() as $code => $bundle) {
+            $role = Role::query()->updateOrCreate(
+                ['code' => $code],
+                ['name' => $bundle['name'], 'is_platform_admin' => false, 'status' => 'active'],
+            );
+            $role->permissions()->sync(Permission::query()->whereIn('code', $bundle['permissions'])->pluck('id'));
+            $roles[$code] = $role;
+        }
 
-        $budgetOfficerRole = Role::query()->updateOrCreate(
-            ['code' => 'budget_officer'],
-            ['name' => 'Budget Officer', 'is_platform_admin' => false, 'status' => 'active'],
-        );
-
-        $budgetOfficerRole->permissions()->sync(
-            Permission::query()->whereIn('code', [
-                'planning.budget_call.view',
-                'planning.budget_call.create',
-                'planning.budget_call.open',
-                'planning.budget_call.close',
-                'planning.proposal.view',
-                'planning.proposal.review',
-                'planning.proposal.approve',
-                'planning.proposal.return',
-                'planning.proposal.reject',
-                'planning.ppmp.view',
-                'planning.bp202.generate',
-                'planning.ranking.view',
-                'planning.selection.view',
-                'planning.app.view',
-                'planning.app.review',
-                'planning.dbm_package.prepare',
-                'planning.dbm_package.record_submission',
-                'document.version.upload',
-            ])->pluck('id'),
-        );
-
-        $hopeRole = Role::query()->updateOrCreate(
-            ['code' => 'hope'],
-            ['name' => 'Head of Procuring Entity', 'is_platform_admin' => false, 'status' => 'active'],
-        );
-
-        $hopeRole->permissions()->sync(
-            Permission::query()->whereIn('code', [
-                'planning.budget_call.view',
-                'planning.ppmp.view',
-                'planning.ranking.view',
-                'planning.ranking.create',
-                'planning.ranking.record',
-                'planning.ranking.complete',
-                'planning.selection.view',
-                'planning.selection.record',
-                'planning.app.view',
-                'planning.app.approve',
-            ])->pluck('id'),
-        );
-
-        $bacSecretariatRole = Role::query()->updateOrCreate(
-            ['code' => 'bac_secretariat'],
-            ['name' => 'BAC Secretariat', 'is_platform_admin' => false, 'status' => 'active'],
-        );
-
-        $bacSecretariatRole->permissions()->sync(
-            Permission::query()->whereIn('code', [
-                'planning.budget_call.view',
-                'planning.ppmp.view',
-                'planning.ppmp.consolidate',
-                'planning.ranking.view',
-                'planning.selection.view',
-                'planning.app.view',
-                'planning.app.generate',
-                'planning.app.lock',
-            ])->pluck('id'),
-        );
-
-        $proponentRole = Role::query()->updateOrCreate(
-            ['code' => 'project_proponent'],
-            ['name' => 'Project Proponent', 'is_platform_admin' => false, 'status' => 'active'],
-        );
-
-        $proponentRole->permissions()->sync(
-            Permission::query()->whereIn('code', [
-                'planning.proposal.view',
-                'planning.proposal.create',
-                'planning.proposal.update',
-                'planning.proposal.submit',
-                'planning.hgdg.manage',
-                'planning.market_scoping.manage',
-                'planning.tor.manage',
-                'planning.wfp.manage',
-                'document.version.upload',
-            ])->pluck('id'),
-        );
-
-        $divisionHeadRole = Role::query()->updateOrCreate(
-            ['code' => 'division_head'],
-            ['name' => 'Division Head', 'is_platform_admin' => false, 'status' => 'active'],
-        );
-
-        $divisionHeadRole->permissions()->sync(
-            Permission::query()->whereIn('code', [
-                'planning.proposal.view',
-                'planning.proposal.endorse',
-                'planning.proposal.return',
-                'planning.proposal.reject',
-                'planning.ppmp.view',
-                'planning.ppmp.prepare_own',
-                'planning.ppmp.revise',
-            ])->pluck('id'),
-        );
+        $planningOfficerRole = $roles['planning_officer'];
+        $budgetOfficerRole = $roles['budget_officer'];
+        $hopeRole = $roles['hope'];
+        $bacSecretariatRole = $roles['bac_secretariat'];
+        $proponentRole = $roles['project_proponent'];
+        $divisionHeadRole = $roles['division_head'];
 
         $planner = User::query()->where('email', 'planner@bpms.local')->firstOrFail();
 

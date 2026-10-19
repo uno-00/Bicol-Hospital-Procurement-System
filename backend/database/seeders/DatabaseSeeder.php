@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             DocumentFoundationSeeder::class,
             NotificationFoundationSeeder::class,
             PlanningFoundationSeeder::class,
+            DirectorySeeder::class,
         ]);
     }
 }

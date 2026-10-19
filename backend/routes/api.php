@@ -237,13 +237,13 @@ Route::prefix('v1')
                 ->middleware(['authorize:planning.ppmp.revise,planning', 'module.enabled:planning']);
 
             Route::get('/planning/budget-calls/{budgetCall}/bp202-wfp', [Bp202WfpController::class, 'showForBudgetCall'])
-                ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);
+                ->middleware(['authorize:planning.bp202.view,planning', 'module.enabled:planning']);
 
             Route::post('/planning/budget-calls/{budgetCall}/bp202-wfp/generate', [Bp202WfpController::class, 'generate'])
                 ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);
 
             Route::get('/planning/bp202-wfp/{package}', [Bp202WfpController::class, 'show'])
-                ->middleware(['authorize:planning.bp202.generate,planning', 'module.enabled:planning']);
+                ->middleware(['authorize:planning.bp202.view,planning', 'module.enabled:planning']);
 
             Route::get('/planning/budget-calls/{budgetCall}/ranking', [ProjectRankingController::class, 'showForBudgetCall'])
                 ->middleware(['authorize:planning.ranking.view,planning', 'module.enabled:planning']);
