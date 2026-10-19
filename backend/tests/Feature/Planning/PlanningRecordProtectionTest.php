@@ -92,14 +92,8 @@ final class PlanningRecordProtectionTest extends PlanningTestCase
     {
         $context = $this->prepareLockedApp();
 
-        $this->actingAs($this->bacSecretariat, 'internal');
-        $package = $this->postJson('/api/v1/planning/indicative-app/'.$context['app_id'].'/dbm-package')->assertCreated();
-        $packageId = $package->json('data.id');
-
-        $this->postJson('/api/v1/planning/dbm-packages/'.$packageId.'/external-submission', [
-            'external_reference' => 'DBM-REF-001',
-            'submitted_on' => now()->format('Y-m-d'),
-        ], ['If-Match' => '"1"'])->assertOk();
+        $packageId = $this->prepareDbmPackage($context['app_id'])->assertCreated()->json('data.id');
+        $this->recordDbmSubmission($packageId, 1)->assertOk();
 
         $this->assertRefused(
             fn () => DB::table('planning_dbm_packages')->where('id', $packageId)->update(['external_reference' => 'EDITED']),

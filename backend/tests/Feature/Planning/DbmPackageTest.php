@@ -16,21 +16,17 @@ final class DbmPackageTest extends PlanningTestCase
         $context = $this->prepareSelectedProjects();
         $app = $this->generateIndicativeApp($context['call_id'])->assertCreated();
 
-        $this->actingAs($this->bacSecretariat, 'internal');
-
-        $this->postJson('/api/v1/planning/indicative-app/'.$app->json('data.id').'/dbm-package')
+        $this->prepareDbmPackage($app->json('data.id'))
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'APP_NOT_LOCKED');
     }
 
     #[Test]
-    public function package_fingerprints_its_components_and_never_claims_submission(): void
+    public function budget_officer_prepares_a_package_that_fingerprints_its_components(): void
     {
         $context = $this->prepareLockedApp();
 
-        $this->actingAs($this->bacSecretariat, 'internal');
-
-        $package = $this->postJson('/api/v1/planning/indicative-app/'.$context['app_id'].'/dbm-package')
+        $package = $this->prepareDbmPackage($context['app_id'])
             ->assertCreated()
             ->assertJsonPath('data.status', 'prepared')
             ->assertJsonPath('data.submitted_to_dbm_by_system', false)
@@ -42,43 +38,34 @@ final class DbmPackageTest extends PlanningTestCase
         $this->assertSame(64, strlen((string) $package->json('data.manifest.components.indicative_ppmp.content_hash')));
         $this->assertSame(64, strlen((string) $package->json('data.manifest.components.bp202_wfp.content_hash')));
 
-        $this->postJson('/api/v1/planning/indicative-app/'.$context['app_id'].'/dbm-package')
+        $this->prepareDbmPackage($context['app_id'])
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'DBM_PACKAGE_EXISTS');
     }
 
     #[Test]
-    public function external_reference_is_recorded_once_and_marked_as_unconfirmed_by_integration(): void
+    public function submission_is_recorded_once_with_evidence_and_never_as_confirmed_by_integration(): void
     {
         $context = $this->prepareLockedApp();
+        $packageId = $this->prepareDbmPackage($context['app_id'])->assertCreated()->json('data.id');
 
-        $this->actingAs($this->bacSecretariat, 'internal');
-        $package = $this->postJson('/api/v1/planning/indicative-app/'.$context['app_id'].'/dbm-package')->assertCreated();
-        $packageId = $package->json('data.id');
-        $url = '/api/v1/planning/dbm-packages/'.$packageId.'/external-submission';
+        $this->recordDbmSubmission($packageId, 1, withEvidence: false)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('evidence', 'error.field_errors');
 
-        $this->postJson($url, [
-            'external_reference' => 'DBM-REF-001',
-            'submitted_on' => now()->addDays(3)->format('Y-m-d'),
-        ], ['If-Match' => '"1"'])
+        $this->recordDbmSubmission($packageId, 1, ['submitted_on' => now()->addDays(3)->format('Y-m-d')])
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'DBM_SUBMISSION_DATE_INVALID');
 
-        $this->postJson($url, [
-            'external_reference' => 'DBM-REF-001',
-            'submitted_on' => now()->format('Y-m-d'),
-            'remarks' => 'Hand-delivered to DBM regional office.',
-        ], ['If-Match' => '"1"'])
+        $this->recordDbmSubmission($packageId, 1, ['remarks' => 'Hand-delivered to DBM regional office.'])
             ->assertOk()
             ->assertJsonPath('data.status', 'external_submission_recorded')
             ->assertJsonPath('data.external_submission.reference', 'DBM-REF-001')
+            ->assertJsonPath('data.external_submission.evidence.latest_version.original_filename', 'dbm-acknowledgement.pdf')
             ->assertJsonPath('data.external_submission.confirmed_by_integration', false)
             ->assertJsonPath('data.submitted_to_dbm_by_system', false);
 
-        $this->postJson($url, [
-            'external_reference' => 'DBM-REF-002',
-            'submitted_on' => now()->format('Y-m-d'),
-        ], ['If-Match' => '"2"'])
+        $this->recordDbmSubmission($packageId, 2, ['external_reference' => 'DBM-REF-002'])
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'DBM_SUBMISSION_ALREADY_RECORDED');
 
@@ -89,14 +76,16 @@ final class DbmPackageTest extends PlanningTestCase
     }
 
     #[Test]
-    public function only_users_with_the_permission_may_prepare_the_package(): void
+    public function bac_secretariat_and_hope_no_longer_prepare_the_package(): void
     {
         $context = $this->prepareLockedApp();
 
-        $this->actingAs($this->hope, 'internal');
+        foreach ([$this->bacSecretariat, $this->hope] as $user) {
+            $this->actingAs($user, 'internal');
 
-        $this->postJson('/api/v1/planning/indicative-app/'.$context['app_id'].'/dbm-package')
-            ->assertForbidden()
-            ->assertJsonPath('error.code', 'PERMISSION_DENIED');
+            $this->postJson('/api/v1/planning/indicative-app/'.$context['app_id'].'/dbm-package')
+                ->assertForbidden()
+                ->assertJsonPath('error.code', 'PERMISSION_DENIED');
+        }
     }
 }

@@ -4,7 +4,7 @@ Updated 2026-10-19. Covers the backend for Phase 1, Planning and Indicative APP.
 
 ## Where Phase 1 stands
 
-The whole Phase 1 chain now exists in the backend, from Budget Call to the DBM package. All 118 backend tests pass. The Planning and Audit tests also pass against MySQL 8.
+The whole Phase 1 chain now exists in the backend, from Budget Call to the DBM package. All 123 backend tests pass. The Planning and Audit tests also pass against MySQL 8.
 
 Two parts cannot run in production until BRHMC answers open questions. The code is built so those answers are entered as settings, not written into the code.
 
@@ -21,7 +21,7 @@ Two parts cannot run in production until BRHMC answers open questions. The code 
 
 ## What was built
 
-**Ranking round.** A Planning Officer opens one ranking round per Budget Call. It lists every approved project in the consolidated agency Indicative PPMP. The round requires the BP202 / WFP package to exist first. Ranks are entered by a person, never calculated. Completing the round freezes the final order and stores a SHA-256 hash of it.
+**Ranking round.** The HoPE opens one ranking round per Budget Call (BRHMC answer B2a). It lists every approved project in the consolidated agency Indicative PPMP. The round requires the BP202 / WFP package to exist first. Ranks are entered by a person, never calculated. Completing the round freezes the final order and stores a SHA-256 hash of it.
 
 **Ranking method as a setting.** The round will not start unless a `planning.ranking_method` legal policy version is active. The round records which policy version it used. The policy holds three switches. Any switch that is not set takes the strictest meaning.
 
@@ -36,12 +36,12 @@ Two parts cannot run in production until BRHMC answers open questions. The code 
 **Indicative APP.** BAC Secretariat generates the APP once every ranked project has a decision. It contains only selected projects, taken line by line from the agency PPMP, in rank order. Each line keeps links to its PPMP line, project, rank and selection decision. The APP then follows this workflow:
 
 ```text
-draft -> submitted -> approved -> locked
-           |
-           +-> returned -> submitted
+draft -> submitted -> reviewed -> approved -> locked
+           |            |
+           +------------+-> returned -> submitted
 ```
 
-BAC Secretariat submits and locks. The HoPE approves or returns. The person who submitted cannot approve. Locking stamps who locked it, when, and a hash of its exact content. While an APP is in progress, HoPE selection is frozen.
+BAC Secretariat submits and locks. The Budget Officer reviews it, then the HoPE approves (BRHMC answer B3). Either reviewer can return it with a reason. The person who submitted cannot review or approve. Locking stamps who locked it, when, and a hash of its exact content. While an APP is in progress, HoPE selection is frozen.
 
 **Revision.** A locked APP is never changed. A revision creates version 2 with a required reason. Version 1 stays locked, with its original hash.
 
@@ -50,7 +50,7 @@ BAC Secretariat submits and locks. The HoPE approves or returns. The person who 
 - With no `planning.epa` policy active, approval is blocked.
 - Once BRHMC activates that policy, approval needs a person holding gate-override authority to confirm EPA compliance with a reason. That confirmation is stored as gate evidence.
 
-**DBM package.** Prepared from a locked, current APP. It lists the APP, the agency PPMP and the BP202 / WFP package, each with a content hash. The package is marked "format not confirmed" and "no integration". Staff can later type in the reference DBM gave them, once. The system never says it submitted anything to DBM.
+**DBM package.** Prepared from a locked, current APP. It lists the APP, the agency PPMP and the BP202 / WFP package, each with a content hash. The package is marked "format not confirmed" and "no integration". The Budget Officer prepares it, and later records the reference DBM gave them, once, with the acknowledgement attached as evidence (BRHMC answer B4). The system never says it submitted anything to DBM.
 
 **Audit and notifications.** Every step writes an audit event. In-app notifications go to the HoPE when ranking completes and when an APP is submitted. They go to BAC Secretariat when an APP is returned or approved.
 
@@ -84,25 +84,27 @@ All are under `/api/v1/planning` and need an internal login.
 | GET / POST | `/rankings/{id}/selections` | `planning.selection.view` / `.record` |
 | GET / POST | `/budget-calls/{id}/indicative-app` | `planning.app.view` / `.generate` |
 | GET | `/indicative-app/{id}` | `planning.app.view` |
-| POST | `/indicative-app/{id}/transitions/{submit,return,approve,lock}` | Set by the workflow |
+| POST | `/indicative-app/{id}/transitions/{submit,review,return,approve,lock}` | Set by the workflow |
 | POST | `/indicative-app/{id}/revise` | `planning.app.generate` |
+| POST | `/budget-calls/{id}/memorandum` (file upload) | `planning.budget_call.create` |
 | POST | `/indicative-ppmp/{id}/revise` | `planning.ppmp.revise` |
 | POST | `/indicative-app/{id}/dbm-package` | `planning.dbm_package.prepare` |
 | GET | `/dbm-packages/{id}` | `planning.app.view` |
-| POST | `/dbm-packages/{id}/external-submission` | `planning.dbm_package.record_submission` |
+| POST | `/dbm-packages/{id}/external-submission` (with evidence file) | `planning.dbm_package.record_submission` |
 
 Commands that change a record take `If-Match` with the record version, like the existing Planning endpoints. The ranking, selection, APP and DBM services also check agency-wide office scope, not only the permission.
 
 ## Development accounts
 
-Two seeded accounts were added. The password is `password`, as for the other development accounts.
+Three seeded accounts were added. The password is `password`, as for the other development accounts.
 
 | Account | Role |
 |---|---|
-| `hope@bpms.local` | Head of Procuring Entity: selection, APP approval |
-| `bacsec@bpms.local` | BAC Secretariat: APP generate, lock, DBM package |
+| `hope@bpms.local` | Head of Procuring Entity: ranking, selection, APP approval |
+| `bacsec@bpms.local` | BAC Secretariat: agency PPMP, APP generate and lock |
+| `budgetofficer@bpms.local` | Budget Officer: Budget Call, proposal approval, BP202 / WFP, APP review, DBM package |
 
-The existing `planner@bpms.local` can now also run ranking rounds. These role bundles are starting points, not the approved delegation matrix (open item 11).
+`planner@bpms.local` now follows proposals, revises PPMPs and views rankings. The HoPE enters the ranks. These role bundles follow BRHMC's answers but are still not the approved delegation matrix (open item 11).
 
 ## What still needs to be done
 
@@ -123,19 +125,26 @@ The existing `planner@bpms.local` can now also run ranking rounds. These role bu
 5. **OpenAPI and TypeScript types** for the new endpoints, as part of the open P0.1 task.
 6. **Duplicate-request protection** on the ranking, APP and DBM commands, using the existing idempotency-key guard.
 
-### Changes from BRHMC's answers that are not built yet
+### BRHMC's answers: what is built and what is left
 
-`docs/reports/phase1-brhmc-answers-check.html` on main compares BRHMC's answers with the system. These answers change who does what in the backend. None of them is built yet.
+`docs/reports/phase1-brhmc-answers-check.html` compares BRHMC's answers with the system. As of 19 October the backend follows these answers:
 
-1. **Budget Officer role.** The Budget Officer opens and closes the Budget Call (C4) and generates BP202 / WFP (B3). Today the Planning Officer does both.
-2. **BAC Secretariat consolidates the agency PPMP** (B3). Today the Planning Officer does.
-3. **HoPE alone enters the ranks** (B2a). Today the Planning Officer ranks.
-4. **Budget or Planning reviews the Indicative APP before the HoPE approves** (B3). The APP workflow has no such step yet.
-5. **The Budget Officer prepares the DBM package and records it as submitted, with evidence attached** (B3, B4). Today the BAC Secretariat prepares it, and no evidence upload exists.
-6. **A memorandum on the Budget Call, HGDG optional, and a Budget reviewer for proposals** (C1, C2, C4). These were changed in the frontend mock-up only.
-7. **Separation of duties removed** (E1). BRHMC says one person may create, endorse and approve. Get this in writing before removing the checks.
-8. **"No same rank"** (B2d) already matches the default: two projects cannot share a rank.
-9. **EPA means Early Procurement Activity** (B1), but the rules cited are from RA 9184. The matching RA 12009 rules are still needed before the placeholder gate is replaced.
+- **Budget Officer** runs the Budget Call, approves endorsed proposals, generates BP202 / WFP, reviews the APP and prepares the DBM package (B3, C2, C4).
+- **BAC Secretariat** consolidates the agency PPMP (B3). **Division Heads** consolidate their own division (B3).
+- **HoPE** enters the ranks (B2a).
+- **Budget review** of the Indicative APP comes before HoPE approval (B3).
+- **DBM submission** is recorded only with an evidence file attached (B4).
+- **Budget Call memorandum** must be attached before the call opens (C4).
+- **HGDG is optional**; Market Scoping, TOR and WFP are still required (C1).
+- **"No same rank"** (B2d) matches the default: two projects cannot share a rank.
+
+Still left:
+
+1. **The frontend mock-up** still has the Planning Officer ranking, and no Budget review step on the APP. It needs to follow the backend on these two points.
+2. **Separation of duties removed** (E1). BRHMC says one person may create, endorse and approve. Get this in writing before removing the checks.
+3. **EPA rules** (B1). EPA means Early Procurement Activity, but the rules BRHMC cited are from RA 9184. The matching RA 12009 rules are still needed before the placeholder gate is replaced.
+4. **Proposal route details** (C2). The final state name "Evaluated Work and Financial Plan", and the rule for when "realignment" changes the route, need clarification.
+5. **MYCA review, Budget Call eligibility rules and the DBM package field list** (C3, C4, B4) need clarification before they can be built.
 
 ### Phase 1 demo
 

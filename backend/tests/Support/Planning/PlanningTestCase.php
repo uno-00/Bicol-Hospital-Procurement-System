@@ -17,6 +17,7 @@ use Database\Seeders\IdentityFoundationSeeder;
 use Database\Seeders\PlanningFoundationSeeder;
 use Database\Seeders\PolicyFoundationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -47,7 +48,10 @@ abstract class PlanningTestCase extends TestCase
         $this->planningReviewer = User::query()->where('email', 'planningreviewer@bpms.local')->firstOrFail();
         $this->hope = User::query()->where('email', 'hope@bpms.local')->firstOrFail();
         $this->bacSecretariat = User::query()->where('email', 'bacsec@bpms.local')->firstOrFail();
+        $this->budgetOfficer = User::query()->where('email', 'budgetofficer@bpms.local')->firstOrFail();
     }
+
+    protected User $budgetOfficer;
 
     protected User $hope;
 
@@ -148,7 +152,7 @@ abstract class PlanningTestCase extends TestCase
 
     protected function createRanking(string $budgetCallId, ?User $actor = null): TestResponse
     {
-        $this->actingAs($actor ?? $this->planningOfficer, 'internal');
+        $this->actingAs($actor ?? $this->hope, 'internal');
 
         return $this->postJson('/api/v1/planning/budget-calls/'.$budgetCallId.'/ranking');
     }
@@ -156,7 +160,7 @@ abstract class PlanningTestCase extends TestCase
     /** @param  list<array<string, mixed>>  $entries */
     protected function recordRanks(string $rankingId, array $entries, int $recordVersion): TestResponse
     {
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->actingAs($this->hope, 'internal');
 
         return $this->putJson(
             '/api/v1/planning/rankings/'.$rankingId.'/entries',
@@ -167,7 +171,7 @@ abstract class PlanningTestCase extends TestCase
 
     protected function completeRanking(string $rankingId, int $recordVersion): TestResponse
     {
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->actingAs($this->hope, 'internal');
 
         return $this->postJson(
             '/api/v1/planning/rankings/'.$rankingId.'/complete',
@@ -270,10 +274,11 @@ abstract class PlanningTestCase extends TestCase
     protected function lockGeneratedApp(string $appId, int $workflowVersion): void
     {
         $this->transitionApp($this->bacSecretariat, $appId, 'submit', $workflowVersion)->assertOk();
-        $this->transitionApp($this->hope, $appId, 'approve', $workflowVersion + 1, [
+        $this->transitionApp($this->budgetOfficer, $appId, 'review', $workflowVersion + 1)->assertOk();
+        $this->transitionApp($this->hope, $appId, 'approve', $workflowVersion + 2, [
             'override_reason' => 'EPA compliance confirmed by HoPE.',
         ])->assertOk();
-        $this->transitionApp($this->bacSecretariat, $appId, 'lock', $workflowVersion + 2)->assertOk();
+        $this->transitionApp($this->bacSecretariat, $appId, 'lock', $workflowVersion + 3)->assertOk();
     }
 
     protected function createBudgetCall(User $actor, int $fiscalYear = 2027, string $title = 'FY 2027 Budget Call'): TestResponse
@@ -286,15 +291,61 @@ abstract class PlanningTestCase extends TestCase
         ]);
     }
 
+    /** Attaches the required memorandum (BRHMC answer C4), then opens the call. */
     protected function openBudgetCall(User $actor, string $budgetCallId, int $recordVersion): TestResponse
     {
+        $memo = $this->attachMemorandum($actor, $budgetCallId, $recordVersion);
+
+        if ($memo->status() !== 201) {
+            return $memo;
+        }
+
         $this->actingAs($actor, 'internal');
 
         return $this->postJson(
             '/api/v1/planning/budget-calls/'.$budgetCallId.'/open',
             [],
-            ['If-Match' => '"'.$recordVersion.'"'],
+            ['If-Match' => '"'.$memo->json('data.record_version').'"'],
         );
+    }
+
+    protected function attachMemorandum(User $actor, string $budgetCallId, int $recordVersion): TestResponse
+    {
+        $this->actingAs($actor, 'internal');
+
+        return $this->withHeaders(['Accept' => 'application/json', 'If-Match' => '"'.$recordVersion.'"'])
+            ->post('/api/v1/planning/budget-calls/'.$budgetCallId.'/memorandum', [
+                'file' => $this->pdfFile('budget-call-memorandum.pdf'),
+            ]);
+    }
+
+    protected function pdfFile(string $name): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent($name, "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF");
+    }
+
+    protected function recordDbmSubmission(string $packageId, int $recordVersion, array $overrides = [], bool $withEvidence = true): TestResponse
+    {
+        $this->actingAs($this->budgetOfficer, 'internal');
+
+        $data = array_merge([
+            'external_reference' => 'DBM-REF-001',
+            'submitted_on' => now()->format('Y-m-d'),
+        ], $overrides);
+
+        if ($withEvidence) {
+            $data['evidence'] = $this->pdfFile('dbm-acknowledgement.pdf');
+        }
+
+        return $this->withHeaders(['Accept' => 'application/json', 'If-Match' => '"'.$recordVersion.'"'])
+            ->post('/api/v1/planning/dbm-packages/'.$packageId.'/external-submission', $data);
+    }
+
+    protected function prepareDbmPackage(string $appId): TestResponse
+    {
+        $this->actingAs($this->budgetOfficer, 'internal');
+
+        return $this->postJson('/api/v1/planning/indicative-app/'.$appId.'/dbm-package');
     }
 
     protected function createProposal(User $actor, string $budgetCallId, array $overrides = []): TestResponse
@@ -340,9 +391,9 @@ abstract class PlanningTestCase extends TestCase
 
     protected function createOpenBudgetCallWithCompleteProposal(User $actor): array
     {
-        $call = $this->createBudgetCall($this->planningOfficer);
+        $call = $this->createBudgetCall($this->budgetOfficer);
         $callId = $call->json('data.id');
-        $this->openBudgetCall($this->planningOfficer, $callId, $call->json('data.record_version'))->assertOk();
+        $this->openBudgetCall($this->budgetOfficer, $callId, $call->json('data.record_version'))->assertOk();
 
         $create = $this->createProposal($actor, $callId);
         $create->assertCreated();
@@ -380,12 +431,12 @@ abstract class PlanningTestCase extends TestCase
     {
         $this->transitionProposal($this->proponent, $proposalId, 'submit', $initialWorkflowVersion)->assertOk();
         $this->transitionProposal($this->divisionHead, $proposalId, 'endorse', 2)->assertOk();
-        $this->transitionProposal($this->planningReviewer, $proposalId, 'approve', 3)->assertOk();
+        $this->transitionProposal($this->budgetOfficer, $proposalId, 'approve', 3)->assertOk();
     }
 
     protected function createDivisionPpmp(string $budgetCallId, int $officeId): TestResponse
     {
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->actingAs($this->bacSecretariat, 'internal');
 
         return $this->postJson('/api/v1/planning/indicative-ppmp', [
             'budget_call_id' => $budgetCallId,
@@ -396,7 +447,7 @@ abstract class PlanningTestCase extends TestCase
 
     protected function createAgencyPpmp(string $budgetCallId): TestResponse
     {
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->actingAs($this->bacSecretariat, 'internal');
 
         return $this->postJson('/api/v1/planning/indicative-ppmp', [
             'budget_call_id' => $budgetCallId,
@@ -406,7 +457,7 @@ abstract class PlanningTestCase extends TestCase
 
     protected function consolidatePpmp(string $ppmpId, int $recordVersion): TestResponse
     {
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->actingAs($this->bacSecretariat, 'internal');
 
         return $this->postJson(
             '/api/v1/planning/indicative-ppmp/'.$ppmpId.'/consolidate',
@@ -433,7 +484,7 @@ abstract class PlanningTestCase extends TestCase
 
     protected function generateBp202Wfp(string $budgetCallId): TestResponse
     {
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->actingAs($this->budgetOfficer, 'internal');
 
         return $this->postJson('/api/v1/planning/budget-calls/'.$budgetCallId.'/bp202-wfp/generate');
     }

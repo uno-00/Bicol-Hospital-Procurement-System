@@ -148,7 +148,7 @@ final class ProjectRankingTest extends PlanningTestCase
     }
 
     #[Test]
-    public function ranking_user_limited_to_own_office_cannot_rank_agency_projects(): void
+    public function hope_limited_to_own_office_cannot_rank_agency_projects(): void
     {
         $this->activateRankingMethod();
         $context = $this->preparePlanningReadyForRanking();
@@ -163,7 +163,7 @@ final class ProjectRankingTest extends PlanningTestCase
 
         UserRole::query()->create([
             'user_id' => $divisionRanker->id,
-            'role_id' => Role::query()->where('code', 'planning_officer')->firstOrFail()->id,
+            'role_id' => Role::query()->where('code', 'hope')->firstOrFail()->id,
             'effective_from' => '2026-01-01',
         ]);
 

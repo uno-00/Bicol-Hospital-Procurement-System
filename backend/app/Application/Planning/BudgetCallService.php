@@ -13,6 +13,7 @@ use App\Support\Api\Concurrency\OptimisticLock;
 use App\Support\Api\Exceptions\BusinessValidationException;
 use App\Support\Clock;
 use App\Support\Ulid;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 final class BudgetCallService
@@ -20,7 +21,62 @@ final class BudgetCallService
     public function __construct(
         private readonly AuditEventRecorder $auditRecorder,
         private readonly Clock $clock,
+        private readonly PlanningAttachmentService $attachments,
     ) {}
+
+    /** Attaches, or replaces with a new version, the Budget Call memorandum. Draft calls only. */
+    public function attachMemorandum(
+        BudgetCall $budgetCall,
+        UploadedFile $file,
+        User $actor,
+        ?string $requestId,
+        ?string $ifMatchHeader,
+        ?string $supersedeReason = null,
+    ): BudgetCall {
+        return DB::transaction(function () use ($budgetCall, $file, $actor, $requestId, $ifMatchHeader, $supersedeReason): BudgetCall {
+            $locked = BudgetCall::query()->whereKey($budgetCall->id)->lockForUpdate()->firstOrFail();
+
+            OptimisticLock::assertMatch((int) $locked->record_version, $ifMatchHeader);
+
+            if ($locked->status !== BudgetCallStatus::Draft->value) {
+                throw new BusinessValidationException(
+                    'BUDGET_CALL_NOT_DRAFT',
+                    'The memorandum can only be attached while the Budget Call is a draft.',
+                    ['status' => ['Budget Call must be in draft status.']],
+                );
+            }
+
+            $artifact = $this->attachments->attach(
+                existingArtifactId: $locked->memorandum_artifact_id,
+                ownerType: 'budget_call',
+                ownerId: $locked->id,
+                documentType: 'planning.budget_call_memorandum',
+                title: 'Budget Call memorandum — FY '.$locked->fiscal_year,
+                officeId: (int) $actor->office_id,
+                file: $file,
+                actor: $actor,
+                requestId: $requestId,
+                supersedeReason: $supersedeReason,
+            );
+
+            $locked->memorandum_artifact_id = $artifact->id;
+            $locked->record_version = (int) $locked->record_version + 1;
+            $locked->save();
+
+            $this->auditRecorder->record(new AuditRecord(
+                actorType: 'internal_user',
+                actorId: (string) $actor->id,
+                action: 'planning.budget_call.memorandum_attached',
+                entityType: 'budget_call',
+                entityId: $locked->id,
+                officeId: $actor->office_id,
+                newData: ['document_artifact_id' => $artifact->id],
+                requestId: $requestId,
+            ));
+
+            return $locked->refresh();
+        });
+    }
 
     public function create(
         int $fiscalYear,
@@ -68,6 +124,14 @@ final class BudgetCallService
                     'BUDGET_CALL_NOT_DRAFT',
                     'Only draft Budget Calls can be opened.',
                     ['status' => ['Budget Call must be in draft status.']],
+                );
+            }
+
+            if (! $this->attachments->isUsable($locked->memorandum_artifact_id)) {
+                throw new BusinessValidationException(
+                    'BUDGET_CALL_MEMORANDUM_REQUIRED',
+                    'Attach the Budget Call memorandum or policy before opening the Budget Call.',
+                    ['memorandum' => ['A memorandum or policy document is required (BRHMC answer C4).']],
                 );
             }
 

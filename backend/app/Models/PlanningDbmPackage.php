@@ -30,6 +30,7 @@ class PlanningDbmPackage extends Model
         'external_recorded_by',
         'external_recorded_at',
         'record_version',
+        'evidence_artifact_id',
     ];
 
     protected function casts(): array

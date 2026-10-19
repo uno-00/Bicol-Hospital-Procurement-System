@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Planning;
 
+use App\Domain\Document\DocumentVersionStatus;
 use App\Models\ProjectProposal;
 
 final class ProposalCompletenessChecker
@@ -32,6 +33,10 @@ final class ProposalCompletenessChecker
         }
 
         foreach (PlanningSectionType::cases() as $sectionType) {
+            if (! $sectionType->isRequiredForSubmission()) {
+                continue;
+            }
+
             $section = $proposal->planningSections->firstWhere('section_type', $sectionType->value);
 
             if ($section === null || ! $this->sectionIsComplete($section)) {
@@ -64,7 +69,10 @@ final class ProposalCompletenessChecker
 
         $latest = $artifact->latestVersion;
 
-        return $latest !== null && in_array($latest->status, ['approved', 'pending_approval'], true);
+        return $latest !== null && in_array($latest->status, [
+            DocumentVersionStatus::Approved,
+            DocumentVersionStatus::PendingApproval,
+        ], true);
     }
 
     /** @param  array<string, mixed>|null  $content */

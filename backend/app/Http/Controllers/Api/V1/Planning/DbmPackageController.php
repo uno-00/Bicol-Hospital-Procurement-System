@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Planning;
 
 use App\Application\Planning\DbmPackageService;
 use App\Application\Planning\IndicativeAppService;
+use App\Application\Planning\PlanningAttachmentService;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AssignRequestId;
 use App\Models\PlanningDbmPackage;
@@ -40,6 +41,7 @@ final class DbmPackageController extends Controller
             'external_reference' => ['required', 'string', 'max:128'],
             'submitted_on' => ['required', 'date_format:Y-m-d'],
             'remarks' => ['nullable', 'string', 'max:2000'],
+            'evidence' => ['required', 'file', 'max:10240'],
         ]);
 
         $record = $packages->recordExternalSubmission(
@@ -47,6 +49,7 @@ final class DbmPackageController extends Controller
             externalReference: $validated['external_reference'],
             submittedOn: $validated['submitted_on'],
             remarks: $validated['remarks'] ?? null,
+            evidence: $validated['evidence'],
             actor: $user,
             requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
             ifMatchHeader: $request->header('If-Match'),
@@ -75,6 +78,7 @@ final class DbmPackageController extends Controller
                 'remarks' => $package->external_remarks,
                 'recorded_by' => $package->external_recorded_by,
                 'recorded_at' => $package->external_recorded_at?->toIso8601String(),
+                'evidence' => app(PlanningAttachmentService::class)->summary($package->evidence_artifact_id),
                 'confirmed_by_integration' => false,
             ],
             'submitted_to_dbm_by_system' => false,

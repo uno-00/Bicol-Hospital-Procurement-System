@@ -21,6 +21,7 @@ use App\Support\Api\Exceptions\BusinessValidationException;
 use App\Support\Clock;
 use App\Support\Ulid;
 use DateTimeImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -41,6 +42,7 @@ final class DbmPackageService
         private readonly IndicativeAppService $apps,
         private readonly PlanningContentHasher $hasher,
         private readonly Clock $clock,
+        private readonly PlanningAttachmentService $attachments,
     ) {}
 
     public function prepare(AppVersion $app, User $actor, ?string $requestId): PlanningDbmPackage
@@ -156,6 +158,7 @@ final class DbmPackageService
         string $externalReference,
         string $submittedOn,
         ?string $remarks,
+        UploadedFile $evidence,
         User $actor,
         ?string $requestId,
         ?string $ifMatchHeader,
@@ -163,7 +166,7 @@ final class DbmPackageService
         $agencyOfficeId = $this->agencyOfficeId();
         $this->authorization->authorize($actor, 'planning.dbm_package.record_submission', $agencyOfficeId, 'planning');
 
-        return DB::transaction(function () use ($package, $externalReference, $submittedOn, $remarks, $actor, $requestId, $ifMatchHeader, $agencyOfficeId): PlanningDbmPackage {
+        return DB::transaction(function () use ($package, $externalReference, $submittedOn, $remarks, $evidence, $actor, $requestId, $ifMatchHeader, $agencyOfficeId): PlanningDbmPackage {
             $locked = PlanningDbmPackage::query()->whereKey($package->id)->lockForUpdate()->firstOrFail();
 
             OptimisticLock::assertMatch((int) $locked->record_version, $ifMatchHeader);
@@ -189,6 +192,27 @@ final class DbmPackageService
 
             $locked->external_reference = $externalReference;
             $locked->external_submitted_on = $date->format('Y-m-d');
+            $artifact = $this->attachments->attach(
+                existingArtifactId: null,
+                ownerType: 'planning_dbm_package',
+                ownerId: $locked->id,
+                documentType: 'planning.dbm_submission_evidence',
+                title: 'DBM submission evidence — '.$externalReference,
+                officeId: $agencyOfficeId,
+                file: $evidence,
+                actor: $actor,
+                requestId: $requestId,
+            );
+
+            if (! $this->attachments->isUsable($artifact->id)) {
+                throw new BusinessValidationException(
+                    'DBM_EVIDENCE_NOT_ACCEPTED',
+                    'The evidence file did not pass the document checks.',
+                    ['evidence' => ['Upload a clean copy of the DBM acknowledgement.']],
+                );
+            }
+
+            $locked->evidence_artifact_id = $artifact->id;
             $locked->external_remarks = $remarks;
             $locked->external_recorded_by = $actor->id;
             $locked->external_recorded_at = $this->clock->now();
@@ -206,6 +230,7 @@ final class DbmPackageService
                 newData: [
                     'external_reference' => $externalReference,
                     'external_submitted_on' => $date->format('Y-m-d'),
+                    'evidence_artifact_id' => $artifact->id,
                     'confirmed_by_integration' => false,
                 ],
                 reason: $remarks,

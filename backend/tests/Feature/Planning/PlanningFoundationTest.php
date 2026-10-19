@@ -14,19 +14,19 @@ final class PlanningFoundationTest extends PlanningTestCase
     #[Test]
     public function only_one_budget_call_can_be_open_at_a_time(): void
     {
-        $first = $this->createBudgetCall($this->planningOfficer, 2027, 'First call');
+        $first = $this->createBudgetCall($this->budgetOfficer, 2027, 'First call');
         $first->assertCreated();
         $firstId = $first->json('data.id');
 
-        $this->openBudgetCall($this->planningOfficer, $firstId, $first->json('data.record_version'))
+        $this->openBudgetCall($this->budgetOfficer, $firstId, $first->json('data.record_version'))
             ->assertOk()
             ->assertJsonPath('data.status', 'open');
 
-        $second = $this->createBudgetCall($this->planningOfficer, 2028, 'Second call');
+        $second = $this->createBudgetCall($this->budgetOfficer, 2028, 'Second call');
         $second->assertCreated();
         $secondId = $second->json('data.id');
 
-        $this->openBudgetCall($this->planningOfficer, $secondId, $second->json('data.record_version'))
+        $this->openBudgetCall($this->budgetOfficer, $secondId, $second->json('data.record_version'))
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'BUDGET_CALL_ALREADY_OPEN');
     }
@@ -34,7 +34,7 @@ final class PlanningFoundationTest extends PlanningTestCase
     #[Test]
     public function proposal_cannot_be_created_when_budget_call_is_not_open(): void
     {
-        $call = $this->createBudgetCall($this->planningOfficer);
+        $call = $this->createBudgetCall($this->budgetOfficer);
         $call->assertCreated();
 
         $this->createProposal($this->proponent, $call->json('data.id'))
@@ -45,9 +45,9 @@ final class PlanningFoundationTest extends PlanningTestCase
     #[Test]
     public function proponent_can_create_and_submit_proposal_with_planning_sections(): void
     {
-        $call = $this->createBudgetCall($this->planningOfficer);
+        $call = $this->createBudgetCall($this->budgetOfficer);
         $callId = $call->json('data.id');
-        $this->openBudgetCall($this->planningOfficer, $callId, $call->json('data.record_version'))->assertOk();
+        $this->openBudgetCall($this->budgetOfficer, $callId, $call->json('data.record_version'))->assertOk();
 
         $create = $this->createProposal($this->proponent, $callId, [
             'sections' => [
@@ -77,11 +77,11 @@ final class PlanningFoundationTest extends PlanningTestCase
     }
 
     #[Test]
-    public function division_head_endorses_and_planning_reviewer_approves(): void
+    public function division_head_endorses_and_budget_officer_approves(): void
     {
-        $call = $this->createBudgetCall($this->planningOfficer);
+        $call = $this->createBudgetCall($this->budgetOfficer);
         $callId = $call->json('data.id');
-        $this->openBudgetCall($this->planningOfficer, $callId, $call->json('data.record_version'))->assertOk();
+        $this->openBudgetCall($this->budgetOfficer, $callId, $call->json('data.record_version'))->assertOk();
 
         $create = $this->createProposal($this->proponent, $callId);
         $proposalId = $create->json('data.id');
@@ -93,7 +93,7 @@ final class PlanningFoundationTest extends PlanningTestCase
             ->assertOk()
             ->assertJsonPath('data.workflow.current_state', 'endorsed');
 
-        $this->transitionProposal($this->planningReviewer, $proposalId, 'approve', 3)
+        $this->transitionProposal($this->budgetOfficer, $proposalId, 'approve', 3)
             ->assertOk()
             ->assertJsonPath('data.workflow.current_state', 'approved');
     }
@@ -101,9 +101,9 @@ final class PlanningFoundationTest extends PlanningTestCase
     #[Test]
     public function proponent_cannot_endorse_own_submission(): void
     {
-        $call = $this->createBudgetCall($this->planningOfficer);
+        $call = $this->createBudgetCall($this->budgetOfficer);
         $callId = $call->json('data.id');
-        $this->openBudgetCall($this->planningOfficer, $callId, $call->json('data.record_version'))->assertOk();
+        $this->openBudgetCall($this->budgetOfficer, $callId, $call->json('data.record_version'))->assertOk();
 
         $create = $this->createProposal($this->proponent, $callId);
         $proposalId = $create->json('data.id');
@@ -124,9 +124,9 @@ final class PlanningFoundationTest extends PlanningTestCase
     #[Test]
     public function submit_is_blocked_when_budget_call_is_closed(): void
     {
-        $call = $this->createBudgetCall($this->planningOfficer);
+        $call = $this->createBudgetCall($this->budgetOfficer);
         $callId = $call->json('data.id');
-        $this->openBudgetCall($this->planningOfficer, $callId, $call->json('data.record_version'))->assertOk();
+        $this->openBudgetCall($this->budgetOfficer, $callId, $call->json('data.record_version'))->assertOk();
 
         $create = $this->createProposal($this->proponent, $callId);
         $proposalId = $create->json('data.id');
@@ -141,9 +141,9 @@ final class PlanningFoundationTest extends PlanningTestCase
     #[Test]
     public function multi_item_proposal_requires_line_items(): void
     {
-        $call = $this->createBudgetCall($this->planningOfficer);
+        $call = $this->createBudgetCall($this->budgetOfficer);
         $callId = $call->json('data.id');
-        $this->openBudgetCall($this->planningOfficer, $callId, $call->json('data.record_version'))->assertOk();
+        $this->openBudgetCall($this->budgetOfficer, $callId, $call->json('data.record_version'))->assertOk();
 
         $this->createProposal($this->proponent, $callId, [
             'structure_type' => 'multi_item',

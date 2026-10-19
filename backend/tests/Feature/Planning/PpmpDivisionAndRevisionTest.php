@@ -39,6 +39,8 @@ final class PpmpDivisionAndRevisionTest extends PlanningTestCase
 
     private function revise(string $ppmpId, ?string $reason = 'Proposal amounts updated.'): TestResponse
     {
+        $this->actingAs($this->planningOfficer, 'internal');
+
         return $this->postJson('/api/v1/planning/indicative-ppmp/'.$ppmpId.'/revise', $reason === null ? [] : ['reason' => $reason]);
     }
 

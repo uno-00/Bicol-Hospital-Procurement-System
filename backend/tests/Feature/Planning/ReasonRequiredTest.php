@@ -45,11 +45,22 @@ final class ReasonRequiredTest extends PlanningTestCase
 
         $this->transitionApp($this->bacSecretariat, $appId, 'submit', $version)->assertOk();
 
-        $this->transitionApp($this->hope, $appId, 'return', $version + 1)
+        $this->transitionApp($this->budgetOfficer, $appId, 'return', $version + 1)
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'REASON_REQUIRED');
 
-        $this->transitionApp($this->hope, $appId, 'return', $version + 1, ['reason' => 'Check line 2 amounts.'])
+        $this->transitionApp($this->budgetOfficer, $appId, 'return', $version + 1, ['reason' => 'Check line 2 amounts.'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'returned');
+
+        $this->transitionApp($this->bacSecretariat, $appId, 'submit', $version + 2)->assertOk();
+        $this->transitionApp($this->budgetOfficer, $appId, 'review', $version + 3)->assertOk();
+
+        $this->transitionApp($this->hope, $appId, 'return', $version + 4)
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'REASON_REQUIRED');
+
+        $this->transitionApp($this->hope, $appId, 'return', $version + 4, ['reason' => 'Defer line 1 to next year.'])
             ->assertOk()
             ->assertJsonPath('data.status', 'returned');
     }

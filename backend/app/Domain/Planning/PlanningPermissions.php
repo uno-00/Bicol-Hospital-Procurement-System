@@ -40,6 +40,7 @@ final class PlanningPermissions
             ['code' => 'planning.selection.record', 'name' => 'Record HoPE selection of projects', 'forbidden_for_platform_admin' => true],
             ['code' => 'planning.app.view', 'name' => 'View APP versions'],
             ['code' => 'planning.app.generate', 'name' => 'Generate an APP from the approved source set'],
+            ['code' => 'planning.app.review', 'name' => 'Review an APP before HoPE approval, or return it'],
             ['code' => 'planning.app.approve', 'name' => 'Approve an APP', 'forbidden_for_platform_admin' => true],
             ['code' => 'planning.app.lock', 'name' => 'Lock an approved APP version'],
             ['code' => 'planning.dbm_package.prepare', 'name' => 'Prepare the DBM submission package'],

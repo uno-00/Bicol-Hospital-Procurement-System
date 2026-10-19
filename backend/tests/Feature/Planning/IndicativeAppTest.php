@@ -83,8 +83,9 @@ final class IndicativeAppTest extends PlanningTestCase
         $version = $app->json('data.workflow.record_version');
 
         $this->transitionApp($this->bacSecretariat, $appId, 'submit', $version)->assertOk();
+        $this->transitionApp($this->budgetOfficer, $appId, 'review', $version + 1)->assertOk();
 
-        $this->transitionApp($this->hope, $appId, 'approve', $version + 1)
+        $this->transitionApp($this->hope, $appId, 'approve', $version + 2)
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'GATE_BLOCKED');
     }
@@ -99,18 +100,19 @@ final class IndicativeAppTest extends PlanningTestCase
         $version = $app->json('data.workflow.record_version');
 
         $this->transitionApp($this->bacSecretariat, $appId, 'submit', $version)->assertOk();
+        $this->transitionApp($this->budgetOfficer, $appId, 'review', $version + 1)->assertOk();
 
-        $this->transitionApp($this->hope, $appId, 'approve', $version + 1)
+        $this->transitionApp($this->hope, $appId, 'approve', $version + 2)
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'GATE_OVERRIDE_REQUIRED');
 
-        $this->transitionApp($this->hope, $appId, 'approve', $version + 1, ['override_reason' => 'EPA confirmed.'])
+        $this->transitionApp($this->hope, $appId, 'approve', $version + 2, ['override_reason' => 'EPA confirmed.'])
             ->assertForbidden()
             ->assertJsonPath('error.code', 'PERMISSION_DENIED');
 
         $this->grantPermission($this->hope, 'workflow.gate.override');
 
-        $this->transitionApp($this->hope, $appId, 'approve', $version + 1, ['override_reason' => 'EPA confirmed.'])
+        $this->transitionApp($this->hope, $appId, 'approve', $version + 2, ['override_reason' => 'EPA confirmed.'])
             ->assertOk()
             ->assertJsonPath('data.status', 'approved');
 
@@ -119,7 +121,7 @@ final class IndicativeAppTest extends PlanningTestCase
     }
 
     #[Test]
-    public function bac_secretariat_cannot_approve_the_app_and_steps_cannot_be_skipped(): void
+    public function budget_review_comes_before_hope_approval_and_steps_cannot_be_skipped(): void
     {
         $context = $this->prepareSelectedProjects();
         $app = $this->generateIndicativeApp($context['call_id'])->assertCreated();
@@ -132,7 +134,20 @@ final class IndicativeAppTest extends PlanningTestCase
 
         $this->transitionApp($this->bacSecretariat, $appId, 'submit', $version)->assertOk();
 
-        $this->transitionApp($this->bacSecretariat, $appId, 'approve', $version + 1)
+        // The HoPE cannot approve before the Budget Officer has reviewed it.
+        $this->transitionApp($this->hope, $appId, 'approve', $version + 1)
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'TRANSITION_UNKNOWN');
+
+        $this->transitionApp($this->bacSecretariat, $appId, 'review', $version + 1)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'PERMISSION_DENIED');
+
+        $this->transitionApp($this->budgetOfficer, $appId, 'review', $version + 1)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'reviewed');
+
+        $this->transitionApp($this->budgetOfficer, $appId, 'approve', $version + 2)
             ->assertForbidden()
             ->assertJsonPath('error.code', 'PERMISSION_DENIED');
     }

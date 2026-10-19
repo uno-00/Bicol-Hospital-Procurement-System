@@ -50,21 +50,21 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P1 — Planning / Indicative APP (formerly M1)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P1-001 | Budget Call | IMPLEMENTED | Draft/open/close; only one open at a time (U6) |
+| P1-001 | Budget Call | IMPLEMENTED | Draft/open/close; only one open at a time (U6); run by the Budget Officer and needs a memorandum before opening (C4): `BrhmcRoleAlignmentTest` |
 | P1-002 | Project Proposal | IMPLEMENTED | Single/multi-item (U1), per-year amounts (U3), MYCA flag |
-| P1-003 | HGDG | PARTIAL | Section API + content; official print deferred |
+| P1-003 | HGDG | PARTIAL | Section API + content; optional for submission (C1); official print deferred |
 | P1-004 | Market Scoping | PARTIAL | Section API + content; official print deferred |
 | P1-005 | TOR | PARTIAL | Section API + content; official print deferred |
 | P1-006 | WFP | PARTIAL | Section API + content; official print deferred |
 | P1-007 | Indicative PPMP | IMPLEMENTED | Division and agency consolidation from approved proposals; Division Head prepares own division (B3); scope-filtered reads; controlled revision with reason, agency PPMP fixed after BP202: `PpmpDivisionAndRevisionTest` |
 | P1-008 | Project Ranking | PARTIAL | Round, eligible list, rank recording, completion with frozen hashed order: `ProjectRankingTest`, `RankingRulesTest`. Cannot run in production until BRHMC sets the ranking method (decision register item 2); unconfigured rules fail closed (no ties, no deviation) |
 | P1-009 | HoPE Selection | IMPLEMENTED | Append-only selected / not-selected decisions with reasons and supersession; order-deviation rule from ranking policy; admin exclusion: `HopeSelectionTest` |
-| P1-010 | Indicative APP | IMPLEMENTED | Generated only from selected projects via agency PPMP items, `planning.indicative_app` workflow (submit / return / approve / lock): `IndicativeAppTest`. Approval passes the EPA placeholder gate only by authorized override until item 1 is defined |
+| P1-010 | Indicative APP | IMPLEMENTED | Generated only from selected projects via agency PPMP items, `planning.indicative_app` workflow (submit / Budget review / return / HoPE approve / lock, B3): `IndicativeAppTest`. Approval passes the EPA placeholder gate only by authorized override until item 1 is defined |
 | P1-011 | MYCA requirement flag on proposal | IMPLEMENTED | Captured on proposal create/update |
 | P1-012 | Proposal review / return / reject workflow | IMPLEMENTED | Workflow + snapshots on submit/return |
 | P1-013 | Consolidated BP202 and WFP | IMPLEMENTED | Generated from agency PPMP; traceability preserved |
 | P1-014 | Indicative APP lock | IMPLEMENTED | Lock stamps locker, time and SHA-256 content hash; locked versions change only by superseding revision with reason: `IndicativeAppTest` |
-| P1-015 | DBM submission package record | PARTIAL | Package from locked APP + agency PPMP + BP202/WFP with component hashes; manual external reference, never marked submitted by the system: `DbmPackageTest`. Official DBM format unconfirmed (FR-PLN-015) |
+| P1-015 | DBM submission package record | PARTIAL | Package from locked APP + agency PPMP + BP202/WFP with component hashes; Budget Officer prepares it; manual external reference with evidence file (B4), never marked submitted by the system: `DbmPackageTest`. Official DBM format unconfirmed (FR-PLN-015) |
 
 ## P2 — Budget Allocation / Final APP (formerly M2)
 | ID | Requirement | Status | Evidence / Test |

@@ -50,7 +50,7 @@ final class Bp202WfpConsolidationTest extends PlanningTestCase
         $context = $this->prepareAgencyConsolidatedPpmp();
         $this->generateBp202Wfp($context['call_id'])->assertCreated();
 
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->actingAs($this->budgetOfficer, 'internal');
 
         $this->getJson('/api/v1/planning/budget-calls/'.$context['call_id'].'/bp202-wfp')
             ->assertOk()

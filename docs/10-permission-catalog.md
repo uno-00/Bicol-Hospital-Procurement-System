@@ -210,6 +210,7 @@ No permission exists to edit or delete an audit entry, for anyone. There is no c
 | `planning.bp202.generate` | Generate consolidated BP202 and WFP |
 | `planning.app.view` | View APP versions |
 | `planning.app.generate` | Generate an APP from the approved source set |
+| `planning.app.review` | Review an APP before HoPE approval, or return it (BRHMC answer B3) |
 | `planning.app.approve` | Approve an APP |
 | `planning.app.lock` | Lock an approved APP version |
 | `planning.dbm_package.prepare` | Prepare the DBM submission package |

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Planning;
 
 use App\Application\Planning\BudgetCallService;
+use App\Application\Planning\PlanningAttachmentService;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AssignRequestId;
 use App\Models\User;
@@ -67,6 +68,28 @@ final class BudgetCallController extends Controller
         return ApiResponse::data($this->budgetCallPayload($record));
     }
 
+    public function attachMemorandum(string $budgetCall, Request $request, BudgetCallService $service): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'max:10240'],
+            'supersede_reason' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $record = $service->attachMemorandum(
+            budgetCall: $service->find($budgetCall),
+            file: $validated['file'],
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+            ifMatchHeader: $request->header('If-Match'),
+            supersedeReason: $validated['supersede_reason'] ?? null,
+        );
+
+        return ApiResponse::data($this->budgetCallPayload($record), status: 201);
+    }
+
     public function close(string $budgetCall, Request $request, BudgetCallService $service): JsonResponse
     {
         /** @var User $user */
@@ -93,6 +116,7 @@ final class BudgetCallController extends Controller
             'status' => $budgetCall->status,
             'opens_at' => $budgetCall->opens_at?->toIso8601String(),
             'closes_at' => $budgetCall->closes_at?->toIso8601String(),
+            'memorandum' => app(PlanningAttachmentService::class)->summary($budgetCall->memorandum_artifact_id),
             'record_version' => $budgetCall->record_version,
         ];
     }

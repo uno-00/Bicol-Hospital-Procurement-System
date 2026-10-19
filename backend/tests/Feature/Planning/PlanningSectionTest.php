@@ -13,9 +13,9 @@ final class PlanningSectionTest extends PlanningTestCase
     #[Test]
     public function submit_is_blocked_when_planning_sections_are_incomplete(): void
     {
-        $call = $this->createBudgetCall($this->planningOfficer);
+        $call = $this->createBudgetCall($this->budgetOfficer);
         $callId = $call->json('data.id');
-        $this->openBudgetCall($this->planningOfficer, $callId, $call->json('data.record_version'))->assertOk();
+        $this->openBudgetCall($this->budgetOfficer, $callId, $call->json('data.record_version'))->assertOk();
 
         $create = $this->createProposal($this->proponent, $callId, [
             'sections' => [

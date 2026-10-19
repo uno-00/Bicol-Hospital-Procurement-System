@@ -84,7 +84,7 @@ final class PlanningFoundationSeeder extends Seeder
                             'to' => 'endorsed',
                             'permission' => 'planning.proposal.endorse',
                             'forbids_same_actor_after' => ['submit'],
-                            'assignment_role' => 'planning_reviewer',
+                            'assignment_role' => 'budget_officer',
                         ],
                         [
                             'code' => 'return',
@@ -148,18 +148,35 @@ final class PlanningFoundationSeeder extends Seeder
                             'from' => 'draft',
                             'to' => 'submitted',
                             'permission' => 'planning.app.generate',
-                            'assignment_role' => 'hope',
+                            'assignment_role' => 'budget_officer',
                         ],
                         [
                             'code' => 'submit',
                             'from' => 'returned',
                             'to' => 'submitted',
                             'permission' => 'planning.app.generate',
+                            'assignment_role' => 'budget_officer',
+                        ],
+                        // BRHMC answer B3: Budget / Planning reviews before the HoPE approves.
+                        [
+                            'code' => 'review',
+                            'from' => 'submitted',
+                            'to' => 'reviewed',
+                            'permission' => 'planning.app.review',
+                            'forbids_same_actor_after' => ['submit'],
                             'assignment_role' => 'hope',
                         ],
                         [
                             'code' => 'return',
                             'from' => 'submitted',
+                            'to' => 'returned',
+                            'permission' => 'planning.app.review',
+                            'reason_required' => true,
+                            'forbids_same_actor_after' => ['submit'],
+                        ],
+                        [
+                            'code' => 'return',
+                            'from' => 'reviewed',
                             'to' => 'returned',
                             'permission' => 'planning.app.approve',
                             'reason_required' => true,
@@ -167,7 +184,7 @@ final class PlanningFoundationSeeder extends Seeder
                         ],
                         [
                             'code' => 'approve',
-                            'from' => 'submitted',
+                            'from' => 'reviewed',
                             'to' => 'approved',
                             'permission' => 'planning.app.approve',
                             'gates' => ['planning.app.epa'],
@@ -205,27 +222,45 @@ final class PlanningFoundationSeeder extends Seeder
             ['name' => 'Planning Officer', 'is_platform_admin' => false, 'status' => 'active'],
         );
 
+        // Role bundles follow BRHMC's returned information request (B2a, B3, C2,
+        // C4). They are still provisional until the delegation matrix is approved.
         $planningOfficerRole->permissions()->sync(
+            Permission::query()->whereIn('code', [
+                'planning.budget_call.view',
+                'planning.proposal.view',
+                'planning.ppmp.view',
+                'planning.ppmp.revise',
+                'planning.ranking.view',
+                'planning.selection.view',
+                'planning.app.view',
+            ])->pluck('id'),
+        );
+
+        $budgetOfficerRole = Role::query()->updateOrCreate(
+            ['code' => 'budget_officer'],
+            ['name' => 'Budget Officer', 'is_platform_admin' => false, 'status' => 'active'],
+        );
+
+        $budgetOfficerRole->permissions()->sync(
             Permission::query()->whereIn('code', [
                 'planning.budget_call.view',
                 'planning.budget_call.create',
                 'planning.budget_call.open',
                 'planning.budget_call.close',
                 'planning.proposal.view',
-                'planning.proposal.approve',
                 'planning.proposal.review',
+                'planning.proposal.approve',
                 'planning.proposal.return',
                 'planning.proposal.reject',
                 'planning.ppmp.view',
-                'planning.ppmp.consolidate',
-                'planning.ppmp.revise',
                 'planning.bp202.generate',
                 'planning.ranking.view',
-                'planning.ranking.create',
-                'planning.ranking.record',
-                'planning.ranking.complete',
                 'planning.selection.view',
                 'planning.app.view',
+                'planning.app.review',
+                'planning.dbm_package.prepare',
+                'planning.dbm_package.record_submission',
+                'document.version.upload',
             ])->pluck('id'),
         );
 
@@ -239,6 +274,9 @@ final class PlanningFoundationSeeder extends Seeder
                 'planning.budget_call.view',
                 'planning.ppmp.view',
                 'planning.ranking.view',
+                'planning.ranking.create',
+                'planning.ranking.record',
+                'planning.ranking.complete',
                 'planning.selection.view',
                 'planning.selection.record',
                 'planning.app.view',
@@ -255,13 +293,12 @@ final class PlanningFoundationSeeder extends Seeder
             Permission::query()->whereIn('code', [
                 'planning.budget_call.view',
                 'planning.ppmp.view',
+                'planning.ppmp.consolidate',
                 'planning.ranking.view',
                 'planning.selection.view',
                 'planning.app.view',
                 'planning.app.generate',
                 'planning.app.lock',
-                'planning.dbm_package.prepare',
-                'planning.dbm_package.record_submission',
             ])->pluck('id'),
         );
 
@@ -393,6 +430,7 @@ final class PlanningFoundationSeeder extends Seeder
 
         $this->seedAgencyWideUser('hope@bpms.local', 'Head of Procuring Entity', $rootOffice->id, $hopeRole);
         $this->seedAgencyWideUser('bacsec@bpms.local', 'BAC Secretariat', $rootOffice->id, $bacSecretariatRole);
+        $this->seedAgencyWideUser('budgetofficer@bpms.local', 'Budget Officer', $rootOffice->id, $budgetOfficerRole);
     }
 
     private function seedAgencyWideUser(string $email, string $name, int $officeId, Role $role): void
@@ -435,8 +473,15 @@ final class PlanningFoundationSeeder extends Seeder
             [
                 'event_type' => 'workflow.planning.indicative_app.submit',
                 'name' => 'Indicative APP Submitted',
-                'subject' => 'Indicative APP submitted for approval',
-                'body' => '{{actor_name}} submitted the Indicative APP for approval.',
+                'subject' => 'Indicative APP submitted for review',
+                'body' => '{{actor_name}} submitted the Indicative APP for budget review.',
+                'recipient_rule' => 'role:budget_officer',
+            ],
+            [
+                'event_type' => 'workflow.planning.indicative_app.review',
+                'name' => 'Indicative APP Reviewed',
+                'subject' => 'Indicative APP ready for approval',
+                'body' => '{{actor_name}} reviewed the Indicative APP. It is ready for HoPE approval.',
                 'recipient_rule' => 'role:hope',
             ],
             [

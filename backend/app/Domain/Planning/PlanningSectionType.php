@@ -20,6 +20,15 @@ enum PlanningSectionType: string
         );
     }
 
+    /**
+     * BRHMC answer C1: Market Scoping, TOR and WFP are mandatory. HGDG is
+     * attached only when the project is gender-responsive.
+     */
+    public function isRequiredForSubmission(): bool
+    {
+        return $this !== self::Hgdg;
+    }
+
     public function managePermission(): string
     {
         return match ($this) {

@@ -186,6 +186,9 @@ Route::prefix('v1')
             Route::get('/planning/budget-calls/{budgetCall}', [BudgetCallController::class, 'show'])
                 ->middleware(['authorize:planning.budget_call.view,planning', 'module.enabled:planning']);
 
+            Route::post('/planning/budget-calls/{budgetCall}/memorandum', [BudgetCallController::class, 'attachMemorandum'])
+                ->middleware(['authorize:planning.budget_call.create,planning', 'module.enabled:planning']);
+
             Route::post('/planning/budget-calls/{budgetCall}/open', [BudgetCallController::class, 'open'])
                 ->middleware(['authorize:planning.budget_call.open,planning', 'module.enabled:planning']);
 

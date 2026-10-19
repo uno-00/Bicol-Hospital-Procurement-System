@@ -25,6 +25,7 @@ class BudgetCall extends Model
         'opened_by',
         'closed_by',
         'record_version',
+        'memorandum_artifact_id',
     ];
 
     protected function casts(): array
