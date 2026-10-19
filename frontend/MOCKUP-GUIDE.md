@@ -1,6 +1,6 @@
 # BPMS Frontend Mock-up — Module Guide
 
-This frontend is a **clickable, production-shaped mock-up** of the whole BRHMC Procurement Management System. It runs entirely in the browser on fictional sample data — no backend calls. It must look and behave like the real product so BRHMC can review every screen and flow.
+This frontend is a **clickable, production-shaped mock-up** of the whole BRHMC Procurement Management System. By default it runs entirely in the browser on fictional sample data. Phases 1 and 2 and the first part of Phase 3 can also run on the real Laravel backend (see §11). It must look and behave like the real product so BRHMC can review every screen and flow.
 
 Read this whole file before writing a module. Then study the finished examples: `src/app/(app)/dashboard/page.tsx`, `src/app/(app)/work-queue/page.tsx`, `src/components/workflow/*`, `src/components/ui/*`.
 
@@ -8,7 +8,7 @@ Read this whole file before writing a module. Then study the finished examples: 
 
 ## 1. Non-negotiables
 
-1. **Frontend only.** Never call `fetch`, never touch `backend/`. Data comes from the mock store (`src/mock`).
+1. **Frontend only for sample-data modules.** Data comes from the mock store (`src/mock`). Do not call `fetch` from a module page; backend calls go only through `src/lib/api/*-commands.ts`, behind a phase flag (§11).
 2. **Production-shaped.** Pages read data through the store and act through workflows. No hard-coded records inside JSX; no fake "success" that doesn't change state.
 3. **Professional, calm, hospital-appropriate UI.** Clean white cards on a light slate background, teal `brand` accents, generous spacing, clear hierarchy, plain professional English. Every page has a proper `PageHeader`, loading-free instant data, empty states, and confirmation for irreversible actions.
 4. **Role-based.** Wrap every page in `<RequirePermission anyOf={[...]}>`. Show/hide buttons with `can()` / `<Can>` or through `WorkflowActions`. **Never check a role name** — only permission codes from `src/mock/access/permission-catalog.ts` (docs/10).
@@ -43,7 +43,7 @@ Read this whole file before writing a module. Then study the finished examples: 
 
 ## 4. The sample-data storyline
 
-- Demo "today" is **11 September 2026** (`DEMO_TODAY`, `DEMO_NOW` in `src/mock/clock.ts`). Build dates with `dateFromToday(n)` / `timestampFromToday(n, "14:30")` or literal ISO strings consistent with the storyline.
+- On sample data, "today" is **11 September 2026** (`DEMO_TODAY`, `DEMO_NOW` in `src/mock/clock.ts`). When any phase runs on the backend, `DEMO_TODAY` is the real Manila date. Build dates with `dateFromToday(n)` / `timestampFromToday(n, "14:30")` or literal ISO strings consistent with the storyline.
 - **FY 2026** is the year in procurement: GAA 2026 recorded, allocations confirmed, Final APP 2026 locked, 15 procurement projects in every lifecycle stage — see `SPINE` in `src/mock/spine.ts`. Each project fixes the ids and numbers every module must use: `proposalId/No`, `ppmpItemId`, `appItemId`, `prId/No`, `cafId/No`, `activityId/Ref`, `awardId`, `noaNo`, `contractId/No`, `supplierId`, `bidderIds`, `mycaId`, `stage`, `keyDates`. **Use these exact ids** so links between modules work (`TraceabilityChain` links by them).
 - **FY 2027** planning is complete: Budget Call closed, proposals reviewed, ranking round completed, HoPE selection recorded, Indicative APP 2027 approved and locked, DBM package recorded as submitted by staff (tracked only). GAA 2027 not yet enacted.
 - **FY 2028** Budget Call is **open** (opened 1 Sep 2026) with proposals in draft / submitted / endorsed / returned so the planning workflow can be tried live.
@@ -184,3 +184,23 @@ Both must report **zero errors** for your files (ignore errors that clearly come
 - Your records appear in the work queue and global search via `sources`.
 - Dashboard widgets for the roles that care about your module.
 - Zero type/lint errors in your files.
+
+## 11. Connected mode (real backend)
+
+Each phase can be switched to the Laravel backend with an opt-in flag in `.env.local`. Without the flags, every screen stays on the sample data.
+
+| Flag | What it switches |
+|---|---|
+| `NEXT_PUBLIC_PLANNING_SOURCE=api` | Phase 1: Budget Call to DBM package |
+| `NEXT_PUBLIC_BUDGET_SOURCE=api` (with `NEXT_PUBLIC_BUDGET_FY`) | Phase 2: funds, allocations, Final PPMP, Final APP, plus CAFs and the ledger |
+| `NEXT_PUBLIC_PROCUREMENT_SOURCE=api` | Phase 3A: Purchase Requests and the procurement activity up to bid intake |
+| `API_PROXY_TARGET` | Where `/api` is proxied, for example `http://127.0.0.1:8000` |
+
+How it works:
+
+- `src/lib/api/planning-sync.ts` loads the backend workspaces into the store. It maps offices (by code) and people (by email) to the directory the screens use.
+- Screen actions call `src/lib/api/planning-commands.ts`, `budget-commands.ts` and `procurement-commands.ts`, then the records reload.
+- In connected mode, workflows use the backend's action lists (`API_*_ACTIONS`), so rules that exist only in the sample data do not block real records.
+- The password prompt for high-risk actions is checked by the server.
+
+The bidding, award, contract, supplier and BAC screens still run on sample data only. Status and remaining work: `docs/WHAT-IS-DONE.md` and `docs/PHASE-3-STATUS.md`.
