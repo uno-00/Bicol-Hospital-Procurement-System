@@ -22,7 +22,12 @@ final class DbmPackageController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $package = $packages->prepare($apps->find($app), $user, $request->attributes->get(AssignRequestId::ATTRIBUTE));
+        $details = $request->validate([
+            'title' => ['sometimes', 'string', 'max:255'],
+            'purpose' => ['sometimes', 'string', 'max:2000'],
+        ]);
+
+        $package = $packages->prepare($apps->find($app), $user, $request->attributes->get(AssignRequestId::ATTRIBUTE), $details);
 
         return ApiResponse::data(self::payload($package), status: 201);
     }
@@ -42,6 +47,8 @@ final class DbmPackageController extends Controller
             'submitted_on' => ['required', 'date_format:Y-m-d'],
             'remarks' => ['nullable', 'string', 'max:2000'],
             'evidence' => ['required', 'file', 'max:10240'],
+            'channel' => ['nullable', 'string', 'max:128'],
+            'received_by' => ['nullable', 'string', 'max:255'],
         ]);
 
         $record = $packages->recordExternalSubmission(
@@ -50,6 +57,7 @@ final class DbmPackageController extends Controller
             submittedOn: $validated['submitted_on'],
             remarks: $validated['remarks'] ?? null,
             evidence: $validated['evidence'],
+            submissionDetails: array_filter(['channel' => $validated['channel'] ?? null, 'receivedBy' => $validated['received_by'] ?? null], static fn ($value): bool => $value !== null),
             actor: $user,
             requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
             ifMatchHeader: $request->header('If-Match'),

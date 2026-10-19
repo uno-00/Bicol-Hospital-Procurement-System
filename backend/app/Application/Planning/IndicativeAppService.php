@@ -10,6 +10,7 @@ use App\Application\Policy\NumberGenerator;
 use App\Application\Workflow\PermittedTransitionResolver;
 use App\Domain\Audit\AuditRecord;
 use App\Domain\Planning\AppType;
+use App\Domain\Planning\PlanLineBuilder;
 use App\Domain\Planning\RankingRoundStatus;
 use App\Domain\Planning\SelectionDecisionType;
 use App\Models\AppItem;
@@ -50,6 +51,7 @@ final class IndicativeAppService
         private readonly HopeSelectionService $selections,
         private readonly PermittedTransitionResolver $permittedTransitionResolver,
         private readonly PlanningContentHasher $hasher,
+        private readonly ProposalPlanData $planData,
     ) {}
 
     public function generate(string $budgetCallId, User $actor, ?string $requestId): AppVersion
@@ -214,6 +216,13 @@ final class IndicativeAppService
                 'office_id' => $item->office_id,
                 'description' => $item->description,
                 'amount' => (string) $item->amount,
+                'abc' => $item->abc === null ? null : (string) $item->abc,
+                'category' => $item->category,
+                'expense_class' => $item->expense_class,
+                'fund_source' => $item->fund_source,
+                'schedule' => $item->schedule,
+                'requires_myca' => (bool) $item->requires_myca,
+                'mode_code' => $item->mode_code,
                 'currency' => $item->currency,
             ])->all(),
         ];
@@ -317,25 +326,42 @@ final class IndicativeAppService
 
         $total = '0.00';
 
-        foreach ($ppmpItems as $index => $ppmpItem) {
-            $proposalId = $ppmpItem->project_proposal_id;
+        // One APP line per selected project, in rank order. A project with
+        // CO and MOOE lines in the PPMP keeps its first PPMP line as the link.
+        $byProposal = $ppmpItems->groupBy('project_proposal_id');
+        $lineNumber = 0;
+
+        foreach ($byProposal as $proposalId => $proposalLines) {
+            $first = $proposalLines->first();
+            $data = $this->planData->of($first->projectProposal);
+            $fyAmount = PlanLineBuilder::fyAmount($data);
+            $lineNumber++;
 
             AppItem::query()->create([
                 'id' => Ulid::generate()->toString(),
                 'app_version_id' => $version->id,
-                'line_number' => $index + 1,
-                'indicative_ppmp_item_id' => $ppmpItem->id,
+                'line_number' => $lineNumber,
+                'indicative_ppmp_item_id' => $first->id,
                 'project_proposal_id' => $proposalId,
                 'selection_decision_id' => $decisions->get($proposalId)->id,
                 'project_rank' => $entries->get($proposalId)->rank,
-                'office_id' => $ppmpItem->projectProposal->office_id,
-                'description' => $ppmpItem->description,
-                'amount' => $ppmpItem->amount,
-                'currency' => $ppmpItem->currency,
+                'office_id' => $first->projectProposal->office_id,
+                'description' => mb_substr($first->projectProposal->title, 0, 255),
+                'amount' => $fyAmount,
+                'abc' => $data['estimated_amount'],
+                'currency' => $first->currency,
+                'category' => $data['category'],
+                'expense_class' => $data['expense_class'],
+                'fund_source' => trim($data['wfp_fund_source']) === '' ? PlanLineBuilder::defaultFundSource($data['expense_class']) : $data['wfp_fund_source'],
+                'schedule' => PlanLineBuilder::scheduleFor((int) $budgetCall->fiscal_year, $data['target_quarter']),
+                'requires_myca' => $data['requires_myca'],
+                // The procurement mode is recommended by the BAC (IRR Sec 7.7.2(d)); it is not inferred here.
+                'mode_code' => null,
+                'mode_label' => null,
                 'inclusion_status' => 'included',
             ]);
 
-            $total = bcadd($total, (string) $ppmpItem->amount, 2);
+            $total = bcadd($total, $fyAmount, 2);
         }
 
         $version->total_amount = $total;

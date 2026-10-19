@@ -45,12 +45,13 @@ final class DbmPackageService
         private readonly PlanningAttachmentService $attachments,
     ) {}
 
-    public function prepare(AppVersion $app, User $actor, ?string $requestId): PlanningDbmPackage
+    /** @param  array<string, mixed>  $details  title and purpose shown on the package */
+    public function prepare(AppVersion $app, User $actor, ?string $requestId, array $details = []): PlanningDbmPackage
     {
         $agencyOfficeId = $this->agencyOfficeId();
         $this->authorization->authorize($actor, 'planning.dbm_package.prepare', $agencyOfficeId, 'planning');
 
-        return DB::transaction(function () use ($app, $actor, $requestId, $agencyOfficeId): PlanningDbmPackage {
+        return DB::transaction(function () use ($app, $actor, $requestId, $agencyOfficeId, $details): PlanningDbmPackage {
             $locked = AppVersion::query()->with('workflowInstance')->whereKey($app->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->workflowInstance->current_state !== 'locked' || $locked->content_hash === null) {
@@ -132,6 +133,7 @@ final class DbmPackageService
                 'manifest_hash' => $this->hasher->hash($manifest),
                 'prepared_by' => $actor->id,
                 'prepared_at' => $this->clock->now(),
+                'details' => $details === [] ? null : $details,
                 'record_version' => 1,
             ]);
 
@@ -159,6 +161,7 @@ final class DbmPackageService
         string $submittedOn,
         ?string $remarks,
         UploadedFile $evidence,
+        array $submissionDetails = [],
         User $actor,
         ?string $requestId,
         ?string $ifMatchHeader,
@@ -166,7 +169,7 @@ final class DbmPackageService
         $agencyOfficeId = $this->agencyOfficeId();
         $this->authorization->authorize($actor, 'planning.dbm_package.record_submission', $agencyOfficeId, 'planning');
 
-        return DB::transaction(function () use ($package, $externalReference, $submittedOn, $remarks, $evidence, $actor, $requestId, $ifMatchHeader, $agencyOfficeId): PlanningDbmPackage {
+        return DB::transaction(function () use ($package, $externalReference, $submittedOn, $remarks, $evidence, $submissionDetails, $actor, $requestId, $ifMatchHeader, $agencyOfficeId): PlanningDbmPackage {
             $locked = PlanningDbmPackage::query()->whereKey($package->id)->lockForUpdate()->firstOrFail();
 
             OptimisticLock::assertMatch((int) $locked->record_version, $ifMatchHeader);
@@ -214,6 +217,7 @@ final class DbmPackageService
 
             $locked->evidence_artifact_id = $artifact->id;
             $locked->external_remarks = $remarks;
+            $locked->details = [...($locked->details ?? []), ...$submissionDetails];
             $locked->external_recorded_by = $actor->id;
             $locked->external_recorded_at = $this->clock->now();
             $locked->status = DbmPackageStatus::ExternalSubmissionRecorded->value;

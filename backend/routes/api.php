@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\Planning\IndicativeAppController;
 use App\Http\Controllers\Api\V1\Planning\IndicativePpmpController;
 use App\Http\Controllers\Api\V1\Planning\ProjectRankingController;
 use App\Http\Controllers\Api\V1\Planning\PlanningAttachmentController;
+use App\Http\Controllers\Api\V1\Planning\PlanningWorkspaceController;
 use App\Http\Controllers\Api\V1\Planning\PlanningSectionController;
 use App\Http\Controllers\Api\V1\Planning\ProjectProposalController;
 use App\Http\Controllers\Api\V1\Policy\CalendarController;
@@ -177,6 +178,9 @@ Route::prefix('v1')
 
             Route::get('/platform/notifications/deadline-probes/{probe}', [PlatformDeadlineProbeController::class, 'show'])
                 ->middleware(['authorize:notification.probe.view,notification', 'module.enabled:notification']);
+
+            Route::get('/planning/workspace', [PlanningWorkspaceController::class, 'show'])
+                ->middleware(['module.enabled:planning']);
 
             Route::get('/planning/budget-calls', [BudgetCallController::class, 'index'])
                 ->middleware(['authorize:planning.budget_call.view,planning', 'module.enabled:planning']);

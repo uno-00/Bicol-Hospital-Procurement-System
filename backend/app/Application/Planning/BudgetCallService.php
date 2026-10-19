@@ -46,18 +46,17 @@ final class BudgetCallService
                 );
             }
 
-            $artifact = $this->attachments->attach(
-                existingArtifactId: $locked->memorandum_artifact_id,
+            $attachment = $this->attachments->attachToRecord(
                 ownerType: 'budget_call',
                 ownerId: $locked->id,
-                documentType: 'planning.budget_call_memorandum',
-                title: 'Budget Call memorandum — FY '.$locked->fiscal_year,
+                kind: 'Budget Call memorandum',
+                reviewBy: null,
                 officeId: (int) $actor->office_id,
                 file: $file,
                 actor: $actor,
                 requestId: $requestId,
-                supersedeReason: $supersedeReason,
             );
+            $artifact = $attachment->artifact;
 
             $locked->memorandum_artifact_id = $artifact->id;
             $locked->record_version = (int) $locked->record_version + 1;

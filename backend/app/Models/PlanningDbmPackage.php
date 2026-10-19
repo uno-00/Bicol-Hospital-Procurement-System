@@ -31,12 +31,14 @@ class PlanningDbmPackage extends Model
         'external_recorded_at',
         'record_version',
         'evidence_artifact_id',
+        'details',
     ];
 
     protected function casts(): array
     {
         return [
             'manifest' => 'array',
+            'details' => 'array',
             'prepared_at' => 'datetime',
             'external_submitted_on' => 'date',
             'external_recorded_at' => 'datetime',

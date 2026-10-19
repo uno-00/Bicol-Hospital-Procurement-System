@@ -26,6 +26,14 @@ class AppItem extends Model
         'amount',
         'currency',
         'inclusion_status',
+        'category',
+        'expense_class',
+        'abc',
+        'fund_source',
+        'schedule',
+        'requires_myca',
+        'mode_code',
+        'mode_label',
     ];
 
     protected function casts(): array
@@ -34,6 +42,9 @@ class AppItem extends Model
             'line_number' => 'integer',
             'project_rank' => 'integer',
             'amount' => 'decimal:2',
+            'abc' => 'decimal:2',
+            'schedule' => 'array',
+            'requires_myca' => 'boolean',
         ];
     }
 
