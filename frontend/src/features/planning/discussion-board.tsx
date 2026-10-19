@@ -11,7 +11,9 @@ import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { addNotification, newId, nowIso } from "@/mock/actions";
 import type { DiscussionPost, Proposal } from "@/mock/modules/planning/types";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { postDiscussion } from "@/lib/api/planning-commands";
 import { actorOf, useSession } from "@/mock/session";
 import { patchPlanningRecord } from "./store-ops";
 
@@ -120,7 +122,20 @@ export function DiscussionBoard({ proposal, className }: { proposal: Proposal; c
   const threads = threadsOf(posts);
   const canPost = canAny(["planning.proposal.endorse", "planning.proposal.review", "planning.proposal.approve", "planning.proposal.update", "planning.proposal.submit"]);
 
-  function post(body: string, parentId: string | null) {
+  async function post(body: string, parentId: string | null) {
+    if (PLANNING_FROM_API) {
+      const outcome = await postDiscussion(proposal.id, body, parentId, sessionUser.primaryRole.name);
+
+      if (!outcome.ok) {
+        toast.error("Not posted", outcome.error);
+        return;
+      }
+
+      setReplyTo(null);
+
+      return;
+    }
+
     const at = nowIso();
     const entry: DiscussionPost = { id: newId("dp"), parentId, authorId: sessionUser.id, authorName: sessionUser.name, authorRole: sessionUser.primaryRole.name, body, at };
     const parent = parentId ? posts.find((item) => item.id === parentId) : undefined;

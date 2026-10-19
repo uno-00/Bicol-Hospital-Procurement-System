@@ -17,7 +17,9 @@ import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history"
 import { DocumentList } from "@/components/workflow/documents";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { uploadDbmDocument } from "@/lib/api/planning-commands";
 import { DbmSubmissionModal } from "@/features/planning/dbm-submission-modal";
 import { BP202_VIEW, DBM_VIEW } from "@/features/planning/permissions";
 import { NewDbmPackageModal } from "@/features/planning/plan-dialogs";
@@ -244,7 +246,15 @@ function DbmContent() {
                 documents={active.documents}
                 canUpload={can("planning.dbm_package.prepare") && can("document.version.upload")}
                 kinds={["Transmittal letter", "BP Form 202", "Indicative APP", "Submission acknowledgement", "Supporting document"]}
-                onUpload={(file, kind) =>
+                onUpload={async (file, kind) => {
+                  if (PLANNING_FROM_API) {
+                    if (!file.file) return "Choose the file again.";
+
+                    const outcome = await uploadDbmDocument(active, kind, file.file);
+
+                    return outcome.ok ? undefined : outcome.error;
+                  }
+
                   patchPlanningRecord<DbmPackage>(
                     "dbmPackages",
                     active.id,
@@ -252,8 +262,8 @@ function DbmContent() {
                     actorOf(sessionUser),
                     `Uploaded ${file.name} to ${active.number}`,
                     { historyAction: `Uploaded document: ${file.name}` },
-                  )
-                }
+                  );
+                }}
               />
             </Card>
 

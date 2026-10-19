@@ -18,7 +18,10 @@ import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history"
 import { DocumentList } from "@/components/workflow/documents";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { useToast } from "@/components/ui/toast";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { approveDocument, uploadBudgetCallDocument } from "@/lib/api/planning-commands";
 import { BudgetCallFormModal } from "@/features/planning/budget-call-form";
 import { APP_VIEW, BP202_VIEW, BUDGET_CALL_VIEW, DBM_VIEW, PPMP_VIEW, RANKING_VIEW } from "@/features/planning/permissions";
 import { accountTypeOf, reviewerAccountFor } from "@/features/planning/review-accounts";
@@ -59,6 +62,7 @@ interface Output {
 function BudgetCallContent() {
   const params = useParams<{ id: string }>();
   const { user, can, canAny } = useSession();
+  const toast = useToast();
   const call = useRecord<BudgetCall>("budgetCalls", params.id);
   const proposals = useCollection<Proposal>("proposals");
   const ppmps = useCollection<IndicativePpmp>("indicativePpmps");
@@ -323,7 +327,15 @@ function BudgetCallContent() {
             documents={call.documents}
             canUpload={(can("planning.budget_call.create") || can("planning.proposal.review")) && can("document.version.upload")}
             kinds={BUDGET_CALL_DOCUMENT_KINDS}
-            onUpload={(file, kind) =>
+            onUpload={async (file, kind) => {
+              if (PLANNING_FROM_API) {
+                if (!file.file) return "Choose the file again.";
+
+                const outcome = await uploadBudgetCallDocument(current, kind, reviewerAccountFor(accountType), file.file);
+
+                return outcome.ok ? undefined : outcome.error;
+              }
+
               patchPlanningRecord<BudgetCall>(
                 "budgetCalls",
                 current.id,
@@ -336,10 +348,18 @@ function BudgetCallContent() {
                 actorOf(sessionUser),
                 `Uploaded ${file.name} to ${current.number} — pending review of the ${reviewerAccountFor(accountType)}`,
                 { historyAction: `Uploaded document: ${file.name} (pending review of the ${reviewerAccountFor(accountType)})` },
-              )
-            }
+              );
+            }}
             canReview={(document) => can("document.version.approve") && document.reviewBy === accountType}
-            onReview={(document) =>
+            onReview={async (document) => {
+              if (PLANNING_FROM_API) {
+                const outcome = await approveDocument(document.id);
+
+                if (!outcome.ok) toast.error("Review not recorded", outcome.error);
+
+                return;
+              }
+
               patchPlanningRecord<BudgetCall>(
                 "budgetCalls",
                 current.id,
@@ -347,8 +367,8 @@ function BudgetCallContent() {
                 actorOf(sessionUser),
                 `Reviewed ${document.name} on ${current.number} as the ${accountType}`,
                 { historyAction: `Document reviewed: ${document.name} (${accountType})`, auditAction: "document.version.approve" },
-              )
-            }
+              );
+            }}
           />
         </Card>
 

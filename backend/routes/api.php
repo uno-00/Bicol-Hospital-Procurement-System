@@ -253,6 +253,9 @@ Route::prefix('v1')
             Route::post('/planning/indicative-ppmp/{ppmp}/consolidate', [IndicativePpmpController::class, 'consolidate'])
                 ->middleware(['module.enabled:planning']);
 
+            Route::post('/planning/indicative-ppmp/{ppmp}/refresh', [IndicativePpmpController::class, 'refresh'])
+                ->middleware(['module.enabled:planning']);
+
             Route::post('/planning/indicative-ppmp/{ppmp}/revise', [IndicativePpmpController::class, 'revise'])
                 ->middleware(['authorize:planning.ppmp.revise,planning', 'module.enabled:planning']);
 
@@ -306,6 +309,9 @@ Route::prefix('v1')
 
             Route::get('/planning/dbm-packages/{package}', [DbmPackageController::class, 'show'])
                 ->middleware(['authorize:planning.app.view,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/dbm-packages/{package}/documents', [DbmPackageController::class, 'attachDocument'])
+                ->middleware(['authorize:document.version.upload,document', 'module.enabled:planning']);
 
             Route::post('/planning/dbm-packages/{package}/external-submission', [DbmPackageController::class, 'recordExternalSubmission'])
                 ->middleware(['authorize:planning.dbm_package.record_submission,planning', 'module.enabled:planning']);

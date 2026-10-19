@@ -82,6 +82,12 @@ final class ProposalCompletenessChecker
             return false;
         }
 
+        // Sections saved by the proposal screens carry their own completeness
+        // flag; respect it rather than treating any content as complete.
+        if (array_key_exists('complete', $content)) {
+            return $content['complete'] === true;
+        }
+
         foreach ($content as $value) {
             if ($value === null) {
                 continue;

@@ -11,6 +11,8 @@ import { EmptyState } from "@/components/ui/feedback";
 import { Segmented } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
+import { PLANNING_FROM_API } from "@/config/env";
+import { runPlanningAction } from "@/lib/api/planning-commands";
 import { cn } from "@/lib/cn";
 import { runTransition } from "@/mock/actions";
 import { actorOf, useSession } from "@/mock/session";
@@ -142,8 +144,21 @@ export function PlanningStatusCard<R extends MockRecord>({
         requireReason={pending?.action.requiresReason}
         reasonLabel={pending?.action.reasonLabel}
         stepUp={pending?.stepUp}
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!pending) {
+            return;
+          }
+
+          if (PLANNING_FROM_API) {
+            const outcome = await runPlanningAction(workflow.collection, record, pending.action.code, reason || undefined);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success(pending.action.successMessage ?? `${pending.action.label} — done.`);
+            onDone?.(pending.action.to);
+
             return;
           }
 

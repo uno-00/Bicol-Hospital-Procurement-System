@@ -5,6 +5,9 @@ import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
+import { PLANNING_FROM_API } from "@/config/env";
+import { updateProposal } from "@/lib/api/planning-commands";
+import { reportPlanningError } from "@/lib/api/planning-sync";
 import { nowIso } from "@/mock/actions";
 import {
   draftFromItems,
@@ -43,7 +46,7 @@ import {
   WfpEditor,
 } from "./proposal-editors";
 import { cleanFormDetails, FormDetailsEditor, formDetailsOf } from "./proposal-form-details";
-import { patchPlanningRecord } from "./store-ops";
+import { patchPlanningRecord, readCollection } from "./store-ops";
 
 /**
  * Inline edit forms for a draft or returned proposal. Details and amounts
@@ -54,6 +57,17 @@ import { patchPlanningRecord } from "./store-ops";
 type ActorLike = ReturnType<typeof actorOf>;
 
 function saveProposal(proposal: Proposal, actor: ActorLike, historyAction: string, change: (current: Proposal) => Partial<Proposal>) {
+  if (PLANNING_FROM_API) {
+    // The whole proposal is saved to the backend; a refusal is shown above the page.
+    const current = readCollection<Proposal>("proposals").find((item) => item.id === proposal.id) ?? proposal;
+    const partial = change(current);
+    const next = { ...current, ...partial };
+
+    void updateProposal({ ...next, sections: withSectionFlags(next) }).then((outcome) => reportPlanningError(outcome.ok ? null : outcome.error));
+
+    return;
+  }
+
   patchPlanningRecord<Proposal>(
     "proposals",
     proposal.id,

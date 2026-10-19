@@ -32,6 +32,21 @@ final class DbmPackageController extends Controller
         return ApiResponse::data(self::payload($package), status: 201);
     }
 
+    public function attachDocument(string $package, Request $request, DbmPackageService $packages): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'kind' => ['required', 'string', 'max:64'],
+            'file' => ['required', 'file', 'max:10240'],
+        ]);
+
+        $packages->attachDocument($packages->find($package), $validated['kind'], $validated['file'], $user, $request->attributes->get(AssignRequestId::ATTRIBUTE));
+
+        return ApiResponse::data(['attached' => true], status: 201);
+    }
+
     public function show(string $package, DbmPackageService $packages): JsonResponse
     {
         return ApiResponse::data(self::payload($packages->find($package)));

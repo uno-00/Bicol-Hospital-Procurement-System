@@ -37,7 +37,8 @@ final class IndicativePpmpController extends Controller
 
         $validated = $request->validate([
             'budget_call_id' => ['required', 'string', 'size:26'],
-            'office_id' => ['required_unless:scope,agency', 'nullable', 'integer', 'exists:offices,id'],
+            'office_id' => ['nullable', 'integer', 'exists:offices,id'],
+            'office_code' => ['nullable', 'string', 'exists:offices,code'],
             'scope' => ['required', 'string', 'in:office,division,agency'],
         ]);
 
@@ -46,7 +47,9 @@ final class IndicativePpmpController extends Controller
             scope: PpmpScope::from($validated['scope']),
             actor: $user,
             requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
-            officeId: isset($validated['office_id']) ? (int) $validated['office_id'] : null,
+            officeId: isset($validated['office_id'])
+                ? (int) $validated['office_id']
+                : (isset($validated['office_code']) ? (int) \App\Models\Office::query()->where('code', $validated['office_code'])->value('id') : null),
         );
 
         return ApiResponse::data($this->detailPayload($version), status: 201);
@@ -58,6 +61,21 @@ final class IndicativePpmpController extends Controller
         $user = $request->user();
 
         return ApiResponse::data($this->detailPayload($service->findVisible($ppmp, $user)));
+    }
+
+    public function refresh(string $ppmp, Request $request, IndicativePpmpService $service): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $version = $service->refreshDraft(
+            version: $service->find($ppmp),
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+            ifMatchHeader: $request->header('If-Match'),
+        );
+
+        return ApiResponse::data($this->detailPayload($version));
     }
 
     public function revise(string $ppmp, Request $request, IndicativePpmpService $service): JsonResponse

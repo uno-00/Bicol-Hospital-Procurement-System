@@ -8,7 +8,9 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import * as planningApi from "@/lib/api/planning-commands";
 import { compareAmounts, isValidAmount, sumAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -33,7 +35,7 @@ import { appWorkflow, ppmpWorkflow } from "@/mock/modules/planning/workflows";
 import { canSeeOffice, officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
 import { stateMeta } from "@/mock/workflow";
-import { addPlanningRecord, historyItem } from "./store-ops";
+import { addPlanningRecord, historyItem, readCollection } from "./store-ops";
 
 interface DialogProps {
   open: boolean;
@@ -94,7 +96,40 @@ function PreparePpmpBody({ onClose, defaultFiscalYear }: DialogProps & { default
   const createAgency = agencyWide && !agencyActive && rows.length > 0;
   const toCreate = rows.filter((row) => row.create);
 
-  function prepare() {
+  async function prepare() {
+    if (PLANNING_FROM_API) {
+      const call = callFor(calls, year);
+
+      if (!call) {
+        toast.error("No Budget Call", `There is no Budget Call for FY ${year}.`);
+        return;
+      }
+
+      // A division that already has a PPMP changes through a revision on its page.
+      const requests = [
+        ...toCreate.filter((row) => !row.latest).map((row) => planningApi.createPpmp(call.id, "division", row.divisionId)),
+        ...(createAgency && agencyVersions.length === 0 ? [planningApi.createPpmp(call.id, "agency", null)] : []),
+      ];
+      const outcomes = await Promise.all(requests);
+      const failed = outcomes.filter((outcome) => !outcome.ok);
+      const created = outcomes.filter((outcome): outcome is { ok: true; value: string } => outcome.ok);
+
+      if (failed.length > 0) {
+        toast.error("Some drafts were not prepared", failed.map((outcome) => (outcome.ok ? "" : outcome.error)).join(" "));
+      }
+
+      if (created.length > 0) {
+        toast.success("Indicative PPMP drafts prepared", `${created.length} draft${created.length === 1 ? "" : "s"} for FY ${year}. Review the lines, then consolidate each division.`);
+        onClose();
+
+        if (created.length === 1) {
+          router.push(routes.indicativePpmpDetail(created[0].value));
+        }
+      }
+
+      return;
+    }
+
     const actor = actorOf(sessionUser);
     const at = nowIso();
     const call = callFor(calls, year);
@@ -167,7 +202,7 @@ function PreparePpmpBody({ onClose, defaultFiscalYear }: DialogProps & { default
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={ClipboardList} disabled={toCreate.length === 0 && !createAgency} onClick={prepare}>
+          <Button icon={ClipboardList} disabled={toCreate.length === 0 && !createAgency} onClick={() => void prepare()}>
             Prepare drafts
           </Button>
         </>
@@ -245,7 +280,30 @@ function NewRoundBody({ onClose }: DialogProps) {
   const defaultTitle = hasSelection ? `FY ${year} supplemental ranking` : `FY ${year} project ranking`;
   const total = sumAmounts(eligible.map((proposal) => fyAmount(proposal, year)));
 
-  function create() {
+  async function create() {
+    if (PLANNING_FROM_API) {
+      // The backend lists every approved project of the agency Indicative PPMP; the HoPE ranks them.
+      const call = callFor(calls, year);
+
+      if (!call) {
+        setErrors({ fy: `There is no Budget Call for FY ${year}.` });
+        return;
+      }
+
+      const outcome = await planningApi.createRanking(call.id);
+
+      if (!outcome.ok) {
+        setErrors({ fy: outcome.error });
+        return;
+      }
+
+      toast.success("Ranking round created", "Enter the rank of each project, then complete the round.");
+      onClose();
+      router.push(routes.rankingRound(outcome.value));
+
+      return;
+    }
+
     const next: Record<string, string> = {};
 
     if (eligible.length === 0) next.fy = "No approved project is waiting to be ranked for this fiscal year.";
@@ -306,7 +364,7 @@ function NewRoundBody({ onClose }: DialogProps) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={ListOrdered} onClick={create}>
+          <Button icon={ListOrdered} onClick={() => void create()}>
             Create round
           </Button>
         </>
@@ -380,7 +438,7 @@ function NewAppBody({ onClose, defaultFiscalYear }: DialogProps & { defaultFisca
   const blocked = latest && latest.status !== "locked" ? `${appLabel(latest)} is still ${stateMeta(appWorkflow, latest.status).label.toLowerCase()}. Finish that version before starting another.` : null;
   const hasSelection = rounds.some((round) => round.fiscalYear === year && round.status === "selection_recorded");
 
-  function create() {
+  async function create() {
     if (blocked) {
       setError(blocked);
       return;
@@ -388,6 +446,28 @@ function NewAppBody({ onClose, defaultFiscalYear }: DialogProps & { defaultFisca
 
     if (latest && reason.trim().length < 10) {
       setError("Give the reason for the new version (at least 10 characters). It is kept with the version history.");
+      return;
+    }
+
+    if (PLANNING_FROM_API) {
+      // First version: generated from the HoPE selection. Later versions: a revision of the locked one.
+      const call = callFor(calls, year);
+      const outcome = latest ? await planningApi.reviseApp(latest, reason.trim()) : call ? await planningApi.generateApp(call.id) : null;
+
+      if (!outcome) {
+        setError(`There is no Budget Call for FY ${year}.`);
+        return;
+      }
+
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
+
+      toast.success("Indicative APP generated", "Built from the HoPE-selected projects. Submit it for budget review when ready.");
+      onClose();
+      router.push(routes.indicativeAppDetail(outcome.value));
+
       return;
     }
 
@@ -430,7 +510,7 @@ function NewAppBody({ onClose, defaultFiscalYear }: DialogProps & { defaultFisca
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={FilePlus2} onClick={create}>
+          <Button icon={FilePlus2} onClick={() => void create()}>
             Create draft
           </Button>
         </>
@@ -492,10 +572,35 @@ function NewDbmBody({ onClose }: DialogProps) {
 
   const sessionUser = user;
 
-  function create() {
+  async function create() {
     const year = Number(fy);
 
     if (!year) {
+      return;
+    }
+
+    if (PLANNING_FROM_API) {
+      const lockedApp = latestVersion(readCollection<IndicativeApp>("indicativeApps").filter((app) => app.fiscalYear === year && app.status === "locked"));
+
+      if (!lockedApp) {
+        toast.error("No locked Indicative APP", `Lock the FY ${year} Indicative APP before preparing the package.`);
+        return;
+      }
+
+      const outcome = await planningApi.prepareDbmPackage(
+        lockedApp.id,
+        `FY ${year} budget proposal package`,
+        "Agency-wide Indicative PPMP, BP202 and Work and Financial Plan, and the locked Indicative APP, submitted by staff to DBM through the official channel.",
+      );
+
+      if (!outcome.ok) {
+        toast.error("Package not prepared", outcome.error);
+        return;
+      }
+
+      toast.success("DBM submission package prepared", "Submit it to DBM through the official channel, then record the reference here.");
+      onClose();
+
       return;
     }
 
@@ -534,7 +639,7 @@ function NewDbmBody({ onClose }: DialogProps) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={Send} disabled={available.length === 0} onClick={create}>
+          <Button icon={Send} disabled={available.length === 0} onClick={() => void create()}>
             Create package
           </Button>
         </>

@@ -54,6 +54,19 @@ final class SecurityFoundationTest extends TestCase
     }
 
     #[Test]
+    public function one_account_hitting_the_limit_does_not_block_colleagues_on_the_same_network(): void
+    {
+        config(['security.rate_limits.auth.max_attempts' => 3]);
+
+        for ($attempt = 0; $attempt < 4; $attempt++) {
+            $this->postJson('/api/v1/auth/login', ['email' => 'admin@bpms.local', 'password' => 'wrong-password']);
+        }
+
+        $this->postJson('/api/v1/auth/login', ['email' => 'planner@bpms.local', 'password' => 'wrong-password'])
+            ->assertStatus(422);
+    }
+
+    #[Test]
     public function verify_secrets_command_passes_in_local_environment(): void
     {
         $this->artisan('security:verify-secrets')

@@ -96,9 +96,17 @@ class AppServiceProvider extends ServiceProvider
 
     private function configureRateLimiting(): void
     {
-        RateLimiter::for('auth', function (Request $request): Limit {
-            return Limit::perMinute((int) config('security.rate_limits.auth.max_attempts'))
-                ->by($request->ip());
+        // Sign-in attempts are counted per account and address, so staff behind
+        // one hospital network address do not lock each other out. A looser cap
+        // per address still stops one machine trying many accounts.
+        RateLimiter::for('auth', function (Request $request): array {
+            $max = (int) config('security.rate_limits.auth.max_attempts');
+            $email = mb_strtolower(trim((string) $request->input('email')));
+
+            return [
+                Limit::perMinute($max)->by('account:'.$email.'|'.$request->ip()),
+                Limit::perMinute($max * 10)->by('address:'.$request->ip()),
+            ];
         });
 
         RateLimiter::for('sensitive', function (Request $request): Limit {

@@ -80,10 +80,11 @@ export function DocumentList({
   documents: DocumentRef[];
   canUpload?: boolean;
   kinds?: string[];
-  onUpload?: (file: PickedFile, kind: string) => void;
+  /** Return an error message to keep the dialog open. */
+  onUpload?: (file: PickedFile, kind: string) => void | string | Promise<void | string>;
   /** Whether the current account may record its review of this version. */
   canReview?: (document: DocumentRef) => boolean;
-  onReview?: (document: DocumentRef) => void;
+  onReview?: (document: DocumentRef) => void | Promise<void>;
   emptyText?: string;
 }) {
   const toast = useToast();
@@ -165,9 +166,15 @@ export function DocumentList({
                 </Button>
                 <Button
                   disabled={!file}
-                  onClick={() => {
+                  onClick={async () => {
                     if (file) {
-                      onUpload(file, kind);
+                      const problem = await onUpload(file, kind);
+
+                      if (typeof problem === "string") {
+                        toast.error("Document not uploaded", problem);
+                        return;
+                      }
+
                       toast.success("Document uploaded", `${file.name} was added as a new version pending review.`);
                       setOpen(false);
                       setFile(null);

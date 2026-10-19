@@ -158,7 +158,7 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Consolidated Indicative APP (agency-wide, BAC users) *(backend; approval waits on EPA, item 1)*
 - [x] Indicative APP lock *(backend)*
 - [~] DBM submission package record *(backend done; official DBM format unconfirmed)*
-- [ ] Connect the frontend Phase 1 screens to the new backend endpoints *(see `docs/PHASE-1-BACKEND-STATUS.md`)*
+- [x] Connect the frontend Phase 1 screens to the backend *(opt-in: NEXT_PUBLIC_PLANNING_SOURCE=api; end-to-end checked through the proxy, browser walkthrough still to do)*
 
 ### Review gate 3
 - [ ] **Demo Phase 1 to BRHMC** — highest-value feedback point

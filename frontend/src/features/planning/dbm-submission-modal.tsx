@@ -8,6 +8,8 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, FileChip, FileDrop, Input, Select, Textarea, type PickedFile } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PLANNING_FROM_API } from "@/config/env";
+import { recordDbmSubmission } from "@/lib/api/planning-commands";
 import { newId, runTransition } from "@/mock/actions";
 import { daysFromToday } from "@/mock/clock";
 import type { DbmPackage } from "@/mock/modules/planning/types";
@@ -28,7 +30,7 @@ function Body({ pkg, onClose }: { pkg: DbmPackage; onClose: () => void }) {
   const [file, setFile] = useState<PickedFile | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  function record() {
+  async function record() {
     if (!user) {
       return;
     }
@@ -41,9 +43,32 @@ function Body({ pkg, onClose }: { pkg: DbmPackage; onClose: () => void }) {
     else if (pkg.readyAt && submittedOn < pkg.readyAt.slice(0, 10)) next.submittedOn = "The package was marked ready after this date. Check the date.";
     if (receivedBy.trim().length < 3) next.receivedBy = "Enter who received or acknowledged the submission.";
 
+    if (PLANNING_FROM_API && !file?.file) next.file = "Attach the acknowledgement from DBM. A submission is recorded only with this evidence.";
+
     setErrors(next);
 
     if (Object.keys(next).length > 0) {
+      return;
+    }
+
+    if (PLANNING_FROM_API && file?.file) {
+      const outcome = await recordDbmSubmission(pkg, {
+        externalRef: externalRef.trim(),
+        submittedOn,
+        channel,
+        receivedBy: receivedBy.trim(),
+        remarks: remarks.trim(),
+        evidence: file.file,
+      });
+
+      if (!outcome.ok) {
+        setErrors({ form: outcome.error });
+        return;
+      }
+
+      toast.success("External submission recorded", `${pkg.number} · reference ${externalRef.trim()}`);
+      onClose();
+
       return;
     }
 
@@ -87,7 +112,7 @@ function Body({ pkg, onClose }: { pkg: DbmPackage; onClose: () => void }) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={Send} onClick={record}>
+          <Button icon={Send} onClick={() => void record()}>
             Record submission
           </Button>
         </>
@@ -117,7 +142,7 @@ function Body({ pkg, onClose }: { pkg: DbmPackage; onClose: () => void }) {
             <Textarea id="dbm-remarks" rows={2} value={remarks} onChange={(event) => setRemarks(event.target.value)} />
           </Field>
         </div>
-        <Field label="Acknowledgement (optional)" hint="Attach the acknowledgement e-mail or receipt as PDF.">
+        <Field label={PLANNING_FROM_API ? "Acknowledgement" : "Acknowledgement (optional)"} required={PLANNING_FROM_API} error={errors.file} hint="Attach the acknowledgement e-mail or receipt as PDF.">
           {file ? <FileChip file={file} onRemove={() => setFile(null)} /> : <FileDrop onPick={setFile} hint="PDF or image of the acknowledgement" />}
         </Field>
         {errors.form ? (

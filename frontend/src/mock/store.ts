@@ -1,3 +1,4 @@
+import { PLANNING_API_COLLECTIONS, PLANNING_FROM_API } from "@/config/env";
 import { registerRoleEditReader, type RoleEdit } from "@/mock/access/role-edit-source";
 import { timestampFromToday } from "@/mock/clock";
 import { MOCK_MODULES } from "@/mock/modules";
@@ -14,7 +15,7 @@ export interface MockState {
   audit: AuditEvent[];
 }
 
-const STORAGE_KEY = "bpms.mockup.state.v1";
+const STORAGE_KEY = PLANNING_FROM_API ? "bpms.state.planning-api.v1" : "bpms.mockup.state.v1";
 
 let current: MockState | null = null;
 let serverSnapshot: MockState | null = null;
@@ -47,6 +48,13 @@ function buildSeed(): MockState {
 
     notifications.push(...(mockModule.seed.notifications ?? []));
     audit.push(...(mockModule.seed.audit ?? []));
+  }
+
+  // Phase 1 comes from the backend in API mode; start those collections empty.
+  if (PLANNING_FROM_API) {
+    for (const name of PLANNING_API_COLLECTIONS) {
+      collections[name] = [];
+    }
   }
 
   notifications.sort((a, b) => b.at.localeCompare(a.at));

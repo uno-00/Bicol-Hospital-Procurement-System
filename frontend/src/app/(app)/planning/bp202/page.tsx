@@ -16,7 +16,9 @@ import { StatCard } from "@/components/ui/stat-card";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { HistoryTimeline } from "@/components/workflow/history";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { generateBp202 } from "@/lib/api/planning-commands";
 import { BP202_VIEW } from "@/features/planning/permissions";
 import { addPlanningRecord, historyItem, patchPlanningRecord, readCollection } from "@/features/planning/store-ops";
 import { Bp202Form, WfpForm, wfpGroupOf, type WfpFormGroup } from "@/features/planning/official-forms";
@@ -89,9 +91,21 @@ function Bp202Content() {
   const profileLine = profileLines.find((line) => line.id === profileId) ?? profileLines[0];
   const profileProposal = profileLine ? proposalsById.get(profileLine.proposalId) : undefined;
 
-  function generate(): string | void {
+  async function generate(): Promise<string | void> {
     if (!source || blocked) {
       return blocked ?? "Nothing to generate.";
+    }
+
+    if (PLANNING_FROM_API) {
+      const outcome = await generateBp202(source.budgetCallId);
+
+      if (!outcome.ok) {
+        return outcome.error;
+      }
+
+      toast.success("BP202 and WFP generated", `From ${ppmpLabel(source)}.`);
+
+      return;
     }
 
     const actor = actorOf(sessionUser);

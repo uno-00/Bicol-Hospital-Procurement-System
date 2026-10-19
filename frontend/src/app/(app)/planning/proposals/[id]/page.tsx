@@ -18,7 +18,9 @@ import { DocumentList } from "@/components/workflow/documents";
 import { TraceabilityChain } from "@/components/workflow/lifecycle";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { uploadProposalDocument } from "@/lib/api/planning-commands";
 import { DiscussionBoard } from "@/features/planning/discussion-board";
 import { ProjectProposalForm } from "@/features/planning/official-forms";
 import { PROPOSAL_VIEW, SECTION_PERMISSIONS } from "@/features/planning/permissions";
@@ -387,7 +389,15 @@ function ProposalContent() {
               documents={proposal.documents}
               canUpload={can("document.version.upload")}
               kinds={DOCUMENT_KINDS}
-              onUpload={(file, kind) =>
+              onUpload={async (file, kind) => {
+                if (PLANNING_FROM_API) {
+                  if (!file.file) return "Choose the file again.";
+
+                  const outcome = await uploadProposalDocument(record.id, kind, undefined, file.file);
+
+                  return outcome.ok ? undefined : outcome.error;
+                }
+
                 patchPlanningRecord<Proposal>(
                   "proposals",
                   record.id,
@@ -397,8 +407,8 @@ function ProposalContent() {
                   actorOf(sessionUser),
                   `Uploaded ${file.name} to ${record.number}`,
                   { historyAction: `Uploaded document: ${file.name}` },
-                )
-              }
+                );
+              }}
             />
           </Card>
         ) : null}

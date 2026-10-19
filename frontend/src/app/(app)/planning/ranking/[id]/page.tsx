@@ -11,7 +11,9 @@ import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { RankEntryTable, RankSelectionPanel } from "@/features/planning/rank-entry";
 import { APP_VIEW, RANKING_VIEW } from "@/features/planning/permissions";
 import { ScoringMethod, ScoringTable, SELECTION_ANCHOR, SelectionPanel } from "@/features/planning/ranking";
 import { LinkedRecordList, LinkedRef, NotFoundCard, NotYet, PlanningStatusCard, type LinkedItem } from "@/features/planning/ui";
@@ -47,7 +49,7 @@ function RoundContent() {
   }
 
   const call = calls.find((item) => item.id === round.budgetCallId);
-  const scored = round.entries.filter((entry) => isFullyScored(entry, round.criteria)).length;
+  const scored = PLANNING_FROM_API ? round.entries.filter((entry) => entry.rank).length : round.entries.filter((entry) => isFullyScored(entry, round.criteria)).length;
   const editable = round.status === "scoring" && can("planning.ranking.record");
   const fyApps = apps.filter((app) => app.fiscalYear === round.fiscalYear).sort((a, b) => b.version - a.version);
 
@@ -89,9 +91,11 @@ function RoundContent() {
             </MetaItem>
             <MetaItem>FY {round.fiscalYear}</MetaItem>
             <MetaItem>{round.entries.length} eligible projects</MetaItem>
-            <MetaItem>
-              Envelope <Money value={round.ceiling} className="font-medium text-slate-900" />
-            </MetaItem>
+            {PLANNING_FROM_API ? null : (
+              <MetaItem>
+                Envelope <Money value={round.ceiling} className="font-medium text-slate-900" />
+              </MetaItem>
+            )}
             <MetaItem>Prepared by {round.createdByName}</MetaItem>
             {round.selection?.deviates ? <MetaItem>HoPE departed from rank order</MetaItem> : null}
           </>
@@ -113,7 +117,7 @@ function RoundContent() {
               ) : undefined
             }
           >
-            {round.status === "scoring" || round.status === "draft" ? <ProgressBar value={scored} max={Math.max(1, round.entries.length)} tone="brand" label={`${scored} of ${round.entries.length} projects fully scored`} /> : null}
+            {round.status === "scoring" || round.status === "draft" ? <ProgressBar value={scored} max={Math.max(1, round.entries.length)} tone="brand" label={`${scored} of ${round.entries.length} projects ${PLANNING_FROM_API ? "ranked" : "fully scored"}`} /> : null}
           </PlanningStatusCard>
         }
         aside={
@@ -122,9 +126,18 @@ function RoundContent() {
           </Card>
         }
       >
-        <ScoringTable round={round} editable={editable} />
-        <SelectionPanel key={`${round.id}-${round.status}`} round={round} />
-        <ScoringMethod round={round} />
+        {PLANNING_FROM_API ? (
+          <>
+            <RankEntryTable key={`${round.id}-${round.status}-${round.updatedAt}`} round={round} />
+            <RankSelectionPanel key={`${round.id}-${round.status}`} round={round} />
+          </>
+        ) : (
+          <>
+            <ScoringTable round={round} editable={editable} />
+            <SelectionPanel key={`${round.id}-${round.status}`} round={round} />
+            <ScoringMethod round={round} />
+          </>
+        )}
         <Card title="History">
           <HistoryTimeline history={round.history} workflow={rankingWorkflow} />
         </Card>

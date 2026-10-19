@@ -1,0 +1,209 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import { PLANNING_API_COLLECTIONS, PLANNING_FROM_API } from "@/config/env";
+import { ApiError, apiGet, errorMessage } from "@/lib/api/client";
+import { signOut } from "@/mock/session";
+import { emptySections } from "@/mock/modules/planning/logic";
+import { OFFICES, USERS } from "@/mock/people";
+import { setMockState } from "@/mock/store";
+import type { AnyRecord } from "@/mock/types";
+
+/**
+ * Loads every Phase 1 record the signed-in user may see from the backend
+ * (GET /planning/workspace) into the in-browser store, so the Phase 1
+ * screens render real data. The backend sends offices by code and people
+ * by email; both are mapped here to the directory the screens use.
+ */
+
+export const PLANNING_COLLECTIONS = PLANNING_API_COLLECTIONS;
+
+type Workspace = {
+  user: { email: string; permissions: string[] };
+  collections: Record<(typeof PLANNING_COLLECTIONS)[number], Array<Record<string, unknown>>>;
+};
+
+interface SyncStatus {
+  loading: boolean;
+  loadedAt: string | null;
+  error: string | null;
+  /** A save that the backend refused, shown until dismissed. */
+  actionError: string | null;
+}
+
+let status: SyncStatus = { loading: false, loadedAt: null, error: null, actionError: null };
+const listeners = new Set<() => void>();
+let inFlight: Promise<void> | null = null;
+
+function setStatus(next: Partial<SyncStatus>): void {
+  status = { ...status, ...next };
+  listeners.forEach((listener) => listener());
+}
+
+const officeIdByCode = new Map(OFFICES.map((office) => [office.code, office.id]));
+const userIdByEmail = new Map(USERS.map((user) => [user.email, user.id]));
+
+/** Office code from the backend → office id of the screens' directory. */
+export function officeIdOf(code: unknown): string | null {
+  return typeof code === "string" && code !== "" ? (officeIdByCode.get(code) ?? code) : null;
+}
+
+/** Office id of the screens' directory → office code the backend knows. */
+export function officeCodeOf(officeId: string | null | undefined): string | null {
+  return OFFICES.find((office) => office.id === officeId)?.code ?? null;
+}
+
+/** Email from the backend → user id of the screens' directory. */
+export function userIdOf(email: unknown): string {
+  return typeof email === "string" ? (userIdByEmail.get(email) ?? email) : "";
+}
+
+type Row = Record<string, unknown>;
+
+function mapList(list: unknown, map: (row: Row) => Row): Row[] {
+  return Array.isArray(list) ? (list as Row[]).map(map) : [];
+}
+
+function withHistory(row: Row): Row {
+  return { ...row, history: mapList(row.history, (entry) => ({ ...entry, actorId: userIdOf(entry.actorId) })) };
+}
+
+function withOffice(row: Row, ...fields: string[]): Row {
+  const next = { ...row };
+
+  for (const field of fields) {
+    next[field] = officeIdOf(row[field]);
+  }
+
+  return next;
+}
+
+function proposal(row: Row): Row {
+  const empty = emptySections();
+  const sections = (row.sections ?? {}) as Record<string, Row>;
+
+  return withHistory({
+    ...withOffice(row, "officeId"),
+    proponentId: userIdOf(row.proponentId),
+    formDetails: row.formDetails ?? undefined,
+    beneficiaries: row.beneficiaries ?? undefined,
+    sections: {
+      hgdg: { ...empty.hgdg, ...(sections.hgdg ?? {}) },
+      marketScoping: { ...empty.marketScoping, ...(sections.marketScoping ?? {}) },
+      tor: { ...empty.tor, ...(sections.tor ?? {}) },
+      wfp: { ...empty.wfp, ...(sections.wfp ?? {}) },
+    },
+    discussion: mapList(row.discussion, (post) => ({ ...post, authorId: userIdOf(post.authorId) })),
+  });
+}
+
+function mapWorkspace(workspace: Workspace): Record<string, AnyRecord[]> {
+  const c = workspace.collections;
+
+  const mapped: Record<string, Row[]> = {
+    budgetCalls: mapList(c.budgetCalls, withHistory),
+    proposals: mapList(c.proposals, proposal),
+    indicativePpmps: mapList(c.indicativePpmps, (row) =>
+      withHistory({ ...withOffice(row, "officeId", "divisionId"), lines: mapList(row.lines, (line) => withOffice(line, "officeId")) }),
+    ),
+    bp202Packages: mapList(c.bp202Packages, (row) =>
+      withHistory({
+        ...row,
+        bp202Lines: mapList(row.bp202Lines, (line) => withOffice(line, "officeId")),
+        wfpLines: mapList(row.wfpLines, (line) => withOffice(line, "officeId")),
+      }),
+    ),
+    rankingRounds: mapList(c.rankingRounds, (row) => {
+      const selection = row.selection as Row | null;
+
+      return withHistory({
+        ...row,
+        entries: mapList(row.entries, (entry) => ({ ...withOffice(entry, "officeId"), decision: entry.decision ?? undefined, rank: entry.rank ?? undefined })),
+        selection: selection ? { ...selection, decidedById: userIdOf(selection.decidedById) } : undefined,
+      });
+    }),
+    indicativeApps: mapList(c.indicativeApps, (row) => withHistory({ ...row, items: mapList(row.items, (item) => withOffice(item, "officeId")) })),
+    dbmPackages: mapList(c.dbmPackages, (row) => withHistory({ ...row, submission: row.submission ?? undefined })),
+  };
+
+  return mapped as unknown as Record<string, AnyRecord[]>;
+}
+
+/** Reloads Phase 1 from the backend. Concurrent calls share one request. */
+export function refreshPlanning(): Promise<void> {
+  if (!PLANNING_FROM_API) {
+    return Promise.resolve();
+  }
+
+  inFlight ??= (async () => {
+    setStatus({ loading: true });
+
+    try {
+      const workspace = await apiGet<Workspace>("/planning/workspace");
+      const collections = mapWorkspace(workspace);
+
+      setMockState((state) => ({ ...state, collections: { ...state.collections, ...collections } }));
+      setStatus({ loading: false, loadedAt: new Date().toISOString(), error: null });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        // The server session has ended: sign out here too and go back to sign-in.
+        setStatus({ loading: false, error: null });
+        signOut();
+        window.location.href = "/";
+
+        return;
+      }
+
+      setStatus({ loading: false, error: errorMessage(error) });
+    } finally {
+      inFlight = null;
+    }
+  })();
+
+  return inFlight;
+}
+
+/** Empties the Phase 1 collections, e.g. after signing out. */
+export function clearPlanning(): void {
+  if (!PLANNING_FROM_API) {
+    return;
+  }
+
+  setMockState((state) => ({
+    ...state,
+    collections: { ...state.collections, ...Object.fromEntries(PLANNING_COLLECTIONS.map((name) => [name, []])) },
+  }));
+}
+
+export function usePlanningSyncStatus(): SyncStatus {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+
+      return () => listeners.delete(listener);
+    },
+    () => status,
+    () => status,
+  );
+}
+
+/** Loads Phase 1 from the backend when the signed-in user changes and when the window regains focus. */
+export function usePlanningBackend(userId: string | undefined): void {
+  useEffect(() => {
+    if (!PLANNING_FROM_API || !userId) {
+      return;
+    }
+
+    void refreshPlanning();
+
+    const onFocus = () => void refreshPlanning();
+    window.addEventListener("focus", onFocus);
+
+    return () => window.removeEventListener("focus", onFocus);
+  }, [userId]);
+}
+
+/** Shows a refused save (one whose screen does not show its own message). */
+export function reportPlanningError(message: string | null): void {
+  setStatus({ actionError: message });
+}

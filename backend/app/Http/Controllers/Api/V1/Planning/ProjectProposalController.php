@@ -28,6 +28,7 @@ final class ProjectProposalController extends Controller
         $validated = $request->validate([
             'budget_call_id' => ['required', 'string', 'size:26'],
             'office_id' => ['nullable', 'integer', 'exists:offices,id'],
+            'office_code' => ['nullable', 'string', 'exists:offices,code'],
             'structure_type' => ['required', 'string', 'in:single,multi_item'],
             'title' => ['required', 'string', 'max:255'],
             'objective' => ['nullable', 'string', 'max:5000'],
@@ -48,6 +49,10 @@ final class ProjectProposalController extends Controller
             'year_amounts.*.amount' => ['required_with:year_amounts', 'numeric', 'min:0'],
             'sections' => ['sometimes', 'array'],
         ]);
+
+        if (! isset($validated['office_id']) && isset($validated['office_code'])) {
+            $validated['office_id'] = (int) \App\Models\Office::query()->where('code', $validated['office_code'])->value('id');
+        }
 
         $result = $proposals->create($validated, $user, $request->attributes->get(AssignRequestId::ATTRIBUTE));
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
+import { API_BASE, PLANNING_FROM_API } from "@/config/env";
 import { roleByCode, rolesVersion, type RoleDef } from "@/mock/access/roles";
 import { useMockState } from "@/mock/hooks";
 import { officeById, USERS_BY_ID } from "@/mock/people";
@@ -125,6 +126,11 @@ export function signInAs(userId: string): void {
 }
 
 export function signOut(): void {
+  if (PLANNING_FROM_API && typeof window !== "undefined") {
+    // End the backend session as well; the screen signs out either way.
+    void fetch(`${API_BASE}/auth/logout`, { method: "POST", credentials: "include", headers: { Accept: "application/json" } }).catch(() => undefined);
+  }
+
   writeUserId(null);
 }
 

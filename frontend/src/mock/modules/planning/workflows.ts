@@ -1,3 +1,4 @@
+import { PLANNING_FROM_API } from "@/config/env";
 import { sumAmounts } from "@/lib/decimal";
 import { DEMO_TODAY } from "@/mock/clock";
 import { getMockState } from "@/mock/store";
@@ -260,6 +261,28 @@ export const ppmpWorkflow = defineWorkflow<IndicativePpmp>({
 
 /* ------------------------------------------------------------------ */
 
+/** Backend ranking (BRHMC answers B2a, B2d): the HoPE enters a rank per project; no two projects share a rank. */
+const API_RANKING_ACTIONS: WorkflowActionDef<RankingRound>[] = [
+  {
+    code: "complete",
+    label: RANKING_ACTIONS.complete,
+    from: ["scoring"],
+    to: "completed",
+    permission: "planning.ranking.complete",
+    confirmMessage: "The order is frozen and can no longer change. The selection is recorded next.",
+    guard: (round) => {
+      const missing = round.entries.filter((entry) => !entry.rank).length;
+
+      if (missing > 0) return `Enter a rank for every project first — ${missing} without a rank.`;
+
+      const ranks = round.entries.map((entry) => entry.rank);
+
+      return new Set(ranks).size !== ranks.length ? "Two projects share a rank. Each project needs its own rank." : null;
+    },
+    successMessage: "Ranking completed.",
+  },
+];
+
 export const rankingWorkflow = defineWorkflow<RankingRound>({
   id: "planning.ranking",
   name: "Project ranking and HoPE selection",
@@ -267,11 +290,13 @@ export const rankingWorkflow = defineWorkflow<RankingRound>({
   collection: "rankingRounds",
   states: {
     draft: { label: "Draft", tone: "neutral", description: "Criteria configured and eligible projects listed. Scoring has not started." },
-    scoring: { label: "Scoring", tone: "info", description: "Authorised ranking users are recording scores against the criteria." },
+    scoring: PLANNING_FROM_API
+      ? { label: "Ranking", tone: "info", description: "The HoPE records the rank of each project. Two projects cannot share a rank." }
+      : { label: "Scoring", tone: "info", description: "Authorised ranking users are recording scores against the criteria." },
     completed: { label: "Awaiting HoPE selection", tone: "info", description: "Ranking completed. The HoPE reviews the ranked list and records the selection." },
     selection_recorded: { label: "Selection recorded", tone: "success", description: "The HoPE's selection is recorded. Selected and non-selected projects are both preserved.", terminal: true },
   },
-  actions: [
+  actions: PLANNING_FROM_API ? API_RANKING_ACTIONS : [
     {
       code: "start_scoring",
       label: RANKING_ACTIONS.start_scoring,
@@ -339,18 +364,92 @@ export const rankingWorkflow = defineWorkflow<RankingRound>({
 
 /* ------------------------------------------------------------------ */
 
+/**
+ * The backend's Indicative APP route (BRHMC answer B3): the BAC Secretariat
+ * submits, the Budget Officer reviews, the HoPE approves and the BAC
+ * Secretariat locks. The backend enforces every step; these definitions only
+ * decide which buttons to show.
+ */
+const API_APP_ACTIONS: WorkflowActionDef<IndicativeApp>[] = [
+  {
+    code: "submit",
+    label: "Submit for budget review",
+    from: ["draft", "returned"],
+    to: "submitted",
+    permission: "planning.app.generate",
+    confirmMessage: "The Budget Officer reviews the plan before it goes to the HoPE for approval.",
+    successMessage: "Indicative APP submitted for budget review.",
+  },
+  {
+    code: "review",
+    label: "Mark as reviewed",
+    from: ["submitted"],
+    to: "reviewed",
+    permission: "planning.app.review",
+    forbidSameActorAs: ["submit"],
+    confirmMessage: "The HoPE is notified that the plan is ready for approval.",
+    successMessage: "Indicative APP reviewed. The HoPE has been notified.",
+  },
+  {
+    code: "return_review",
+    label: "Return to the BAC Secretariat",
+    from: ["submitted"],
+    to: "returned",
+    permission: "planning.app.review",
+    variant: "secondary",
+    requiresReason: true,
+    reasonLabel: "What should change?",
+    successMessage: "Returned to the BAC Secretariat.",
+  },
+  {
+    code: "approve",
+    label: APP_ACTIONS.approve,
+    from: ["reviewed"],
+    to: "approved",
+    permission: "planning.app.approve",
+    forbidSameActorAs: ["submit"],
+    requiresReason: true,
+    reasonLabel: "Confirm the Early Procurement Activity (EPA) check",
+    confirmMessage: "Approval needs a recorded confirmation of the EPA check until BRHMC defines the rule under RA 12009.",
+    successMessage: "Indicative APP approved.",
+  },
+  {
+    code: "return",
+    label: APP_ACTIONS.return,
+    from: ["reviewed"],
+    to: "returned",
+    permission: "planning.app.approve",
+    variant: "secondary",
+    requiresReason: true,
+    reasonLabel: "What should change?",
+    successMessage: "Returned to the BAC Secretariat.",
+  },
+  {
+    code: "lock",
+    label: APP_ACTIONS.lock,
+    from: ["approved"],
+    to: "locked",
+    permission: "planning.app.lock",
+    confirmMessage: "This version becomes permanently read-only. A change later needs a new version with a reason.",
+    successMessage: "Indicative APP locked.",
+  },
+];
+
 export const appWorkflow = defineWorkflow<IndicativeApp>({
   id: "planning.app",
   name: "Indicative APP",
   entityLabel: "Indicative APP",
   collection: "indicativeApps",
   states: {
-    draft: { label: "Draft", tone: "neutral", description: "Awaiting generation from the HoPE-selected projects." },
+    draft: { label: "Draft", tone: "neutral", description: PLANNING_FROM_API ? "Generated from the HoPE-selected projects. Submit it for budget review." : "Awaiting generation from the HoPE-selected projects." },
     generated: { label: "Generated", tone: "info", description: "Generated from the selected projects; awaiting HoPE approval." },
+    submitted: { label: "For budget review", tone: "info", description: "Waiting for the Budget Officer's review." },
+    reviewed: { label: "For HoPE approval", tone: "info", description: "Reviewed by the Budget Officer; waiting for the HoPE's approval." },
+    returned: { label: "Returned", tone: "warning", description: "Returned to the BAC Secretariat with a reason. Submit it again once corrected." },
     approved: { label: "Approved", tone: "success", description: "Approved by the HoPE. The BAC Secretariat can lock this version." },
     locked: { label: "Locked", tone: "success", description: "Locked and read-only. Any change needs a new version.", terminal: true },
   },
-  actions: [
+  actions: PLANNING_FROM_API ? API_APP_ACTIONS : [
     {
       code: "generate",
       label: APP_ACTIONS.generate,

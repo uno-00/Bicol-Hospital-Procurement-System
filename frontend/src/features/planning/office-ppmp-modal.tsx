@@ -8,7 +8,9 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import * as planningApi from "@/lib/api/planning-commands";
 import { sumAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -52,8 +54,28 @@ function Body({ onClose, defaultFiscalYear }: { onClose: () => void; defaultFisc
   const activeDraft = existing.find((item) => item.status === "draft");
   const call = calls.find((item) => item.fiscalYear === year);
 
-  function generate() {
+  async function generate() {
     if (eligible.length === 0 || activeDraft) {
+      return;
+    }
+
+    if (PLANNING_FROM_API) {
+      if (!call) {
+        toast.error("No Budget Call", `There is no Budget Call for FY ${year}.`);
+        return;
+      }
+
+      const outcome = await planningApi.createPpmp(call.id, "office", officeId);
+
+      if (!outcome.ok) {
+        toast.error("Indicative PPMP not generated", outcome.error);
+        return;
+      }
+
+      toast.success("Indicative PPMP generated", "Built from your office's approved proposals. Open Print for the PPMP form.");
+      onClose();
+      router.push(routes.indicativePpmpDetail(outcome.value));
+
       return;
     }
 
@@ -98,7 +120,7 @@ function Body({ onClose, defaultFiscalYear }: { onClose: () => void; defaultFisc
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={ClipboardList} disabled={eligible.length === 0 || Boolean(activeDraft)} onClick={generate}>
+          <Button icon={ClipboardList} disabled={eligible.length === 0 || Boolean(activeDraft)} onClick={() => void generate()}>
             Generate {latest ? `version ${latest.version + 1}` : "PPMP"}
           </Button>
         </>

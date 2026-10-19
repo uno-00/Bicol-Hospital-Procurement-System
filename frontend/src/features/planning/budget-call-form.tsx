@@ -9,7 +9,9 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { isRichTextEmpty, linesToRichText, RichTextEditor, richTextToLines } from "@/components/ui/rich-text";
 import { useToast } from "@/components/ui/toast";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { createBudgetCall, updateBudgetCall } from "@/lib/api/planning-commands";
 import { formatDate } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
@@ -56,7 +58,7 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
     }
   }
 
-  function save() {
+  async function save() {
     if (!user) {
       return;
     }
@@ -84,6 +86,26 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
       instructions: richTextToLines(instructions),
       instructionsHtml: instructions,
     };
+
+    if (PLANNING_FROM_API) {
+      const outcome = call
+        ? await updateBudgetCall(call, { title: title.trim(), opensOn, closesOn, ...content })
+        : await createBudgetCall({ fiscalYear: Number(fiscalYear), title: title.trim(), opensOn, closesOn, ...content });
+
+      if (!outcome.ok) {
+        setErrors({ active: outcome.error });
+        return;
+      }
+
+      toast.success(call ? "Budget Call updated" : "Budget Call created", call ? undefined : "Saved as a draft. Attach the memorandum or policy under Documents, then open it when the submission window starts.");
+      onClose();
+
+      if (!call && typeof outcome.value === "string") {
+        router.push(routes.budgetCall(outcome.value));
+      }
+
+      return;
+    }
 
     if (call) {
       patchPlanningRecord<BudgetCall>("budgetCalls", call.id, { title: title.trim(), opensOn, closesOn, ...content }, actor, `Edited ${call.number}`, { historyAction: "Edited Budget Call details" });
@@ -134,7 +156,7 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={Save} onClick={save} disabled={Boolean(stillOpen)} title={stillOpen ? "Close the open Budget Call first" : undefined}>
+          <Button icon={Save} onClick={() => void save()} disabled={Boolean(stillOpen)} title={stillOpen ? "Close the open Budget Call first" : undefined}>
             {call ? "Save changes" : "Create draft"}
           </Button>
         </>

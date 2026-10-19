@@ -245,6 +245,14 @@ final class DbmPackageService
         });
     }
 
+    /** Attaches a supporting document (transmittal letter, forms) to the package. */
+    public function attachDocument(PlanningDbmPackage $package, string $kind, UploadedFile $file, User $actor, ?string $requestId): void
+    {
+        $agencyOfficeId = $this->agencyOfficeId();
+        $this->authorization->authorize($actor, 'planning.dbm_package.prepare', $agencyOfficeId, 'planning');
+        $this->attachments->attachToRecord('planning_dbm_package', $package->id, $kind, null, $agencyOfficeId, $file, $actor, $requestId);
+    }
+
     public function find(string $packageId): PlanningDbmPackage
     {
         return PlanningDbmPackage::query()->with('appVersion')->findOrFail($packageId);

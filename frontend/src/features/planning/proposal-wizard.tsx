@@ -11,7 +11,9 @@ import { Alert } from "@/components/ui/feedback";
 import { Tabs } from "@/components/ui/tabs";
 import { richTextToPlain } from "@/components/ui/rich-text";
 import { useToast } from "@/components/ui/toast";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { createProposal } from "@/lib/api/planning-commands";
 import { isValidAmount } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { newId, nowIso, runTransition } from "@/mock/actions";
@@ -243,7 +245,31 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
     }
   }
 
-  function save(submit: boolean) {
+  async function save(submit: boolean) {
+    if (PLANNING_FROM_API) {
+      const draft = buildRecord("new", "", nowIso());
+      const outcome = await createProposal({ ...draft, sections: withSectionFlags(draft) }, submit);
+
+      if (!outcome.ok) {
+        toast.error("Proposal not saved", outcome.error);
+        return;
+      }
+
+      const { id, submitted, submitError } = outcome.value;
+
+      if (submitted) {
+        toast.success("Proposal submitted", "It was sent to your Division Head for endorsement.");
+      } else if (submit) {
+        toast.warning("Saved as a draft", submitError ?? "It could not be submitted yet.");
+      } else {
+        toast.success("Draft saved", "You can finish the remaining parts and submit it later.");
+      }
+
+      router.push(routes.proposal(id));
+
+      return;
+    }
+
     const existing = readCollection<Proposal>("proposals");
     const number = nextNumber(`PROP-${call.fiscalYear}-`, existing.map((proposal) => proposal.number));
     const candidate = number.toLowerCase();
@@ -370,7 +396,7 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {step >= 2 ? (
-            <Button variant="secondary" icon={Save} onClick={() => save(false)}>
+            <Button variant="secondary" icon={Save} onClick={() => void save(false)}>
               Save draft
             </Button>
           ) : null}

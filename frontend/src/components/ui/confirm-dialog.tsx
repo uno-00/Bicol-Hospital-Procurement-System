@@ -10,7 +10,7 @@ export interface ConfirmDialogProps {
   open: boolean;
   onClose: () => void;
   /** Return an error message to keep the dialog open, or nothing to close it. */
-  onConfirm: (input: { reason: string }) => string | void;
+  onConfirm: (input: { reason: string }) => string | void | Promise<string | void>;
   title: ReactNode;
   message?: ReactNode;
   confirmLabel?: string;
@@ -52,8 +52,9 @@ function ConfirmDialogBody({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function submit() {
+  async function submit() {
     if (requireReason && reason.trim().length < 5) {
       setReasonError("Please give a reason (at least 5 characters).");
       return;
@@ -64,7 +65,8 @@ function ConfirmDialogBody({
       return;
     }
 
-    const result = onConfirm({ reason: reason.trim() });
+    setBusy(true);
+    const result = await Promise.resolve(onConfirm({ reason: reason.trim() })).finally(() => setBusy(false));
 
     if (typeof result === "string") {
       setError(result);
@@ -85,7 +87,7 @@ function ConfirmDialogBody({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant={tone === "danger" ? "danger" : "primary"} onClick={submit}>
+          <Button variant={tone === "danger" ? "danger" : "primary"} onClick={() => void submit()} disabled={busy}>
             {confirmLabel}
           </Button>
         </>

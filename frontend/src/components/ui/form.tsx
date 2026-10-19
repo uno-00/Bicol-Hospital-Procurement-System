@@ -111,6 +111,8 @@ export interface PickedFile {
   name: string;
   sizeKb: number;
   fileType: "pdf" | "docx" | "xlsx" | "jpg" | "png";
+  /** The picked file itself, for uploading to the backend. */
+  file?: File;
 }
 
 function fileTypeOf(name: string): PickedFile["fileType"] {
@@ -125,8 +127,8 @@ function fileTypeOf(name: string): PickedFile["fileType"] {
 }
 
 /**
- * Drag-and-drop style picker. In the mock-up only the file's name and size are
- * kept (nothing is uploaded); the real app scans, versions and stores the file.
+ * Drag-and-drop style picker. The picked file is kept for uploading; screens
+ * on sample data keep only its name and size.
  */
 export function FileDrop({ onPick, accept = ".pdf,.docx,.xlsx,.jpg,.png", hint = "PDF, DOCX, XLSX, JPG or PNG up to 10 MB" }: { onPick: (file: PickedFile) => void; accept?: string; hint?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -136,7 +138,7 @@ export function FileDrop({ onPick, accept = ".pdf,.docx,.xlsx,.jpg,.png", hint =
     const file = files?.[0];
 
     if (file) {
-      onPick({ name: file.name, sizeKb: Math.max(1, Math.round(file.size / 1024)), fileType: fileTypeOf(file.name) });
+      onPick({ name: file.name, sizeKb: Math.max(1, Math.round(file.size / 1024)), fileType: fileTypeOf(file.name), file });
     }
   }
 

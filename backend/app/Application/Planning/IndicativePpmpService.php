@@ -180,6 +180,43 @@ final class IndicativePpmpService
         });
     }
 
+    /** Rebuilds the lines of a draft from the current approved proposals or division PPMPs. */
+    public function refreshDraft(IndicativePpmpVersion $version, User $actor, ?string $requestId, ?string $ifMatchHeader): IndicativePpmpVersion
+    {
+        $this->authorizePrepare($actor, PpmpScope::from($version->scope), (int) $version->office_id);
+
+        return DB::transaction(function () use ($version, $actor, $requestId, $ifMatchHeader): IndicativePpmpVersion {
+            $locked = IndicativePpmpVersion::query()->whereKey($version->id)->lockForUpdate()->firstOrFail();
+
+            OptimisticLock::assertMatch((int) $locked->record_version, $ifMatchHeader);
+
+            if ($locked->status !== IndicativePpmpStatus::Draft->value) {
+                throw new BusinessValidationException(
+                    'PPMP_ALREADY_CONSOLIDATED',
+                    'Only a draft Indicative PPMP can be refreshed.',
+                    ['ppmp' => ['Revise the PPMP to change it.']],
+                );
+            }
+
+            $lineCount = $this->rebuildLines($locked);
+            $locked->record_version = (int) $locked->record_version + 1;
+            $locked->save();
+
+            $this->auditRecorder->record(new AuditRecord(
+                actorType: 'internal_user',
+                actorId: (string) $actor->id,
+                action: 'planning.ppmp.refreshed',
+                entityType: 'indicative_ppmp_version',
+                entityId: $locked->id,
+                officeId: $locked->office_id,
+                newData: ['line_count' => $lineCount],
+                requestId: $requestId,
+            ));
+
+            return $this->find($locked->id);
+        });
+    }
+
     /**
      * Controlled revision of a consolidated PPMP: a new draft version that
      * supersedes it, with a reason. The old version stays unchanged.

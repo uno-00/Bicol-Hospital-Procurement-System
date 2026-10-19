@@ -17,7 +17,9 @@ import { useToast } from "@/components/ui/toast";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { refreshPpmpLines } from "@/lib/api/planning-commands";
 import { BP202_VIEW, PPMP_VIEW } from "@/features/planning/permissions";
 import { addPlanningRecord, historyItem, patchPlanningRecord, readCollection } from "@/features/planning/store-ops";
 import { LinkedRecordList, LinkedRef, NotFoundCard, PlanningStatusCard, RecordLink, SummaryRow, type LinkedItem } from "@/features/planning/ui";
@@ -97,9 +99,21 @@ function PpmpDetailContent() {
   const usedByAgency = all.filter((item) => item.scope === "agency" && (item.sourcePpmpIds ?? []).includes(ppmp.id));
   const sources = (ppmp.sourcePpmpIds ?? []).map((id) => all.find((item) => item.id === id)).filter((item): item is IndicativePpmp => item !== undefined);
 
-  function refresh(): string | void {
+  async function refresh(): Promise<string | void> {
     if (ppmp?.scope === "agency" && sourceDivisions.length === 0) {
       return "No division PPMP is consolidated yet.";
+    }
+
+    if (PLANNING_FROM_API) {
+      const outcome = await refreshPpmpLines(current);
+
+      if (!outcome.ok) {
+        return outcome.error;
+      }
+
+      toast.success("Lines refreshed", "The lines were rebuilt from the current sources.");
+
+      return;
     }
 
     patchPlanningRecord<IndicativePpmp>(
@@ -114,6 +128,12 @@ function PpmpDetailContent() {
   }
 
   function reschedule(line: PpmpLine, quarter: Quarter) {
+    if (PLANNING_FROM_API) {
+      toast.info("Schedule follows the proposal", "The schedule comes from the proposal's target quarter. Change it on the proposal, then refresh the lines.");
+
+      return;
+    }
+
     patchPlanningRecord<IndicativePpmp>(
       "indicativePpmps",
       current.id,
@@ -126,6 +146,18 @@ function PpmpDetailContent() {
 
   function handleDone(toStatus: string) {
     if (toStatus !== "superseded") {
+      return;
+    }
+
+    if (PLANNING_FROM_API) {
+      // The backend created the revision; open it.
+      const revision = readCollection<IndicativePpmp>("indicativePpmps").find((item) => item.previousVersionId === current.id);
+
+      if (revision) {
+        toast.info("New draft version created", `${ppmpLabel(revision)} is open for changes.`);
+        router.push(routes.indicativePpmpDetail(revision.id));
+      }
+
       return;
     }
 

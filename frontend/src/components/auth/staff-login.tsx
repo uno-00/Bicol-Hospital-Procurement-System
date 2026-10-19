@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { DEMO_PASSWORD } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/data-display";
 import { Field, Input } from "@/components/ui/form";
+import { PLANNING_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { ApiError, apiPost, errorMessage } from "@/lib/api/client";
 import { roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { officeName, USERS } from "@/mock/people";
 import { signInAs, useSession } from "@/mock/session";
@@ -82,7 +84,7 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
     }
   }
 
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
     if (email.trim() === "" || password === "") {
@@ -92,13 +94,26 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
 
     const user = findUser(email);
 
-    if (!user || user.status !== "active" || password.trim() !== DEMO_PASSWORD) {
+    if (PLANNING_FROM_API) {
+      // The backend checks the password and starts the server session.
+      try {
+        await apiPost("/auth/login", { email: email.trim(), password });
+      } catch (failure) {
+        setError(failure instanceof ApiError && failure.status === 422 ? "The email address or password is incorrect." : errorMessage(failure));
+        return;
+      }
+
+      if (!user) {
+        setError("This account is not set up for this screen yet.");
+        return;
+      }
+    } else if (!user || user.status !== "active" || password.trim() !== DEMO_PASSWORD) {
       setError("The email address or password is incorrect.");
       return;
     }
 
     setError(null);
-    signInAs(user.id);
+    signInAs(user!.id);
     window.location.assign(next);
   }
 
@@ -126,7 +141,7 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
             <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Sign in to BPMS</h2>
             <p className="mt-1 text-sm text-slate-500">Use your hospital account to access planning, procurement and budget workflows.</p>
 
-            <form onSubmit={handleSubmit} className="mt-7 space-y-5" noValidate>
+            <form onSubmit={(event) => void handleSubmit(event)} className="mt-7 space-y-5" noValidate>
               {error ? (
                 <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
                   {error}
