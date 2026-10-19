@@ -88,7 +88,7 @@ final class NotificationFoundationTest extends WorkflowTransitionTestCase
     public function user_can_list_and_mark_notifications_read(): void
     {
         NotificationRecord::query()->create([
-            'id' => '01JTESTNOTIFICATION0000000001',
+            'id' => '01JTESTNOTIFICATION0000001',
             'event_type' => 'platform.test',
             'recipient_type' => 'internal_user',
             'recipient_id' => $this->reviewer->id,
