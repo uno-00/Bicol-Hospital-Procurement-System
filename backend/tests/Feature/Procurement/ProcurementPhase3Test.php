@@ -323,4 +323,23 @@ final class ProcurementPhase3Test extends ProcurementTestCase
         $this->app->instance(\App\Application\Identity\StepUp\StepUpAuthProvider::class, new \Tests\Support\Identity\VerifiedStepUpAuthProvider);
         $this->as($admin)->postJson("/api/v1/budget/cafs/{$caf}/issue", [], ['If-Match' => '"1"'])->assertForbidden();
     }
+
+    #[Test]
+    public function a_calendar_time_entered_in_manila_keeps_its_instant(): void
+    {
+        $item = $this->approvedPlanLine();
+        $this->referenceList('procurement.modes', ['competitive_bidding' => 'Competitive Bidding (test entry)']);
+        $pr = $this->approvedPurchaseRequest($item, '1000.00');
+        $activity = $this->activityWithCaf($pr['id'])['id'];
+        $base = "/api/v1/procurement/activities/{$activity}";
+        $this->move($this->bacSecretariat, "{$base}/transitions/request_mode", 1)->assertOk();
+        $this->as($this->bacChair)->postJson("{$base}/mode-decision", ['mode_code' => 'competitive_bidding', 'justification' => 'Test.'], ['If-Match' => '"2"'])->assertOk();
+        $this->move($this->bacChair, "{$base}/transitions/approve_mode", 2)->assertOk();
+        $this->move($this->bacSecretariat, "{$base}/transitions/open", 3)->assertOk();
+
+        $this->as($this->bacSecretariat)->postJson("{$base}/calendar", ['type' => 'deadline', 'label' => 'Deadline', 'planned_at' => '2027-03-15T10:00:00+08:00'])->assertCreated();
+
+        $deadline = $this->as($this->bacSecretariat)->getJson('/api/v1/procurement/workspace')->json('data.collections.procurementActivities.0.bidDeadline');
+        $this->assertSame('2027-03-15T02:00:00+00:00', \Carbon\CarbonImmutable::parse($deadline)->utc()->toIso8601String());
+    }
 }

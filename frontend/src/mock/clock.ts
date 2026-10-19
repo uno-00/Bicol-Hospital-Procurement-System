@@ -1,10 +1,14 @@
-/**
- * The mock-up runs on a fixed "today" so the sample storyline (deadlines,
- * overdue items, expiring documents) stays coherent whenever it is viewed.
- */
-export const DEMO_TODAY = "2026-09-11";
+import { BACKEND_ON } from "@/config/env";
 
-export const DEMO_NOW = new Date("2026-09-11T09:30:00+08:00");
+/**
+ * On sample data the screens run on a fixed "today" so the sample storyline
+ * (deadlines, overdue items, expiring documents) stays coherent whenever it is
+ * viewed. When any phase runs on the backend, "today" is the real Manila date:
+ * real deadlines and postings are checked against the real clock.
+ */
+export const DEMO_TODAY = BACKEND_ON ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()) : "2026-09-11";
+
+export const DEMO_NOW = BACKEND_ON ? new Date() : new Date("2026-09-11T09:30:00+08:00");
 
 const DAY_MS = 86_400_000;
 

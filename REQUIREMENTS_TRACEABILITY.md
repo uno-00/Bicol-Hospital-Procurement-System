@@ -73,8 +73,8 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P2-002 | Fund distribution to divisions | IMPLEMENTED | Division allocations across funds, revision with reason: `BudgetPhase2Test` |
 | P2-003 | Allocation confirmation | IMPLEMENTED | Budget Officer confirms; submitter cannot confirm; balance rechecked under lock: `BudgetPhase2Test` |
 | P2-004 | Division notification on allocation | IMPLEMENTED | In-app notification to the Division Head on confirmation |
-| P2-005 | Reservation ledger preventing overspend | PARTIAL | Append-only fund ledger written under fund row locks; never exceeds the fund: `BudgetPhase2Test`. PR reservations and CAF commitments are Phase 3 |
-| P2-006 | Funding validation evidence | PARTIAL | Each ledger entry records the fund balance before it; the CAF-level check is Phase 3 |
+| P2-005 | Reservation ledger preventing overspend | IMPLEMENTED | Append-only fund ledger under fund row locks; PR reservations and CAF commitments against the division allocation, releases as negative entries: `BudgetPhase2Test`, `ProcurementPhase3Test` |
+| P2-006 | Funding validation evidence | IMPLEMENTED | Each ledger entry records the balance before it; PR approval and CAF issue check the remaining allocation under lock |
 | P2-007 | Final PPMP and WFP | IMPLEMENTED | Built from the locked Indicative APP; within allocation in total and per fund; revision versions: `BudgetPhase2Test` |
 | P2-008 | Final Consolidated APP | IMPLEMENTED | From current approved Final PPMPs; HoPE approval; stale sources blocked: `BudgetPhase2Test` |
 | P2-009 | Final APP lock | IMPLEMENTED | Content hash on lock; locked versions protected by database triggers: `BudgetPhase2Test` |
@@ -83,52 +83,52 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P2.5 — Prerequisites for procurement
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P25-001 | Supplier registration | NOT_STARTED | |
-| P25-002 | Supplier document upload with expiry tracking | BLOCKED | Document checklist unresolved — questions A9 |
-| P25-003 | Supplier eligibility status | NOT_STARTED | |
-| P25-004 | MYCA records | NOT_STARTED | |
-| P25-005 | BAC committee and TWG assignments | NOT_STARTED | |
+| P25-001 | Supplier registration | IMPLEMENTED | Self-registration on the supplier guard, BAC Secretariat approve / return / reject with reason, append-only status events: `ProcurementPhase3Test`, e2e Phase 3. Email verification not built |
+| P25-002 | Supplier document upload with expiry tracking | BLOCKED | Upload with malware scan, supersession, validity date and validation decision are built and tested. The required-document list is reference data `supplier.required_documents`, which BRHMC has not given (questions A9); until it is loaded, no supplier can be approved or bid. Expiry reminders not built |
+| P25-003 | Supplier eligibility status | IMPLEMENTED | Eligible / suspended / blacklisted with reason and reference, independent of any one bid; checked at bid submission and award: `ProcurementPhase3Test` |
+| P25-004 | MYCA records | IMPLEMENTED | Request, endorse, record issuance with evidence and validity window; never claims DBM issued it: `ProcurementPhase3Test` (MYCA gate). Exact required fields still need validation (open items 26–27) |
+| P25-005 | BAC committee and TWG assignments | IMPLEMENTED | Effective-dated committees and members; platform administrators refused; TWG and observers assigned per activity, the assignment standing in for office scope: `ProcurementPhase3Test`, e2e Phase 3. Meetings, minutes, COI declarations and resolutions as records are not built |
 
 ## P3 — Procurement Activity (formerly M3)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P3-001 | Purchase Request from approved PPMP item | NOT_STARTED | |
-| P3-002 | PR lineage validation to fund source | NOT_STARTED | |
-| P3-003 | MYCA gate | NOT_STARTED | |
-| P3-004 | PR review workflow | NOT_STARTED | |
-| P3-005 | Market Study | NOT_STARTED | |
-| P3-006 | TOR / specifications | NOT_STARTED | |
-| P3-007 | CAF issuance with printable output | BLOCKED | Official CAF layout and numbering unresolved — questions B1 |
-| P3-008 | CAF amount lock | NOT_STARTED | |
-| P3-009 | CAF gate | NOT_STARTED | |
-| P3-010 | Procurement mode recommendation (advisory) | BLOCKED | Mode conditions and thresholds unresolved — questions A4 |
-| P3-011 | Procurement mode human decision | NOT_STARTED | |
-| P3-012 | Calendar of Activities | NOT_STARTED | |
-| P3-013 | Bid bulletins with material-amendment extension | NOT_STARTED | |
-| P3-014 | Opportunity posting | NOT_STARTED | |
-| P3-015 | Clarifications and responses | NOT_STARTED | |
-| P3-016 | Sealed bid submission | BLOCKED | Key custody model unresolved — decision register Part 2 item 3 |
-| P3-017 | Bid amount absent from database until opening | NOT_STARTED | |
-| P3-018 | Bid intake closure at deadline | NOT_STARTED | |
-| P3-019 | Bid opening with authorisation and quorum | BLOCKED | Quorum and video requirement unresolved — questions A3 |
-| P3-020 | Observer sign-in and evidence record | NOT_STARTED | |
-| P3-021 | Completeness check | NOT_STARTED | |
-| P3-022 | Technical evaluation | NOT_STARTED | |
-| P3-023 | Financial evaluation | NOT_STARTED | |
-| P3-024 | Bid Abstract | NOT_STARTED | |
-| P3-025 | Ranking | NOT_STARTED | |
-| P3-026 | Post-qualification with next-ranked fallback | NOT_STARTED | |
-| P3-027 | Protest / MR suspension enforcement | BLOCKED | Process unresolved — questions A8 |
-| P3-028 | Conflict-of-interest and beneficial-ownership check | NOT_STARTED | |
-| P3-029 | BAC resolution | NOT_STARTED | |
-| P3-030 | Award approval | NOT_STARTED | |
-| P3-031 | Notice of Award | NOT_STARTED | |
-| P3-032 | Contract record and versioning | NOT_STARTED | |
-| P3-033 | Signature ladder | BLOCKED | Signature sequence and e-signature acceptance unresolved — questions D1, D2 |
-| P3-034 | Performance security | NOT_STARTED | |
-| P3-035 | Notice to Proceed | NOT_STARTED | |
-| P3-036 | Failed procurement path | BLOCKED | Next procedure unresolved — questions A7 |
-| P3-037 | Procurement closure / cancellation | NOT_STARTED | |
+| P3-001 | Purchase Request from approved PPMP item | IMPLEMENTED | Only from a line of the current approved Final PPMP that is in the locked Final APP; inherited fields not editable: `ProcurementPhase3Test`, browser walkthrough |
+| P3-002 | PR lineage validation to fund source | IMPLEMENTED | Gate `procurement.pr.lineage` on submit and approve |
+| P3-003 | MYCA gate | IMPLEMENTED | Gates on PR submit/approve and activity opening for projects flagged as multi-year: `ProcurementPhase3Test` |
+| P3-004 | PR review workflow | IMPLEMENTED | Submit → endorse (division) → approve (Procurement Unit), return / reject with reason, separation of duties; approval reserves the amount: `ProcurementPhase3Test`, browser walkthrough |
+| P3-005 | Market Study | IMPLEMENTED | Stored on the PR with documents; no minimum number of quotations is enforced (not a confirmed rule) |
+| P3-006 | TOR / specifications | IMPLEMENTED | Stored on the PR with documents |
+| P3-007 | CAF issuance with printable output | BLOCKED | Issuance with number, step-up, content hash and a structured printable record are built and tested. The official CAF layout is open item 24 (questions B1) |
+| P3-008 | CAF amount lock | IMPLEMENTED | Database trigger refuses changes to an issued CAF's amount, number and fund; supersession only: `ProcurementPhase3Test` |
+| P3-009 | CAF gate | IMPLEMENTED | Gate `procurement.activity.caf_valid` on mode request and opening |
+| P3-010 | Procurement mode recommendation (advisory) | BLOCKED | Advisory record built; it lists the facts and never picks a mode while no mode rules are configured (questions A4, open item 12) |
+| P3-011 | Procurement mode human decision | IMPLEMENTED | Chosen from the configured `procurement.modes` list with justification by the decider: `ProcurementPhase3Test`, browser walkthrough. The list itself is legal reference data not yet loaded |
+| P3-012 | Calendar of Activities | IMPLEMENTED | Events with change history; deadline and opening move only by bulletin once posted; Manila times stored as true instants: `ProcurementPhase3Test`. Day counts are not computed (open item 13) |
+| P3-013 | Bid bulletins with material-amendment extension | IMPLEMENTED | Material bulletin moves deadline and opening, keeping the old dates and reason: `ProcurementPhase3Test` |
+| P3-014 | Opportunity posting | IMPLEMENTED | Postings recorded by staff with reference; BPMS transmits nothing (open item 14) |
+| P3-015 | Clarifications and responses | IMPLEMENTED | Recorded by staff and answered once; supplier-asked questions through the portal are Phase 4 |
+| P3-016 | Sealed bid submission | BLOCKED | Submission, encryption, separate storage, receipts and late refusal are built and tested behind `SealedBidVault`. Production custody is open item 3: the default refuses every bid; `local_test` custody is development-only |
+| P3-017 | Bid amount absent from database until opening | IMPLEMENTED | Amount column NULL and refused by trigger until opening; never in the audit trail: `ProcurementPhase3Test`, e2e Phase 3 |
+| P3-018 | Bid intake closure at deadline | IMPLEMENTED | Only after the deadline; count frozen: `ProcurementPhase3Test` |
+| P3-019 | Bid opening with authorisation and quorum | BLOCKED | Opening with step-up, quorum and observer gate, video gate and unsealing built and tested. Quorum, observers and video rules are open items 6–7 (questions A3); the gates block until they are configured |
+| P3-020 | Observer sign-in and evidence record | IMPLEMENTED | Observers and attendance recorded; opening record versioned with hash and superseded with reason |
+| P3-021 | Completeness check | IMPLEMENTED | Versioned evaluation entries: `ProcurementPhase3Test` |
+| P3-022 | Technical evaluation | IMPLEMENTED | By assigned TWG only; corrections need a reason |
+| P3-023 | Financial evaluation | IMPLEMENTED | Calculated amount recorded with the amount as read |
+| P3-024 | Bid Abstract | IMPLEMENTED | Frozen with a hash; must be regenerated after a later finding |
+| P3-025 | Ranking | BLOCKED | Recorded by the BAC over responsive bids only, versioned; requires the configured evaluation method (FR-BID-007), not yet given |
+| P3-026 | Post-qualification with next-ranked fallback | IMPLEMENTED | Failure starts the next-ranked bidder; never jumps to award: `ProcurementPhase3Test`, e2e Phase 3 |
+| P3-027 | Protest / MR suspension enforcement | BLOCKED | Unresolved protest blocks recommendation, award, NOA and NTP as a gate (built and tested). Periods, who decides and the suspension procedure are unresolved (questions A8) |
+| P3-028 | Conflict-of-interest and beneficial-ownership check | IMPLEMENTED | Recorded by a person; any flagged item blocks the award. The check content needs validation (FR-BID-011) |
+| P3-029 | BAC resolution | IMPLEMENTED | Recorded on the passed bidder; resolution as a full BAC document is not built |
+| P3-030 | Award approval | IMPLEMENTED | HoPE with step-up, not the recommender; funding, conflict and eligibility gates: `ProcurementPhase3Test` |
+| P3-031 | Notice of Award | BLOCKED | Issued with number after approval; the EPA gate blocks until EPA is defined (open item 1), then needs a confirmed override |
+| P3-032 | Contract record and versioning | IMPLEMENTED | From the NOA'd award; editable only as draft; locked by hash and trigger once signed |
+| P3-033 | Signature ladder | BLOCKED | Ordered ladder from policy `contract.signature_ladder` built and tested; the sequence and e-signature acceptance are unresolved (questions D1, D2) |
+| P3-034 | Performance security | IMPLEMENTED | Recorded and validated before NTP; required amount not computed (open item 12) |
+| P3-035 | Notice to Proceed | IMPLEMENTED | HoPE with step-up after signatures and validated security: `ProcurementPhase3Test`, e2e Phase 3 |
+| P3-036 | Failed procurement path | BLOCKED | Failure is declared with reason from intake, opening, evaluation or post-qualification; the next procedure is unresolved (questions A7) |
+| P3-037 | Procurement closure / cancellation | IMPLEMENTED | Closure after NTP; cancellation with reason releases the CAF commitment: `ProcurementPhase3Test` |
 
 ## P4 — Supplier Portal (formerly M4)
 | ID | Requirement | Status | Evidence / Test |

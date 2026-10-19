@@ -1,5 +1,7 @@
 "use client";
 
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { openActivity as openProcurementActivity } from "@/lib/api/procurement-commands";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertOctagon, Briefcase, CalendarClock, Inbox, Megaphone, Scale } from "lucide-react";
@@ -81,8 +83,21 @@ function ReadyToOpenCard({ ready, activities, otherActivityIds }: { ready: Ready
         title="Open the procurement activity?"
         message={pending ? `An activity record is opened for ${pending.pr.number} (${formatMoney(pending.pr.total)}). The system recommends a mode; the BAC Chairperson decides it.` : undefined}
         confirmLabel="Open activity"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!pending) {
+            return;
+          }
+
+          if (PROCUREMENT_FROM_API) {
+            const outcome = await openProcurementActivity(pending.pr.id);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success("Procurement activity opened", "Request the mode decision from the BAC Chairperson next.");
+            router.push(routes.activity(outcome.value));
+
             return;
           }
 

@@ -163,3 +163,39 @@ export function nextPrNumber(prs: PurchaseRequest[], fiscalYear: number): { id: 
 
   return { id: `pr-${fiscalYear}-${serial}`, number: `${prefix}${serial}` };
 }
+
+/** The parts of the Budget module's Final APP and fund records the PR picker reads, on the backend. */
+export interface FinalAppSource {
+  status: string;
+  supersededById?: string;
+  fiscalYear: number;
+  items: Array<{ id: string; ppmpItemId: string; officeId: string | null; description: string; category: string; abc: string; quarter: string; fundId: string }>;
+}
+
+/**
+ * Backend mode: the lines a PR can be raised from are the lines of the locked
+ * Final APP of record — each one a line of a division's current approved Final
+ * PPMP. The server checks the lineage again when the PR is saved and submitted.
+ */
+export function apiPpmpSourceItems(actor: { officeId: string; scope: ScopeType }, finalApps: FinalAppSource[], funds: Array<{ id: string; title: string }>): PpmpSourceItem[] {
+  const fundTitle = new Map(funds.map((fund) => [fund.id, fund.title]));
+
+  return finalApps
+    .filter((app) => app.status === "locked" && !app.supersededById)
+    .flatMap((app) =>
+      app.items.map((item) => ({
+        id: item.ppmpItemId,
+        reference: item.ppmpItemId.slice(-8).toUpperCase(),
+        title: item.description,
+        officeId: item.officeId ?? "",
+        category: item.category,
+        fundSource: fundTitle.get(item.fundId) ?? "",
+        amount: item.abc,
+        appItemId: item.id,
+        proposalId: "",
+        proposalNo: "",
+        schedule: item.quarter,
+      })),
+    )
+    .filter((item) => canSeeOffice(actor, item.officeId));
+}

@@ -172,8 +172,8 @@ Nothing here is visible on screen except login. Everything after depends on it.
 - [x] Fund distribution to divisions
 - [x] Division notification on allocation *(in-app)*
 - [x] Allocation confirmation *(with revision path)*
-- [x] Fund ledger that prevents over-allocation *(PR reservations and CAF commitments come with Phase 3)*
-- [x] Final PPMP and WFP per division *(quarter per line; WFP form rows not separate yet)*
+- [x] Fund ledger that prevents over-allocation *(with PR reservations and CAF commitments)*
+- [x] Final PPMP and WFP per division *(lines editable on screen; WFP form rows wait on the official layout)*
 - [x] Final Consolidated APP (agency-wide)
 - [x] Final APP lock
 - [!] Supplemental APP path *(blocked: legal trigger and approval path not given by BRHMC)*
@@ -185,11 +185,11 @@ Nothing here is visible on screen except login. Everything after depends on it.
 
 Carved out of Phases 4 and 6 because Phase 3 cannot finish without them.
 
-- [ ] Supplier registration
-- [ ] Supplier document upload and validation with expiry
-- [ ] Supplier eligibility status (for the eligibility gate)
-- [ ] MYCA records (for the MYCA gate)
-- [ ] BAC committee and TWG assignments
+- [x] Supplier registration *(email verification not built)*
+- [!] Supplier document upload and validation with expiry *(built; required-document list not given by BRHMC)*
+- [x] Supplier eligibility status (for the eligibility gate)
+- [x] MYCA records (for the MYCA gate)
+- [x] BAC committee and TWG assignments *(meetings, minutes and resolutions as records not built)*
 
 ---
 
@@ -197,38 +197,40 @@ Carved out of Phases 4 and 6 because Phase 3 cannot finish without them.
 
 Highest-risk stage. Do not compress it.
 
-- [ ] Purchase Request from approved PPMP item
-- [ ] PR lineage validation
-- [ ] MYCA gate
-- [ ] PR review workflow
-- [ ] Market Study
-- [ ] Terms of Reference
-- [ ] CAF issuance with printable output and amount lock
-- [ ] CAF gate
-- [ ] Procurement mode recommendation (advisory only)
-- [ ] Procurement mode human approval
-- [ ] Calendar of Activities
-- [ ] Bid bulletins with material-amendment deadline extension
-- [ ] Bid opportunity posting
-- [ ] Clarifications / Q&A
-- [ ] Sealed bid submission
-- [ ] Bid amount absent from database until opening
-- [ ] Bid intake closure at deadline
-- [ ] Bid opening with quorum authorisation
-- [ ] Observer sign-in and evidence record
-- [ ] Bid completeness check
-- [ ] Technical evaluation
-- [ ] Financial evaluation
-- [ ] Bid Abstract
-- [ ] Ranking
-- [ ] Post-qualification with next-ranked fallback
-- [ ] Protest / MR suspension
-- [ ] BAC resolution
-- [ ] Award approval / Notice of Award
-- [ ] Contract record
-- [ ] Signature ladder
-- [ ] Notice to Proceed
-- [ ] Procurement closure / end-of-activity outcome
+- [x] Purchase Request from approved PPMP item
+- [x] PR lineage validation
+- [x] MYCA gate
+- [x] PR review workflow
+- [x] Market Study
+- [x] Terms of Reference
+- [x] CAF issuance with printable output and amount lock *(official CAF layout pending, open item 24)*
+- [x] CAF gate
+- [!] Procurement mode recommendation (advisory only) *(advisory record built; mode rules not given)*
+- [x] Procurement mode human approval
+- [x] Calendar of Activities
+- [x] Bid bulletins with material-amendment deadline extension
+- [x] Bid opportunity posting
+- [x] Clarifications / Q&A
+- [!] Sealed bid submission *(built behind the vault; key custody open item 3)*
+- [x] Bid amount absent from database until opening
+- [x] Bid intake closure at deadline
+- [!] Bid opening with quorum authorisation *(built; quorum, observer and video rules open items 6–7)*
+- [x] Observer sign-in and evidence record
+- [x] Bid completeness check
+- [x] Technical evaluation
+- [x] Financial evaluation
+- [x] Bid Abstract
+- [!] Ranking *(built; evaluation method not given)*
+- [x] Post-qualification with next-ranked fallback
+- [!] Protest / MR suspension *(gate built; periods and procedure not given)*
+- [x] BAC resolution
+- [x] Award approval / Notice of Award *(NOA waits on the EPA definition, open item 1)*
+- [x] Contract record
+- [!] Signature ladder *(built from policy; sequence and e-signature not given)*
+- [x] Notice to Proceed
+- [x] Procurement closure / end-of-activity outcome
+
+- [x] Phase 3A screens connected to the backend *(opt-in: NEXT_PUBLIC_PROCUREMENT_SOURCE=api; bidding, award, contract, supplier and BAC screens not yet)*
 
 ---
 

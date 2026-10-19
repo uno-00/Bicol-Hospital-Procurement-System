@@ -1,3 +1,4 @@
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { compareAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { DEMO_TODAY, daysFromToday } from "@/mock/clock";
@@ -54,6 +55,125 @@ function prSubmissionGate(pr: PurchaseRequest): string | null {
   return issues.length === 0 ? null : `Not ready to submit: ${issues.join("; ")}.`;
 }
 
+// ---------------------------------------------------------------------------
+// Backend mode (NEXT_PUBLIC_PROCUREMENT_SOURCE=api). The backend checks the
+// plan line, the allocation, MYCA and every other gate; these lists only
+// decide which buttons to show, with the backend's transition codes.
+// ---------------------------------------------------------------------------
+
+export const API_PR_ACTIONS: WorkflowActionDef<PurchaseRequest>[] = [
+  {
+    code: "submit",
+    label: "Submit PR",
+    from: ["draft", "returned"],
+    to: "submitted",
+    permission: "procurement.pr.submit",
+    confirmMessage: "The request goes to your division head. The server checks the plan line, the remaining allocation and MYCA where needed.",
+    successMessage: "Purchase request submitted for division review.",
+  },
+  {
+    code: "endorse",
+    label: "Endorse PR",
+    from: ["submitted"],
+    to: "endorsed",
+    permission: "procurement.pr.review",
+    forbidSameActorAs: ["submit"],
+    confirmMessage: "You confirm the request is needed by the division and matches the approved Final PPMP line.",
+    successMessage: "Purchase request endorsed to the Procurement Unit.",
+  },
+  {
+    code: "approve",
+    label: "Approve PR",
+    from: ["endorsed"],
+    to: "approved",
+    permission: "procurement.pr.approve",
+    forbidSameActorAs: ["submit", "endorse"],
+    confirmMessage: "Approving reserves the amount on the division's allocation and asks the Budget Officer for the CAF.",
+    successMessage: "PR approved and the amount reserved. The Budget Officer has been asked for the CAF.",
+  },
+  {
+    code: "return",
+    label: "Return for correction",
+    from: ["submitted", "endorsed"],
+    to: "returned",
+    permission: "procurement.pr.return",
+    variant: "secondary",
+    requiresReason: true,
+    reasonLabel: "What needs to be corrected",
+    successMessage: "Purchase request returned to the end user.",
+  },
+  {
+    code: "reject",
+    label: "Reject PR",
+    from: ["endorsed"],
+    to: "rejected",
+    permission: "procurement.pr.reject",
+    variant: "danger",
+    requiresReason: true,
+    reasonLabel: "Reason for rejection",
+    successMessage: "Purchase request rejected.",
+  },
+];
+
+/** Front half of the activity on the backend; opening onward belongs to the bidding screens. */
+export const API_ACTIVITY_ACTIONS: WorkflowActionDef<ProcurementActivity>[] = [
+  {
+    code: "request_mode",
+    label: "Request mode decision",
+    from: ["caf_issued"],
+    to: "method_pending",
+    permission: "procurement.mode.request",
+    confirmMessage: "The BAC Chairperson is asked to decide the mode. The system lists the facts it would consider; it does not choose a mode.",
+    successMessage: "Mode decision requested from the BAC Chairperson.",
+  },
+  {
+    code: "approve_mode",
+    label: "Approve procurement mode",
+    from: ["method_pending"],
+    to: "method_approved",
+    permission: "procurement.mode.approve",
+    successMessage: "Procurement mode approved and recorded.",
+  },
+  {
+    code: "open",
+    label: "Start preparation",
+    from: ["method_approved"],
+    to: "preparation",
+    permission: "procurement.activity.open",
+    confirmMessage: "The activity moves to Preparation. Set the bid deadline and opening in the Calendar of Activities before publishing.",
+    successMessage: "Preparation started.",
+  },
+  {
+    code: "post",
+    label: "Publish opportunity",
+    from: ["preparation"],
+    to: "posted",
+    permission: "procurement.posting.publish",
+    confirmMessage: "The server checks the Calendar of Activities and that a posting is recorded. BPMS itself transmits nothing to PhilGEPS.",
+    successMessage: "Opportunity published.",
+  },
+  {
+    code: "open_intake",
+    label: "Open bid intake",
+    from: ["posted"],
+    to: "receiving",
+    permission: "bidding.opportunity.manage",
+    confirmMessage: "Suppliers can submit sealed bids until the deadline. Bids stay sealed until the authorised opening.",
+    successMessage: "Bid intake is open.",
+  },
+  {
+    code: "cancel",
+    label: "Cancel activity",
+    from: ["caf_issued", "method_pending", "method_approved", "preparation", "posted", "receiving", "opened", "evaluating", "post_qualifying", "recommended"],
+    to: "cancelled",
+    permission: "procurement.activity.cancel",
+    variant: "danger",
+    requiresReason: true,
+    reasonLabel: "Reason for cancellation",
+    successMessage: "Activity cancelled. The CAF commitment is released.",
+  },
+];
+
 export const prWorkflow = defineWorkflow<PurchaseRequest>({
   id: "procurement.pr",
   name: "Purchase request review",
@@ -71,7 +191,7 @@ export const prWorkflow = defineWorkflow<PurchaseRequest>({
     returned: { label: "Returned", tone: "warning", description: "Returned to the end user for correction. The recorded reason explains what to fix." },
     rejected: { label: "Rejected", tone: "danger", description: "Rejected with a recorded reason. The request cannot proceed.", terminal: true },
   },
-  actions: [
+  actions: PROCUREMENT_FROM_API ? API_PR_ACTIONS : [
     {
       code: "submit",
       label: "Submit PR",
@@ -171,7 +291,7 @@ export const ACTIVE_STAGES: ActivityStage[] = [
   "noa_issued",
 ];
 
-export const ACTIVITY_STAGES: ActivityStage[] = [...ACTIVE_STAGES, "contracted", "ntp_issued", "closed", "suspended", "failed", "cancelled"];
+export const ACTIVITY_STAGES: ActivityStage[] = ["caf_issued", ...ACTIVE_STAGES, "contracted", "ntp_issued", "closed", "suspended", "failed", "cancelled"];
 
 /** Stages this module moves an activity through. */
 export const FRONT_HALF_STAGES: ActivityStage[] = ["method_pending", "method_approved", "preparation", "posted", "receiving"];
@@ -375,13 +495,13 @@ export const activityWorkflow = defineWorkflow<ProcurementActivity>({
   entityLabel: "Procurement activity",
   collection: "procurementActivities",
   states: activityStates,
-  actions: MAIN_ACTIONS,
+  actions: PROCUREMENT_FROM_API ? API_ACTIVITY_ACTIONS.filter((action) => action.code !== "cancel") : MAIN_ACTIONS,
 });
 
 /** Used on the activity page: the main path plus suspend and cancel. */
 export const activityDetailWorkflow = defineWorkflow<ProcurementActivity>({
   ...activityWorkflow,
-  actions: [...MAIN_ACTIONS, ...EXCEPTION_ACTIONS],
+  actions: PROCUREMENT_FROM_API ? API_ACTIVITY_ACTIONS : [...MAIN_ACTIONS, ...EXCEPTION_ACTIONS],
 });
 
 /**
@@ -392,5 +512,6 @@ export const activityDetailWorkflow = defineWorkflow<ProcurementActivity>({
  */
 export const activityPanelWorkflow = defineWorkflow<ProcurementActivity>({
   ...activityWorkflow,
-  actions: [...MAIN_ACTIONS, ...EXCEPTION_ACTIONS].filter((action) => action.code !== "approve_mode" && action.code !== "resume"),
+  actions: PROCUREMENT_FROM_API ? API_ACTIVITY_ACTIONS.filter((action) => action.code !== "approve_mode") : [...MAIN_ACTIONS, ...EXCEPTION_ACTIONS].filter((action) => action.code !== "approve_mode" && action.code !== "resume"),
 });
+

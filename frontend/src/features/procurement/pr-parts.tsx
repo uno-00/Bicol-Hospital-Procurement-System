@@ -38,7 +38,7 @@ import {
   type MarketDraft,
 } from "./pr-editors";
 import { lineTotal, ppmpItemById, prNextStep, type CafInfo } from "./pr-logic";
-import { patchPurchaseRequest } from "./store-ops";
+import { savePurchaseRequest } from "./store-ops";
 import { Prose, RelatedLink } from "./ui";
 
 /** Sections of the purchase request page: read views, edit dialogs, the Next step card and linked records. */
@@ -166,20 +166,25 @@ function EditItemsDialog({ pr, remaining, onClose }: { pr: PurchaseRequest; rema
   const purposeError = purpose.trim().length < 20 ? "Explain the purpose in at least 20 characters." : null;
   const over = compareAmounts(total, remaining) > 0;
 
-  function save() {
+  async function save() {
     setAttempted(true);
 
     if (!user || titleError || purposeError || Object.keys(errors).length > 0 || over || lines.length === 0) {
       return;
     }
 
-    patchPurchaseRequest(
-      pr.id,
+    const failed = await savePurchaseRequest(
+      pr,
       { title: title.trim(), purpose: purpose.trim(), lineItems: linesFromDraft(lines), total, ppmpAvailable: remaining },
       actorOf(user),
       `Edited details and line items of ${pr.number}`,
       { historyAction: "Edited request details and line items" },
     );
+
+    if (failed) {
+      toast.error("Not saved", failed);
+      return;
+    }
     toast.success("Request updated", `${pr.number} now totals ${formatMoney(total)}.`);
     onClose();
   }
@@ -322,7 +327,7 @@ function EditMarketDialog({ pr, onClose }: { pr: PurchaseRequest; onClose: () =>
   const [attempted, setAttempted] = useState(false);
   const errors = validateQuotes(market.quotations);
 
-  function save() {
+  async function save() {
     setAttempted(true);
 
     if (!user || Object.keys(errors).length > 0) {
@@ -331,8 +336,8 @@ function EditMarketDialog({ pr, onClose }: { pr: PurchaseRequest; onClose: () =>
 
     const quotations = quotationsFromDraft(market.quotations);
 
-    patchPurchaseRequest(
-      pr.id,
+    const failed = await savePurchaseRequest(
+      pr,
       {
         marketStudy: {
           method: market.method,
@@ -346,6 +351,11 @@ function EditMarketDialog({ pr, onClose }: { pr: PurchaseRequest; onClose: () =>
       `Updated the market study of ${pr.number}`,
       { historyAction: `Updated market study (${quotations.length} quotation${quotations.length === 1 ? "" : "s"})` },
     );
+
+    if (failed) {
+      toast.error("Not saved", failed);
+      return;
+    }
     toast.success("Market study updated", `${quotations.length} quotation${quotations.length === 1 ? "" : "s"} recorded.`);
     onClose();
   }
@@ -432,13 +442,13 @@ function EditTorDialog({ pr, onClose }: { pr: PurchaseRequest; onClose: () => vo
   const toast = useToast();
   const [tor, setTor] = useState<TermsOfReference>(pr.tor);
 
-  function save() {
+  async function save() {
     if (!user) {
       return;
     }
 
-    patchPurchaseRequest(
-      pr.id,
+    const failed = await savePurchaseRequest(
+      pr,
       {
         tor: {
           scope: tor.scope.trim(),
@@ -453,6 +463,11 @@ function EditTorDialog({ pr, onClose }: { pr: PurchaseRequest; onClose: () => vo
       `Updated the Terms of Reference of ${pr.number}`,
       { historyAction: "Updated Terms of Reference and specifications" },
     );
+
+    if (failed) {
+      toast.error("Not saved", failed);
+      return;
+    }
     toast.success("Terms of Reference updated");
     onClose();
   }
@@ -494,7 +509,7 @@ export function PrNextStepCard({
   caf: CafInfo;
   activity?: ProcurementActivity;
   canOpen: boolean;
-  onOpen: () => string | void;
+  onOpen: () => string | void | Promise<string | void>;
 }) {
   const [confirming, setConfirming] = useState(false);
   const next = prNextStep(pr, caf, activity);

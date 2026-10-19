@@ -1,5 +1,7 @@
 "use client";
 
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { addCalendarEvent, completeCalendarEvent, moveCalendarEvent } from "@/lib/api/procurement-commands";
 import { useState } from "react";
 import { CalendarCheck2, CalendarClock, CalendarPlus, CalendarX2, MoreHorizontal, Wand2 } from "lucide-react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
@@ -270,12 +272,41 @@ export function CalendarTab({ activity, canManage }: { activity: ProcurementActi
   const events = sortedCalendar(activity);
   const overdue = overdueEvents(activity);
   const editable = canManage && !CLOSED_STAGES.includes(activity.status);
-  const canDraft = editable && events.length === 0 && (activity.status === "method_approved" || activity.status === "preparation");
+  // The standard timeline uses day counts not yet validated, so it is offered on sample data only.
+  const canDraft = !PROCUREMENT_FROM_API && editable && events.length === 0 && (activity.status === "method_approved" || activity.status === "preparation");
 
   const save: Save = (calendar, summary, historyAction, reason) => {
+    if (PROCUREMENT_FROM_API) {
+      void saveToBackend(calendar, historyAction, reason);
+      return;
+    }
+
     patchActivity(activity.id, { calendar, ...keyDatesFrom(calendar) }, actor, summary, { historyAction, reason, auditAction: "procurement.calendar.manage" });
     toast.success("Calendar of Activities updated", historyAction);
   };
+
+  /** Sends the change the dialog made: a new event, a moved date, or an event marked done or cancelled. */
+  async function saveToBackend(calendar: CalendarEvent[], historyAction: string, reason?: string) {
+    const before = new Map(activity.calendar.map((event) => [event.id, event]));
+
+    for (const event of calendar) {
+      const old = before.get(event.id);
+      const outcome = !old
+        ? await addCalendarEvent(activity.id, { type: event.type, label: event.label, plannedAt: event.plannedAt, venue: event.venue, responsible: event.responsible, note: event.note })
+        : old.plannedAt !== event.plannedAt
+          ? await moveCalendarEvent(event.id, event.plannedAt, reason || historyAction)
+          : old.status !== event.status && (event.status === "done" || event.status === "cancelled")
+            ? await completeCalendarEvent(event.id, event.status, event.note)
+            : null;
+
+      if (outcome && !outcome.ok) {
+        toast.error("Calendar not updated", outcome.error);
+        return;
+      }
+    }
+
+    toast.success("Calendar of Activities updated", historyAction);
+  }
 
   function draftStandard() {
     const stamp = nowIso().replace(/\D/g, "").slice(0, 14);

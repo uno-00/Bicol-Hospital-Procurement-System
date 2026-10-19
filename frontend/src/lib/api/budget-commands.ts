@@ -99,6 +99,18 @@ export function runBudgetAction(collection: string, record: { id: string }, acti
       case "finalApps":
         await apiPost(`/budget/final-apps/${record.id}/transitions/${actionCode}`, body, workflowVersionOf(record));
         break;
+      case "cafs": {
+        const caf = record as { id: string; objectOfExpenditure?: string };
+
+        if (actionCode === "issue") {
+          await apiPost(`/budget/cafs/${caf.id}/issue`, {}, versionOf(record));
+        } else if (actionCode === "supersede") {
+          await apiPost(`/budget/cafs/${caf.id}/supersede`, { reason: reason ?? "", object_of_expenditure: caf.objectOfExpenditure ?? "" });
+        } else {
+          throw new Error("This CAF action is not available here yet.");
+        }
+        break;
+      }
       default:
         throw new Error("This action is not available here yet.");
     }

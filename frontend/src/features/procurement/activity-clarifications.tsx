@@ -1,5 +1,7 @@
 "use client";
 
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { answerClarification, recordClarification } from "@/lib/api/procurement-commands";
 import { useState } from "react";
 import { MessageCircleQuestion, MessageSquarePlus, Reply } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
@@ -90,10 +92,26 @@ function AnswerDialog({ activity, entry, onClose }: { activity: ProcurementActiv
   const [attempted, setAttempted] = useState(false);
   const error = answer.trim().length < 10 ? "Write the answer (at least 10 characters)." : null;
 
-  function save() {
+  async function save() {
     setAttempted(true);
 
     if (!user || error) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = entry.portalOnly
+        ? { ok: false as const, error: "Portal questions are recorded on the supplier portal, which is not connected yet." }
+        : await answerClarification(entry.clarification.id, answer.trim());
+
+      if (!outcome.ok) {
+        toast.error("Answer not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Answer recorded", "It is shared with every prospective bidder without naming who asked.");
+      onClose();
+
       return;
     }
 
@@ -168,10 +186,24 @@ function LogQuestionDialog({ activity, onClose }: { activity: ProcurementActivit
   const [attempted, setAttempted] = useState(false);
   const errors = { askedBy: askedBy.trim().length < 3 ? "Enter who asked." : null, question: question.trim().length < 10 ? "Enter the question as received." : null };
 
-  function save() {
+  async function save() {
     setAttempted(true);
 
     if (!user || errors.askedBy || errors.question) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await recordClarification(activity.id, { question: question.trim(), askedByName: askedBy.trim(), channel });
+
+      if (!outcome.ok) {
+        toast.error("Question not logged", outcome.error);
+        return;
+      }
+
+      toast.success("Question logged", "Answer it here once the BAC has agreed the reply.");
+      onClose();
+
       return;
     }
 

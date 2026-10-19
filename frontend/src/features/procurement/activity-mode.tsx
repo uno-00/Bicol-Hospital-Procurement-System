@@ -13,7 +13,10 @@ import { Field, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { decideMode } from "@/lib/api/procurement-commands";
 import { runTransition } from "@/mock/actions";
+import { useCollection } from "@/mock/hooks";
 import { MODE_OPTIONS, SMALL_VALUE_CEILING, modeOption } from "@/mock/modules/procurement/mode-rules";
 import type { ProcurementActivity } from "@/mock/modules/procurement/types";
 import { activityDetailWorkflow } from "@/mock/modules/procurement/workflows";
@@ -30,17 +33,32 @@ function DecisionForm({ activity }: { activity: ProcurementActivity }) {
   const [justification, setJustification] = useState(activity.mode.justification ?? "");
   const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // On the backend the choices are the configured legal reference list, not the sample list.
+  const configured = useCollection<{ id: string; code: string; label: string }>("procurementModes");
 
   if (!user) {
     return null;
   }
 
   const sessionUser = user;
-  const option = modeOption(code);
+  const options = PROCUREMENT_FROM_API ? configured.map((mode) => ({ code: mode.code, label: mode.label, condition: "Configured procurement mode. Cite its legal basis in the justification." })) : MODE_OPTIONS;
+  const option = PROCUREMENT_FROM_API ? options.find((entry) => entry.code === code) : modeOption(code);
   const differs = code !== activity.mode.recommendation.code;
   const error = justification.trim().length < MIN_JUSTIFICATION ? `Write a justification of at least ${MIN_JUSTIFICATION} characters, citing the condition that applies.` : null;
 
-  function decide(): string | void {
+  async function decide(): Promise<string | void> {
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await decideMode(activity, code, justification.trim());
+
+      if (!outcome.ok) {
+        return outcome.error;
+      }
+
+      toast.success("Procurement mode approved and recorded.", `${option?.label ?? code} recorded for ${activity.referenceNo}.`);
+
+      return;
+    }
+
     patchActivity(activity.id, (record) => ({ mode: { ...record.mode, selectedCode: code } }), actorOf(sessionUser), `Selected ${option?.label ?? code} for ${activity.referenceNo}`);
 
     const result = runTransition(activityDetailWorkflow, activity.id, "approve_mode", actorOf(sessionUser), justification.trim());
@@ -57,7 +75,12 @@ function DecisionForm({ activity }: { activity: ProcurementActivity }) {
       <fieldset>
         <legend className="text-sm font-medium text-slate-700">Procurement mode</legend>
         <div className="mt-2 space-y-2" role="radiogroup">
-          {MODE_OPTIONS.map((entry) => {
+          {PROCUREMENT_FROM_API && options.length === 0 ? (
+            <Alert tone="warning" title="No procurement modes are configured">
+              The modes and their legal conditions are reference data BRHMC has not loaded yet. A mode cannot be decided until they are.
+            </Alert>
+          ) : null}
+          {options.map((entry) => {
             const selected = entry.code === code;
 
             return (

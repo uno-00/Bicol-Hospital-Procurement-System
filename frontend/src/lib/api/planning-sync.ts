@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { BACKEND_ON, BUDGET_API_COLLECTIONS, BUDGET_FROM_API, PLANNING_API_COLLECTIONS, PLANNING_FROM_API } from "@/config/env";
+import { BACKEND_ON, BUDGET_API_COLLECTIONS, BUDGET_FROM_API, PLANNING_API_COLLECTIONS, PLANNING_FROM_API, PROCUREMENT_FROM_API } from "@/config/env";
 import { ApiError, apiGet, errorMessage } from "@/lib/api/client";
 import { signOut } from "@/mock/session";
 import { emptySections } from "@/mock/modules/planning/logic";
@@ -162,8 +162,87 @@ function mapBudgetWorkspace(workspace: { collections: Record<string, Row[]> }): 
         items: mapList(row.items, (item) => withOffice(item, "officeId", "divisionId")),
       }),
     ),
-    ledgerEntries: mapList(c.ledgerEntries, (row) => row),
-    cafs: mapList(c.cafs, (row) => row),
+    ledgerEntries: mapList(c.ledgerEntries, (row) => withUsers(withOffice(row, "divisionId", "officeId"), "postedById")),
+    cafs: mapList(c.cafs, (row) =>
+      withHistory({
+        ...withUsers(withOffice(row, "officeId", "divisionId"), "preparedById", "issuedById"),
+        number: row.number ?? null,
+        supersedesId: row.supersedesId ?? undefined,
+        supersededById: row.supersededById ?? undefined,
+        commitmentReleasedAt: row.commitmentReleasedAt ?? undefined,
+      }),
+    ),
+  };
+
+  return mapped as unknown as Record<string, AnyRecord[]>;
+}
+
+function lastHistory(row: Row, code: string): Row | undefined {
+  return [...((row.history as Row[] | undefined) ?? [])].reverse().find((entry) => entry.actionCode === code);
+}
+
+const EMPTY_MARKET_STUDY = { method: "", quotations: [], conductedByName: "", conductedOn: "", notes: "" };
+const EMPTY_TOR = { scope: "", specifications: "", deliveryPeriod: "", deliveryPlace: "", warranty: "", brandNeutral: false };
+
+/** Phase 3A records: Purchase Requests and procurement activities, mapped to the screens' shapes. */
+function mapProcurementWorkspace(workspace: { collections: Record<string, Row[]> }): Record<string, AnyRecord[]> {
+  const c = workspace.collections;
+
+  const mapped: Record<string, Row[]> = {
+    purchaseRequests: mapList(c.purchaseRequests, (row) => {
+      const pr = withHistory(withUsers(withOffice(row, "officeId", "divisionId"), "requestedById"));
+
+      return {
+        ...pr,
+        marketStudy: { ...EMPTY_MARKET_STUDY, ...((row.marketStudy as Row | null) ?? {}) },
+        tor: { ...EMPTY_TOR, ...((row.tor as Row | null) ?? {}) },
+        documents: row.documents ?? [],
+        proposalId: row.proposalId ?? undefined,
+        mycaId: row.mycaId ?? undefined,
+        cafId: row.cafId ?? undefined,
+        cafNo: row.cafNo ?? undefined,
+        cafIssuedAt: row.cafIssuedAt ?? undefined,
+        activityId: row.activityId ?? undefined,
+        submittedAt: row.submittedAt ?? undefined,
+        endorsedAt: row.endorsedAt ?? undefined,
+        approvedAt: row.approvedAt ?? undefined,
+        endorsedByName: lastHistory(pr, "endorse")?.actorName,
+        approvedByName: lastHistory(pr, "approve")?.actorName,
+        returnReason: row.status === "returned" ? lastHistory(pr, "return")?.reason ?? undefined : undefined,
+        rejectReason: row.status === "rejected" ? lastHistory(pr, "reject")?.reason ?? undefined : undefined,
+      };
+    }),
+    procurementModes: mapList(c.procurementModes, (row) => row),
+    procurementActivities: mapList(c.procurementActivities, (row) => {
+      const mode = (row.mode ?? {}) as Row;
+
+      return withHistory({
+        ...withOffice(row, "officeId"),
+        modeCode: row.modeCode ?? undefined,
+        modeLabel: row.modeLabel ?? undefined,
+        mycaId: row.mycaId ?? undefined,
+        bidDeadline: row.bidDeadline ?? undefined,
+        openingAt: row.openingAt ?? undefined,
+        postedAt: row.postedAt ?? undefined,
+        philgepsRef: row.philgepsRef ?? undefined,
+        mode: {
+          ...mode,
+          recommendation: mode.recommendation ?? { code: "", label: "Not requested yet", basis: [], ruleSet: "not configured", generatedAt: "" },
+          requestedAt: mode.requestedAt ?? "",
+          requestedByName: mode.requestedByName ?? "",
+          decidedById: mode.decidedById ? userIdOf(mode.decidedById) : undefined,
+          decidedCode: mode.decidedCode ?? undefined,
+          decidedLabel: mode.decidedLabel ?? undefined,
+          justification: mode.justification ?? undefined,
+          decidedAt: mode.decidedAt ?? undefined,
+          decidedByName: mode.decidedByName ?? undefined,
+        },
+        calendar: mapList(row.calendar, (event) => ({ ...event, actualAt: event.actualAt ?? undefined, note: event.note ?? undefined, venue: event.venue || undefined })),
+        postings: mapList(row.postings, (posting) => ({ ...posting, reference: posting.reference ?? undefined, note: posting.note ?? undefined })),
+        bulletins: mapList(row.bulletins, (bulletin) => ({ ...bulletin, previousDeadline: bulletin.previousDeadline ?? undefined, newDeadline: bulletin.newDeadline ?? undefined, deadlineReason: bulletin.deadlineReason ?? undefined })),
+        clarifications: mapList(row.clarifications, (item) => ({ ...item, supplierId: item.supplierId ? String(item.supplierId) : undefined, answer: item.answer ?? undefined, answeredAt: item.answeredAt ?? undefined, answeredByName: item.answeredByName ?? undefined })),
+      });
+    }),
   };
 
   return mapped as unknown as Record<string, AnyRecord[]>;
@@ -187,6 +266,10 @@ export function refreshPlanning(): Promise<void> {
 
       if (BUDGET_FROM_API) {
         Object.assign(collections, mapBudgetWorkspace(await apiGet<{ collections: Record<string, Row[]> }>("/budget/workspace")));
+      }
+
+      if (PROCUREMENT_FROM_API) {
+        Object.assign(collections, mapProcurementWorkspace(await apiGet<{ collections: Record<string, Row[]> }>("/procurement/workspace")));
       }
 
       setMockState((state) => ({ ...state, collections: { ...state.collections, ...collections } }));

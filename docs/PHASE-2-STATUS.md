@@ -1,6 +1,6 @@
 # Phase 2 — Status and Remaining Work
 
-Updated 2026-10-20. Covers Phase 2, Budget Allocation and Final APP: from recording the fund to a locked Final Consolidated APP. Phase 1 is in `docs/PHASE-1-BACKEND-STATUS.md`.
+Updated 2026-10-20. Phase 3 and the full remaining list: `docs/PHASE-3-STATUS.md`. Covers Phase 2, Budget Allocation and Final APP: from recording the fund to a locked Final Consolidated APP. Phase 1 is in `docs/PHASE-1-BACKEND-STATUS.md`.
 
 ## Where Phase 2 stands
 
@@ -64,13 +64,13 @@ Phase 2 builds on Phase 1 records, so keep `NEXT_PUBLIC_PLANNING_SOURCE=api` as 
 ### Building work for Phases 1 and 2
 
 1. **Browser walkthrough** of the connected Phase 1 and 2 screens with each role, then fixes.
-2. **Editing Final PPMP lines on screen.** The backend accepts changes to a line's fund, quarter, quantity and unit cost, but the screen only removes lines. A line whose class has no recorded fund cannot be submitted until this exists.
+2. **Editing Final PPMP lines on screen.** Done: fund, quarter, quantity and unit cost can now be edited on screen.
 3. **WFP form rows.** The Final PPMP shows a quarter per line. The full Work and Financial Plan rows (physical targets and amounts per quarter) are not a separate part of the Final PPMP yet.
 4. **BAC review step on the Final APP**, if BRHMC wants the BAC Chairperson's recommendation recorded. The GPPB form has a "Recommended by" signature.
 5. **Server-side section checks** for proposals (Phase 1).
 6. **Settings screens** for the ranking method and EPA (Phase 1).
 7. **Notifications and the audit panel.** In connected mode, the bell and the "Audit events (this session)" panels still show sample data.
-8. **Step-up confirmation.** The password prompt in the screens is still the sample check.
+8. **Step-up confirmation.** Done for connected mode: the password prompt now checks with the server (interim provider; the real second factor is ADR-013).
 9. **Smaller Phase 1 gaps:**
    - PPMP line rescheduling;
    - quotation file uploads;

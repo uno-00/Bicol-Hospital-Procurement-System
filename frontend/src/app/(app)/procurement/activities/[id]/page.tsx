@@ -1,5 +1,7 @@
 "use client";
 
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { uploadActivityDocument } from "@/lib/api/procurement-commands";
 import { Suspense, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Briefcase } from "lucide-react";
@@ -136,15 +138,23 @@ function ActivityContent() {
               documents={activity.documents}
               canUpload={!closed && can("document.version.upload")}
               kinds={DOCUMENT_KINDS}
-              onUpload={(file, kind) =>
+              onUpload={async (file, kind) => {
+                if (PROCUREMENT_FROM_API) {
+                  if (!file.file) return "Choose the file again.";
+
+                  const outcome = await uploadActivityDocument(current.id, kind, file.file);
+
+                  return outcome.ok ? undefined : outcome.error;
+                }
+
                 patchActivity(
                   current.id,
                   { documents: [...current.documents, documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" })] },
                   actorOf(sessionUser),
                   `Uploaded ${file.name} to ${current.referenceNo}`,
                   { historyAction: `Uploaded document: ${file.name}` },
-                )
-              }
+                );
+              }}
             />
           </Card>
         ) : null}

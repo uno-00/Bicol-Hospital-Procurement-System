@@ -362,6 +362,7 @@ Route::prefix('v1')
 
                 Route::post('/activities', [ProcurementActivityController::class, 'store']);
                 Route::post('/activities/{activity}/transitions/{transition}', [ProcurementActivityController::class, 'transitionActivity']);
+                Route::post('/activities/{activity}/documents', [ProcurementActivityController::class, 'document'])->middleware('authorize:document.version.upload,document');
                 Route::post('/activities/{activity}/mode-decision', [ProcurementActivityController::class, 'modeDecision']);
                 Route::post('/activities/{activity}/calendar', [ProcurementActivityController::class, 'addEvent']);
                 Route::post('/calendar-events/{event}/move', [ProcurementActivityController::class, 'moveEvent']);

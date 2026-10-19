@@ -1,5 +1,7 @@
 "use client";
 
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { issueBulletin as issueBulletinOnServer, recordPosting } from "@/lib/api/procurement-commands";
 import { useState } from "react";
 import { ArrowRight, FileWarning, Megaphone, Newspaper, Send } from "lucide-react";
 import { Badge, MockBadge } from "@/components/ui/badge";
@@ -33,14 +35,29 @@ function RecordPostingDialog({ activity, onClose }: { activity: ProcurementActiv
   const [note, setNote] = useState("");
   const [attempted, setAttempted] = useState(false);
   const errors = {
-    reference: channel === "philgeps" && !/^\d{6,10}$/.test(reference.trim()) ? "Enter the PhilGEPS reference number (6 to 10 digits)." : null,
+    // The sample format check is not a confirmed PhilGEPS rule; on the backend only presence is required.
+    reference: channel === "philgeps" && (PROCUREMENT_FROM_API ? reference.trim() === "" : !/^\d{6,10}$/.test(reference.trim())) ? "Enter the PhilGEPS reference number." : null,
     postedOn: !postedOn ? "Enter the posting date." : postedOn > DEMO_TODAY ? "A posting cannot be recorded for a future date." : null,
   };
 
-  function save() {
+  async function save() {
     setAttempted(true);
 
     if (!user || errors.reference || errors.postedOn) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await recordPosting(activity.id, { channel, reference: reference.trim(), postedOn, note: note.trim() });
+
+      if (!outcome.ok) {
+        toast.error("Posting not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Posting recorded", "Recorded by staff. BPMS transmits nothing to PhilGEPS.");
+      onClose();
+
       return;
     }
 
@@ -122,10 +139,24 @@ function IssueBulletinDialog({ activity, canExtend, onClose }: { activity: Procu
     reason: material && reason.trim().length < 10 ? "Explain why the deadline moves." : null,
   };
 
-  function save() {
+  async function save() {
     setAttempted(true);
 
     if (!user || Object.values(errors).some(Boolean)) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await issueBulletinOnServer(activity.id, { subject: subject.trim(), content: content.trim(), material, newDeadline: material ? newDeadline : undefined, newOpening: material ? newOpening : undefined, reason: material ? reason.trim() : undefined });
+
+      if (!outcome.ok) {
+        toast.error("Bulletin not issued", outcome.error);
+        return;
+      }
+
+      toast.success("Bid bulletin issued", material ? "The deadline and opening moved; the old dates and the reason are kept." : "Recorded with no change to the deadline.");
+      onClose();
+
       return;
     }
 

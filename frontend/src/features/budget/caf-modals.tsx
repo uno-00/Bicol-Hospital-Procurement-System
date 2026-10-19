@@ -1,5 +1,7 @@
 "use client";
 
+import { prepareCaf as prepareCafOnServer } from "@/lib/api/procurement-commands";
+import { BUDGET_FROM_API } from "@/config/env";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DescriptionList } from "@/components/ui/data-display";
@@ -43,7 +45,7 @@ function PrepareCafBody({ pr, onClose, onPrepared }: { pr: PurchaseRequestLite; 
   const needed = subtractAmounts(pr.total, held);
   const sufficient = compareAmounts(needed, balance.available) <= 0;
 
-  function prepare() {
+  async function prepare() {
     if (!user) {
       return;
     }
@@ -56,6 +58,20 @@ function PrepareCafBody({ pr, onClose, onPrepared }: { pr: PurchaseRequestLite; 
     setErrors(next);
 
     if (next.object || next.purpose) {
+      return;
+    }
+
+    if (BUDGET_FROM_API) {
+      const outcome = await prepareCafOnServer(pr.id, objectOfExpenditure, purpose.trim());
+
+      if (!outcome.ok) {
+        setErrors({ object: outcome.error });
+        return;
+      }
+
+      toast.success("CAF prepared", `The CAF for ${pr.number} is ready. Issuing it assigns the number and locks the amount.`);
+      onPrepared(outcome.value);
+
       return;
     }
 
@@ -76,7 +92,7 @@ function PrepareCafBody({ pr, onClose, onPrepared }: { pr: PurchaseRequestLite; 
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={prepare}>Prepare CAF</Button>
+          <Button onClick={() => void prepare()}>Prepare CAF</Button>
         </>
       }
     >

@@ -1,0 +1,189 @@
+"use client";
+
+import { apiPatch, apiPost, apiUpload, errorMessage } from "@/lib/api/client";
+import { refreshPlanning } from "@/lib/api/planning-sync";
+import type { ProcurementActivity, PrLineItem, PurchaseRequest } from "@/mock/modules/procurement/types";
+
+/**
+ * Phase 3A actions sent to the backend: Purchase Requests, CAFs and the
+ * procurement activity up to bid intake. The backend checks permissions,
+ * office scope, the plan line, the allocation, MYCA, step-up and every gate;
+ * the records reload afterwards so the screens show what the server holds.
+ */
+
+export type ProcurementResult<T = void> = { ok: true; value: T } | { ok: false; error: string };
+
+async function run<T>(action: () => Promise<T>): Promise<ProcurementResult<T>> {
+  try {
+    const value = await action();
+    await refreshPlanning();
+
+    return { ok: true, value };
+  } catch (error) {
+    await refreshPlanning();
+
+    return { ok: false, error: errorMessage(error) };
+  }
+}
+
+type Versioned = { recordVersion?: number; workflowRecordVersion?: number };
+
+const versionOf = (record: unknown) => (record as Versioned).recordVersion;
+const workflowVersionOf = (record: unknown) => (record as Versioned).workflowRecordVersion;
+
+/* ------------------------------------------------------ Workflow actions */
+
+/** Runs a status action on a Phase 3A record, by the screens' collection name and the backend's action code. */
+export function runProcurementAction(collection: string, record: { id: string }, actionCode: string, reason?: string): Promise<ProcurementResult> {
+  const body = reason ? { reason } : {};
+
+  return run(async () => {
+    switch (collection) {
+      case "purchaseRequests":
+        await apiPost(`/procurement/purchase-requests/${record.id}/transitions/${actionCode}`, body, workflowVersionOf(record));
+        break;
+      case "procurementActivities":
+        await apiPost(`/procurement/activities/${record.id}/transitions/${actionCode}`, body, workflowVersionOf(record));
+        break;
+      default:
+        throw new Error("This action is not available here yet.");
+    }
+  });
+}
+
+/* ------------------------------------------------------ Purchase Requests */
+
+export interface PrInput {
+  title?: string;
+  purpose: string;
+  lineItems: PrLineItem[];
+  marketStudy?: PurchaseRequest["marketStudy"];
+  tor?: PurchaseRequest["tor"];
+}
+
+function prBody(input: PrInput) {
+  return {
+    ...(input.title ? { title: input.title } : {}),
+    purpose: input.purpose,
+    ...(input.marketStudy ? { market_study: input.marketStudy } : {}),
+    ...(input.tor ? { tor: input.tor } : {}),
+    lines: input.lineItems.map((line) => ({ description: line.description, specification: line.specification, unit: line.unit, quantity: line.quantity, unit_cost: line.unitCost })),
+  };
+}
+
+/** Raises a PR from an approved Final PPMP line. Returns the new PR id. */
+export function createPurchaseRequest(finalPpmpItemId: string, input: PrInput): Promise<ProcurementResult<string>> {
+  return run(async () => (await apiPost<{ id: string }>("/procurement/purchase-requests", { final_ppmp_item_id: finalPpmpItemId, ...prBody(input) })).id);
+}
+
+/** Saves a draft or returned PR. Inherited planning fields are never sent. */
+export function updatePurchaseRequest(pr: PurchaseRequest, changes: Partial<PrInput>): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPatch(
+      `/procurement/purchase-requests/${pr.id}`,
+      {
+        ...(changes.title !== undefined ? { title: changes.title } : {}),
+        ...(changes.purpose !== undefined ? { purpose: changes.purpose } : {}),
+        ...(changes.marketStudy !== undefined ? { market_study: changes.marketStudy } : {}),
+        ...(changes.tor !== undefined ? { tor: changes.tor } : {}),
+        ...(changes.lineItems !== undefined
+          ? { lines: changes.lineItems.map((line) => ({ description: line.description, specification: line.specification, unit: line.unit, quantity: line.quantity, unit_cost: line.unitCost })) }
+          : {}),
+      },
+      versionOf(pr),
+    );
+  });
+}
+
+export function uploadPrDocument(prId: string, kind: "tor" | "market_study" | "specification" | "other", file: File): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiUpload(`/procurement/purchase-requests/${prId}/documents`, { kind, file });
+  });
+}
+
+/* ------------------------------------------------------------------- CAF */
+
+export function prepareCaf(prId: string, objectOfExpenditure: string, purpose?: string): Promise<ProcurementResult<string>> {
+  return run(async () => (await apiPost<{ id: string }>(`/budget/purchase-requests/${prId}/caf`, { object_of_expenditure: objectOfExpenditure, purpose: purpose || null })).id);
+}
+
+/** Issues the CAF. The dialog has already stepped up; the server checks again. */
+export function issueCaf(caf: { id: string; recordVersion?: number }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/budget/cafs/${caf.id}/issue`, {}, caf.recordVersion);
+  });
+}
+
+export function supersedeCaf(cafId: string, reason: string, objectOfExpenditure: string): Promise<ProcurementResult<string>> {
+  return run(async () => (await apiPost<{ id: string }>(`/budget/cafs/${cafId}/supersede`, { reason, object_of_expenditure: objectOfExpenditure })).id);
+}
+
+/* ------------------------------------------------------------- Activity */
+
+/** Opens the procurement activity for an approved PR with an issued CAF. Returns its id. */
+export function openActivity(prId: string): Promise<ProcurementResult<string>> {
+  return run(async () => (await apiPost<{ id: string }>("/procurement/activities", { purchase_request_id: prId })).id);
+}
+
+/** Records the human mode decision, then approves it in the same step. */
+export function decideMode(activity: ProcurementActivity, modeCode: string, justification: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/activities/${activity.id}/mode-decision`, { mode_code: modeCode, justification }, versionOf(activity));
+    await apiPost(`/procurement/activities/${activity.id}/transitions/approve_mode`, {}, workflowVersionOf(activity));
+  });
+}
+
+export function addCalendarEvent(activityId: string, event: { type: string; label: string; plannedAt: string; venue?: string; responsible?: string; note?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/activities/${activityId}/calendar`, { type: event.type, label: event.label, planned_at: event.plannedAt, venue: event.venue || null, responsible: event.responsible || null, note: event.note || null });
+  });
+}
+
+export function moveCalendarEvent(eventId: string, plannedAt: string, reason: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/calendar-events/${eventId}/move`, { planned_at: plannedAt, reason });
+  });
+}
+
+export function completeCalendarEvent(eventId: string, status: "done" | "cancelled", note?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/calendar-events/${eventId}/complete`, { status, note: note || null });
+  });
+}
+
+export function recordPosting(activityId: string, posting: { channel: string; reference?: string; postedOn: string; note?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/activities/${activityId}/postings`, { channel: posting.channel, reference: posting.reference || null, posted_on: posting.postedOn, note: posting.note || null });
+  });
+}
+
+export function issueBulletin(activityId: string, bulletin: { subject: string; content: string; material: boolean; newDeadline?: string; newOpening?: string; reason?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/activities/${activityId}/bulletins`, {
+      subject: bulletin.subject,
+      content: bulletin.content,
+      material: bulletin.material,
+      new_deadline: bulletin.newDeadline || null,
+      new_opening: bulletin.newOpening || null,
+      reason: bulletin.reason || null,
+    });
+  });
+}
+
+export function recordClarification(activityId: string, clarification: { question: string; askedByName: string; channel: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/activities/${activityId}/clarifications`, { question: clarification.question, asked_by_name: clarification.askedByName, channel: clarification.channel });
+  });
+}
+
+export function answerClarification(clarificationId: string, answer: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/clarifications/${clarificationId}/answer`, { answer });
+  });
+}
+
+export function uploadActivityDocument(activityId: string, kind: string, file: File): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiUpload(`/procurement/activities/${activityId}/documents`, { kind, file });
+  });
+}

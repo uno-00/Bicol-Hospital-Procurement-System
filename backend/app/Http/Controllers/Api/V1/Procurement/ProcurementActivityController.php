@@ -46,6 +46,14 @@ final class ProcurementActivityController extends Controller
         return $this->transition($activities->find($activity)->workflowInstance, $transition, $request, $pipeline);
     }
 
+    public function document(string $activity, Request $request, ProcurementActivityService $activities): JsonResponse
+    {
+        $validated = $request->validate(['kind' => ['required', 'string', 'max:64'], 'file' => ['required', 'file', 'max:10240']]);
+        $activities->attachDocument($activities->find($activity), $validated['kind'], $validated['file'], $this->user($request), $this->requestId($request));
+
+        return ApiResponse::data(['attached' => true], status: 201);
+    }
+
     public function modeDecision(string $activity, Request $request, ProcurementActivityService $activities): JsonResponse
     {
         $validated = $request->validate(['mode_code' => ['required', 'string', 'max:64'], 'justification' => ['required', 'string', 'max:5000']]);

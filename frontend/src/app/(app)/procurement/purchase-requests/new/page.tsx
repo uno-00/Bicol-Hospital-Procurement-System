@@ -30,7 +30,9 @@ import {
   type LineDraft,
   type MarketDraft,
 } from "@/features/procurement/pr-editors";
-import { MARKET_METHODS, nextPrNumber, ppmpItemsInScope, ppmpRemaining } from "@/features/procurement/pr-logic";
+import { MARKET_METHODS, apiPpmpSourceItems, nextPrNumber, ppmpItemsInScope, ppmpRemaining, type FinalAppSource } from "@/features/procurement/pr-logic";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { createPurchaseRequest, uploadPrDocument } from "@/lib/api/procurement-commands";
 import { addPurchaseRequest } from "@/features/procurement/store-ops";
 import { cn } from "@/lib/cn";
 import { compareAmounts, subtractAmounts } from "@/lib/decimal";
@@ -117,6 +119,9 @@ function NewPurchaseRequestContent() {
   const toast = useToast();
   const prs = useCollection<PurchaseRequest>("purchaseRequests");
   const activities = useCollection<ProcurementActivity>("procurementActivities");
+  const finalApps = useCollection<FinalAppSource & { id: string }>("finalApps");
+  const funds = useCollection<{ id: string; title: string }>("funds");
+  const [saving, setSaving] = useState(false);
   const [itemId, setItemId] = useState("");
   const [title, setTitle] = useState("");
   const [titleEdited, setTitleEdited] = useState(false);
@@ -132,7 +137,7 @@ function NewPurchaseRequestContent() {
   }
 
   const sessionUser = user;
-  const options: PpmpOption[] = ppmpItemsInScope(user)
+  const options: PpmpOption[] = (PROCUREMENT_FROM_API ? apiPpmpSourceItems(user, finalApps, funds) : ppmpItemsInScope(user))
     .map((item) => ({ item, remaining: ppmpRemaining(item, prs, activities) }))
     .sort((a, b) => Number(compareAmounts(b.remaining, "0") > 0) - Number(compareAmounts(a.remaining, "0") > 0) || a.item.reference.localeCompare(b.item.reference));
   const selected = options.find((option) => option.item.id === itemId);
@@ -164,11 +169,44 @@ function NewPurchaseRequestContent() {
     }
   }
 
-  function save() {
+  async function save() {
     setAttempted(true);
 
     if (blocking || !selected) {
       toast.error("The request was not saved", overRemaining ? "The total exceeds the remaining PPMP amount." : "Correct the highlighted fields and try again.");
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      setSaving(true);
+      const outcome = await createPurchaseRequest(selected.item.id, {
+        title: title.trim(),
+        purpose: purpose.trim(),
+        lineItems: linesFromDraft(lines),
+        marketStudy: { method: market.method, quotations: quotationsFromDraft(market.quotations), conductedByName: sessionUser.name, conductedOn: market.conductedOn || new Date().toISOString().slice(0, 10), notes: market.notes.trim() },
+        tor: { scope: tor.scope.trim(), specifications: tor.specifications.trim(), deliveryPeriod: tor.deliveryPeriod.trim(), deliveryPlace: tor.deliveryPlace.trim(), warranty: tor.warranty.trim(), brandNeutral: tor.brandNeutral },
+      });
+
+      if (!outcome.ok) {
+        setSaving(false);
+        toast.error("The request was not saved", outcome.error);
+        return;
+      }
+
+      for (const file of files) {
+        if (file.file) {
+          const uploaded = await uploadPrDocument(outcome.value, "other", file.file);
+
+          if (!uploaded.ok) {
+            toast.error(`${file.name} was not attached`, uploaded.error);
+          }
+        }
+      }
+
+      setSaving(false);
+      toast.success("Purchase request saved as draft", "Submit it for division review when it is complete.");
+      router.push(routes.purchaseRequest(outcome.value));
+
       return;
     }
 
@@ -336,7 +374,7 @@ function NewPurchaseRequestContent() {
                 <p className="mt-2 text-xs text-slate-500">You can save the draft now and complete these later.</p>
               </div>
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                <Button icon={Save} onClick={save}>
+                <Button icon={Save} onClick={() => void save()} disabled={saving}>
                   Save as draft
                 </Button>
                 <LinkButton href={routes.purchaseRequests} variant="secondary">

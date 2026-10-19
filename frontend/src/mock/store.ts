@@ -1,4 +1,4 @@
-import { BUDGET_API_COLLECTIONS, BUDGET_FROM_API, PLANNING_API_COLLECTIONS, PLANNING_FROM_API } from "@/config/env";
+import { BUDGET_API_COLLECTIONS, BUDGET_FROM_API, PLANNING_API_COLLECTIONS, PLANNING_FROM_API, PROCUREMENT_API_COLLECTIONS, PROCUREMENT_FROM_API } from "@/config/env";
 import { registerRoleEditReader, type RoleEdit } from "@/mock/access/role-edit-source";
 import { timestampFromToday } from "@/mock/clock";
 import { MOCK_MODULES } from "@/mock/modules";
@@ -15,7 +15,7 @@ export interface MockState {
   audit: AuditEvent[];
 }
 
-const STORAGE_KEY = PLANNING_FROM_API || BUDGET_FROM_API ? `bpms.state.api.${PLANNING_FROM_API ? "p1" : ""}${BUDGET_FROM_API ? "p2" : ""}.v1` : "bpms.mockup.state.v1";
+const STORAGE_KEY = PLANNING_FROM_API || BUDGET_FROM_API || PROCUREMENT_FROM_API ? `bpms.state.api.${PLANNING_FROM_API ? "p1" : ""}${BUDGET_FROM_API ? "p2" : ""}${PROCUREMENT_FROM_API ? "p3" : ""}.v1` : "bpms.mockup.state.v1";
 
 let current: MockState | null = null;
 let serverSnapshot: MockState | null = null;
@@ -59,6 +59,12 @@ function buildSeed(): MockState {
 
   if (BUDGET_FROM_API) {
     for (const name of BUDGET_API_COLLECTIONS) {
+      collections[name] = [];
+    }
+  }
+
+  if (PROCUREMENT_FROM_API) {
+    for (const name of PROCUREMENT_API_COLLECTIONS) {
       collections[name] = [];
     }
   }

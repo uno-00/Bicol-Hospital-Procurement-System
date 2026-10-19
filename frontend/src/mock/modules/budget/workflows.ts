@@ -427,7 +427,8 @@ export const cafWorkflow = defineWorkflow<Caf>({
       from: ["prepared"],
       to: "issued",
       permission: "budget.caf.issue",
-      guard: cafIssueGate,
+      // On the backend the server checks the PR, the fund and the allocation when the CAF is issued.
+      guard: BUDGET_FROM_API ? undefined : cafIssueGate,
       confirmTitle: "Issue the CAF and lock the amount?",
       confirmMessage: "The system assigns the next CAF number and locks the certified amount, which can no longer be edited. Corrections are made only by superseding the CAF.",
       patch: (caf, context) => ({
@@ -454,6 +455,10 @@ export const cafWorkflow = defineWorkflow<Caf>({
       guard: (caf) => {
         if (caf.supersededById) {
           return "This CAF has already been superseded.";
+        }
+
+        if (BUDGET_FROM_API) {
+          return caf.commitmentReleasedAt ? "The commitment on this CAF was released when the procurement was cancelled." : null;
         }
 
         if (caf.commitmentReleasedAt) {

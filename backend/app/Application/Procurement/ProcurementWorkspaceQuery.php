@@ -43,6 +43,7 @@ final class ProcurementWorkspaceQuery
         private readonly WorkspaceFormatting $format,
         private readonly ProcurementActivityService $activities,
         private readonly EvaluationService $evaluations,
+        private readonly PurchaseRequestService $prs,
     ) {}
 
     /** @return array<string, mixed> */
@@ -71,6 +72,8 @@ final class ProcurementWorkspaceQuery
                 'bacCommittees' => $can('bac.committee.view') ? $this->committees() : [],
                 'twgAssignments' => $can('bac.activity.view') ? $this->assignments($activityIds) : [],
                 'mycaRequests' => $can('myca.request.view') ? $this->myca($inScope) : [],
+                // Legal reference data (open item 12): empty until BRHMC loads the modes with their basis.
+                'procurementModes' => array_map(static fn ($item): array => ['id' => $item->code, 'code' => $item->code, 'label' => $item->label], app(\App\Application\Policy\ReferenceListResolver::class)->effectiveItems(ProcurementActivityService::MODES_LIST, now())),
             ],
         ];
     }
@@ -98,6 +101,10 @@ final class ProcurementWorkspaceQuery
                     'category' => $pr->category,
                     'purpose' => $pr->purpose,
                     'ppmpItemId' => $pr->final_ppmp_item_id,
+                    'ppmpItemRef' => strtoupper(substr($pr->final_ppmp_item_id, -8)),
+                    'appItemId' => \App\Models\FinalAppItem::query()->where('final_ppmp_item_id', $pr->final_ppmp_item_id)->latest('created_at')->value('id'),
+                    'fundSource' => \App\Models\Fund::query()->whereKey($pr->fund_id)->value('title') ?? '',
+                    'ppmpAvailable' => $this->prs->lineRemaining(\App\Models\FinalPpmpItem::query()->findOrFail($pr->final_ppmp_item_id), $pr->id),
                     'finalPpmpId' => $pr->final_ppmp_id,
                     'proposalId' => $pr->project_proposal_id,
                     'fundId' => $pr->fund_id,
@@ -167,7 +174,13 @@ final class ProcurementWorkspaceQuery
             })->values()->all();
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * The screens' ledger: a commitment consumes the PR's reservation and every
+     * amount is positive. The backend records the conversion as its own negative
+     * entry; it is left out here because the commitment row already implies it.
+     *
+     * @return list<array<string, mixed>>
+     */
     public function ledger(callable $inScope): array
     {
         $types = [
@@ -178,7 +191,7 @@ final class ProcurementWorkspaceQuery
         ];
 
         return FundLedgerEntry::query()->whereIn('entry_type', array_keys($types))->orderBy('posted_at')->orderBy('entry_number')->get()
-            ->filter(fn (FundLedgerEntry $e): bool => $inScope((int) $e->office_id))
+            ->filter(fn (FundLedgerEntry $e): bool => $inScope((int) $e->office_id) && ! ($e->entry_type === ProcurementLedger::RESERVATION_RELEASE && $e->caf_id !== null))
             ->map(fn (FundLedgerEntry $e): array => [
                 'id' => $e->id,
                 'entryNo' => $e->entry_number,
@@ -188,7 +201,7 @@ final class ProcurementWorkspaceQuery
                 'divisionId' => $this->format->officeCode($e->office_id),
                 'officeId' => $this->format->officeCode(PurchaseRequest::query()->whereKey($e->purchase_request_id)->value('office_id') ?? $e->office_id),
                 'fundId' => $e->fund_id,
-                'amount' => (string) $e->amount,
+                'amount' => ltrim((string) $e->amount, '-'),
                 'prId' => $e->purchase_request_id,
                 'prNo' => PurchaseRequest::query()->whereKey($e->purchase_request_id)->value('business_number'),
                 'cafId' => $e->caf_id,
@@ -246,7 +259,7 @@ final class ProcurementWorkspaceQuery
                 'venue' => $event->venue, 'responsible' => $event->responsible, 'status' => $event->status, 'note' => $event->note,
                 'changes' => $event->changes->map(fn ($c): array => ['id' => (string) $c->id, 'at' => $this->format->iso($c->changed_at), 'byName' => $this->format->name($c->changed_by), 'from' => $this->format->iso($c->from_at), 'to' => $this->format->iso($c->to_at), 'reason' => $c->reason, 'bulletinId' => $c->bid_bulletin_id])->all(),
             ])->all(),
-            'postings' => $a->postings()->orderBy('recorded_at')->get()->map(fn ($p): array => ['id' => $p->id, 'channel' => $p->channel, 'reference' => $p->reference, 'postedOn' => $p->posted_on, 'recordedByName' => $this->format->name($p->recorded_by), 'recordedAt' => $this->format->iso($p->recorded_at), 'note' => $p->note])->all(),
+            'postings' => $a->postings()->orderBy('recorded_at')->get()->map(fn ($p): array => ['id' => $p->id, 'channel' => $p->channel, 'reference' => $p->reference, 'postedOn' => $p->posted_on?->format('Y-m-d'), 'recordedByName' => $this->format->name($p->recorded_by), 'recordedAt' => $this->format->iso($p->recorded_at), 'note' => $p->note])->all(),
             'bulletins' => $a->bulletins()->orderBy('sequence')->get()->map(fn ($b): array => ['id' => $b->id, 'sequence' => $b->sequence, 'number' => $b->business_number, 'subject' => $b->subject, 'content' => $b->content, 'material' => (bool) $b->material, 'previousDeadline' => $this->format->iso($b->previous_deadline), 'newDeadline' => $this->format->iso($b->new_deadline), 'deadlineReason' => $b->deadline_reason, 'issuedAt' => $this->format->iso($b->issued_at), 'issuedByName' => $this->format->name($b->issued_by)])->all(),
             'clarifications' => $a->clarifications()->orderBy('asked_at')->get()->map(fn ($c): array => ['id' => $c->id, 'question' => $c->question, 'askedByName' => $c->asked_by_name, 'supplierId' => $c->supplier_id, 'channel' => $c->channel, 'askedAt' => $this->format->iso($c->asked_at), 'status' => $c->answered_at === null ? 'pending' : 'answered', 'answer' => $c->answer, 'answeredAt' => $this->format->iso($c->answered_at), 'answeredByName' => $this->format->name($c->answered_by)])->all(),
             'documents' => $this->format->documents('procurement_activity', $a->id),

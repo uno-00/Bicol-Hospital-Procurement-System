@@ -1,4 +1,6 @@
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { updatePurchaseRequest } from "@/lib/api/procurement-commands";
 import { addNotification, addRecord, newId, nowIso, updateRecord, type Actor, type UpdateOptions } from "@/mock/actions";
 import { MODE_RULE_SET, modeOption, recommendMode } from "@/mock/modules/procurement/mode-rules";
 import type { ProcurementActivity, PurchaseRequest } from "@/mock/modules/procurement/types";
@@ -143,4 +145,21 @@ export function resumeActivity(activity: ProcurementActivity, reason: string, ac
 /** Appends a history entry with a specific action code (calendar, bulletin, clarification…). */
 export function activityHistory(record: ProcurementActivity, actor: Actor, action: string, extra: Partial<HistoryEntry> = {}): HistoryEntry[] {
   return [...record.history, historyOf(actor, action, extra)];
+}
+
+/**
+ * Saves edits to a draft or returned PR: on the backend when connected
+ * (inherited planning fields are never sent), in the sample store otherwise.
+ * Returns the refusal message, or null when saved.
+ */
+export async function savePurchaseRequest(pr: PurchaseRequest, patch: Partial<PurchaseRequest>, actor: Actor, summary: string, options?: UpdateOptions): Promise<string | null> {
+  if (PROCUREMENT_FROM_API) {
+    const outcome = await updatePurchaseRequest(pr, { title: patch.title, purpose: patch.purpose, lineItems: patch.lineItems, marketStudy: patch.marketStudy, tor: patch.tor });
+
+    return outcome.ok ? null : outcome.error;
+  }
+
+  patchPurchaseRequest(pr.id, patch, actor, summary, options);
+
+  return null;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { BUDGET_FROM_API } from "@/config/env";
 import Link from "next/link";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -100,8 +101,8 @@ function CafDetail() {
   const lifecycleStage = stage && STAGES[stage] ? stage : undefined;
   const ended = activityEnded(activity);
   const releasable = caf.status === "issued" && !caf.commitmentReleasedAt && compareAmounts(committed, "0") > 0 && ended;
-  const canRelease = releasable && can("budget.caf.supersede");
-  const canEdit = caf.status === "prepared" && can("budget.caf.prepare");
+  const canRelease = !BUDGET_FROM_API && releasable && can("budget.caf.supersede");
+  const canEdit = !BUDGET_FROM_API && caf.status === "prepared" && can("budget.caf.prepare");
   const canPrint = can("budget.caf.print") && caf.number !== null && caf.status !== "prepared";
   const supersessionReason = caf.supersessionReason ?? [...caf.history].reverse().find((entry) => entry.actionCode === "supersede")?.reason;
 
@@ -113,6 +114,15 @@ function CafDetail() {
 
   function handleDone(toStatus: string) {
     const actor = actorOf(sessionUser);
+
+    if (BUDGET_FROM_API) {
+      // The server posted the commitment or prepared the replacement; the records have reloaded.
+      if (toStatus === "superseded") {
+        toast.info("Replacement prepared", "Open the replacement CAF from the list, then issue it to certify the amount again.");
+      }
+
+      return;
+    }
 
     if (toStatus === "issued") {
       afterCafIssued(current.id, actor);

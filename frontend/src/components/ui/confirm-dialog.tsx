@@ -1,5 +1,7 @@
 "use client";
 
+import { BACKEND_ON } from "@/config/env";
+import { apiPost, errorMessage } from "@/lib/api/client";
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, Fingerprint } from "lucide-react";
 import { Button } from "./button";
@@ -60,12 +62,24 @@ function ConfirmDialogBody({
       return;
     }
 
-    if (stepUp && password !== DEMO_PASSWORD) {
+    if (stepUp && !BACKEND_ON && password !== DEMO_PASSWORD) {
       setError("That password is incorrect. Please try again.");
       return;
     }
 
     setBusy(true);
+
+    if (stepUp && BACKEND_ON) {
+      // The backend confirms the password and records the step-up (ADR-013 interim provider).
+      try {
+        await apiPost("/auth/step-up", { password });
+      } catch (stepUpError) {
+        setBusy(false);
+        setError(errorMessage(stepUpError));
+        return;
+      }
+    }
+
     const result = await Promise.resolve(onConfirm({ reason: reason.trim() })).finally(() => setBusy(false));
 
     if (typeof result === "string") {

@@ -1,5 +1,7 @@
 "use client";
 
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { openActivity as openProcurementActivity, uploadPrDocument } from "@/lib/api/procurement-commands";
 import { Suspense, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, FileSearch } from "lucide-react";
@@ -99,7 +101,20 @@ function PurchaseRequestContent() {
   const editable = (pr.status === "draft" || pr.status === "returned") && canSeeOffice(user, pr.officeId);
   const stage = lifecycleStage(pr, caf, activity);
 
-  function openActivity(): string | void {
+  async function openActivity(): Promise<string | void> {
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await openProcurementActivity(current.id);
+
+      if (!outcome.ok) {
+        return outcome.error;
+      }
+
+      toast.success("Procurement activity opened", "Request the mode decision from the BAC Chairperson next.");
+      router.push(routes.activity(outcome.value));
+
+      return;
+    }
+
     const opened = openActivityFromPr({
       pr: current,
       caf,
@@ -170,7 +185,16 @@ function PurchaseRequestContent() {
               documents={pr.documents}
               canUpload={pr.status !== "rejected" && (can("document.version.upload") || can("procurement.pr.update"))}
               kinds={DOCUMENT_KINDS}
-              onUpload={(file, kind) =>
+              onUpload={async (file, kind) => {
+                if (PROCUREMENT_FROM_API) {
+                  if (!file.file) return "Choose the file again.";
+
+                  const lower = kind.toLowerCase();
+                  const outcome = await uploadPrDocument(current.id, lower.includes("terms") ? "tor" : lower.includes("market") ? "market_study" : lower.includes("specification") ? "specification" : "other", file.file);
+
+                  return outcome.ok ? undefined : outcome.error;
+                }
+
                 patchPurchaseRequest(
                   current.id,
                   {
@@ -182,8 +206,8 @@ function PurchaseRequestContent() {
                   actorOf(sessionUser),
                   `Uploaded ${file.name} to ${current.number}`,
                   { historyAction: `Uploaded document: ${file.name}` },
-                )
-              }
+                );
+              }}
             />
           </Card>
         ) : null}

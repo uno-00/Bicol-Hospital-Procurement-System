@@ -183,7 +183,7 @@ final class ProcurementActivityService
                 'procurement_activity_id' => $activity->id,
                 'type' => $data['type'],
                 'label' => $data['label'],
-                'planned_at' => CarbonImmutable::parse($data['planned_at']),
+                'planned_at' => CarbonImmutable::parse($data['planned_at'])->utc(),
                 'venue' => $data['venue'] ?? '',
                 'responsible' => $data['responsible'] ?? '',
                 'note' => $data['note'] ?? null,
@@ -213,7 +213,7 @@ final class ProcurementActivityService
         return DB::transaction(function () use ($event, $plannedAt, $reason, $actor, $requestId, $bulletinId, $activity): ProcurementCalendarEvent {
             $locked = ProcurementCalendarEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
             $from = $locked->planned_at;
-            $to = CarbonImmutable::parse($plannedAt);
+            $to = CarbonImmutable::parse($plannedAt)->utc();
             ProcurementCalendarChange::query()->create([
                 'procurement_calendar_event_id' => $locked->id, 'from_at' => $from, 'to_at' => $to, 'reason' => $reason, 'bid_bulletin_id' => $bulletinId, 'changed_by' => $actor->id, 'changed_at' => $this->clock->now(),
             ]);
@@ -327,7 +327,7 @@ final class ProcurementActivityService
             $sequence = (int) BidBulletin::query()->where('procurement_activity_id', $activity->id)->max('sequence') + 1;
             $previousDeadline = $this->eventAt($activity, 'deadline');
 
-            if ($material && $previousDeadline !== null && CarbonImmutable::parse((string) $newDeadline)->lessThanOrEqualTo($previousDeadline)) {
+            if ($material && $previousDeadline !== null && CarbonImmutable::parse((string) $newDeadline)->utc()->lessThanOrEqualTo($previousDeadline)) {
                 throw new BusinessValidationException('BULLETIN_DEADLINE_NOT_LATER', 'A material amendment moves the deadline later.', ['new_deadline' => ['Choose a later deadline.']]);
             }
 
@@ -340,7 +340,7 @@ final class ProcurementActivityService
                 'content' => $content,
                 'material' => $material,
                 'previous_deadline' => $material ? $previousDeadline : null,
-                'new_deadline' => $material ? CarbonImmutable::parse((string) $newDeadline) : null,
+                'new_deadline' => $material ? CarbonImmutable::parse((string) $newDeadline)->utc() : null,
                 'deadline_reason' => $material ? $reason : null,
                 'issued_by' => $actor->id,
                 'issued_at' => $this->clock->now(),
@@ -396,6 +396,12 @@ final class ProcurementActivityService
 
             return $locked;
         });
+    }
+
+    public function attachDocument(ProcurementActivity $activity, string $kind, \Illuminate\Http\UploadedFile $file, User $actor, ?string $requestId): void
+    {
+        $this->authorization->authorize($actor, 'procurement.activity.view', $activity->office_id, 'procurement');
+        app(\App\Application\Planning\PlanningAttachmentService::class)->attachToRecord('procurement_activity', $activity->id, $kind, null, (int) $activity->office_id, $file, $actor, $requestId);
     }
 
     /* ------------------------------------------------------- Reads */
