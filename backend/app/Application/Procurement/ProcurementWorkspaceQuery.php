@@ -1,0 +1,470 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Procurement;
+
+use App\Application\Bidding\EvaluationService;
+use App\Application\Budget\ProcurementLedger;
+use App\Application\Budget\WorkspaceFormatting;
+use App\Application\Identity\OfficeScopeChecker;
+use App\Application\Identity\PermissionResolver;
+use App\Models\Award;
+use App\Models\BacCommittee;
+use App\Models\BidAbstract;
+use App\Models\BidOpening;
+use App\Models\BidOpeningRecord;
+use App\Models\BidProtest;
+use App\Models\BidSubmission;
+use App\Models\Caf;
+use App\Models\Contract;
+use App\Models\ContractSignature;
+use App\Models\FundLedgerEntry;
+use App\Models\MycaRequest;
+use App\Models\PostQualification;
+use App\Models\ProcurementActivity;
+use App\Models\ProcurementAssignment;
+use App\Models\PurchaseRequest;
+use App\Models\Supplier;
+use App\Models\User;
+
+/**
+ * Read model for the Phase 2.5 and Phase 3 screens, shaped like the records
+ * they render: offices by code, people by email, history from the audit
+ * trail. CAFs and the procurement ledger are served by the budget workspace.
+ * Every collection is filtered by permission and office scope. Bid
+ * amounts appear only for opened bids; sealed bids show metadata only.
+ */
+final class ProcurementWorkspaceQuery
+{
+    public function __construct(
+        private readonly PermissionResolver $permissions,
+        private readonly OfficeScopeChecker $scope,
+        private readonly WorkspaceFormatting $format,
+        private readonly ProcurementActivityService $activities,
+        private readonly EvaluationService $evaluations,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function for(User $actor): array
+    {
+        $can = fn (string $permission): bool => $this->permissions->hasPermission($actor, $permission);
+        $inScope = fn (?int $officeId): bool => $this->scope->allows($actor, $officeId);
+        $activities = $can('procurement.activity.view')
+            ? ProcurementActivity::query()->with('workflowInstance')->orderBy('business_number')->get()->filter(fn (ProcurementActivity $a): bool => $inScope((int) $a->office_id))->values()
+            : collect();
+        $activityIds = $activities->pluck('id')->all();
+        $seesBids = $can('bidding.submission.view_metadata') || $can('bidding.evaluation.view');
+
+        return [
+            'collections' => [
+                'purchaseRequests' => $can('procurement.pr.view') ? $this->purchaseRequests($inScope) : [],
+                'procurementActivities' => $activities->map(fn (ProcurementActivity $a): array => $this->activity($a))->all(),
+                'bidSubmissions' => $seesBids ? $this->submissions($activityIds) : [],
+                'bidOpenings' => $seesBids ? $this->openings($activities) : [],
+                'bidEvaluations' => $can('bidding.evaluation.view') ? $this->evaluationRows($activities) : [],
+                'postQualifications' => $can('bidding.evaluation.view') ? $this->postQualifications($activityIds) : [],
+                'bidProtests' => $can('procurement.activity.view') ? $this->protests($activityIds) : [],
+                'awards' => $can('award.decision.view') ? $this->awards($activityIds) : [],
+                'contracts' => $can('contract.record.view') ? $this->contracts($activityIds) : [],
+                'suppliers' => $can('supplier.record.view') ? $this->suppliers($can('supplier.document.view')) : [],
+                'bacCommittees' => $can('bac.committee.view') ? $this->committees() : [],
+                'twgAssignments' => $can('bac.activity.view') ? $this->assignments($activityIds) : [],
+                'mycaRequests' => $can('myca.request.view') ? $this->myca($inScope) : [],
+            ],
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function purchaseRequests(callable $inScope): array
+    {
+        return PurchaseRequest::query()->with(['lines', 'workflowInstance'])->orderBy('business_number')->get()
+            ->filter(fn (PurchaseRequest $pr): bool => $inScope((int) $pr->office_id))
+            ->map(function (PurchaseRequest $pr): array {
+                $caf = Caf::query()->where('purchase_request_id', $pr->id)->whereIn('status', ['prepared', 'issued'])->latest('created_at')->first();
+                $history = $this->format->history('purchase_request', $pr->id);
+                $find = static fn (string $to) => collect($history)->firstWhere('toStatus', $to);
+
+                return [
+                    'id' => $pr->id,
+                    'officeId' => $this->format->officeCode($pr->office_id),
+                    'divisionId' => $this->format->officeCode($pr->division_id),
+                    'status' => $pr->workflowInstance->current_state,
+                    'workflowRecordVersion' => (int) $pr->workflowInstance->record_version,
+                    'recordVersion' => (int) $pr->record_version,
+                    'number' => $pr->business_number,
+                    'title' => $pr->title,
+                    'fiscalYear' => (int) $pr->fiscal_year,
+                    'category' => $pr->category,
+                    'purpose' => $pr->purpose,
+                    'ppmpItemId' => $pr->final_ppmp_item_id,
+                    'finalPpmpId' => $pr->final_ppmp_id,
+                    'proposalId' => $pr->project_proposal_id,
+                    'fundId' => $pr->fund_id,
+                    'requestedById' => $this->format->email($pr->created_by),
+                    'requestedByName' => $this->format->name($pr->created_by),
+                    'lineItems' => $pr->lines->sortBy('line_number')->map(static fn ($l): array => ['id' => $l->id, 'description' => $l->description, 'specification' => $l->specification, 'unit' => $l->unit, 'quantity' => (float) $l->quantity, 'unitCost' => (string) $l->unit_cost, 'amount' => (string) $l->amount])->values()->all(),
+                    'total' => (string) $pr->total,
+                    'marketStudy' => $pr->market_study,
+                    'tor' => $pr->tor,
+                    'mycaId' => $pr->myca_request_id,
+                    'documents' => $this->format->documents('purchase_request', $pr->id),
+                    'submittedAt' => $find('submitted')['at'] ?? null,
+                    'endorsedAt' => $find('endorsed')['at'] ?? null,
+                    'approvedAt' => $find('approved')['at'] ?? null,
+                    'cafId' => $caf?->id,
+                    'cafNo' => $caf?->business_number,
+                    'cafIssuedAt' => $this->format->iso($caf?->issued_at),
+                    'activityId' => ProcurementActivity::query()->where('purchase_request_id', $pr->id)->value('id'),
+                    'history' => $history,
+                    'createdAt' => $this->format->iso($pr->created_at),
+                    'updatedAt' => $this->format->iso($pr->updated_at),
+                ];
+            })->values()->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function cafs(callable $inScope): array
+    {
+        return Caf::query()->orderBy('created_at')->get()
+            ->filter(fn (Caf $caf): bool => $inScope((int) $caf->office_id))
+            ->map(function (Caf $caf): array {
+                $pr = PurchaseRequest::query()->find($caf->purchase_request_id);
+
+                return [
+                    'id' => $caf->id,
+                    'status' => $caf->status,
+                    'officeId' => $this->format->officeCode($caf->office_id),
+                    'divisionId' => $this->format->officeCode($caf->division_id),
+                    'number' => $caf->business_number,
+                    'title' => $pr?->title,
+                    'fiscalYear' => (int) $caf->fiscal_year,
+                    'prId' => $caf->purchase_request_id,
+                    'prNo' => $pr?->business_number,
+                    'ppmpItemId' => $pr?->final_ppmp_item_id,
+                    'fundId' => $caf->fund_id,
+                    'objectOfExpenditure' => $caf->object_of_expenditure,
+                    'amount' => (string) $caf->amount,
+                    'amountLocked' => $caf->issued_at !== null,
+                    'purpose' => $caf->purpose,
+                    'requestedByName' => $this->format->name($pr?->created_by),
+                    'preparedById' => $this->format->email($caf->prepared_by),
+                    'preparedByName' => $this->format->name($caf->prepared_by),
+                    'preparedAt' => $this->format->iso($caf->prepared_at),
+                    'issuedById' => $this->format->email($caf->issued_by),
+                    'issuedAt' => $this->format->iso($caf->issued_at),
+                    'contentHash' => $caf->content_hash,
+                    'supersedesId' => $caf->supersedes_id,
+                    'supersededById' => Caf::query()->where('supersedes_id', $caf->id)->value('id'),
+                    'supersessionReason' => $caf->supersession_reason,
+                    'commitmentReleasedAt' => $this->format->iso($caf->released_at),
+                    'recordVersion' => (int) $caf->record_version,
+                    'documents' => [],
+                    'history' => $this->format->history('caf', $caf->id),
+                    'createdAt' => $this->format->iso($caf->created_at),
+                    'updatedAt' => $this->format->iso($caf->updated_at),
+                ];
+            })->values()->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function ledger(callable $inScope): array
+    {
+        $types = [
+            ProcurementLedger::RESERVATION => 'reservation',
+            ProcurementLedger::RESERVATION_RELEASE => 'reversal',
+            ProcurementLedger::COMMITMENT => 'commitment',
+            ProcurementLedger::COMMITMENT_RELEASE => 'release',
+        ];
+
+        return FundLedgerEntry::query()->whereIn('entry_type', array_keys($types))->orderBy('posted_at')->orderBy('entry_number')->get()
+            ->filter(fn (FundLedgerEntry $e): bool => $inScope((int) $e->office_id))
+            ->map(fn (FundLedgerEntry $e): array => [
+                'id' => $e->id,
+                'entryNo' => $e->entry_number,
+                'fiscalYear' => (int) $e->fiscal_year,
+                'postedAt' => $this->format->iso($e->posted_at),
+                'type' => $types[$e->entry_type],
+                'divisionId' => $this->format->officeCode($e->office_id),
+                'officeId' => $this->format->officeCode(PurchaseRequest::query()->whereKey($e->purchase_request_id)->value('office_id') ?? $e->office_id),
+                'fundId' => $e->fund_id,
+                'amount' => (string) $e->amount,
+                'prId' => $e->purchase_request_id,
+                'prNo' => PurchaseRequest::query()->whereKey($e->purchase_request_id)->value('business_number'),
+                'cafId' => $e->caf_id,
+                'cafNo' => Caf::query()->whereKey($e->caf_id)->value('business_number'),
+                'description' => $e->description,
+                'postedById' => $this->format->email($e->posted_by),
+                'postedByName' => $this->format->name($e->posted_by),
+            ])->values()->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function activity(ProcurementActivity $a): array
+    {
+        $pr = PurchaseRequest::query()->find($a->purchase_request_id);
+        $caf = Caf::query()->find($a->caf_id);
+        $calendar = $a->calendarEvents()->with('changes')->orderBy('planned_at')->get();
+
+        return [
+            'id' => $a->id,
+            'officeId' => $this->format->officeCode($a->office_id),
+            'status' => $a->workflowInstance->current_state,
+            'workflowRecordVersion' => (int) $a->workflowInstance->record_version,
+            'recordVersion' => (int) $a->record_version,
+            'referenceNo' => $a->business_number,
+            'title' => $a->title,
+            'prIds' => [$a->purchase_request_id],
+            'prNos' => [$pr?->business_number],
+            'abc' => (string) $a->abc,
+            'modeCode' => $a->mode_code,
+            'modeLabel' => $a->mode_label,
+            'fiscalYear' => (int) $a->fiscal_year,
+            'category' => $a->category,
+            'cafId' => $a->caf_id,
+            'cafNo' => $caf?->business_number,
+            'mycaId' => $pr?->myca_request_id,
+            'description' => (string) $a->description,
+            'deliveryPeriod' => $a->delivery_period,
+            'endUserName' => $this->format->name($pr?->created_by),
+            'mode' => [
+                'recommendation' => $a->mode_recommendation === null ? null : [
+                    'code' => $a->mode_recommendation['code'], 'label' => $a->mode_recommendation['label'], 'basis' => $a->mode_recommendation['basis'],
+                    'ruleSet' => $a->mode_recommendation['rule_set'] ?? 'not configured', 'generatedAt' => $a->mode_recommendation['generated_at'],
+                ],
+                'requestedAt' => $this->format->iso($a->mode_requested_at),
+                'requestedByName' => $this->format->name($a->mode_requested_by),
+                'decidedCode' => $a->mode_code,
+                'decidedLabel' => $a->mode_label,
+                'justification' => $a->mode_justification,
+                'decidedAt' => $this->format->iso($a->mode_decided_at),
+                'decidedById' => $this->format->email($a->mode_decided_by),
+                'decidedByName' => $this->format->name($a->mode_decided_by),
+            ],
+            'calendar' => $calendar->map(fn ($event): array => [
+                'id' => $event->id, 'type' => $event->type, 'label' => $event->label, 'plannedAt' => $this->format->iso($event->planned_at), 'actualAt' => $this->format->iso($event->actual_at),
+                'venue' => $event->venue, 'responsible' => $event->responsible, 'status' => $event->status, 'note' => $event->note,
+                'changes' => $event->changes->map(fn ($c): array => ['id' => (string) $c->id, 'at' => $this->format->iso($c->changed_at), 'byName' => $this->format->name($c->changed_by), 'from' => $this->format->iso($c->from_at), 'to' => $this->format->iso($c->to_at), 'reason' => $c->reason, 'bulletinId' => $c->bid_bulletin_id])->all(),
+            ])->all(),
+            'postings' => $a->postings()->orderBy('recorded_at')->get()->map(fn ($p): array => ['id' => $p->id, 'channel' => $p->channel, 'reference' => $p->reference, 'postedOn' => $p->posted_on, 'recordedByName' => $this->format->name($p->recorded_by), 'recordedAt' => $this->format->iso($p->recorded_at), 'note' => $p->note])->all(),
+            'bulletins' => $a->bulletins()->orderBy('sequence')->get()->map(fn ($b): array => ['id' => $b->id, 'sequence' => $b->sequence, 'number' => $b->business_number, 'subject' => $b->subject, 'content' => $b->content, 'material' => (bool) $b->material, 'previousDeadline' => $this->format->iso($b->previous_deadline), 'newDeadline' => $this->format->iso($b->new_deadline), 'deadlineReason' => $b->deadline_reason, 'issuedAt' => $this->format->iso($b->issued_at), 'issuedByName' => $this->format->name($b->issued_by)])->all(),
+            'clarifications' => $a->clarifications()->orderBy('asked_at')->get()->map(fn ($c): array => ['id' => $c->id, 'question' => $c->question, 'askedByName' => $c->asked_by_name, 'supplierId' => $c->supplier_id, 'channel' => $c->channel, 'askedAt' => $this->format->iso($c->asked_at), 'status' => $c->answered_at === null ? 'pending' : 'answered', 'answer' => $c->answer, 'answeredAt' => $this->format->iso($c->answered_at), 'answeredByName' => $this->format->name($c->answered_by)])->all(),
+            'documents' => $this->format->documents('procurement_activity', $a->id),
+            'bidDeadline' => $this->activities->eventAt($a, 'deadline')?->toIso8601String(),
+            'openingAt' => $this->activities->eventAt($a, 'opening')?->toIso8601String(),
+            'postedAt' => $this->format->iso($a->postings()->min('recorded_at')),
+            'philgepsRef' => $a->postings()->where('channel', 'philgeps')->value('reference'),
+            'history' => $this->format->history('procurement_activity', $a->id),
+            'createdAt' => $this->format->iso($a->created_at),
+            'updatedAt' => $this->format->iso($a->updated_at),
+        ];
+    }
+
+    /** @param  list<string>  $activityIds @return list<array<string, mixed>> */
+    private function submissions(array $activityIds): array
+    {
+        return BidSubmission::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('submitted_at')->get()->map(fn (BidSubmission $s): array => [
+            'id' => $s->id,
+            'status' => $s->status,
+            'activityId' => $s->procurement_activity_id,
+            'supplierId' => (string) $s->supplier_id,
+            'submittedAt' => $this->format->iso($s->submitted_at),
+            'receiptNo' => $s->receipt_number,
+            'receiptHash' => $s->package_hash,
+            'sealed' => $s->opened_at === null,
+            // Only once opened; before that the value does not exist in readable form.
+            'bidAmount' => $s->opened_at === null ? null : (string) $s->amount_as_read,
+            'bidSecurity' => $s->opened_at === null || $s->bid_security_form === null ? null : ['form' => $s->bid_security_form, 'amount' => (string) $s->bid_security_amount],
+            'documentsCount' => (int) $s->documents_count,
+            'officeId' => null,
+            'withdrawnAt' => $this->format->iso($s->withdrawn_at),
+            'history' => [],
+            'createdAt' => $this->format->iso($s->created_at),
+            'updatedAt' => $this->format->iso($s->updated_at),
+        ])->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function openings($activities): array
+    {
+        $rows = [];
+
+        foreach ($activities as $a) {
+            $opening = BidOpening::query()->where('procurement_activity_id', $a->id)->first();
+
+            if ($opening === null) {
+                continue;
+            }
+
+            $record = BidOpeningRecord::query()->where('bid_opening_id', $opening->id)->orderByDesc('version')->first();
+            $rows[] = [
+                'id' => $opening->id,
+                'status' => $opening->opened_at !== null ? 'opened' : ($opening->intake_closed_at !== null ? 'intake_closed' : 'scheduled'),
+                'activityId' => $a->id,
+                'activityRef' => $a->business_number,
+                'title' => $a->title,
+                'officeId' => $this->format->officeCode($a->office_id),
+                'abc' => (string) $a->abc,
+                'modeLabel' => $a->mode_label,
+                'bidDeadline' => $this->activities->eventAt($a, 'deadline')?->toIso8601String(),
+                'openingAt' => $this->format->iso($opening->scheduled_at),
+                'venue' => $opening->venue,
+                'attendance' => $opening->attendance()->get()->map(fn ($r): array => ['memberId' => $this->format->email($r->user_id), 'present' => (bool) $r->present, 'note' => $r->note])->all(),
+                'observers' => $opening->observers()->get()->map(fn ($o): array => ['id' => (string) $o->id, 'name' => $o->name, 'organization' => $o->organization, 'kind' => $o->kind, 'signedInAt' => $this->format->iso($o->signed_in_at), 'recordedBy' => $this->format->email($o->recorded_by)])->all(),
+                'video' => ['required' => null, 'reference' => $opening->video_reference],
+                'receivedCount' => $opening->received_count,
+                'intakeClosedAt' => $this->format->iso($opening->intake_closed_at),
+                'openedAt' => $this->format->iso($opening->opened_at),
+                'openedBy' => $this->format->email($opening->opened_by),
+                'readings' => $record === null ? null : array_map(static fn (array $r): array => ['submissionId' => $r['submission_id'], 'supplierId' => (string) $r['supplier_id'], 'receiptNo' => $r['receipt_number'], 'submittedAt' => $r['submitted_at'], 'bidSecurity' => $r['bid_security'], 'amountAsRead' => $r['amount_as_read'], 'documentsCount' => $r['documents_count']], $record->readings),
+                'recordVersion' => $record?->version,
+                'recordHash' => $record?->content_hash,
+                'documents' => [],
+                'history' => [],
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function evaluationRows($activities): array
+    {
+        $rows = [];
+
+        foreach ($activities as $a) {
+            $opened = BidSubmission::query()->where('procurement_activity_id', $a->id)->whereNotNull('opened_at')->orderBy('submitted_at')->get();
+
+            if ($opened->isEmpty()) {
+                continue;
+            }
+
+            $ranking = $this->evaluations->latestRanking($a);
+            $abstract = BidAbstract::query()->where('procurement_activity_id', $a->id)->latest('generated_at')->first();
+            $rows[] = [
+                'id' => $a->id,
+                'activityId' => $a->id,
+                'activityRef' => $a->business_number,
+                'title' => $a->title,
+                'officeId' => $this->format->officeCode($a->office_id),
+                'abc' => (string) $a->abc,
+                'modeLabel' => $a->mode_label,
+                'twgMemberIds' => ProcurementAssignment::query()->where('procurement_activity_id', $a->id)->whereNull('released_at')->whereIn('role', ['twg_lead', 'twg_member'])->pluck('user_id')->map(fn ($id) => $this->format->email($id))->all(),
+                'bidders' => $opened->map(function (BidSubmission $s): array {
+                    $latest = $this->evaluations->latest($s);
+                    $entry = static fn (string $kind): ?array => isset($latest[$kind]) ? ['result' => $latest[$kind]->result, 'data' => $latest[$kind]->data, 'version' => $latest[$kind]->version, 'reason' => $latest[$kind]->reason] : null;
+
+                    return ['submissionId' => $s->id, 'supplierId' => (string) $s->supplier_id, 'receiptNo' => $s->receipt_number, 'amountAsRead' => (string) $s->amount_as_read,
+                        'completeness' => $entry('completeness'), 'eligibility' => $entry('eligibility'), 'technical' => $entry('technical'), 'financial' => $entry('financial'),
+                        'responsive' => $this->evaluations->isResponsive($s)];
+                })->all(),
+                'abstractNo' => $abstract?->business_number,
+                'abstractGeneratedAt' => $this->format->iso($abstract?->generated_at),
+                'ranking' => $ranking?->entries,
+                'rankingVersion' => $ranking?->version,
+                'rankedAt' => $this->format->iso($ranking?->recorded_at),
+                'rankedBy' => $this->format->email($ranking?->recorded_by),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @param  list<string>  $activityIds @return list<array<string, mixed>> */
+    private function postQualifications(array $activityIds): array
+    {
+        return PostQualification::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('rank')->get()->map(fn (PostQualification $p): array => [
+            'id' => $p->id, 'status' => $p->status, 'activityId' => $p->procurement_activity_id, 'submissionId' => $p->bid_submission_id,
+            'supplierId' => (string) BidSubmission::query()->whereKey($p->bid_submission_id)->value('supplier_id'), 'rank' => $p->rank, 'calculatedAmount' => (string) $p->calculated_amount,
+            'findings' => $p->findings, 'findingsBy' => $this->format->email($p->findings_by), 'decidedAt' => $this->format->iso($p->decided_at), 'decidedBy' => $this->format->email($p->decided_by),
+            'decisionReason' => $p->decision_reason, 'recordVersion' => (int) $p->record_version,
+        ])->all();
+    }
+
+    /** @param  list<string>  $activityIds @return list<array<string, mixed>> */
+    private function protests(array $activityIds): array
+    {
+        return BidProtest::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('filed_at')->get()->map(fn (BidProtest $p): array => [
+            'id' => $p->id, 'referenceNo' => $p->business_number, 'kind' => $p->kind, 'status' => $p->status, 'activityId' => $p->procurement_activity_id,
+            'supplierId' => $p->supplier_id === null ? null : (string) $p->supplier_id, 'contestedDecision' => $p->contested_decision, 'grounds' => $p->grounds,
+            'filedAt' => $this->format->iso($p->filed_at), 'receivedBy' => $this->format->email($p->received_by), 'decision' => $p->decision, 'decisionReason' => $p->decision_reason,
+            'resolvedAt' => $this->format->iso($p->resolved_at), 'resolvedBy' => $this->format->email($p->resolved_by),
+        ])->all();
+    }
+
+    /** @param  list<string>  $activityIds @return list<array<string, mixed>> */
+    private function awards(array $activityIds): array
+    {
+        return Award::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('created_at')->get()->map(fn (Award $a): array => [
+            'id' => $a->id, 'status' => $a->status, 'activityId' => $a->procurement_activity_id, 'submissionId' => $a->bid_submission_id, 'supplierId' => (string) $a->supplier_id,
+            'amount' => (string) $a->amount, 'resolutionNo' => $a->resolution_number, 'resolutionDate' => $a->resolution_date, 'resolutionSummary' => $a->resolution_summary,
+            'recordedBy' => $this->format->email($a->recorded_by), 'conflictCheck' => $a->conflict_check, 'conflictCheckedBy' => $this->format->email($a->conflict_checked_by),
+            'decidedBy' => $this->format->email($a->decided_by), 'decidedAt' => $this->format->iso($a->decided_at), 'declineReason' => $a->decline_reason,
+            'noaNo' => $a->noa_number, 'noaIssuedAt' => $this->format->iso($a->noa_issued_at), 'recordVersion' => (int) $a->record_version,
+        ])->all();
+    }
+
+    /** @param  list<string>  $activityIds @return list<array<string, mixed>> */
+    private function contracts(array $activityIds): array
+    {
+        return Contract::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('business_number')->get()->map(fn (Contract $c): array => [
+            'id' => $c->id, 'number' => $c->business_number, 'status' => $c->status, 'activityId' => $c->procurement_activity_id, 'awardId' => $c->award_id,
+            'supplierId' => (string) $c->supplier_id, 'title' => $c->title, 'amount' => (string) $c->amount, 'terms' => $c->terms, 'deliveryPeriod' => $c->delivery_period,
+            'signatureLadder' => $c->signature_ladder,
+            'signatures' => ContractSignature::query()->where('contract_id', $c->id)->orderBy('step')->get()->map(fn ($s): array => ['step' => $s->step, 'role' => $s->signatory_role, 'name' => $s->signatory_name, 'signedAt' => $this->format->iso($s->signed_at), 'recordedBy' => $this->format->email($s->recorded_by), 'evidence' => $s->evidence_reference])->all(),
+            'legalReview' => $c->legal_reviewed_at === null ? null : ['remarks' => $c->legal_review_remarks, 'by' => $this->format->email($c->legal_reviewed_by), 'at' => $this->format->iso($c->legal_reviewed_at)],
+            'performanceSecurity' => $c->security_received_at === null ? null : ['form' => $c->security_form, 'amount' => (string) $c->security_amount, 'reference' => $c->security_reference, 'receivedAt' => $this->format->iso($c->security_received_at), 'validatedBy' => $this->format->email($c->security_validated_by), 'validatedAt' => $this->format->iso($c->security_validated_at)],
+            'contentHash' => $c->content_hash,
+            'ntp' => $c->ntp_number === null ? null : ['number' => $c->ntp_number, 'issuedAt' => $this->format->iso($c->ntp_issued_at), 'issuedBy' => $this->format->email($c->ntp_issued_by), 'effectiveOn' => $c->ntp_effective_on],
+            'recordVersion' => (int) $c->record_version,
+            'history' => $this->format->history('contract', $c->id),
+        ])->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function suppliers(bool $withDocuments): array
+    {
+        return Supplier::query()->orderBy('legal_name')->get()->map(fn (Supplier $s): array => [
+            'id' => (string) $s->id, 'number' => $s->business_number, 'legalName' => $s->legal_name, 'tradeName' => $s->trade_name, 'tin' => $s->tin,
+            'organizationType' => $s->organization_type, 'address' => $s->address, 'contactName' => $s->contact_name, 'contactEmail' => $s->contact_email,
+            'status' => $s->status, 'eligibilityStatus' => $s->eligibility_status, 'reviewNote' => $s->review_note, 'submittedAt' => $this->format->iso($s->submitted_at),
+            'reviewedBy' => $this->format->email($s->reviewed_by), 'reviewedAt' => $this->format->iso($s->reviewed_at), 'recordVersion' => (int) $s->record_version,
+            'documents' => $withDocuments ? $s->documents()->orderBy('created_at')->get()->map(fn ($d): array => ['id' => $d->id, 'type' => $d->document_type, 'referenceNo' => $d->reference_no, 'issuedOn' => $d->issued_on?->format('Y-m-d'), 'validUntil' => $d->valid_until?->format('Y-m-d'), 'validation' => $d->validation, 'scanResult' => $d->scan_result, 'supersedesId' => $d->supersedes_id, 'fileName' => $d->original_filename, 'uploadedAt' => $this->format->iso($d->created_at)])->all() : [],
+            'statusEvents' => $s->statusEvents()->orderBy('occurred_at')->get()->map(fn ($e): array => ['kind' => $e->kind, 'from' => $e->from_status, 'to' => $e->to_status, 'reason' => $e->reason, 'reference' => $e->reference, 'at' => $this->format->iso($e->occurred_at)])->all(),
+        ])->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function committees(): array
+    {
+        return BacCommittee::query()->with('members')->orderBy('effective_from')->get()->map(fn (BacCommittee $c): array => [
+            'id' => $c->id, 'kind' => $c->kind, 'name' => $c->name, 'basis' => $c->basis, 'effectiveFrom' => $c->effective_from, 'effectiveTo' => $c->effective_to,
+            'members' => $c->members->map(fn ($m): array => ['id' => (string) $m->id, 'userId' => $this->format->email($m->user_id), 'name' => $this->format->name($m->user_id), 'role' => $m->member_role, 'effectiveFrom' => $m->effective_from, 'effectiveTo' => $m->effective_to, 'endReason' => $m->end_reason])->all(),
+        ])->all();
+    }
+
+    /** @param  list<string>  $activityIds @return list<array<string, mixed>> */
+    private function assignments(array $activityIds): array
+    {
+        return ProcurementAssignment::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('assigned_at')->get()->map(fn (ProcurementAssignment $a): array => [
+            'id' => (string) $a->id, 'activityId' => $a->procurement_activity_id, 'userId' => $this->format->email($a->user_id), 'name' => $this->format->name($a->user_id), 'role' => $a->role,
+            'assignedAt' => $this->format->iso($a->assigned_at), 'assignedBy' => $this->format->email($a->assigned_by), 'releasedAt' => $this->format->iso($a->released_at), 'releaseReason' => $a->release_reason,
+        ])->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function myca(callable $inScope): array
+    {
+        return MycaRequest::query()->with('workflowInstance')->orderBy('business_number')->get()
+            ->filter(fn (MycaRequest $m): bool => $inScope((int) $m->office_id))
+            ->map(fn (MycaRequest $m): array => [
+                'id' => $m->id, 'number' => $m->business_number, 'status' => $m->workflowInstance->current_state, 'workflowRecordVersion' => (int) $m->workflowInstance->record_version,
+                'officeId' => $this->format->officeCode($m->office_id), 'proposalId' => $m->project_proposal_id, 'title' => $m->title, 'totalAmount' => (string) $m->total_amount,
+                'yearAmounts' => collect($m->year_amounts)->map(static fn ($amount, $year): array => ['fiscalYear' => (int) $year, 'amount' => (string) $amount])->values()->all(),
+                'justification' => $m->justification,
+                'issuance' => $m->issuance_recorded_at === null && $m->issuance_reference === null ? null : ['reference' => $m->issuance_reference, 'authority' => $m->issuing_authority, 'issuedOn' => $m->issued_on, 'validFrom' => $m->valid_from, 'validTo' => $m->valid_to, 'recordedAt' => $this->format->iso($m->issuance_recorded_at), 'recordedBy' => $this->format->email($m->issuance_recorded_by)],
+                'documents' => $this->format->documents('myca_request', $m->id),
+                'history' => $this->format->history('myca_request', $m->id),
+            ])->values()->all();
+    }
+}

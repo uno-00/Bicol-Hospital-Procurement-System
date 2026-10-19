@@ -38,6 +38,13 @@ return [
             'report' => false,
         ],
 
+        'sealed_bids' => [
+            'driver' => 'local',
+            'root' => storage_path('app/sealed-bids'),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'documents' => [
             'driver' => 'local',
             'root' => storage_path('app/documents'),

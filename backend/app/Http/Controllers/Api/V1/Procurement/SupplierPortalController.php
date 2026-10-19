@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Procurement;
+
+use App\Application\Bidding\BidSubmissionService;
+use App\Application\Procurement\ProcurementActivityService;
+use App\Application\Supplier\SupplierService;
+use App\Http\Controllers\Controller;
+use App\Http\Middleware\AssignRequestId;
+use App\Models\BidSubmission;
+use App\Models\ProcurementActivity;
+use App\Models\Supplier;
+use App\Models\SupplierAccount;
+use App\Support\Api\ApiResponse;
+use App\Support\Api\Exceptions\NotFoundApiException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Supplier-facing endpoints on the separate supplier guard: registration,
+ * own profile and documents, open opportunities, sealed bid submission and
+ * own receipts. A supplier sees only its own records; staff records never
+ * resolve here. The rest of the portal is Phase 4.
+ */
+final class SupplierPortalController extends Controller
+{
+    public function register(Request $request, SupplierService $suppliers): JsonResponse
+    {
+        $validated = $request->validate([
+            'legal_name' => ['required', 'string', 'max:255'],
+            'trade_name' => ['nullable', 'string', 'max:255'],
+            'tin' => ['required', 'string', 'max:32'],
+            'organization_type' => ['required', 'string', 'max:64'],
+            'address' => ['required', 'string', 'max:500'],
+            'contact_name' => ['required', 'string', 'max:255'],
+            'contact_phone' => ['nullable', 'string', 'max:64'],
+            'philgeps_reference' => ['nullable', 'string', 'max:64'],
+            'email' => ['required', 'email', 'max:255', 'unique:supplier_accounts,email'],
+            'password' => ['required', 'string', 'min:12', 'max:255'],
+        ]);
+
+        $supplier = $suppliers->register([...$validated, 'contact_email' => $validated['email']], $validated['email'], $validated['password'], $this->requestId($request));
+
+        return ApiResponse::data(['id' => $supplier->id, 'business_number' => $supplier->business_number, 'status' => $supplier->status], status: 201);
+    }
+
+    public function profile(Request $request): JsonResponse
+    {
+        $supplier = Supplier::query()->with('documents')->findOrFail($this->account($request)->supplier_id);
+
+        return ApiResponse::data([
+            ...$supplier->only(['id', 'business_number', 'legal_name', 'trade_name', 'tin', 'organization_type', 'address', 'contact_name', 'contact_email', 'contact_phone', 'philgeps_reference', 'status', 'eligibility_status', 'review_note', 'record_version']),
+            'documents' => $supplier->documents->map(static fn ($d): array => $d->only(['id', 'document_type', 'reference_no', 'issued_on', 'valid_until', 'validation', 'scan_result', 'supersedes_id', 'original_filename', 'created_at']))->all(),
+        ]);
+    }
+
+    public function updateProfile(Request $request, SupplierService $suppliers): JsonResponse
+    {
+        $validated = $request->validate([
+            'legal_name' => ['sometimes', 'string', 'max:255'], 'trade_name' => ['sometimes', 'nullable', 'string', 'max:255'], 'tin' => ['sometimes', 'string', 'max:32'],
+            'organization_type' => ['sometimes', 'string', 'max:64'], 'address' => ['sometimes', 'string', 'max:500'], 'contact_name' => ['sometimes', 'string', 'max:255'],
+            'contact_phone' => ['sometimes', 'nullable', 'string', 'max:64'], 'philgeps_reference' => ['sometimes', 'nullable', 'string', 'max:64'],
+        ]);
+
+        $supplier = $suppliers->updateProfile($this->account($request), $validated, $request->header('If-Match'), $this->requestId($request));
+
+        return ApiResponse::data(['id' => $supplier->id, 'record_version' => $supplier->record_version]);
+    }
+
+    public function document(Request $request, SupplierService $suppliers): JsonResponse
+    {
+        $validated = $request->validate([
+            'document_type' => ['required', 'string', 'max:64'],
+            'file' => ['required', 'file', 'max:10240'],
+            'reference_no' => ['nullable', 'string', 'max:128'],
+            'issued_on' => ['nullable', 'date_format:Y-m-d'],
+            'valid_until' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $document = $suppliers->uploadDocument($this->account($request), $validated['document_type'], $validated['file'], $validated, $this->requestId($request));
+
+        return ApiResponse::data(['id' => $document->id, 'validation' => $document->validation, 'scan_result' => $document->scan_result], status: 201);
+    }
+
+    public function submit(Request $request, SupplierService $suppliers): JsonResponse
+    {
+        $supplier = $suppliers->submitForReview($this->account($request), $this->requestId($request));
+
+        return ApiResponse::data(['id' => $supplier->id, 'status' => $supplier->status]);
+    }
+
+    /** Opportunities receiving bids: public-facing fields only. */
+    public function opportunities(ProcurementActivityService $activities): JsonResponse
+    {
+        $rows = ProcurementActivity::query()
+            ->whereHas('workflowInstance', static fn ($query) => $query->whereIn('current_state', ['posted', 'receiving']))
+            ->orderBy('business_number')->get()
+            ->map(static fn (ProcurementActivity $a): array => [
+                'id' => $a->id, 'reference' => $a->business_number, 'title' => $a->title, 'abc' => (string) $a->abc, 'mode' => $a->mode_label,
+                'status' => $a->workflowInstance()->value('current_state'),
+                'bid_deadline' => $activities->eventAt($a, 'deadline')?->toIso8601String(),
+                'opening_at' => $activities->eventAt($a, 'opening')?->toIso8601String(),
+            ])->all();
+
+        return ApiResponse::data(['opportunities' => $rows]);
+    }
+
+    public function submitBid(string $activity, Request $request, BidSubmissionService $submissions): JsonResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'bid_security_form' => ['nullable', 'string', 'max:64'],
+            'bid_security_amount' => ['nullable', 'numeric', 'min:0'],
+            'files' => ['sometimes', 'array', 'max:20'],
+            'files.*' => ['file', 'max:'.(int) (config('bidding.max_file_bytes') / 1024)],
+        ]);
+
+        $submission = $submissions->submit(ProcurementActivity::query()->findOrFail($activity), $this->account($request), $validated, $request->file('files', []), $this->requestId($request));
+
+        return ApiResponse::data(self::receipt($submission), status: 201);
+    }
+
+    public function withdraw(string $submission, Request $request, BidSubmissionService $submissions): JsonResponse
+    {
+        $record = $submissions->withdraw($this->own($request, $submission), $this->account($request), $this->requestId($request));
+
+        return ApiResponse::data(self::receipt($record));
+    }
+
+    public function receipts(Request $request): JsonResponse
+    {
+        $rows = BidSubmission::query()->where('supplier_id', $this->account($request)->supplier_id)->orderByDesc('submitted_at')->get()->map(static fn (BidSubmission $s): array => self::receipt($s))->all();
+
+        return ApiResponse::data(['receipts' => $rows]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function receipt(BidSubmission $submission): array
+    {
+        return [
+            'id' => $submission->id, 'activity_id' => $submission->procurement_activity_id, 'receipt_number' => $submission->receipt_number,
+            'submitted_at' => $submission->submitted_at->toIso8601String(), 'package_hash' => $submission->package_hash,
+            'documents_count' => $submission->documents_count, 'status' => $submission->status, 'withdrawn_at' => $submission->withdrawn_at?->toIso8601String(),
+        ];
+    }
+
+    private function own(Request $request, string $submissionId): BidSubmission
+    {
+        $submission = BidSubmission::query()->whereKey($submissionId)->where('supplier_id', $this->account($request)->supplier_id)->first();
+
+        if ($submission === null) {
+            throw new NotFoundApiException('NOT_FOUND', 'Bid not found.');
+        }
+
+        return $submission;
+    }
+
+    private function account(Request $request): SupplierAccount
+    {
+        /** @var SupplierAccount $account */
+        $account = $request->user();
+
+        return $account;
+    }
+
+    private function requestId(Request $request): ?string
+    {
+        return $request->attributes->get(AssignRequestId::ATTRIBUTE);
+    }
+}

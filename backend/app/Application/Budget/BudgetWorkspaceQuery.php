@@ -18,7 +18,7 @@ use App\Models\User;
 /**
  * Read model for the Phase 2 screens, shaped like the records they render.
  * Offices by code and people by email; history from the audit trail.
- * CAFs and the Purchase Request ledger belong to Phase 3 and are empty here.
+ * CAFs and the Purchase Request and CAF ledger entries come from Phase 3.
  */
 final class BudgetWorkspaceQuery
 {
@@ -27,12 +27,14 @@ final class BudgetWorkspaceQuery
         private readonly OfficeScopeChecker $scope,
         private readonly BudgetBalances $balances,
         private readonly WorkspaceFormatting $format,
+        private readonly \App\Application\Procurement\ProcurementWorkspaceQuery $procurement,
     ) {}
 
     /** @return array<string, mixed> */
     public function for(User $actor): array
     {
         $can = fn (string $permission): bool => $this->permissions->hasPermission($actor, $permission);
+        $inScope = fn (?int $officeId): bool => $this->scope->allows($actor, $officeId);
         $seesAllocations = $can('budget.allocation.view') || $can('budget.allocation.create') || $can('budget.allocation.confirm');
 
         return [
@@ -41,8 +43,8 @@ final class BudgetWorkspaceQuery
                 'allocations' => $seesAllocations ? $this->allocations($actor) : [],
                 'finalPpmps' => $seesAllocations || $can('budget.final_ppmp.manage') || $can('planning.app.view') ? $this->finalPpmps($actor) : [],
                 'finalApps' => $can('planning.app.view') ? $this->finalApps() : [],
-                'ledgerEntries' => [],
-                'cafs' => [],
+                'ledgerEntries' => $can('budget.balance.view') || $can('budget.caf.view') ? $this->procurement->ledger($inScope) : [],
+                'cafs' => $can('budget.caf.view') ? $this->procurement->cafs($inScope) : [],
             ],
         ];
     }

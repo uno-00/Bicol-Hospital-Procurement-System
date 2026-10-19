@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Audit\AuditEventController;
 use App\Http\Controllers\Api\V1\Budget\BudgetController;
+use App\Http\Controllers\Api\V1\Procurement\BacMycaController;
+use App\Http\Controllers\Api\V1\Procurement\BiddingController;
+use App\Http\Controllers\Api\V1\Procurement\ProcurementActivityController;
+use App\Http\Controllers\Api\V1\Procurement\PurchaseRequestController;
+use App\Http\Controllers\Api\V1\Procurement\SupplierController;
+use App\Http\Controllers\Api\V1\Procurement\SupplierPortalController;
 use App\Http\Controllers\Api\V1\CommandProbeController;
 use App\Http\Controllers\Api\V1\Identity\AuthorizationProbeController;
 use App\Http\Controllers\Api\V1\Identity\InternalAuthController;
@@ -343,6 +349,98 @@ Route::prefix('v1')
                 Route::post('/final-apps/{app}/transitions/{transition}', [BudgetController::class, 'finalAppTransition']);
                 Route::post('/final-apps/{app}/documents', [BudgetController::class, 'finalAppDocument'])->middleware('authorize:document.version.upload,document');
             });
+
+            /* ------------------------- Phase 2.5 and Phase 3 (commands check permission and scope) */
+
+            Route::get('/procurement/workspace', [ProcurementActivityController::class, 'workspace'])->middleware('module.enabled:procurement');
+
+            Route::prefix('procurement')->middleware(['module.enabled:procurement'])->group(function (): void {
+                Route::post('/purchase-requests', [PurchaseRequestController::class, 'store']);
+                Route::patch('/purchase-requests/{pr}', [PurchaseRequestController::class, 'update']);
+                Route::post('/purchase-requests/{pr}/documents', [PurchaseRequestController::class, 'document'])->middleware('authorize:document.version.upload,document');
+                Route::post('/purchase-requests/{pr}/transitions/{transition}', [PurchaseRequestController::class, 'transitionPr']);
+
+                Route::post('/activities', [ProcurementActivityController::class, 'store']);
+                Route::post('/activities/{activity}/transitions/{transition}', [ProcurementActivityController::class, 'transitionActivity']);
+                Route::post('/activities/{activity}/mode-decision', [ProcurementActivityController::class, 'modeDecision']);
+                Route::post('/activities/{activity}/calendar', [ProcurementActivityController::class, 'addEvent']);
+                Route::post('/calendar-events/{event}/move', [ProcurementActivityController::class, 'moveEvent']);
+                Route::post('/calendar-events/{event}/complete', [ProcurementActivityController::class, 'completeEvent']);
+                Route::post('/activities/{activity}/postings', [ProcurementActivityController::class, 'posting']);
+                Route::post('/activities/{activity}/bulletins', [ProcurementActivityController::class, 'bulletin']);
+                Route::post('/activities/{activity}/clarifications', [ProcurementActivityController::class, 'clarification']);
+                Route::post('/clarifications/{clarification}/answer', [ProcurementActivityController::class, 'answer']);
+                Route::post('/activities/{activity}/assignments', [ProcurementActivityController::class, 'assign'])->middleware('module.enabled:bac');
+                Route::post('/assignments/{assignment}/release', [ProcurementActivityController::class, 'release'])->middleware('module.enabled:bac');
+            });
+
+            Route::prefix('budget')->middleware(['module.enabled:budget'])->group(function (): void {
+                Route::post('/purchase-requests/{pr}/caf', [PurchaseRequestController::class, 'prepareCaf']);
+                Route::post('/cafs/{caf}/issue', [PurchaseRequestController::class, 'issueCaf'])->middleware('throttle:sensitive');
+                Route::post('/cafs/{caf}/supersede', [PurchaseRequestController::class, 'supersedeCaf']);
+                Route::get('/cafs/{caf}/print', [PurchaseRequestController::class, 'printCaf']);
+            });
+
+            Route::prefix('bidding')->middleware(['module.enabled:bidding'])->group(function (): void {
+                Route::post('/activities/{activity}/close-intake', [BiddingController::class, 'closeIntake']);
+                Route::post('/activities/{activity}/attendance', [BiddingController::class, 'attendance']);
+                Route::post('/activities/{activity}/observers', [BiddingController::class, 'observer']);
+                Route::post('/activities/{activity}/video', [BiddingController::class, 'video']);
+                Route::post('/activities/{activity}/opening-record', [BiddingController::class, 'supersedeOpeningRecord']);
+                Route::get('/submissions/{submission}', [BiddingController::class, 'contents'])->middleware('throttle:sensitive');
+                Route::get('/submissions/{submission}/files/{file}', [BiddingController::class, 'file'])->middleware('throttle:sensitive');
+                Route::post('/activities/{activity}/submissions/{submission}/evaluation', [BiddingController::class, 'evaluate']);
+                Route::post('/activities/{activity}/abstract', [BiddingController::class, 'abstract']);
+                Route::post('/activities/{activity}/ranking', [BiddingController::class, 'ranking']);
+                Route::post('/post-qualifications/{postQual}/findings', [BiddingController::class, 'postQualFindings']);
+                Route::post('/post-qualifications/{postQual}/decision', [BiddingController::class, 'postQualDecision']);
+                Route::post('/activities/{activity}/protests', [BiddingController::class, 'protest']);
+                Route::post('/protests/{protest}/resolve', [BiddingController::class, 'resolveProtest']);
+                Route::post('/activities/{activity}/resolution', [BiddingController::class, 'resolution']);
+                Route::post('/awards/{award}/conflict-check', [BiddingController::class, 'conflictCheck']);
+            });
+
+            Route::prefix('contracts')->middleware(['module.enabled:contract'])->group(function (): void {
+                Route::post('/from-activity/{activity}', [BiddingController::class, 'createContract']);
+                Route::patch('/{contract}', [BiddingController::class, 'updateContract']);
+                Route::post('/{contract}/legal-review', [BiddingController::class, 'legalReview']);
+                Route::post('/{contract}/signatures', [BiddingController::class, 'sign']);
+                Route::post('/{contract}/performance-security', [BiddingController::class, 'security']);
+                Route::post('/{contract}/performance-security/validate', [BiddingController::class, 'validateSecurity']);
+            });
+
+            Route::prefix('suppliers')->middleware(['module.enabled:supplier'])->group(function (): void {
+                Route::post('/{supplier}/registration-decision', [SupplierController::class, 'decide']);
+                Route::post('/documents/{document}/validation', [SupplierController::class, 'validateDocument']);
+                Route::post('/{supplier}/eligibility', [SupplierController::class, 'eligibility']);
+            });
+
+            Route::prefix('bac')->middleware(['module.enabled:bac'])->group(function (): void {
+                Route::post('/committees', [BacMycaController::class, 'createCommittee']);
+                Route::post('/committees/{committee}/members', [BacMycaController::class, 'addMember']);
+                Route::post('/memberships/{membership}/end', [BacMycaController::class, 'endMember']);
+            });
+
+            Route::prefix('myca')->middleware(['module.enabled:myca'])->group(function (): void {
+                Route::post('/requests', [BacMycaController::class, 'createMyca']);
+                Route::post('/requests/{myca}/issuance', [BacMycaController::class, 'stageIssuance']);
+                Route::post('/requests/{myca}/transitions/{transition}', [BacMycaController::class, 'transitionMyca']);
+            });
+        });
+
+        /* -------------------------------------- Supplier portal (separate supplier guard) */
+
+        Route::post('/supplier/register', [SupplierPortalController::class, 'register'])->middleware(['throttle:auth', 'module.enabled:supplier']);
+        Route::get('/supplier/opportunities', [SupplierPortalController::class, 'opportunities'])->middleware('module.enabled:procurement');
+
+        Route::prefix('supplier')->middleware(['auth:supplier', 'guard.supplier', 'module.enabled:supplier'])->group(function (): void {
+            Route::get('/profile', [SupplierPortalController::class, 'profile']);
+            Route::patch('/profile', [SupplierPortalController::class, 'updateProfile']);
+            Route::post('/documents', [SupplierPortalController::class, 'document']);
+            Route::post('/registration/submit', [SupplierPortalController::class, 'submit']);
+            Route::post('/opportunities/{activity}/bids', [SupplierPortalController::class, 'submitBid'])->middleware(['throttle:sensitive', 'module.enabled:bidding']);
+            Route::post('/bids/{submission}/withdraw', [SupplierPortalController::class, 'withdraw']);
+            Route::get('/bids', [SupplierPortalController::class, 'receipts']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

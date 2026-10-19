@@ -14,7 +14,7 @@ class FundLedgerEntry extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['id', 'entry_number', 'fiscal_year', 'fund_id', 'office_id', 'fund_allocation_id', 'entry_type', 'amount', 'fund_unallocated_before', 'description', 'posted_by', 'posted_at'];
+    protected $fillable = ['id', 'entry_number', 'fiscal_year', 'fund_id', 'office_id', 'fund_allocation_id', 'entry_type', 'amount', 'fund_unallocated_before', 'description', 'posted_by', 'posted_at', 'purchase_request_id', 'caf_id'];
 
     protected function casts(): array
     {

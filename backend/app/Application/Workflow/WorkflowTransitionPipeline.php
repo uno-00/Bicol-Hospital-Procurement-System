@@ -22,9 +22,7 @@ use App\Models\WorkflowTransitionHistory;
 use App\Support\Api\Concurrency\OptimisticLock;
 use App\Support\Api\Exceptions\BusinessValidationException;
 use App\Support\Clock;
-use App\Application\Identity\StepUp\StepUpAuthProvider;
-use App\Models\Permission;
-use App\Support\Api\Exceptions\ForbiddenApiException;
+use App\Application\Identity\StepUp\StepUpGuard;
 use Illuminate\Support\Facades\DB;
 
 final class WorkflowTransitionPipeline
@@ -37,7 +35,7 @@ final class WorkflowTransitionPipeline
         private readonly AuditEventRecorder $auditRecorder,
         private readonly NotificationDispatcher $notificationDispatcher,
         private readonly Clock $clock,
-        private readonly StepUpAuthProvider $stepUp,
+        private readonly StepUpGuard $stepUp,
         /** @var iterable<WorkflowTransitionSideEffect> */
         private readonly iterable $sideEffects = [],
     ) {}
@@ -66,7 +64,7 @@ final class WorkflowTransitionPipeline
             moduleCode: $schema->moduleCode,
         );
 
-        $this->assertStepUp($transition->permission);
+        $this->stepUp->assertFor($transition->permission);
 
         $this->segregationOfDutiesChecker->assertAllowed($instance, $transition, $command->actor);
 
@@ -215,6 +213,9 @@ final class WorkflowTransitionPipeline
             'fund_allocation' => '/budget/allocations?id='.$entityId,
             'final_ppmp' => '/budget/final-ppmp/'.$entityId,
             'final_app' => '/budget/final-app/'.$entityId,
+            'purchase_request' => '/procurement/purchase-requests/'.$entityId,
+            'procurement_activity' => '/procurement/activities/'.$entityId,
+            'myca_request' => '/bac/myca?id='.$entityId,
             default => '/records/'.$entityType.'/'.$entityId,
         };
     }
@@ -259,23 +260,7 @@ final class WorkflowTransitionPipeline
                 moduleCode: 'workflow',
             );
 
-            $this->assertStepUp('workflow.gate.override');
-        }
-    }
-
-    /** docs/10 §3: high-risk permissions need step-up re-authentication at the moment of acting. */
-    private function assertStepUp(string $permissionCode): void
-    {
-        if (! Permission::query()->where('code', $permissionCode)->where('requires_step_up', true)->exists()) {
-            return;
-        }
-
-        if (! $this->stepUp->isEnabled()) {
-            throw new ForbiddenApiException('STEP_UP_UNAVAILABLE', 'Step-up authentication is not configured for this environment.');
-        }
-
-        if (! $this->stepUp->isVerified(request())) {
-            throw new ForbiddenApiException('STEP_UP_REQUIRED', 'Confirm your identity again to continue.');
+            $this->stepUp->assertFor('workflow.gate.override');
         }
     }
 }

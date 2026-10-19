@@ -42,6 +42,7 @@ abstract class PlanningTestCase extends TestCase
         $this->seed(PolicyFoundationSeeder::class);
         $this->seed(DocumentFoundationSeeder::class);
         $this->seed(BudgetFoundationSeeder::class);
+        $this->seed(\Database\Seeders\ProcurementFoundationSeeder::class);
         $this->seed(PlanningFoundationSeeder::class);
 
         // Step-up is enforced by the pipeline; these tests act as already re-authenticated.

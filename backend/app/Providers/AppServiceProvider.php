@@ -44,6 +44,11 @@ class AppServiceProvider extends ServiceProvider
             ? new PasswordReconfirmStepUpProvider($app->make(Clock::class), (int) config('security.step_up.ttl_seconds'), $app->isProduction())
             : new NullStepUpAuthProvider);
 
+        $this->app->singleton(\App\Domain\Bidding\SealedBidVault::class, fn ($app): \App\Domain\Bidding\SealedBidVault => match (config('bidding.key_custody')) {
+            'local_test' => new \App\Infrastructure\Bidding\LocalTestVault((string) config('app.key'), $app->isProduction()),
+            default => new \App\Infrastructure\Bidding\UndecidedCustodyVault,
+        });
+
         $this->app->singleton('document.storage', fn (): DocumentStorage => new FilesystemDocumentStorage(
             (string) config('documents.disk'),
         ));
@@ -88,6 +93,10 @@ class AppServiceProvider extends ServiceProvider
             $registry->register($app->make(FinalPpmpWithinAllocationGate::class));
             $registry->register($app->make(FinalAppSourcesCurrentGate::class));
 
+            foreach ($app->make(\App\Infrastructure\Workflow\Gates\ProcurementGates::class)->all() as $gate) {
+                $registry->register($gate);
+            }
+
             return $registry;
         });
 
@@ -97,6 +106,7 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(PlanningProposalTransitionSideEffect::class),
                 $app->make(IndicativeAppTransitionSideEffect::class),
                 $app->make(BudgetTransitionSideEffect::class),
+                $app->make(\App\Application\Procurement\ProcurementTransitionSideEffect::class),
             ]);
     }
 

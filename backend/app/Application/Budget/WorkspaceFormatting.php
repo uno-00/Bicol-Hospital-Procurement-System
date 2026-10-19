@@ -61,13 +61,14 @@ final class WorkspaceFormatting
             ->map(function (AuditEvent $event): array {
                 $transition = $event->action === 'workflow.transition.executed';
                 $code = $transition ? (string) ($event->new_data['transition'] ?? '') : $event->action;
+                $internal = $event->actor_type === 'internal_user';
 
                 return [
                     'id' => (string) $event->id,
                     'at' => $this->iso($event->created_at) ?? '',
-                    'actorId' => $this->email($event->actor_id) ?? '',
-                    'actorName' => $this->name($event->actor_id) ?? 'System',
-                    'action' => $transition ? 'Status changed: '.str_replace('_', ' ', $code) : ucfirst(str_replace(['budget.', 'planning.', '_', '.'], ['', '', ' ', ' '], $event->action)),
+                    'actorId' => $internal ? ($this->email($event->actor_id) ?? '') : '',
+                    'actorName' => $internal ? ($this->name($event->actor_id) ?? 'System') : ($event->actor_type === 'supplier' ? 'Supplier' : 'System'),
+                    'action' => $transition ? 'Status changed: '.str_replace('_', ' ', $code) : ucfirst(str_replace(['budget.', 'planning.', 'procurement.', 'bidding.', '_', '.'], ['', '', '', '', ' ', ' '], $event->action)),
                     'actionCode' => $code,
                     'fromStatus' => $transition ? ($event->old_data['state'] ?? null) : null,
                     'toStatus' => $transition ? ($event->new_data['state'] ?? null) : null,

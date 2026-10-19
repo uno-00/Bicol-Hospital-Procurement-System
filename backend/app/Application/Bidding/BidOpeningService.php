@@ -1,0 +1,250 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Bidding;
+
+use App\Application\BAC\BacService;
+use App\Application\Identity\AuthorizationPipeline;
+use App\Application\Planning\PlanningContentHasher;
+use App\Application\Planning\PlanningPolicyReader;
+use App\Application\Procurement\ProcurementActivityService;
+use App\Application\Procurement\ProcurementRecords;
+use App\Models\BidOpening;
+use App\Models\BidOpeningAttendance;
+use App\Models\BidOpeningObserver;
+use App\Models\BidOpeningRecord;
+use App\Models\BidSubmission;
+use App\Models\ProcurementActivity;
+use App\Models\User;
+use App\Support\Api\Exceptions\BusinessValidationException;
+use App\Support\Clock;
+use App\Support\Ulid;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * FR-BID-002 and FR-BID-004. Intake closes only once the deadline has
+ * passed, freezing the count. The opening is prepared (attendance, observers,
+ * video reference) and executed through the open_bids transition, whose
+ * gates check the quorum and observer rule (open item 7) and the video rule
+ * (open item 6) from policy. A wrong reading is corrected by a superseding
+ * record version with a reason, never by an edit.
+ */
+final class BidOpeningService
+{
+    public const QUORUM_POLICY = 'bidding.opening_quorum';
+
+    public const VIDEO_POLICY = 'bidding.opening_video';
+
+    public function __construct(
+        private readonly AuthorizationPipeline $authorization,
+        private readonly ProcurementActivityService $activities,
+        private readonly BidSubmissionService $submissions,
+        private readonly BacService $bac,
+        private readonly PlanningPolicyReader $policies,
+        private readonly PlanningContentHasher $hasher,
+        private readonly ProcurementRecords $records,
+        private readonly Clock $clock,
+    ) {}
+
+    public function openingFor(ProcurementActivity $activity): BidOpening
+    {
+        $opening = BidOpening::query()->where('procurement_activity_id', $activity->id)->first();
+
+        if ($opening !== null) {
+            return $opening;
+        }
+
+        $at = $this->activities->eventAt($activity, 'opening');
+
+        return BidOpening::query()->create([
+            'id' => Ulid::generate()->toString(),
+            'procurement_activity_id' => $activity->id,
+            'scheduled_at' => $at,
+            'venue' => (string) \App\Models\ProcurementCalendarEvent::query()->where('procurement_activity_id', $activity->id)->where('type', 'opening')->value('venue'),
+            'record_version' => 1,
+        ]);
+    }
+
+    public function closeIntake(ProcurementActivity $activity, User $actor, ?string $requestId): BidOpening
+    {
+        $this->authorization->authorize($actor, 'bidding.intake.close', $activity->office_id, 'bidding');
+        $this->activities->assertState($activity, ['receiving']);
+        $deadline = $this->activities->eventAt($activity, 'deadline');
+        $now = CarbonImmutable::instance($this->clock->now());
+
+        if ($deadline === null || $now->lessThan($deadline)) {
+            throw new BusinessValidationException('INTAKE_BEFORE_DEADLINE', 'Bid intake closes only after the submission deadline.', ['deadline' => [$deadline === null ? 'No deadline is set.' : 'The deadline is '.$deadline->toIso8601String().'.']]);
+        }
+
+        return DB::transaction(function () use ($activity, $actor, $requestId, $now): BidOpening {
+            $opening = BidOpening::query()->whereKey($this->openingFor($activity)->id)->lockForUpdate()->firstOrFail();
+
+            if ($opening->intake_closed_at !== null) {
+                throw new BusinessValidationException('INTAKE_ALREADY_CLOSED', 'Bid intake is already closed.', ['opening' => ['Closed at '.$opening->intake_closed_at->toIso8601String().'.']]);
+            }
+
+            $opening->intake_closed_at = $now;
+            $opening->intake_closed_by = $actor->id;
+            $opening->received_count = BidSubmission::query()->where('procurement_activity_id', $activity->id)->where('status', 'submitted')->count();
+            $opening->record_version = (int) $opening->record_version + 1;
+            $opening->save();
+            $this->records->audit($actor, 'bidding.intake.closed', 'procurement_activity', $activity->id, $activity->office_id, null, ['received_count' => $opening->received_count, 'closed_at' => $now->toIso8601String()], null, $requestId);
+
+            return $opening;
+        });
+    }
+
+    public function recordAttendance(ProcurementActivity $activity, int $userId, bool $present, ?string $note, User $actor, ?string $requestId): BidOpeningAttendance
+    {
+        $this->authorization->authorize($actor, 'bidding.opening.prepare', $activity->office_id, 'bidding');
+        $this->activities->assertState($activity, ['posted', 'receiving']);
+
+        if (! $this->bac->isActiveBacMember($userId)) {
+            throw new BusinessValidationException('NOT_A_BAC_MEMBER', 'Only active BAC members are counted for the quorum.', ['user_id' => ['Add the person to the BAC first.']]);
+        }
+
+        return DB::transaction(function () use ($activity, $userId, $present, $note, $actor, $requestId): BidOpeningAttendance {
+            $opening = $this->openingFor($activity);
+            $row = BidOpeningAttendance::query()->updateOrCreate(['bid_opening_id' => $opening->id, 'user_id' => $userId], ['present' => $present, 'note' => $note, 'recorded_by' => $actor->id]);
+            $this->records->audit($actor, 'bidding.opening.attendance', 'procurement_activity', $activity->id, $activity->office_id, null, ['user_id' => $userId, 'present' => $present], $note, $requestId);
+
+            return $row;
+        });
+    }
+
+    public function recordObserver(ProcurementActivity $activity, string $name, string $organization, string $kind, User $actor, ?string $requestId): BidOpeningObserver
+    {
+        $this->authorization->authorize($actor, 'bidding.opening.record_observer', $activity->office_id, 'bidding');
+        $this->activities->assertState($activity, ['receiving']);
+
+        return DB::transaction(function () use ($activity, $name, $organization, $kind, $actor, $requestId): BidOpeningObserver {
+            $row = BidOpeningObserver::query()->create([
+                'bid_opening_id' => $this->openingFor($activity)->id, 'name' => $name, 'organization' => $organization, 'kind' => $kind, 'signed_in_at' => $this->clock->now(), 'recorded_by' => $actor->id,
+            ]);
+            $this->records->audit($actor, 'bidding.opening.observer', 'procurement_activity', $activity->id, $activity->office_id, null, ['name' => $name, 'organization' => $organization, 'kind' => $kind], null, $requestId);
+
+            return $row;
+        });
+    }
+
+    public function recordVideo(ProcurementActivity $activity, string $reference, User $actor, ?string $requestId): BidOpening
+    {
+        $this->authorization->authorize($actor, 'bidding.opening.prepare', $activity->office_id, 'bidding');
+        $this->activities->assertState($activity, ['receiving', 'opened']);
+
+        return DB::transaction(function () use ($activity, $reference, $actor, $requestId): BidOpening {
+            $opening = BidOpening::query()->whereKey($this->openingFor($activity)->id)->lockForUpdate()->firstOrFail();
+            $opening->video_reference = $reference;
+            $opening->record_version = (int) $opening->record_version + 1;
+            $opening->save();
+            $this->records->audit($actor, 'bidding.opening.video', 'procurement_activity', $activity->id, $activity->office_id, null, ['video_reference' => $reference], null, $requestId);
+
+            return $opening;
+        });
+    }
+
+    /** @return list<string> */
+    public function quorumProblems(ProcurementActivity $activity): array
+    {
+        $policy = $this->policies->activeVersion(self::QUORUM_POLICY);
+
+        if ($policy === null) {
+            return ['The bid-opening quorum and observer rule is not configured yet (decision register, open item 7).'];
+        }
+
+        $rules = $this->policies->rules($policy);
+        $opening = BidOpening::query()->where('procurement_activity_id', $activity->id)->first();
+        $present = $opening === null ? 0 : BidOpeningAttendance::query()->where('bid_opening_id', $opening->id)->where('present', true)->get()
+            ->filter(fn (BidOpeningAttendance $row): bool => $this->bac->isActiveBacMember((int) $row->user_id))->count();
+        $observers = $opening === null ? 0 : BidOpeningObserver::query()->where('bid_opening_id', $opening->id)->count();
+        $problems = [];
+
+        if (! isset($rules['min_members_present'])) {
+            $problems[] = 'The configured quorum rule does not state the members required.';
+        } elseif ($present < (int) $rules['min_members_present']) {
+            $problems[] = sprintf('%d BAC member(s) present; the configured quorum is %d.', $present, (int) $rules['min_members_present']);
+        }
+
+        if (isset($rules['min_observers']) && $observers < (int) $rules['min_observers']) {
+            $problems[] = sprintf('%d observer(s) signed in; the configured rule requires %d.', $observers, (int) $rules['min_observers']);
+        }
+
+        return $problems;
+    }
+
+    /** @return list<string> */
+    public function videoProblems(ProcurementActivity $activity): array
+    {
+        $policy = $this->policies->activeVersion(self::VIDEO_POLICY);
+
+        if ($policy === null) {
+            return ['Whether the bid-opening video is a blocking requirement is not decided yet (decision register, open item 6).'];
+        }
+
+        $required = filter_var($this->policies->rules($policy)['required_before_opening'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $reference = BidOpening::query()->where('procurement_activity_id', $activity->id)->value('video_reference');
+
+        return $required && ($reference === null || $reference === '')
+            ? ['The configured rule requires the opening video reference before the bids are opened.']
+            : [];
+    }
+
+    /** Runs inside the open_bids transition. */
+    public function execute(ProcurementActivity $activity, User $actor, ?string $requestId): void
+    {
+        $opening = BidOpening::query()->where('procurement_activity_id', $activity->id)->lockForUpdate()->firstOrFail();
+        $now = $this->clock->now();
+        $readings = $this->submissions->unsealAll($activity, $now);
+        $opening->opened_at = $now;
+        $opening->opened_by = $actor->id;
+        $opening->record_version = (int) $opening->record_version + 1;
+        $opening->save();
+
+        $record = BidOpeningRecord::query()->create([
+            'bid_opening_id' => $opening->id, 'version' => 1, 'readings' => $readings, 'content_hash' => $this->hasher->hash(['opening' => $opening->id, 'readings' => $readings]),
+            'recorded_by' => $actor->id, 'recorded_at' => $now,
+        ]);
+
+        $this->records->audit($actor, 'bidding.opening.executed', 'procurement_activity', $activity->id, $activity->office_id, null, ['bids_opened' => count($readings), 'record_hash' => $record->content_hash], null, $requestId);
+    }
+
+    /**
+     * Corrects the opening record by a new version (bidding.opening.supersede_record).
+     *
+     * @param  array<string, string>  $amountCorrections  submission id => corrected amount as read
+     */
+    public function supersedeRecord(ProcurementActivity $activity, array $amountCorrections, string $reason, User $actor, ?string $requestId): BidOpeningRecord
+    {
+        $this->authorization->authorize($actor, 'bidding.opening.supersede_record', $activity->office_id, 'bidding');
+        $this->activities->assertState($activity, ['opened', 'evaluating']);
+
+        if (trim($reason) === '') {
+            throw new BusinessValidationException('REASON_REQUIRED', 'A reason is required for this action.', ['reason' => ['Say what was read wrongly.']]);
+        }
+
+        return DB::transaction(function () use ($activity, $amountCorrections, $reason, $actor, $requestId): BidOpeningRecord {
+            $opening = BidOpening::query()->where('procurement_activity_id', $activity->id)->lockForUpdate()->firstOrFail();
+            $latest = BidOpeningRecord::query()->where('bid_opening_id', $opening->id)->orderByDesc('version')->firstOrFail();
+            $readings = $latest->readings;
+
+            foreach ($readings as &$reading) {
+                if (isset($amountCorrections[$reading['submission_id']])) {
+                    $reading['amount_as_read'] = bcadd((string) $amountCorrections[$reading['submission_id']], '0', 2);
+                    BidSubmission::query()->whereKey($reading['submission_id'])->update(['amount_as_read' => $reading['amount_as_read']]);
+                }
+            }
+            unset($reading);
+
+            $record = BidOpeningRecord::query()->create([
+                'bid_opening_id' => $opening->id, 'version' => $latest->version + 1, 'readings' => $readings,
+                'content_hash' => $this->hasher->hash(['opening' => $opening->id, 'readings' => $readings, 'supersedes' => $latest->content_hash]),
+                'reason' => $reason, 'recorded_by' => $actor->id, 'recorded_at' => $this->clock->now(),
+            ]);
+            $this->records->audit($actor, 'bidding.opening.record_superseded', 'procurement_activity', $activity->id, $activity->office_id, ['version' => $latest->version], ['version' => $record->version, 'corrections' => $amountCorrections], $reason, $requestId);
+
+            return $record;
+        });
+    }
+}

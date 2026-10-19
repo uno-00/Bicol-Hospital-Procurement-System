@@ -16,10 +16,40 @@ class Supplier extends Model
     protected $fillable = [
         'legal_name',
         'status',
+        'business_number',
+        'trade_name',
+        'tin',
+        'organization_type',
+        'address',
+        'contact_name',
+        'contact_email',
+        'contact_phone',
+        'philgeps_reference',
+        'eligibility_status',
+        'review_note',
+        'reviewed_by',
+        'reviewed_at',
+        'submitted_at',
+        'record_version',
     ];
+
+    protected function casts(): array
+    {
+        return ['reviewed_at' => 'datetime', 'submitted_at' => 'datetime', 'record_version' => 'integer'];
+    }
 
     public function accounts(): HasMany
     {
         return $this->hasMany(SupplierAccount::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(SupplierDocument::class);
+    }
+
+    public function statusEvents(): HasMany
+    {
+        return $this->hasMany(SupplierStatusEvent::class);
     }
 }
