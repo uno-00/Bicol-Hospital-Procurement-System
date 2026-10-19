@@ -21,6 +21,8 @@ class PlanningBp202WfpPackage extends Model
         'status',
         'created_by',
         'record_version',
+        'version_number',
+        'supersedes_package_id',
     ];
 
     protected function casts(): array

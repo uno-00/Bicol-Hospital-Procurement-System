@@ -156,11 +156,15 @@ final class PpmpDivisionAndRevisionTest extends PlanningTestCase
     }
 
     #[Test]
-    public function revised_agency_ppmp_feeds_bp202_and_is_fixed_afterwards(): void
+    public function revised_agency_ppmp_gives_a_new_bp202_version_until_ranking_starts(): void
     {
         $context = $this->prepareAgencyConsolidatedPpmp();
+        $first = $this->generateBp202Wfp($context['call_id'])->assertCreated()->assertJsonPath('data.version_number', 1);
 
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->generateBp202Wfp($context['call_id'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'BP202_WFP_PACKAGE_EXISTS');
+
         $v2 = $this->revise($context['agency_ppmp_id'])->assertCreated();
 
         $this->generateBp202Wfp($context['call_id'])
@@ -171,16 +175,15 @@ final class PpmpDivisionAndRevisionTest extends PlanningTestCase
 
         $this->generateBp202Wfp($context['call_id'])
             ->assertCreated()
+            ->assertJsonPath('data.version_number', 2)
+            ->assertJsonPath('data.supersedes_package_id', $first->json('data.id'))
             ->assertJsonPath('data.source_ppmp_version_id', $v2->json('data.id'));
 
-        $this->actingAs($this->planningOfficer, 'internal');
+        $this->activateRankingMethod();
+        $this->createRanking($context['call_id'])->assertCreated();
 
         $this->revise($v2->json('data.id'))
             ->assertUnprocessable()
-            ->assertJsonPath('error.code', 'PPMP_LOCKED_BY_BP202');
-
-        $this->consolidatePpmp($v2->json('data.id'), 2)
-            ->assertUnprocessable()
-            ->assertJsonPath('error.code', 'PPMP_LOCKED_BY_BP202');
+            ->assertJsonPath('error.code', 'PPMP_LOCKED_BY_RANKING');
     }
 }

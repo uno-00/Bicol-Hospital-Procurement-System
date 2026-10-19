@@ -35,6 +35,9 @@ final class BudgetCallController extends Controller
             'fiscal_year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'title' => ['required', 'string', 'max:255'],
             'instructions' => ['nullable', 'string', 'max:5000'],
+            'opens_on' => ['nullable', 'date_format:Y-m-d'],
+            'closes_on' => ['nullable', 'date_format:Y-m-d'],
+            ...self::detailRules(),
         ]);
 
         $budgetCall = $service->create(
@@ -43,9 +46,73 @@ final class BudgetCallController extends Controller
             instructions: $validated['instructions'] ?? null,
             actor: $user,
             requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+            opensOn: $validated['opens_on'] ?? null,
+            closesOn: $validated['closes_on'] ?? null,
+            details: $validated['details'] ?? [],
         );
 
         return ApiResponse::data($this->budgetCallPayload($budgetCall), status: 201);
+    }
+
+    public function update(string $budgetCall, Request $request, BudgetCallService $service): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'title' => ['sometimes', 'string', 'max:255'],
+            'instructions' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'opens_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'closes_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            ...self::detailRules(),
+        ]);
+
+        $record = $service->update(
+            budgetCall: $service->find($budgetCall),
+            changes: $validated,
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+            ifMatchHeader: $request->header('If-Match'),
+        );
+
+        return ApiResponse::data($this->budgetCallPayload($record));
+    }
+
+    public function attachDocument(string $budgetCall, Request $request, BudgetCallService $service): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'kind' => ['required', 'string', 'max:64'],
+            'review_by' => ['nullable', 'string', 'max:64'],
+            'file' => ['required', 'file', 'max:10240'],
+        ]);
+
+        $record = $service->attachDocument(
+            budgetCall: $service->find($budgetCall),
+            kind: $validated['kind'],
+            reviewBy: $validated['review_by'] ?? null,
+            file: $validated['file'],
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+        );
+
+        return ApiResponse::data($this->budgetCallPayload($record), status: 201);
+    }
+
+    /** @return array<string, list<string>> */
+    private static function detailRules(): array
+    {
+        return [
+            'details' => ['sometimes', 'array'],
+            'details.instructions' => ['sometimes', 'array'],
+            'details.instructions.*' => ['string', 'max:2000'],
+            'details.eligibility' => ['sometimes', 'array'],
+            'details.eligibility.*' => ['string', 'max:2000'],
+            'details.instructionsHtml' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'details.eligibilityHtml' => ['sometimes', 'nullable', 'string', 'max:20000'],
+        ];
     }
 
     public function show(string $budgetCall, BudgetCallService $service): JsonResponse

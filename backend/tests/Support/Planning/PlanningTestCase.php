@@ -139,6 +139,7 @@ abstract class PlanningTestCase extends TestCase
             $proposalIds[] = $proposal->json('data.id');
         }
 
+        $this->consolidateDivisionPpmp($context['call_id']);
         $ppmp = $this->createAgencyPpmp($context['call_id'])->assertCreated();
         $this->consolidatePpmp($ppmp->json('data.id'), $ppmp->json('data.record_version'))->assertOk();
         $this->generateBp202Wfp($context['call_id'])->assertCreated();
@@ -445,6 +446,15 @@ abstract class PlanningTestCase extends TestCase
         ]);
     }
 
+    /** Consolidates the division PPMP of the proponent's division (the agency PPMP is built from these). */
+    protected function consolidateDivisionPpmp(string $budgetCallId): string
+    {
+        $ppmp = $this->createDivisionPpmp($budgetCallId, (int) $this->proponent->office_id)->assertCreated();
+        $this->consolidatePpmp($ppmp->json('data.id'), $ppmp->json('data.record_version'))->assertOk();
+
+        return $ppmp->json('data.id');
+    }
+
     protected function createAgencyPpmp(string $budgetCallId): TestResponse
     {
         $this->actingAs($this->bacSecretariat, 'internal');
@@ -472,6 +482,7 @@ abstract class PlanningTestCase extends TestCase
         $context = $this->createOpenBudgetCallWithCompleteProposal($this->proponent);
         $this->approveProposal($context['proposal_id'], $context['create']->json('data.workflow.record_version'));
 
+        $this->consolidateDivisionPpmp($context['call_id']);
         $ppmp = $this->createAgencyPpmp($context['call_id'])->assertCreated();
         $this->consolidatePpmp($ppmp->json('data.id'), $ppmp->json('data.record_version'))->assertOk();
 

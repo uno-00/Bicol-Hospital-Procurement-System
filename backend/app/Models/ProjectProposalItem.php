@@ -15,6 +15,10 @@ class ProjectProposalItem extends Model
         'title',
         'description',
         'estimated_amount',
+        'unit',
+        'quantity',
+        'unit_cost',
+        'expense_class',
     ];
 
     protected function casts(): array

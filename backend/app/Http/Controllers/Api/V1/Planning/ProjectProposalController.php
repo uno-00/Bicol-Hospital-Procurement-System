@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Planning;
 
 use App\Application\Planning\PlanningSectionService;
+use App\Application\Planning\ProposalCollaborationService;
 use App\Application\Planning\ProjectProposalService;
 use App\Application\Workflow\PermittedTransitionResolver;
 use App\Application\Workflow\WorkflowTransitionPipeline;
@@ -37,6 +38,11 @@ final class ProjectProposalController extends Controller
             'items.*.title' => ['required_with:items', 'string', 'max:255'],
             'items.*.description' => ['nullable', 'string', 'max:5000'],
             'items.*.estimated_amount' => ['required_with:items', 'numeric', 'min:0.01'],
+            'items.*.unit' => ['nullable', 'string', 'max:32'],
+            'items.*.quantity' => ['nullable', 'numeric', 'min:0'],
+            'items.*.unit_cost' => ['nullable', 'numeric', 'min:0'],
+            'items.*.expense_class' => ['nullable', 'string', 'in:MOOE,CO'],
+            'details' => ['sometimes', 'array'],
             'year_amounts' => ['sometimes', 'array'],
             'year_amounts.*.fiscal_year' => ['required_with:year_amounts', 'integer', 'min:2000', 'max:2100'],
             'year_amounts.*.amount' => ['required_with:year_amounts', 'numeric', 'min:0'],
@@ -90,6 +96,11 @@ final class ProjectProposalController extends Controller
             'items.*.title' => ['required_with:items', 'string', 'max:255'],
             'items.*.description' => ['nullable', 'string', 'max:5000'],
             'items.*.estimated_amount' => ['required_with:items', 'numeric', 'min:0.01'],
+            'items.*.unit' => ['nullable', 'string', 'max:32'],
+            'items.*.quantity' => ['nullable', 'numeric', 'min:0'],
+            'items.*.unit_cost' => ['nullable', 'numeric', 'min:0'],
+            'items.*.expense_class' => ['nullable', 'string', 'in:MOOE,CO'],
+            'details' => ['sometimes', 'array'],
             'year_amounts' => ['sometimes', 'array'],
             'year_amounts.*.fiscal_year' => ['required_with:year_amounts', 'integer', 'min:2000', 'max:2100'],
             'year_amounts.*.amount' => ['required_with:year_amounts', 'numeric', 'min:0'],
@@ -107,6 +118,52 @@ final class ProjectProposalController extends Controller
         return ApiResponse::data(
             $this->proposalPayload($result['proposal'], $result['instance'], $result['permitted_actions'], $sections),
         );
+    }
+
+    public function discuss(string $proposal, Request $request, ProjectProposalService $proposals, ProposalCollaborationService $collaboration): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'max:5000'],
+            'parent_id' => ['nullable', 'string', 'size:26'],
+            'author_role' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $post = $collaboration->post(
+            proposal: $proposals->find($proposal),
+            body: $validated['body'],
+            parentId: $validated['parent_id'] ?? null,
+            authorRole: $validated['author_role'] ?? null,
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+        );
+
+        return ApiResponse::data(['id' => $post->id], status: 201);
+    }
+
+    public function attachDocument(string $proposal, Request $request, ProjectProposalService $proposals, ProposalCollaborationService $collaboration): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'kind' => ['required', 'string', 'max:64'],
+            'review_by' => ['nullable', 'string', 'max:64'],
+            'file' => ['required', 'file', 'max:10240'],
+        ]);
+
+        $collaboration->attachDocument(
+            proposal: $proposals->find($proposal),
+            kind: $validated['kind'],
+            reviewBy: $validated['review_by'] ?? null,
+            file: $validated['file'],
+            actor: $user,
+            requestId: $request->attributes->get(AssignRequestId::ATTRIBUTE),
+        );
+
+        return ApiResponse::data(['attached' => true], status: 201);
     }
 
     public function snapshots(string $proposal, ProjectProposalService $proposals): JsonResponse

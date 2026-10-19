@@ -26,6 +26,10 @@ class BudgetCall extends Model
         'closed_by',
         'record_version',
         'memorandum_artifact_id',
+        'business_number',
+        'opens_on',
+        'closes_on',
+        'details',
     ];
 
     protected function casts(): array
@@ -33,6 +37,9 @@ class BudgetCall extends Model
         return [
             'opens_at' => 'datetime',
             'closes_at' => 'datetime',
+            'opens_on' => 'date',
+            'closes_on' => 'date',
+            'details' => 'array',
             'record_version' => 'integer',
         ];
     }

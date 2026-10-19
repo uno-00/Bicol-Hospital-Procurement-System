@@ -27,6 +27,7 @@ class ProjectProposal extends Model
         'currency',
         'requires_myca',
         'target_implementation_year',
+        'details',
         'created_by',
         'record_version',
     ];
@@ -36,6 +37,7 @@ class ProjectProposal extends Model
         return [
             'total_estimated_amount' => 'decimal:2',
             'requires_myca' => 'boolean',
+            'details' => 'array',
             'record_version' => 'integer',
         ];
     }

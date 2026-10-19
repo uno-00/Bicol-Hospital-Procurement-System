@@ -26,6 +26,8 @@ class IndicativePpmpVersion extends Model
         'record_version',
         'supersedes_ppmp_version_id',
         'revision_reason',
+        'consolidated_at',
+        'consolidated_by',
     ];
 
     protected function casts(): array

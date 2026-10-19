@@ -104,6 +104,7 @@ final class BrhmcRoleAlignmentTest extends PlanningTestCase
             ->assertForbidden()
             ->assertJsonPath('error.code', 'PERMISSION_DENIED');
 
+        $this->consolidateDivisionPpmp($context['call_id']);
         $ppmp = $this->createAgencyPpmp($context['call_id'])->assertCreated();
         $this->consolidatePpmp($ppmp->json('data.id'), $ppmp->json('data.record_version'))->assertOk();
 

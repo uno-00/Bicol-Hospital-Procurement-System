@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\Planning\HopeSelectionController;
 use App\Http\Controllers\Api\V1\Planning\IndicativeAppController;
 use App\Http\Controllers\Api\V1\Planning\IndicativePpmpController;
 use App\Http\Controllers\Api\V1\Planning\ProjectRankingController;
+use App\Http\Controllers\Api\V1\Planning\PlanningAttachmentController;
 use App\Http\Controllers\Api\V1\Planning\PlanningSectionController;
 use App\Http\Controllers\Api\V1\Planning\ProjectProposalController;
 use App\Http\Controllers\Api\V1\Policy\CalendarController;
@@ -186,6 +187,15 @@ Route::prefix('v1')
             Route::get('/planning/budget-calls/{budgetCall}', [BudgetCallController::class, 'show'])
                 ->middleware(['authorize:planning.budget_call.view,planning', 'module.enabled:planning']);
 
+            Route::patch('/planning/budget-calls/{budgetCall}', [BudgetCallController::class, 'update'])
+                ->middleware(['authorize:planning.budget_call.create,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/budget-calls/{budgetCall}/documents', [BudgetCallController::class, 'attachDocument'])
+                ->middleware(['authorize:document.version.upload,document', 'module.enabled:planning']);
+
+            Route::post('/planning/attachments/{attachment}/approve', [PlanningAttachmentController::class, 'approve'])
+                ->middleware(['authorize:document.version.approve,document', 'module.enabled:planning']);
+
             Route::post('/planning/budget-calls/{budgetCall}/memorandum', [BudgetCallController::class, 'attachMemorandum'])
                 ->middleware(['authorize:planning.budget_call.create,planning', 'module.enabled:planning']);
 
@@ -206,6 +216,12 @@ Route::prefix('v1')
 
             Route::post('/planning/proposals/{proposal}/transitions/{transition}', [ProjectProposalController::class, 'transition'])
                 ->middleware(['module.enabled:planning']);
+
+            Route::post('/planning/proposals/{proposal}/discussion', [ProjectProposalController::class, 'discuss'])
+                ->middleware(['authorize:planning.proposal.discuss,planning', 'module.enabled:planning']);
+
+            Route::post('/planning/proposals/{proposal}/documents', [ProjectProposalController::class, 'attachDocument'])
+                ->middleware(['authorize:document.version.upload,document', 'module.enabled:planning']);
 
             Route::get('/planning/proposals/{proposal}/snapshots', [ProjectProposalController::class, 'snapshots'])
                 ->middleware(['authorize:planning.proposal.view,planning', 'module.enabled:planning']);

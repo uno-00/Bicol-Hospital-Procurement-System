@@ -31,6 +31,7 @@ final class ProjectRankingTest extends PlanningTestCase
         $this->activateRankingMethod();
         $context = $this->createOpenBudgetCallWithCompleteProposal($this->proponent);
         $this->approveProposal($context['proposal_id'], $context['create']->json('data.workflow.record_version'));
+        $this->consolidateDivisionPpmp($context['call_id']);
         $ppmp = $this->createAgencyPpmp($context['call_id'])->assertCreated();
         $this->consolidatePpmp($ppmp->json('data.id'), $ppmp->json('data.record_version'))->assertOk();
 

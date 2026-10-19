@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Planning;
 
+use App\Application\Audit\AuditEventRecorder;
 use App\Application\Document\DocumentVersionService;
+use App\Domain\Audit\AuditRecord;
 use App\Domain\Document\DocumentVersionStatus;
 use App\Models\DocumentArtifact;
+use App\Models\PlanningAttachment;
+use App\Support\Api\Exceptions\BusinessValidationException;
 use App\Models\User;
 use App\Support\Ulid;
 use Illuminate\Http\UploadedFile;
@@ -17,7 +21,10 @@ use Illuminate\Http\UploadedFile;
  */
 final class PlanningAttachmentService
 {
-    public function __construct(private readonly DocumentVersionService $documents) {}
+    public function __construct(
+        private readonly DocumentVersionService $documents,
+        private readonly AuditEventRecorder $auditRecorder,
+    ) {}
 
     /** Adds a version to the existing artifact, or creates the artifact first. */
     public function attach(
@@ -54,6 +61,98 @@ final class PlanningAttachmentService
         );
 
         return $artifact->load('latestVersion');
+    }
+
+    /**
+     * Uploads a document onto a Phase 1 record and submits it for review.
+     * Each upload is its own versioned artifact.
+     */
+    public function attachToRecord(
+        string $ownerType,
+        string $ownerId,
+        string $kind,
+        ?string $reviewBy,
+        int $officeId,
+        UploadedFile $file,
+        User $actor,
+        ?string $requestId,
+    ): PlanningAttachment {
+        $artifact = $this->attach(
+            existingArtifactId: null,
+            ownerType: $ownerType,
+            ownerId: $ownerId,
+            documentType: 'planning.'.$ownerType,
+            title: $kind.' — '.$file->getClientOriginalName(),
+            officeId: $officeId,
+            file: $file,
+            actor: $actor,
+            requestId: $requestId,
+        );
+
+        $latest = $artifact->latestVersion;
+
+        if ($latest !== null && $latest->status === DocumentVersionStatus::Draft) {
+            $this->documents->submitForApproval($latest, $actor, $requestId, '"'.$latest->record_version.'"');
+        }
+
+        $this->auditRecorder->record(new AuditRecord(
+            actorType: 'internal_user',
+            actorId: (string) $actor->id,
+            action: 'planning.document.attached',
+            entityType: $ownerType,
+            entityId: $ownerId,
+            officeId: $officeId,
+            newData: ['kind' => $kind, 'document_artifact_id' => $artifact->id, 'filename' => $file->getClientOriginalName()],
+            requestId: $requestId,
+        ));
+
+        return PlanningAttachment::query()->create([
+            'id' => Ulid::generate()->toString(),
+            'owner_type' => $ownerType,
+            'owner_id' => $ownerId,
+            'kind' => $kind,
+            'review_by' => $reviewBy,
+            'document_artifact_id' => $artifact->id,
+            'created_by' => $actor->id,
+        ]);
+    }
+
+    /** Approves the latest version of an attachment that is waiting for review. */
+    public function approve(PlanningAttachment $attachment, User $actor, ?string $requestId): PlanningAttachment
+    {
+        $latest = DocumentArtifact::query()->with('latestVersion')->findOrFail($attachment->document_artifact_id)->latestVersion;
+
+        if ($latest === null) {
+            throw new BusinessValidationException('DOCUMENT_MISSING', 'The document has no version to review.', ['document' => ['Upload the document first.']]);
+        }
+
+        $this->documents->approve($latest, $actor, $requestId, '"'.$latest->record_version.'"');
+
+        return $attachment->refresh();
+    }
+
+    /** @return list<PlanningAttachment> */
+    public function attachmentsOf(string $ownerType, string $ownerId): array
+    {
+        return PlanningAttachment::query()
+            ->with('artifact.latestVersion')
+            ->where('owner_type', $ownerType)
+            ->where('owner_id', $ownerId)
+            ->orderBy('created_at')
+            ->get()
+            ->all();
+    }
+
+    /** True when the record carries a usable attachment of one of these kinds. */
+    public function hasUsableKind(string $ownerType, string $ownerId, string $kindPattern): bool
+    {
+        foreach ($this->attachmentsOf($ownerType, $ownerId) as $attachment) {
+            if (preg_match($kindPattern, $attachment->kind) === 1 && $this->isUsable($attachment->document_artifact_id)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** True when the artifact's latest version passed scanning and was not rejected. */

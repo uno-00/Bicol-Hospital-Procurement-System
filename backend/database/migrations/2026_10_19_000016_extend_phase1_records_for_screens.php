@@ -53,6 +53,7 @@ return new class extends Migration
             $table->string('owner_type', 64);
             $table->char('owner_id', 26);
             $table->string('kind', 64);
+            $table->string('review_by', 64)->nullable();
             $table->char('document_artifact_id', 26);
             $table->foreignId('created_by')->constrained('users');
             $table->timestamps();
@@ -64,6 +65,16 @@ return new class extends Migration
         Schema::table('indicative_ppmp_versions', function (Blueprint $table): void {
             $table->timestamp('consolidated_at')->nullable();
             $table->unsignedBigInteger('consolidated_by')->nullable();
+        });
+
+        // A project with both CO and MOOE items gives one line per class.
+        Schema::table('indicative_ppmp_items', function (Blueprint $table): void {
+            $table->index('indicative_ppmp_version_id', 'indic_ppmp_item_version_idx');
+            $table->index('project_proposal_id', 'indic_ppmp_item_proposal_idx');
+        });
+
+        Schema::table('indicative_ppmp_items', function (Blueprint $table): void {
+            $table->dropUnique('indic_ppmp_item_src_uniq');
         });
 
         Schema::table('indicative_ppmp_items', function (Blueprint $table): void {
@@ -80,6 +91,10 @@ return new class extends Migration
         Schema::table('planning_bp202_wfp_packages', function (Blueprint $table): void {
             $table->unsignedInteger('version_number')->default(1);
             $table->char('supersedes_package_id', 26)->nullable();
+        });
+
+        Schema::table('planning_bp202_wfp_packages', function (Blueprint $table): void {
+            $table->index('budget_call_id', 'bp202_pkg_call_idx');
         });
 
         Schema::table('planning_bp202_wfp_packages', function (Blueprint $table): void {

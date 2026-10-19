@@ -22,12 +22,21 @@ class IndicativePpmpItem extends Model
         'description',
         'amount',
         'currency',
+        'office_id',
+        'category',
+        'expense_class',
+        'quantity',
+        'unit',
+        'schedule',
+        'requires_myca',
+        'fund_source',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'requires_myca' => 'boolean',
         ];
     }
 

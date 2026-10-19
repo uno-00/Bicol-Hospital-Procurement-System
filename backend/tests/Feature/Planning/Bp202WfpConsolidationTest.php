@@ -28,7 +28,7 @@ final class Bp202WfpConsolidationTest extends PlanningTestCase
         $response->assertCreated()
             ->assertJsonPath('data.source_ppmp_version_id', $context['agency_ppmp_id'])
             ->assertJsonCount(1, 'data.bp202_lines')
-            ->assertJsonCount(2, 'data.wfp_lines')
+            ->assertJsonCount(1, 'data.wfp_lines')
             ->assertJsonPath('data.bp202_lines.0.project_proposal_id', $context['proposal_id']);
     }
 

@@ -84,12 +84,23 @@ final class BudgetCallService
         ?string $instructions,
         User $actor,
         ?string $requestId,
+        ?string $opensOn = null,
+        ?string $closesOn = null,
+        array $details = [],
     ): BudgetCall {
+        $this->assertDates($opensOn, $closesOn);
+
+        $sameYear = BudgetCall::query()->where('fiscal_year', $fiscalYear)->count();
+
         $budgetCall = BudgetCall::query()->create([
             'id' => Ulid::generate()->toString(),
             'fiscal_year' => $fiscalYear,
+            'business_number' => $sameYear === 0 ? 'BC-'.$fiscalYear : 'BC-'.$fiscalYear.'-S'.$sameYear,
             'title' => $title,
             'instructions' => $instructions,
+            'opens_on' => $opensOn,
+            'closes_on' => $closesOn,
+            'details' => $details === [] ? null : $details,
             'status' => BudgetCallStatus::Draft->value,
             'record_version' => 1,
         ]);
@@ -112,6 +123,95 @@ final class BudgetCallService
         return $budgetCall;
     }
 
+    /**
+     * Edits the title, dates, instructions and eligibility of a draft or open
+     * call. A closed call cannot be edited.
+     *
+     * @param  array{title?: string, opens_on?: string|null, closes_on?: string|null, instructions?: string|null, details?: array<string, mixed>}  $changes
+     */
+    public function update(BudgetCall $budgetCall, array $changes, User $actor, ?string $requestId, ?string $ifMatchHeader): BudgetCall
+    {
+        return DB::transaction(function () use ($budgetCall, $changes, $actor, $requestId, $ifMatchHeader): BudgetCall {
+            $locked = BudgetCall::query()->whereKey($budgetCall->id)->lockForUpdate()->firstOrFail();
+
+            OptimisticLock::assertMatch((int) $locked->record_version, $ifMatchHeader);
+
+            if ($locked->status === BudgetCallStatus::Closed->value) {
+                throw new BusinessValidationException(
+                    'BUDGET_CALL_CLOSED',
+                    'A closed Budget Call cannot be edited.',
+                    ['status' => ['The Budget Call is closed.']],
+                );
+            }
+
+            $old = ['title' => $locked->title, 'opens_on' => $locked->opens_on?->format('Y-m-d'), 'closes_on' => $locked->closes_on?->format('Y-m-d')];
+
+            if (array_key_exists('title', $changes)) {
+                $locked->title = $changes['title'];
+            }
+
+            if (array_key_exists('opens_on', $changes)) {
+                $locked->opens_on = $changes['opens_on'];
+            }
+
+            if (array_key_exists('closes_on', $changes)) {
+                $locked->closes_on = $changes['closes_on'];
+            }
+
+            if (array_key_exists('instructions', $changes)) {
+                $locked->instructions = $changes['instructions'];
+            }
+
+            if (array_key_exists('details', $changes)) {
+                $locked->details = [...($locked->details ?? []), ...$changes['details']];
+            }
+
+            $this->assertDates($locked->opens_on?->format('Y-m-d'), $locked->closes_on?->format('Y-m-d'));
+
+            $locked->record_version = (int) $locked->record_version + 1;
+            $locked->save();
+
+            $this->auditRecorder->record(new AuditRecord(
+                actorType: 'internal_user',
+                actorId: (string) $actor->id,
+                action: 'planning.budget_call.updated',
+                entityType: 'budget_call',
+                entityId: $locked->id,
+                officeId: $actor->office_id,
+                oldData: $old,
+                newData: ['title' => $locked->title, 'opens_on' => $locked->opens_on?->format('Y-m-d'), 'closes_on' => $locked->closes_on?->format('Y-m-d')],
+                requestId: $requestId,
+            ));
+
+            return $locked->refresh();
+        });
+    }
+
+    /** Uploads a Budget Call document (memorandum, policy, template or advisory). */
+    public function attachDocument(BudgetCall $budgetCall, string $kind, ?string $reviewBy, UploadedFile $file, User $actor, ?string $requestId): BudgetCall
+    {
+        $this->attachments->attachToRecord('budget_call', $budgetCall->id, $kind, $reviewBy, (int) $actor->office_id, $file, $actor, $requestId);
+
+        return $budgetCall->refresh();
+    }
+
+    private function assertDates(?string $opensOn, ?string $closesOn): void
+    {
+        if ($opensOn !== null && $closesOn !== null && $closesOn <= $opensOn) {
+            throw new BusinessValidationException(
+                'BUDGET_CALL_DATES_INVALID',
+                'The closing date must be after the opening date.',
+                ['closes_on' => ['The closing date must be after the opening date.']],
+            );
+        }
+    }
+
+    private function hasIssuance(BudgetCall $budgetCall): bool
+    {
+        return $this->attachments->isUsable($budgetCall->memorandum_artifact_id)
+            || $this->attachments->hasUsableKind('budget_call', $budgetCall->id, '/memorandum|policy/i');
+    }
+
     public function open(BudgetCall $budgetCall, User $actor, ?string $requestId, ?string $ifMatchHeader): BudgetCall
     {
         return DB::transaction(function () use ($budgetCall, $actor, $requestId, $ifMatchHeader): BudgetCall {
@@ -127,7 +227,17 @@ final class BudgetCallService
                 );
             }
 
-            if (! $this->attachments->isUsable($locked->memorandum_artifact_id)) {
+            $instructions = $locked->details['instructions'] ?? null;
+
+            if ((is_array($instructions) && $instructions === []) || ($instructions === null && trim((string) $locked->instructions) === '' && $locked->details !== null)) {
+                throw new BusinessValidationException(
+                    'BUDGET_CALL_INSTRUCTIONS_REQUIRED',
+                    'Add the submission instructions before opening the call.',
+                    ['instructions' => ['Instructions to proponents are required.']],
+                );
+            }
+
+            if (! $this->hasIssuance($locked)) {
                 throw new BusinessValidationException(
                     'BUDGET_CALL_MEMORANDUM_REQUIRED',
                     'Attach the Budget Call memorandum or policy before opening the Budget Call.',

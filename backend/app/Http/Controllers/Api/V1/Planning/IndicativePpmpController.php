@@ -38,7 +38,7 @@ final class IndicativePpmpController extends Controller
         $validated = $request->validate([
             'budget_call_id' => ['required', 'string', 'size:26'],
             'office_id' => ['required_unless:scope,agency', 'nullable', 'integer', 'exists:offices,id'],
-            'scope' => ['required', 'string', 'in:division,agency'],
+            'scope' => ['required', 'string', 'in:office,division,agency'],
         ]);
 
         $version = $ppmp->createVersion(
@@ -128,6 +128,14 @@ final class IndicativePpmpController extends Controller
                 'project_proposal_id' => $item->project_proposal_id,
                 'project_proposal_business_number' => $item->projectProposal?->business_number,
                 'project_proposal_item_id' => $item->project_proposal_item_id,
+                'office_id' => $item->office_id,
+                'category' => $item->category,
+                'expense_class' => $item->expense_class,
+                'quantity' => $item->quantity,
+                'unit' => $item->unit,
+                'schedule' => $item->schedule,
+                'requires_myca' => (bool) $item->requires_myca,
+                'fund_source' => $item->fund_source,
             ])->all(),
             'totals' => [
                 'item_count' => $version->items->count(),

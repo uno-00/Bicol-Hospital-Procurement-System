@@ -118,17 +118,13 @@ final class ProjectProposalService
                 'total_estimated_amount' => $payload['total_estimated_amount'],
                 'requires_myca' => (bool) ($payload['requires_myca'] ?? false),
                 'target_implementation_year' => $payload['target_implementation_year'] ?? null,
+                'details' => $payload['details'] ?? null,
                 'created_by' => $actor->id,
                 'record_version' => 1,
             ]);
 
             foreach ($items as $index => $item) {
-                $proposal->items()->create([
-                    'line_number' => $index + 1,
-                    'title' => $item['title'],
-                    'description' => $item['description'] ?? null,
-                    'estimated_amount' => $item['estimated_amount'],
-                ]);
+                $proposal->items()->create($this->itemAttributes($index, $item));
             }
 
             foreach ($payload['year_amounts'] ?? [] as $yearAmount) {
@@ -217,6 +213,7 @@ final class ProjectProposalService
                 'total_estimated_amount' => $payload['total_estimated_amount'] ?? null,
                 'requires_myca' => $payload['requires_myca'] ?? null,
                 'target_implementation_year' => $payload['target_implementation_year'] ?? null,
+                'details' => $payload['details'] ?? null,
             ], static fn ($value): bool => $value !== null));
 
             if (isset($payload['structure_type'])) {
@@ -230,12 +227,7 @@ final class ProjectProposalService
                 $locked->items()->delete();
 
                 foreach ($payload['items'] as $index => $item) {
-                    $locked->items()->create([
-                        'line_number' => $index + 1,
-                        'title' => $item['title'],
-                        'description' => $item['description'] ?? null,
-                        'estimated_amount' => $item['estimated_amount'],
-                    ]);
+                    $locked->items()->create($this->itemAttributes($index, $item));
                 }
             }
 
@@ -282,6 +274,25 @@ final class ProjectProposalService
                 ),
             ];
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     *
+     * @return array<string, mixed>
+     */
+    private function itemAttributes(int $index, array $item): array
+    {
+        return [
+            'line_number' => $index + 1,
+            'title' => $item['title'],
+            'description' => $item['description'] ?? null,
+            'estimated_amount' => $item['estimated_amount'],
+            'unit' => $item['unit'] ?? null,
+            'quantity' => $item['quantity'] ?? null,
+            'unit_cost' => $item['unit_cost'] ?? null,
+            'expense_class' => $item['expense_class'] ?? null,
+        ];
     }
 
     public function find(string $proposalId): ProjectProposal

@@ -78,7 +78,7 @@ final class DbmPackageService
             }
 
             $ppmp = IndicativePpmpVersion::query()->findOrFail($locked->source_ppmp_version_id);
-            $bp202 = PlanningBp202WfpPackage::query()->where('budget_call_id', $locked->budget_call_id)->first();
+            $bp202 = PlanningBp202WfpPackage::query()->where('budget_call_id', $locked->budget_call_id)->orderByDesc('version_number')->first();
 
             if ($bp202 === null) {
                 throw new BusinessValidationException(

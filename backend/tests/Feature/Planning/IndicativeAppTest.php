@@ -63,7 +63,7 @@ final class IndicativeAppTest extends PlanningTestCase
             ->assertJsonPath('data.items.0.project_proposal_id', $b)
             ->assertJsonPath('data.items.0.project_rank', 1)
             ->assertJsonPath('data.items.1.project_proposal_id', $a)
-            ->assertJsonPath('data.total_amount', '1700000.00');
+            ->assertJsonPath('data.total_amount', '1200000.00');
 
         $this->assertStringStartsWith('IAPP-2027-', (string) $app->json('data.business_number'));
         $this->assertNotNull($app->json('data.items.0.indicative_ppmp_item_id'));
