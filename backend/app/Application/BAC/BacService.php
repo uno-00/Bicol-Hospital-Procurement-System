@@ -164,6 +164,15 @@ final class BacService
         });
     }
 
+    /**
+     * docs/10 §15: TWG members and observers act on assigned procurements only.
+     * Their assignment stands in for office scope; the permission is still checked.
+     */
+    public function authorizeOnActivity(User $actor, string $permission, ProcurementActivity $activity, string $module, array $roles = self::ASSIGNMENT_ROLES): void
+    {
+        $this->authorization->authorize($actor, $permission, $this->isAssigned($activity, $actor, $roles) ? null : (int) $activity->office_id, $module);
+    }
+
     public function isAssigned(ProcurementActivity $activity, User $user, array $roles = ['twg_lead', 'twg_member']): bool
     {
         return ProcurementAssignment::query()

@@ -47,7 +47,8 @@ abstract class ProcurementTestCase extends PlanningTestCase
         $this->procurementOfficer = $this->staff('procurement@bpms.local', 'Procurement Officer', 'procurement_officer');
         $this->bacChair = $this->staff('bacchair@bpms.local', 'BAC Chairperson', 'bac_chair');
         $this->bacMember = $this->staff('bacmember@bpms.local', 'BAC Member', 'bac_member');
-        $this->twg = $this->staff('twg@bpms.local', 'TWG Evaluator', 'twg_evaluator');
+        // Own office only: the TWG acts through its assignment to the activity.
+        $this->twg = $this->staff('twg@bpms.local', 'TWG Evaluator', 'twg_evaluator', false);
         $this->legal = $this->staff('legal@bpms.local', 'Legal Officer', 'legal_officer');
     }
 
@@ -63,11 +64,13 @@ abstract class ProcurementTestCase extends PlanningTestCase
         return $this->as($user)->postJson($path, $body, ['If-Match' => '"'.$version.'"']);
     }
 
-    protected function staff(string $email, string $name, string $roleCode): User
+    protected function staff(string $email, string $name, string $roleCode, bool $agencyWide = true): User
     {
         $user = User::query()->create(['email' => $email, 'name' => $name, 'password' => Hash::make('password'), 'office_id' => Office::query()->whereNull('parent_id')->value('id'), 'auth_status' => AuthStatus::Active]);
         UserRole::query()->create(['user_id' => $user->id, 'role_id' => Role::query()->where('code', $roleCode)->value('id'), 'effective_from' => '2026-01-01']);
-        UserOfficeScope::query()->create(['user_id' => $user->id, 'scope_type' => OfficeScopeType::AgencyWide->value, 'office_id' => null, 'effective_from' => '2026-01-01']);
+        UserOfficeScope::query()->create($agencyWide
+            ? ['user_id' => $user->id, 'scope_type' => OfficeScopeType::AgencyWide->value, 'office_id' => null, 'effective_from' => '2026-01-01']
+            : ['user_id' => $user->id, 'scope_type' => OfficeScopeType::OwnOffice->value, 'office_id' => $user->office_id, 'effective_from' => '2026-01-01']);
 
         return $user;
     }

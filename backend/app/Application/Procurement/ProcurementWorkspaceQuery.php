@@ -51,7 +51,7 @@ final class ProcurementWorkspaceQuery
         $can = fn (string $permission): bool => $this->permissions->hasPermission($actor, $permission);
         $inScope = fn (?int $officeId): bool => $this->scope->allows($actor, $officeId);
         $activities = $can('procurement.activity.view')
-            ? ProcurementActivity::query()->with('workflowInstance')->orderBy('business_number')->get()->filter(fn (ProcurementActivity $a): bool => $inScope((int) $a->office_id))->values()
+            ? ProcurementActivity::query()->with('workflowInstance')->orderBy('business_number')->get()->filter(fn (ProcurementActivity $a): bool => $inScope((int) $a->office_id) || ProcurementAssignment::query()->where('procurement_activity_id', $a->id)->where('user_id', $actor->id)->whereNull('released_at')->exists())->values()
             : collect();
         $activityIds = $activities->pluck('id')->all();
         $seesBids = $can('bidding.submission.view_metadata') || $can('bidding.evaluation.view');

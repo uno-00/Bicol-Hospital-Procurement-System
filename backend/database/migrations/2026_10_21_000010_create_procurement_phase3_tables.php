@@ -291,7 +291,7 @@ return new class extends Migration
             $table->char('bid_bulletin_id', 26)->nullable();
             $table->foreignId('changed_by')->constrained('users');
             $table->timestamp('changed_at');
-            $table->foreign('procurement_calendar_event_id')->references('id')->on('procurement_calendar_events');
+            $table->foreign('procurement_calendar_event_id', 'calendar_change_event_fk')->references('id')->on('procurement_calendar_events');
         });
 
         Schema::create('procurement_postings', function (Blueprint $table): void {

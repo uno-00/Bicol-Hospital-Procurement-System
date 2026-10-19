@@ -63,7 +63,7 @@ final class EvaluationService
     public function record(ProcurementActivity $activity, BidSubmission $submission, string $kind, string $result, array $data, ?string $reason, User $actor, ?string $requestId): BidEvaluationEntry
     {
         [$permission, $results] = self::KINDS[$kind] ?? throw new BusinessValidationException('EVALUATION_KIND_UNKNOWN', 'Unknown evaluation kind.', ['kind' => array_keys(self::KINDS)]);
-        $this->authorization->authorize($actor, $permission, $activity->office_id, 'bidding');
+        $this->bac->authorizeOnActivity($actor, $permission, $activity, 'bidding');
         $this->activities->assertState($activity, ['evaluating']);
 
         if ($submission->procurement_activity_id !== $activity->id || $submission->opened_at === null) {
@@ -95,7 +95,7 @@ final class EvaluationService
             $latest = BidEvaluationEntry::query()->where('bid_submission_id', $submission->id)->where('kind', $kind)->orderByDesc('version')->lockForUpdate()->first();
 
             if ($latest !== null) {
-                $this->authorization->authorize($actor, 'bidding.evaluation.correct', $activity->office_id, 'bidding');
+                $this->bac->authorizeOnActivity($actor, 'bidding.evaluation.correct', $activity, 'bidding');
 
                 if (trim((string) $reason) === '') {
                     throw new BusinessValidationException('REASON_REQUIRED', 'Correcting a recorded finding needs a reason.', ['reason' => ['Say why the finding changes.']]);
@@ -283,7 +283,7 @@ final class EvaluationService
     public function recordFindings(PostQualification $postQual, array $findings, User $actor, ?string $requestId): PostQualification
     {
         $activity = ProcurementActivity::query()->findOrFail($postQual->procurement_activity_id);
-        $this->authorization->authorize($actor, 'bidding.postqual.conduct', $activity->office_id, 'bidding');
+        $this->bac->authorizeOnActivity($actor, 'bidding.postqual.conduct', $activity, 'bidding');
         $this->activities->assertState($activity, ['post_qualifying']);
 
         if (! $this->bac->isAssigned($activity, $actor)) {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Pencil, Trash2 } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
 import { Badge } from "@/components/ui/badge";
 import { IconButton, LinkButton } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import { removeFinalPpmpItem, uploadBudgetDocument } from "@/lib/api/budget-comm
 import { afterPpmpApproved, removePpmpItem } from "@/features/budget/effects";
 import type { PurchaseRequestLite } from "@/features/budget/external";
 import { FINAL_PPMP_VIEW_PERMISSIONS } from "@/features/budget/permissions";
-import { ReviseFinalPpmpButton } from "@/features/budget/final-ppmp-actions";
+import { EditPpmpLineModal, ReviseFinalPpmpButton } from "@/features/budget/final-ppmp-actions";
 import { BudgetStatusCard } from "@/features/budget/status-card";
 import { FundClassBadge, LinkedList, RecordLink, RelatedLink, fundCode } from "@/features/budget/ui";
 import { useBudgetData } from "@/features/budget/use-budget";
@@ -59,6 +59,7 @@ function PpmpDetail() {
   const prs = useCollection<PurchaseRequestLite>("purchaseRequests");
   const [tab, setTab] = useState("items");
   const [removing, setRemoving] = useState<PpmpItem | null>(null);
+  const [editing, setEditing] = useState<PpmpItem | null>(null);
   const ppmp = finalPpmps.find((candidate) => candidate.id === id);
 
   if (!user) {
@@ -213,15 +214,26 @@ function PpmpDetail() {
                   Has PR
                 </span>
               ) : (
-                <IconButton
-                  icon={Trash2}
-                  size="sm"
-                  label={`Remove ${row.id.toUpperCase()} from this revision`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setRemoving(row);
-                  }}
-                />
+                <span className="inline-flex gap-1">
+                  <IconButton
+                    icon={Pencil}
+                    size="sm"
+                    label={`Edit fund, quarter, quantity or unit cost of ${row.id.toUpperCase()}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setEditing(row);
+                    }}
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    size="sm"
+                    label={`Remove ${row.id.toUpperCase()} from this revision`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setRemoving(row);
+                    }}
+                  />
+                </span>
               ),
           },
         ]
@@ -433,6 +445,8 @@ function PpmpDetail() {
           </>
         ) : null}
       </RecordLayout>
+
+      <EditPpmpLineModal ppmp={current} item={editing} funds={funds} onClose={() => setEditing(null)} />
 
       <ConfirmDialog
         open={removing !== null}

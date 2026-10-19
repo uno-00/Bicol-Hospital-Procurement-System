@@ -180,7 +180,7 @@ final class BidSubmissionService
     public function contents(BidSubmission $submission, User $actor, ?string $requestId): array
     {
         $activity = ProcurementActivity::query()->findOrFail($submission->procurement_activity_id);
-        $this->authorization->authorize($actor, 'bidding.submission.access_after_opening', $activity->office_id, 'bidding');
+        app(\App\Application\BAC\BacService::class)->authorizeOnActivity($actor, 'bidding.submission.access_after_opening', $activity, 'bidding');
 
         if ($submission->opened_at === null) {
             throw new ForbiddenApiException('BID_SEALED', 'This bid is sealed until the authorised opening.');
