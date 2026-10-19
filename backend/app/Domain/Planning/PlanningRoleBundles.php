@@ -33,7 +33,7 @@ final class PlanningRoleBundles
             'document.version.upload',
         ];
 
-        return [
+        $bundles = [
             'end_user' => ['name' => 'End User / Proponent', 'permissions' => $endUser],
             'project_proponent' => ['name' => 'Project Proponent', 'permissions' => $endUser],
             'division_head' => ['name' => 'Division Head', 'permissions' => [
@@ -128,6 +128,35 @@ final class PlanningRoleBundles
             'accountant' => ['name' => 'Accountant', 'permissions' => []],
             'inspection_officer' => ['name' => 'Inspection Officer', 'permissions' => ['document.version.upload']],
             'observer' => ['name' => 'Observer', 'permissions' => []],
+        ];
+
+        foreach (self::budgetGrants() as $role => $permissions) {
+            $bundles[$role]['permissions'] = [...$bundles[$role]['permissions'], ...$permissions];
+        }
+
+        return $bundles;
+    }
+
+    /**
+     * Phase 2 grants, mirroring the frontend role bundles: Planning records
+     * funds and drafts allocations, the Budget Officer confirms them and
+     * approves Final PPMPs, divisions prepare Final PPMPs.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function budgetGrants(): array
+    {
+        return [
+            'end_user' => ['budget.allocation.view', 'budget.balance.view'],
+            'project_proponent' => ['budget.allocation.view', 'budget.balance.view'],
+            'division_head' => ['budget.allocation.view', 'budget.balance.view', 'budget.final_ppmp.manage'],
+            'planning_officer' => ['budget.fund.view', 'budget.fund.record', 'budget.fund.update', 'budget.allocation.view', 'budget.allocation.create', 'budget.balance.view', 'budget.supplemental_app.initiate'],
+            'budget_officer' => ['budget.fund.view', 'budget.allocation.view', 'budget.allocation.confirm', 'budget.allocation.revise', 'budget.balance.view', 'budget.validation.run', 'budget.validation.view', 'budget.final_ppmp.approve'],
+            'bac_secretariat' => ['budget.allocation.view'],
+            'hope' => ['budget.fund.view', 'budget.allocation.view', 'budget.balance.view'],
+            'auditor' => ['budget.fund.view', 'budget.allocation.view', 'budget.balance.view', 'budget.validation.view'],
+            'accountant' => ['budget.allocation.view', 'budget.balance.view'],
+            'procurement_officer' => [],
         ];
     }
 }

@@ -16,7 +16,11 @@ use App\Infrastructure\Document\FilesystemDocumentStorage;
 use App\Infrastructure\Document\NullDocumentScanner;
 use App\Application\Planning\IndicativeAppTransitionSideEffect;
 use App\Application\Planning\PlanningProposalTransitionSideEffect;
+use App\Application\Budget\BudgetTransitionSideEffect;
+use App\Infrastructure\Workflow\Gates\AllocationLinesValidGate;
 use App\Infrastructure\Workflow\Gates\EpaRuleGate;
+use App\Infrastructure\Workflow\Gates\FinalAppSourcesCurrentGate;
+use App\Infrastructure\Workflow\Gates\FinalPpmpWithinAllocationGate;
 use App\Application\Workflow\WorkflowTransitionPipeline;
 use App\Infrastructure\Workflow\Gates\AllowGate;
 use App\Infrastructure\Workflow\Gates\BlockGate;
@@ -77,6 +81,9 @@ class AppServiceProvider extends ServiceProvider
             $registry->register(new BudgetCallOpenGate);
             $registry->register($app->make(ProposalSubmissionReadyGate::class));
             $registry->register($app->make(EpaRuleGate::class));
+            $registry->register($app->make(AllocationLinesValidGate::class));
+            $registry->register($app->make(FinalPpmpWithinAllocationGate::class));
+            $registry->register($app->make(FinalAppSourcesCurrentGate::class));
 
             return $registry;
         });
@@ -86,6 +93,7 @@ class AppServiceProvider extends ServiceProvider
             ->give(fn ($app): array => [
                 $app->make(PlanningProposalTransitionSideEffect::class),
                 $app->make(IndicativeAppTransitionSideEffect::class),
+                $app->make(BudgetTransitionSideEffect::class),
             ]);
     }
 

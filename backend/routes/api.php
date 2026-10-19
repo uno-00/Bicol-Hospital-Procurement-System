@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Audit\AuditEventController;
+use App\Http\Controllers\Api\V1\Budget\BudgetController;
 use App\Http\Controllers\Api\V1\CommandProbeController;
 use App\Http\Controllers\Api\V1\Identity\AuthorizationProbeController;
 use App\Http\Controllers\Api\V1\Identity\InternalAuthController;
@@ -315,6 +316,32 @@ Route::prefix('v1')
 
             Route::post('/planning/dbm-packages/{package}/external-submission', [DbmPackageController::class, 'recordExternalSubmission'])
                 ->middleware(['authorize:planning.dbm_package.record_submission,planning', 'module.enabled:planning']);
+
+            // Phase 2 — Budget Allocation and Final APP. Services check
+            // permissions and office scope; transitions run through the workflow.
+            Route::prefix('budget')->middleware(['module.enabled:budget'])->group(function (): void {
+                Route::get('/workspace', [BudgetController::class, 'workspace']);
+
+                Route::post('/funds', [BudgetController::class, 'createFund']);
+                Route::patch('/funds/{fund}', [BudgetController::class, 'amendFund']);
+                Route::post('/funds/{fund}/record', [BudgetController::class, 'recordFund']);
+                Route::post('/funds/{fund}/documents', [BudgetController::class, 'fundDocument'])->middleware('authorize:document.version.upload,document');
+
+                Route::post('/allocations', [BudgetController::class, 'createAllocation']);
+                Route::patch('/allocations/{allocation}', [BudgetController::class, 'updateAllocation']);
+                Route::post('/allocations/{allocation}/transitions/{transition}', [BudgetController::class, 'allocationTransition']);
+
+                Route::post('/final-ppmps', [BudgetController::class, 'createFinalPpmp']);
+                Route::post('/final-ppmps/{ppmp}/revise', [BudgetController::class, 'reviseFinalPpmp']);
+                Route::patch('/final-ppmps/{ppmp}/items/{item}', [BudgetController::class, 'updateFinalPpmpItem']);
+                Route::delete('/final-ppmps/{ppmp}/items/{item}', [BudgetController::class, 'removeFinalPpmpItem']);
+                Route::post('/final-ppmps/{ppmp}/transitions/{transition}', [BudgetController::class, 'finalPpmpTransition']);
+                Route::post('/final-ppmps/{ppmp}/documents', [BudgetController::class, 'finalPpmpDocument'])->middleware('authorize:document.version.upload,document');
+
+                Route::post('/final-apps', [BudgetController::class, 'consolidateFinalApp']);
+                Route::post('/final-apps/{app}/transitions/{transition}', [BudgetController::class, 'finalAppTransition']);
+                Route::post('/final-apps/{app}/documents', [BudgetController::class, 'finalAppDocument'])->middleware('authorize:document.version.upload,document');
+            });
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

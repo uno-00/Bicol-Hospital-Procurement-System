@@ -12,6 +12,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserRole;
+use Database\Seeders\BudgetFoundationSeeder;
 use Database\Seeders\DocumentFoundationSeeder;
 use Database\Seeders\IdentityFoundationSeeder;
 use Database\Seeders\PlanningFoundationSeeder;
@@ -40,6 +41,7 @@ abstract class PlanningTestCase extends TestCase
         $this->seed(IdentityFoundationSeeder::class);
         $this->seed(PolicyFoundationSeeder::class);
         $this->seed(DocumentFoundationSeeder::class);
+        $this->seed(BudgetFoundationSeeder::class);
         $this->seed(PlanningFoundationSeeder::class);
 
         $this->planningOfficer = User::query()->where('email', 'planner@bpms.local')->firstOrFail();
