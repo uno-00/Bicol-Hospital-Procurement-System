@@ -6,6 +6,8 @@ import { Alert } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { BUDGET_FROM_API } from "@/config/env";
+import { amendFund, createFund } from "@/lib/api/budget-commands";
 import { compareAmounts, fromCentavos, isValidAmount, toCentavos } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { addRecord, newId, nowIso, updateRecord } from "@/mock/actions";
@@ -86,7 +88,7 @@ function FundFormBody({ onClose, fund, onSaved }: { onClose: () => void; fund?: 
     return next;
   }
 
-  function save() {
+  async function save() {
     if (!user) {
       return;
     }
@@ -112,6 +114,22 @@ function FundFormBody({ onClose, fund, onSaved }: { onClose: () => void; fund?: 
       availableUntil: availableUntil || undefined,
       description: description.trim(),
     };
+
+    if (BUDGET_FROM_API) {
+      const input = { ...details, availableUntil: details.availableUntil ?? "" };
+      const outcome = fund ? await amendFund(fund, input) : await createFund(details.fiscalYear, input);
+
+      if (!outcome.ok) {
+        toast.error(fund ? "Fund not amended" : "Fund not saved", outcome.error);
+        return;
+      }
+
+      toast.success(fund ? "Fund details amended" : "Fund drafted", fund ? "The change is recorded in its history." : "Record it once the legal basis and allotment are confirmed.");
+      onSaved?.(fund ? fund.id : (outcome.value as string));
+      onClose();
+
+      return;
+    }
 
     if (fund) {
       updateRecord<Fund>("funds", fund.id, details, actor, `Amended ${fund.number}: ${details.title} (${formatMoney(details.amount)})`, { historyAction: "Amended fund details" });
@@ -155,7 +173,7 @@ function FundFormBody({ onClose, fund, onSaved }: { onClose: () => void; fund?: 
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>{fund ? "Save amendments" : "Save draft"}</Button>
+          <Button onClick={() => void save()}>{fund ? "Save amendments" : "Save draft"}</Button>
         </>
       }
     >

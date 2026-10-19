@@ -57,8 +57,8 @@ final class AllocationService
         }
 
         return DB::transaction(function () use ($fiscalYear, $divisionId, $details, $lines, $actor, $requestId): FundAllocation {
-            $division = Office::query()->lockForUpdate()->findOrFail($divisionId);
-            $count = FundAllocation::query()->where('fiscal_year', $fiscalYear)->where('office_id', $divisionId)->count();
+            // No row lock on the office: audit entries refer to it from another connection.
+            $division = Office::query()->findOrFail($divisionId);
             $definition = WorkflowDefinition::query()->where('code', self::WORKFLOW)->where('status', 'active')->orderByDesc('version')->firstOrFail();
             $id = Ulid::generate()->toString();
 
@@ -77,7 +77,8 @@ final class AllocationService
                 'id' => $id,
                 'fiscal_year' => $fiscalYear,
                 'office_id' => $divisionId,
-                'business_number' => sprintf('ALLOC-%d-%s-%02d', $fiscalYear, $division->code, $count + 1),
+                // Counted per fiscal year and division by the concurrency-safe generator.
+                'business_number' => $this->numbers->next('budget.allocation', ['fiscal_year' => $fiscalYear.'-'.$division->code]),
                 'title' => $details['title'],
                 'kind' => $details['kind'] ?? 'annual',
                 'purpose' => $details['purpose'] ?? null,

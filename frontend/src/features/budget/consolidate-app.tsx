@@ -8,10 +8,13 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { BUDGET_FROM_API } from "@/config/env";
+import { consolidateFinalApp as consolidateOnServer } from "@/lib/api/budget-commands";
 import { cn } from "@/lib/cn";
 import { sumAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { itemsTotal } from "@/mock/modules/budget/balances";
+import { BUDGET_FY } from "@/mock/modules/budget/constants";
 import { officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
 import { consolidateFinalApp, consolidationPlan } from "./effects";
@@ -33,13 +36,27 @@ function ConsolidateBody({ onClose, onCreated }: { onClose: () => void; onCreate
   const lines = plan.sources.reduce((count, ppmp) => count + ppmp.items.length, 0);
   const changed = plan.sources.filter((ppmp) => !plan.previous?.sourcePpmpIds.includes(ppmp.id));
 
-  function consolidate() {
+  async function consolidate() {
     if (!user) {
       return;
     }
 
     if (note.trim().length < 10) {
       setError("Describe what this version changes (at least 10 characters).");
+      return;
+    }
+
+    if (BUDGET_FROM_API) {
+      const outcome = await consolidateOnServer(BUDGET_FY, note.trim());
+
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
+
+      toast.success("Final APP version consolidated", "Review it with the BAC, then submit it for HoPE approval.");
+      onCreated(outcome.value);
+
       return;
     }
 
@@ -66,7 +83,7 @@ function ConsolidateBody({ onClose, onCreated }: { onClose: () => void; onCreate
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={consolidate} disabled={!plan.ok}>
+          <Button onClick={() => void consolidate()} disabled={!plan.ok}>
             Consolidate draft
           </Button>
         </>

@@ -1,3 +1,4 @@
+import { BUDGET_FROM_API } from "@/config/env";
 import { compareAmounts, subtractAmounts, sumAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { officeName } from "@/mock/people";
@@ -96,6 +97,11 @@ export const fundWorkflow = defineWorkflow<Fund>({
     },
   ],
 });
+
+// On the backend a fund shows as allocated as soon as a confirmed allocation draws on it.
+if (BUDGET_FROM_API) {
+  fundWorkflow.actions = fundWorkflow.actions.filter((action) => action.code !== "mark_allocated");
+}
 
 /* ------------------------------------------------------------ Allocations */
 

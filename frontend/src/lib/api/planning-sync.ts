@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { PLANNING_API_COLLECTIONS, PLANNING_FROM_API } from "@/config/env";
+import { BACKEND_ON, BUDGET_API_COLLECTIONS, BUDGET_FROM_API, PLANNING_API_COLLECTIONS, PLANNING_FROM_API } from "@/config/env";
 import { ApiError, apiGet, errorMessage } from "@/lib/api/client";
 import { signOut } from "@/mock/session";
 import { emptySections } from "@/mock/modules/planning/logic";
@@ -129,9 +129,49 @@ function mapWorkspace(workspace: Workspace): Record<string, AnyRecord[]> {
   return mapped as unknown as Record<string, AnyRecord[]>;
 }
 
+function withUsers(row: Row, ...fields: string[]): Row {
+  const next = { ...row };
+
+  for (const field of fields) {
+    next[field] = row[field] ? userIdOf(row[field]) : undefined;
+  }
+
+  return next;
+}
+
+/** Phase 2 records: offices by code and people by email, mapped to the screens' directory. */
+function mapBudgetWorkspace(workspace: { collections: Record<string, Row[]> }): Record<string, AnyRecord[]> {
+  const c = workspace.collections;
+
+  const mapped: Record<string, Row[]> = {
+    funds: mapList(c.funds, (row) => withHistory(withUsers(row, "recordedById"))),
+    allocations: mapList(c.allocations, (row) => withHistory(withUsers(withOffice(row, "officeId"), "preparedById", "confirmedById"))),
+    finalPpmps: mapList(c.finalPpmps, (row) =>
+      withHistory({
+        ...withUsers(withOffice(row, "officeId"), "preparedById", "approvedById"),
+        supersededById: row.supersededById ?? undefined,
+        supersedesId: row.supersedesId ?? undefined,
+        items: mapList(row.items, (item) => withOffice(item, "officeId")),
+      }),
+    ),
+    finalApps: mapList(c.finalApps, (row) =>
+      withHistory({
+        ...withUsers(row, "preparedById", "approvedById", "lockedById"),
+        supersededById: row.supersededById ?? undefined,
+        supersedesId: row.supersedesId ?? undefined,
+        items: mapList(row.items, (item) => withOffice(item, "officeId", "divisionId")),
+      }),
+    ),
+    ledgerEntries: mapList(c.ledgerEntries, (row) => row),
+    cafs: mapList(c.cafs, (row) => row),
+  };
+
+  return mapped as unknown as Record<string, AnyRecord[]>;
+}
+
 /** Reloads Phase 1 from the backend. Concurrent calls share one request. */
 export function refreshPlanning(): Promise<void> {
-  if (!PLANNING_FROM_API) {
+  if (!BACKEND_ON) {
     return Promise.resolve();
   }
 
@@ -139,8 +179,15 @@ export function refreshPlanning(): Promise<void> {
     setStatus({ loading: true });
 
     try {
-      const workspace = await apiGet<Workspace>("/planning/workspace");
-      const collections = mapWorkspace(workspace);
+      const collections: Record<string, AnyRecord[]> = {};
+
+      if (PLANNING_FROM_API) {
+        Object.assign(collections, mapWorkspace(await apiGet<Workspace>("/planning/workspace")));
+      }
+
+      if (BUDGET_FROM_API) {
+        Object.assign(collections, mapBudgetWorkspace(await apiGet<{ collections: Record<string, Row[]> }>("/budget/workspace")));
+      }
 
       setMockState((state) => ({ ...state, collections: { ...state.collections, ...collections } }));
       setStatus({ loading: false, loadedAt: new Date().toISOString(), error: null });
@@ -165,13 +212,13 @@ export function refreshPlanning(): Promise<void> {
 
 /** Empties the Phase 1 collections, e.g. after signing out. */
 export function clearPlanning(): void {
-  if (!PLANNING_FROM_API) {
+  if (!BACKEND_ON) {
     return;
   }
 
   setMockState((state) => ({
     ...state,
-    collections: { ...state.collections, ...Object.fromEntries(PLANNING_COLLECTIONS.map((name) => [name, []])) },
+    collections: { ...state.collections, ...Object.fromEntries([...(PLANNING_FROM_API ? PLANNING_API_COLLECTIONS : []), ...(BUDGET_FROM_API ? BUDGET_API_COLLECTIONS : [])].map((name) => [name, []])) },
   }));
 }
 
@@ -190,7 +237,7 @@ export function usePlanningSyncStatus(): SyncStatus {
 /** Loads Phase 1 from the backend when the signed-in user changes and when the window regains focus. */
 export function usePlanningBackend(userId: string | undefined): void {
   useEffect(() => {
-    if (!PLANNING_FROM_API || !userId) {
+    if (!BACKEND_ON || !userId) {
       return;
     }
 

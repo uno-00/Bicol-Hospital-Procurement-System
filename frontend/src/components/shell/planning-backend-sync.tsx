@@ -1,6 +1,6 @@
 "use client";
 
-import { PLANNING_FROM_API } from "@/config/env";
+import { BACKEND_ON } from "@/config/env";
 import { refreshPlanning, reportPlanningError, usePlanningBackend, usePlanningSyncStatus } from "@/lib/api/planning-sync";
 import { useSession } from "@/mock/session";
 
@@ -15,7 +15,7 @@ export function PlanningBackendSync() {
 
   usePlanningBackend(user?.id);
 
-  if (!PLANNING_FROM_API || (!status.error && !status.actionError)) {
+  if (!BACKEND_ON || (!status.error && !status.actionError)) {
     return null;
   }
 

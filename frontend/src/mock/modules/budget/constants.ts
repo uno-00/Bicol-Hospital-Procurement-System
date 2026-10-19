@@ -1,8 +1,9 @@
+import { BUDGET_FROM_API } from "@/config/env";
 import { officeChain } from "@/mock/people";
 import type { FundClassCode, LedgerEntryType, Quarter } from "./types";
 
 /** The fiscal year being executed in the storyline. */
-export const BUDGET_FY = 2026;
+export const BUDGET_FY = BUDGET_FROM_API ? Number(process.env.NEXT_PUBLIC_BUDGET_FY ?? 2027) : 2026;
 
 /** Divisions that receive allocations: the four services and the Office of the Medical Center Chief. */
 export const DIVISION_IDS = ["off-medsvc", "off-nursing", "off-hopss", "off-finance", "off-omcc"] as const;

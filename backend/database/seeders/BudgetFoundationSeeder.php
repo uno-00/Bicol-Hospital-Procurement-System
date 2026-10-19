@@ -38,6 +38,7 @@ final class BudgetFoundationSeeder extends Seeder
         foreach ([
             'budget.fund' => ['Fund Number', '{prefix}-{fiscal_year}-{sequence:2}', 'FUND'],
             'budget.ledger' => ['Fund Ledger Entry Number', '{prefix}-{fiscal_year}-{sequence:4}', 'LED'],
+            'budget.allocation' => ['Allocation Number', '{prefix}-{fiscal_year}-{sequence:2}', 'ALLOC'],
         ] as $code => [$name, $template, $prefix]) {
             NumberingScheme::query()->updateOrCreate(
                 ['code' => $code],

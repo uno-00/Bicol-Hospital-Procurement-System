@@ -67,7 +67,7 @@ final class FinalPpmpService
         }
 
         return DB::transaction(function () use ($fiscalYear, $divisionId, $actor, $requestId): FinalPpmp {
-            $division = Office::query()->lockForUpdate()->findOrFail($divisionId);
+            $division = Office::query()->findOrFail($divisionId);
 
             if (bccomp($this->balances->allocatedToDivision($fiscalYear, $divisionId), '0', 2) <= 0) {
                 throw new BusinessValidationException('FINAL_PPMP_NO_ALLOCATION', 'The division has no confirmed allocation for FY '.$fiscalYear.' yet.', ['allocation' => ['Confirm the division allocation first.']]);
@@ -151,7 +151,7 @@ final class FinalPpmpService
         }
 
         return DB::transaction(function () use ($source, $note, $actor, $requestId): FinalPpmp {
-            $division = Office::query()->lockForUpdate()->findOrFail($source->office_id);
+            $division = Office::query()->findOrFail($source->office_id);
             $current = self::currentApproved((int) $source->fiscal_year, (int) $source->office_id);
 
             if ($current === null || $current->id !== $source->id) {

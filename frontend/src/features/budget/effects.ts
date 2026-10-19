@@ -1,3 +1,4 @@
+import { BUDGET_FROM_API } from "@/config/env";
 import { compareAmounts, subtractAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { addRecord, newId, nowIso, updateRecord, type Actor } from "@/mock/actions";
@@ -240,6 +241,11 @@ export function prepareCafFromPr(pr: PurchaseRequestLite, input: { objectOfExpen
 
 /** After a Final PPMP revision is approved, the version it replaces is kept unchanged and marked superseded. */
 export function afterPpmpApproved(ppmpId: string, actor: BudgetActor): string | undefined {
+  if (BUDGET_FROM_API) {
+    // The backend marks the previous version superseded; nothing to write here.
+    return undefined;
+  }
+
   const { finalPpmps } = snapshot();
   const ppmp = finalPpmps.find((candidate) => candidate.id === ppmpId);
 
@@ -266,6 +272,11 @@ export function afterPpmpApproved(ppmpId: string, actor: BudgetActor): string | 
 
 /** After a Final APP version is locked, the previous version of record is kept unchanged and marked superseded. */
 export function afterAppLocked(appId: string, actor: BudgetActor): string | undefined {
+  if (BUDGET_FROM_API) {
+    // The backend marks the previous version superseded; nothing to write here.
+    return undefined;
+  }
+
   const { finalApps } = snapshot();
   const app = finalApps.find((candidate) => candidate.id === appId);
 

@@ -19,10 +19,13 @@ import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { BUDGET_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { removeFinalPpmpItem, uploadBudgetDocument } from "@/lib/api/budget-commands";
 import { afterPpmpApproved, removePpmpItem } from "@/features/budget/effects";
 import type { PurchaseRequestLite } from "@/features/budget/external";
 import { FINAL_PPMP_VIEW_PERMISSIONS } from "@/features/budget/permissions";
+import { ReviseFinalPpmpButton } from "@/features/budget/final-ppmp-actions";
 import { BudgetStatusCard } from "@/features/budget/status-card";
 import { FundClassBadge, LinkedList, RecordLink, RelatedLink, fundCode } from "@/features/budget/ui";
 import { useBudgetData } from "@/features/budget/use-budget";
@@ -130,7 +133,15 @@ function PpmpDetail() {
     }
   }
 
-  function uploadDocument(file: { name: string; sizeKb: number; fileType: "pdf" | "docx" | "xlsx" | "jpg" | "png" }, kind: string) {
+  async function uploadDocument(file: { name: string; sizeKb: number; fileType: "pdf" | "docx" | "xlsx" | "jpg" | "png"; file?: File }, kind: string): Promise<string | void> {
+    if (BUDGET_FROM_API) {
+      if (!file.file) return "Choose the file again.";
+
+      const outcome = await uploadBudgetDocument("finalPpmps", current.id, kind, file.file);
+
+      return outcome.ok ? undefined : outcome.error;
+    }
+
     const document = documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" });
 
     updateRecord<FinalPpmp>("finalPpmps", current.id, (record) => ({ documents: [...record.documents, document] }), actorOf(sessionUser), `Uploaded ${file.name} to ${current.number}`, {
@@ -298,7 +309,7 @@ function PpmpDetail() {
 
       <RecordLayout
         tabs={<Tabs tabs={tabs} value={tab} onChange={setTab} />}
-        actions={<BudgetStatusCard workflow={finalPpmpWorkflow} record={ppmp} onDone={handleDone} />}
+        actions={<BudgetStatusCard workflow={finalPpmpWorkflow} record={ppmp} onDone={handleDone} extraActions={<ReviseFinalPpmpButton ppmp={ppmp} />} />}
         aside={
           linkRows.length > 0 || versions.length > 1 ? (
             <Card title="Linked records">
@@ -437,8 +448,20 @@ function PpmpDetail() {
         confirmLabel="Remove item"
         requireReason
         reasonLabel="Reason (e.g. re-phased to the next fiscal year)"
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!removing) {
+            return;
+          }
+
+          if (BUDGET_FROM_API) {
+            const outcome = await removeFinalPpmpItem(current, removing.id, reason);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success("Item removed", `The line was removed from ${current.number}. Resubmit when the plan is ready.`);
+
             return;
           }
 

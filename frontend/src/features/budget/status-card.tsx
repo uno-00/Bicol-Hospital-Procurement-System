@@ -6,6 +6,8 @@ import { Button, type ButtonVariant } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
+import { BUDGET_FROM_API } from "@/config/env";
+import { runBudgetAction } from "@/lib/api/budget-commands";
 import { runTransition } from "@/mock/actions";
 import { actorOf, useSession } from "@/mock/session";
 import type { MockRecord } from "@/mock/types";
@@ -94,8 +96,21 @@ export function NextStepActions<R extends MockRecord>({
         requireReason={pending?.action.requiresReason}
         reasonLabel={pending?.action.reasonLabel}
         stepUp={pending?.stepUp}
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!pending) {
+            return;
+          }
+
+          if (BUDGET_FROM_API) {
+            const outcome = await runBudgetAction(workflow.collection, record, pending.action.code, reason || undefined);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success(pending.action.successMessage ?? `${pending.action.label} — done.`);
+            onDone?.(pending.action.to);
+
             return;
           }
 

@@ -11,6 +11,7 @@ import { EmptyState, ProgressBar } from "@/components/ui/feedback";
 import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { routes } from "@/config/routes";
+import { PrepareFinalPpmpButton } from "@/features/budget/final-ppmp-actions";
 import { FINAL_PPMP_VIEW_PERMISSIONS } from "@/features/budget/permissions";
 import { RecordLink } from "@/features/budget/ui";
 import { useBudgetData } from "@/features/budget/use-budget";
@@ -118,6 +119,7 @@ function FinalPpmpContent() {
         description="Each division's Final PPMP and Work and Financial Plan, prepared within its confirmed allocation."
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "Final PPMP / WFP" }]}
         meta={<MetaItem>FY {BUDGET_FY}</MetaItem>}
+        actions={<PrepareFinalPpmpButton />}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

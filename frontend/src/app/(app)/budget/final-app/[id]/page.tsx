@@ -17,7 +17,9 @@ import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { BUDGET_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { uploadBudgetDocument } from "@/lib/api/budget-commands";
 import { afterAppLocked } from "@/features/budget/effects";
 import { FINAL_APP_VIEW_PERMISSIONS } from "@/features/budget/permissions";
 import { BudgetStatusCard } from "@/features/budget/status-card";
@@ -99,7 +101,15 @@ function AppDetail() {
     }
   }
 
-  function uploadDocument(file: { name: string; sizeKb: number; fileType: "pdf" | "docx" | "xlsx" | "jpg" | "png" }, kind: string) {
+  async function uploadDocument(file: { name: string; sizeKb: number; fileType: "pdf" | "docx" | "xlsx" | "jpg" | "png"; file?: File }, kind: string): Promise<string | void> {
+    if (BUDGET_FROM_API) {
+      if (!file.file) return "Choose the file again.";
+
+      const outcome = await uploadBudgetDocument("finalApps", current.id, kind, file.file);
+
+      return outcome.ok ? undefined : outcome.error;
+    }
+
     const document = documentRef(newId("doc"), file.name, kind, nowIso(), sessionUser.name, { fileType: file.fileType, sizeKb: file.sizeKb, status: "pending_review" });
 
     updateRecord<FinalApp>("finalApps", current.id, (record) => ({ documents: [...record.documents, document] }), actorOf(sessionUser), `Uploaded ${file.name} to ${current.number}`, {

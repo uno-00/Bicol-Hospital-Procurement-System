@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DEMO_PASSWORD } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/data-display";
 import { Field, Input } from "@/components/ui/form";
-import { PLANNING_FROM_API } from "@/config/env";
+import { BACKEND_ON } from "@/config/env";
 import { routes } from "@/config/routes";
 import { ApiError, apiPost, errorMessage } from "@/lib/api/client";
 import { roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
@@ -94,7 +94,7 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
 
     const user = findUser(email);
 
-    if (PLANNING_FROM_API) {
+    if (BACKEND_ON) {
       // The backend checks the password and starts the server session.
       try {
         await apiPost("/auth/login", { email: email.trim(), password });

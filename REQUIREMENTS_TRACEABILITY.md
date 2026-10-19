@@ -69,15 +69,15 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P2 — Budget Allocation / Final APP (formerly M2)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P2-001 | GAA / fund recording | NOT_STARTED | |
-| P2-002 | Fund distribution to divisions | NOT_STARTED | |
-| P2-003 | Allocation confirmation | NOT_STARTED | |
-| P2-004 | Division notification on allocation | NOT_STARTED | |
-| P2-005 | Reservation ledger preventing overspend | NOT_STARTED | |
-| P2-006 | Funding validation evidence | NOT_STARTED | |
-| P2-007 | Final PPMP and WFP | NOT_STARTED | |
-| P2-008 | Final Consolidated APP | NOT_STARTED | |
-| P2-009 | Final APP lock | NOT_STARTED | |
+| P2-001 | GAA / fund recording | IMPLEMENTED | Draft, amend before allocation, record with legal basis and allotment: `BudgetPhase2Test` |
+| P2-002 | Fund distribution to divisions | IMPLEMENTED | Division allocations across funds, revision with reason: `BudgetPhase2Test` |
+| P2-003 | Allocation confirmation | IMPLEMENTED | Budget Officer confirms; submitter cannot confirm; balance rechecked under lock: `BudgetPhase2Test` |
+| P2-004 | Division notification on allocation | IMPLEMENTED | In-app notification to the Division Head on confirmation |
+| P2-005 | Reservation ledger preventing overspend | PARTIAL | Append-only fund ledger written under fund row locks; never exceeds the fund: `BudgetPhase2Test`. PR reservations and CAF commitments are Phase 3 |
+| P2-006 | Funding validation evidence | PARTIAL | Each ledger entry records the fund balance before it; the CAF-level check is Phase 3 |
+| P2-007 | Final PPMP and WFP | IMPLEMENTED | Built from the locked Indicative APP; within allocation in total and per fund; revision versions: `BudgetPhase2Test` |
+| P2-008 | Final Consolidated APP | IMPLEMENTED | From current approved Final PPMPs; HoPE approval; stale sources blocked: `BudgetPhase2Test` |
+| P2-009 | Final APP lock | IMPLEMENTED | Content hash on lock; locked versions protected by database triggers: `BudgetPhase2Test` |
 | P2-010 | Supplemental APP path | BLOCKED | Legal trigger and authority unresolved — decision register Part 2 item 12 |
 
 ## P2.5 — Prerequisites for procurement

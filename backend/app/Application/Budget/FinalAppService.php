@@ -47,7 +47,7 @@ final class FinalAppService
         $this->authorization->authorize($actor, 'planning.app.generate', $root, 'budget');
 
         return DB::transaction(function () use ($fiscalYear, $note, $actor, $requestId, $root): FinalApp {
-            Office::query()->lockForUpdate()->findOrFail($root);
+            // Version numbers are unique per fiscal year; a concurrent consolidation fails on that key.
 
             $inProgress = FinalApp::query()
                 ->where('fiscal_year', $fiscalYear)

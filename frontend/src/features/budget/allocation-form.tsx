@@ -8,6 +8,8 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { compareAmounts, fromCentavos, isValidAmount, sumAmounts, toCentavos } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
+import { BUDGET_FROM_API } from "@/config/env";
+import { createAllocation, updateAllocation } from "@/lib/api/budget-commands";
 import { addRecord, newId, nowIso, updateRecord } from "@/mock/actions";
 import { useCollection } from "@/mock/hooks";
 import { fundUnallocated, nextAllocationNumber, sumLines } from "@/mock/modules/budget/balances";
@@ -83,7 +85,7 @@ function AllocationFormBody({ onClose, allocation, onSaved }: { onClose: () => v
     return next;
   }
 
-  function save() {
+  async function save() {
     if (!user) {
       return;
     }
@@ -96,6 +98,22 @@ function AllocationFormBody({ onClose, allocation, onSaved }: { onClose: () => v
     }
 
     const actor = actorOf(user);
+
+    if (BUDGET_FROM_API) {
+      const input = { title: title.trim(), kind, purpose: purpose.trim(), requestedAmount: total, lines: validLines };
+      const outcome = allocation ? await updateAllocation(allocation, input) : await createAllocation(fiscalYear, divisionId, input);
+
+      if (!outcome.ok) {
+        toast.error(allocation ? "Allocation not updated" : "Allocation not saved", outcome.error);
+        return;
+      }
+
+      toast.success(allocation ? "Allocation updated" : "Allocation draft created", "Submit it for confirmation when the amounts are final.");
+      onSaved?.(allocation ? allocation.id : (outcome.value as string));
+      onClose();
+
+      return;
+    }
 
     if (allocation) {
       updateRecord<Allocation>(
@@ -154,7 +172,7 @@ function AllocationFormBody({ onClose, allocation, onSaved }: { onClose: () => v
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>{allocation ? "Save changes" : "Save draft"}</Button>
+          <Button onClick={() => void save()}>{allocation ? "Save changes" : "Save draft"}</Button>
         </>
       }
     >

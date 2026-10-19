@@ -168,15 +168,16 @@ Nothing here is visible on screen except login. Everything after depends on it.
 
 ## Stage 3 — Phase 2: Budget Allocation and Final APP
 
-- [ ] GAA / fund recording
-- [ ] Fund distribution to divisions
-- [ ] Division notification on allocation
-- [ ] Allocation confirmation
-- [ ] Reservation ledger (prevents overspending)
-- [ ] Final PPMP and WFP per division
-- [ ] Final Consolidated APP (agency-wide)
-- [ ] Final APP lock
-- [ ] Supplemental APP path (pending BRHMC validation)
+- [x] GAA / fund recording
+- [x] Fund distribution to divisions
+- [x] Division notification on allocation *(in-app)*
+- [x] Allocation confirmation *(with revision path)*
+- [x] Fund ledger that prevents over-allocation *(PR reservations and CAF commitments come with Phase 3)*
+- [x] Final PPMP and WFP per division *(quarter per line; WFP form rows not separate yet)*
+- [x] Final Consolidated APP (agency-wide)
+- [x] Final APP lock
+- [!] Supplemental APP path *(blocked: legal trigger and approval path not given by BRHMC)*
+- [x] Phase 2 screens connected to the backend *(opt-in: NEXT_PUBLIC_BUDGET_SOURCE=api)*
 
 ---
 
