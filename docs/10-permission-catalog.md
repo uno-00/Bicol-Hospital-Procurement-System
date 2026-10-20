@@ -417,6 +417,8 @@ A supplier permission can never resolve an internal record. This is enforced by 
 
 Every report applies the requesting user's office scope in the query. Running a report is recorded.
 
+Implementation note (2026-10-20, provisional with the bundles in §15): every role that holds any `report.*.run` permission is also given `report.catalog.view` and `dashboard.own.view`, because a report that can be run must be listable. The catalogue lists only the reports the user may run.
+
 ---
 
 ## 15. Provisional role bundles
@@ -435,7 +437,7 @@ Every report applies the requesting user's office scope in the query. Running a 
 | Procurement Unit | Administrative processing; notices; documents; calendar | `agency_wide` |
 | Legal | Contract and legal review; protest support | `agency_wide`, read-heavy |
 | Accounting / Finance | Payment status tracking | `agency_wide`, finance records |
-| Inspection / Property | Delivery, inspection, acceptance | Assigned contracts |
+| Inspection / Property | Delivery, inspection, acceptance | Assigned contracts (an `inspector` assignment on the procurement activity) |
 | HoPE | Selection; APP approval; award; NOA; NTP as delegated | `agency_wide` |
 | Auditor / COA view | Read and export audit trails and reports | `agency_wide`, read only |
 | Observer | Attend and be recorded at openings | Assigned openings |

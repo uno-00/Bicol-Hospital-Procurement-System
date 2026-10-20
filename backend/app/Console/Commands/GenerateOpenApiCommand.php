@@ -75,7 +75,8 @@ final class GenerateOpenApiCommand extends Command
             'paths' => $paths,
         ];
 
-        $output = base_path((string) $this->option('output'));
+        $option = (string) $this->option('output');
+        $output = preg_match('#^([a-zA-Z]:[\\\\/]|/)#', $option) === 1 ? $option : base_path($option);
         file_put_contents($output, json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
         $this->info(sprintf('Wrote %d paths to %s', count($paths), realpath($output) ?: $output));
 

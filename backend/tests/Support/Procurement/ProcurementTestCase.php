@@ -198,4 +198,73 @@ abstract class ProcurementTestCase extends PlanningTestCase
         $this->postJson("/api/v1/bac/committees/{$committee}/members", ['user_email' => $this->bacChair->email, 'member_role' => 'chairperson', 'effective_from' => '2026-01-01'])->assertCreated();
         $this->postJson("/api/v1/bac/committees/{$committee}/members", ['user_email' => $this->bacMember->email, 'member_role' => 'member', 'effective_from' => '2026-01-01'])->assertCreated();
     }
+
+    /**
+     * One procurement taken through every Phase 3 step with a single bidder,
+     * to the Notice to Proceed. For the Phase 4 to 6 tests that start there.
+     *
+     * @return array{activity: string, contract: string, supplier: SupplierAccount, award: string, committee: string}
+     */
+    protected function ntpIssuedContract(string $amount = '450000.00'): array
+    {
+        $item = $this->approvedPlanLine();
+        $this->configureProcurementRules();
+        $this->seatBac();
+        $committee = \App\Models\BacCommittee::query()->latest('created_at')->value('id');
+        $pr = $this->approvedPurchaseRequest($item, (string) $item->amount);
+        $activity = $this->activityWithCaf($pr['id'])['id'];
+        $base = "/api/v1/procurement/activities/{$activity}";
+
+        $this->move($this->bacSecretariat, "{$base}/transitions/request_mode", 1)->assertOk();
+        $this->as($this->bacChair)->postJson("{$base}/mode-decision", ['mode_code' => 'competitive_bidding', 'justification' => 'Test.'], ['If-Match' => '"2"'])->assertOk();
+        $this->move($this->bacChair, "{$base}/transitions/approve_mode", 2)->assertOk();
+        $this->move($this->bacSecretariat, "{$base}/transitions/open", 3)->assertOk();
+        $deadline = now()->addDay()->startOfMinute();
+        $this->as($this->bacSecretariat)->postJson("{$base}/calendar", ['type' => 'deadline', 'label' => 'Deadline', 'planned_at' => $deadline->toIso8601String()])->assertCreated();
+        $this->as($this->bacSecretariat)->postJson("{$base}/calendar", ['type' => 'opening', 'label' => 'Opening', 'planned_at' => $deadline->copy()->addHour()->toIso8601String()])->assertCreated();
+        $this->as($this->bacSecretariat)->postJson("{$base}/postings", ['channel' => 'philgeps', 'reference' => 'TEST-1', 'posted_on' => now()->format('Y-m-d')])->assertCreated();
+        $this->move($this->bacSecretariat, "{$base}/transitions/post", 4)->assertOk();
+        $this->move($this->bacSecretariat, "{$base}/transitions/open_intake", 5)->assertOk();
+
+        $supplier = $this->eligibleSupplier('Sole Bidder Corp.', 'sole@example.test');
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($supplier, 'supplier');
+        $this->postJson("/api/v1/supplier/opportunities/{$activity}/join")->assertCreated();
+        $bid = $this->post("/api/v1/supplier/opportunities/{$activity}/bids", ['amount' => $amount], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+
+        $this->travelTo($deadline->copy()->addMinutes(5));
+        $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$activity}/close-intake")->assertOk();
+        $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$activity}/attendance", ['user_email' => $this->bacChair->email, 'present' => true])->assertCreated();
+        $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$activity}/attendance", ['user_email' => $this->bacMember->email, 'present' => true])->assertCreated();
+        $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$activity}/observers", ['name' => 'Observer', 'organization' => 'CSO (test)', 'kind' => 'cso'])->assertCreated();
+        $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$activity}/video", ['reference' => 'video://test'])->assertOk();
+        $this->move($this->bacChair, "{$base}/transitions/open_bids", 6)->assertOk();
+        $this->as($this->bacSecretariat)->postJson("{$base}/assignments", ['user_email' => $this->twg->email, 'role' => 'twg_lead'])->assertCreated();
+        $this->move($this->bacSecretariat, "{$base}/transitions/start_evaluation", 7)->assertOk();
+        $path = "/api/v1/bidding/activities/{$activity}/submissions/{$bid}/evaluation";
+        $this->as($this->bacSecretariat)->postJson($path, ['kind' => 'completeness', 'result' => 'complete'])->assertCreated();
+        $this->as($this->bacChair)->postJson($path, ['kind' => 'eligibility', 'result' => 'eligible'])->assertCreated();
+        $this->as($this->twg)->postJson($path, ['kind' => 'technical', 'result' => 'pass'])->assertCreated();
+        $this->as($this->twg)->postJson($path, ['kind' => 'financial', 'result' => 'pass', 'data' => ['calculated_amount' => $amount]])->assertCreated();
+        $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$activity}/abstract")->assertCreated();
+        $this->as($this->bacChair)->postJson("/api/v1/bidding/activities/{$activity}/ranking", ['submission_ids' => [$bid]])->assertCreated();
+        $this->move($this->bacChair, "{$base}/transitions/rank", 8)->assertOk();
+        $postQual = \App\Models\PostQualification::query()->where('bid_submission_id', $bid)->firstOrFail()->id;
+        $this->as($this->twg)->postJson("/api/v1/bidding/post-qualifications/{$postQual}/findings", ['findings' => ['legal' => 'pass']])->assertOk();
+        $this->as($this->bacChair)->postJson("/api/v1/bidding/post-qualifications/{$postQual}/decision", ['decision' => 'pass'])->assertOk();
+        $award = $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$activity}/resolution", ['resolution_number' => 'RES-TEST', 'resolution_date' => now()->format('Y-m-d'), 'summary' => 'Recommending award.'])->assertCreated()->json('data.id');
+        $this->move($this->bacSecretariat, "{$base}/transitions/recommend", 9)->assertOk();
+        $this->as($this->legal)->postJson("/api/v1/bidding/awards/{$award}/conflict-check", ['items' => [['item' => 'Relationships (test)', 'answer' => 'clear']]])->assertOk();
+        $this->move($this->hope, "{$base}/transitions/approve_award", 10)->assertOk();
+        $this->move($this->hope, "{$base}/transitions/issue_noa", 11, ['override_reason' => 'EPA confirmed (test).'])->assertOk();
+        $contract = $this->as($this->procurementOfficer)->postJson("/api/v1/contracts/from-activity/{$activity}", ['terms' => 'Test terms.'])->assertCreated()->json('data.id');
+        $this->as($this->legal)->postJson("/api/v1/contracts/{$contract}/legal-review", ['remarks' => 'In order.'])->assertOk();
+        $this->as($this->hope)->postJson("/api/v1/contracts/{$contract}/signatures", ['signatory_role' => 'supplier', 'signatory_name' => 'Supplier rep'])->assertOk();
+        $this->as($this->hope)->postJson("/api/v1/contracts/{$contract}/signatures", ['signatory_role' => 'hope', 'signatory_name' => 'HoPE'])->assertOk();
+        $this->as($this->procurementOfficer)->postJson("/api/v1/contracts/{$contract}/performance-security", ['form' => 'Surety bond', 'amount' => '1.00', 'reference' => 'SB-1'])->assertCreated();
+        $this->as($this->procurementOfficer)->postJson("/api/v1/contracts/{$contract}/performance-security/validate")->assertOk();
+        $this->move($this->hope, "{$base}/transitions/issue_ntp", 13)->assertOk();
+
+        return ['activity' => $activity, 'contract' => $contract, 'supplier' => $supplier, 'award' => $award, 'committee' => (string) $committee];
+    }
 }

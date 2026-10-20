@@ -31,7 +31,10 @@ final class BacService
 {
     public const MEMBER_ROLES = ['chairperson', 'vice_chairperson', 'member', 'provisional_member', 'twg_head', 'twg_member', 'secretariat'];
 
-    public const ASSIGNMENT_ROLES = ['twg_lead', 'twg_member', 'observer'];
+    public const ASSIGNMENT_ROLES = ['twg_lead', 'twg_member', 'observer', 'inspector'];
+
+    /** Assignments that stand in for office scope on bidding work; an inspector's covers only the contract. */
+    public const BIDDING_ROLES = ['twg_lead', 'twg_member', 'observer'];
 
     public const COI_POLICY = 'bac.coi_declaration_required';
 
@@ -174,7 +177,7 @@ final class BacService
      * docs/10 §15: TWG members and observers act on assigned procurements only.
      * Their assignment stands in for office scope; the permission is still checked.
      */
-    public function authorizeOnActivity(User $actor, string $permission, ProcurementActivity $activity, string $module, array $roles = self::ASSIGNMENT_ROLES): void
+    public function authorizeOnActivity(User $actor, string $permission, ProcurementActivity $activity, string $module, array $roles = self::BIDDING_ROLES): void
     {
         $this->authorization->authorize($actor, $permission, $this->isAssigned($activity, $actor, $roles) ? null : (int) $activity->office_id, $module);
     }

@@ -368,6 +368,17 @@ return new class extends Migration
         ['report_runs_no_update', 'report_runs', 'UPDATE', null, 'report_runs is append-only'],
         ['report_runs_no_delete', 'report_runs', 'DELETE', null, 'report_runs is append-only'],
         ['bac_meetings_no_delete', 'bac_meetings', 'DELETE', null, 'BAC meetings cannot be deleted'],
+        // Retained procurement records are never hard-deleted (AGENTS.md rule 4, FR-ACC-017).
+        ['purchase_requests_no_delete', 'purchase_requests', 'DELETE', null, 'purchase requests cannot be deleted'],
+        ['activities_no_delete', 'procurement_activities', 'DELETE', null, 'procurement activities cannot be deleted'],
+        ['suppliers_no_delete', 'suppliers', 'DELETE', null, 'supplier records cannot be deleted'],
+        ['supplier_documents_no_delete', 'supplier_documents', 'DELETE', null, 'supplier documents cannot be deleted'],
+        ['myca_requests_no_delete', 'myca_requests', 'DELETE', null, 'MYCA records cannot be deleted'],
+        ['bid_openings_no_delete', 'bid_openings', 'DELETE', null, 'bid openings cannot be deleted'],
+        ['bid_protests_no_delete', 'bid_protests', 'DELETE', null, 'protests cannot be deleted'],
+        ['post_quals_no_delete', 'post_qualifications', 'DELETE', null, 'post-qualifications cannot be deleted'],
+        ['bac_committees_no_delete', 'bac_committees', 'DELETE', null, 'BAC committees cannot be deleted'],
+        ['calendar_events_no_delete', 'procurement_calendar_events', 'DELETE', null, 'calendar events cannot be deleted'],
     ];
 
     private function protect(): void

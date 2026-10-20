@@ -17,6 +17,7 @@ use App\Models\ProcurementCalendarChange;
 use App\Models\ProcurementCalendarEvent;
 use App\Models\ProcurementClarification;
 use App\Models\ProcurementPosting;
+use App\Models\ProcurementSuspension;
 use App\Models\PurchaseRequest;
 use App\Models\User;
 use App\Support\Api\Exceptions\BusinessValidationException;
@@ -444,7 +445,7 @@ final class ProcurementActivityService
             $locked->fill($suspend ? ['suspended_at' => $this->clock->now(), 'suspended_by' => $actor->id, 'suspend_reason' => $reason] : ['suspended_at' => null, 'suspended_by' => null, 'suspend_reason' => null]);
             $locked->record_version = (int) $locked->record_version + 1;
             $locked->save();
-            AppModelsProcurementSuspension::query()->create(['procurement_activity_id' => $locked->id, 'action' => $suspend ? 'suspend' : 'resume', 'reason' => $reason, 'actor_id' => $actor->id, 'occurred_at' => $this->clock->now()]);
+            ProcurementSuspension::query()->create(['procurement_activity_id' => $locked->id, 'action' => $suspend ? 'suspend' : 'resume', 'reason' => $reason, 'actor_id' => $actor->id, 'occurred_at' => $this->clock->now()]);
             $this->records->audit($actor, 'procurement.activity.'.($suspend ? 'suspended' : 'resumed'), 'procurement_activity', $locked->id, $locked->office_id, null, ['suspended' => $suspend], $reason, $requestId);
 
             return $locked;

@@ -157,7 +157,7 @@ final class ProcurementFoundationSeeder extends Seeder
             ['workflow.bac.resolution.approve', 'BAC resolution approved', 'role:bac_secretariat'],
             ['workflow.procurement.pr.submit', 'Purchase Request awaiting endorsement', 'role:division_head'],
             ['workflow.procurement.pr.endorse', 'Purchase Request awaiting approval', 'role:procurement_officer'],
-            ['workflow.procurement.pr.return', 'Purchase Request returned for correction', 'role:end_user'],
+            ['workflow.procurement.pr.return', 'Purchase Request returned for correction', 'role:end_user,role:project_proponent'],
             ['workflow.procurement.pr.approve', 'Purchase Request approved — CAF needed', 'role:budget_officer'],
             ['workflow.procurement.activity.request_mode', 'Procurement mode decision requested', 'role:bac_chair'],
             ['workflow.procurement.activity.approve_mode', 'Procurement mode approved', 'role:bac_secretariat'],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Contract;
 
+use App\Application\BAC\BacService;
 use App\Application\Identity\AuthorizationPipeline;
 use App\Application\Planning\PlanningPolicyReader;
 use App\Application\Procurement\ProcurementRecords;
@@ -47,8 +48,11 @@ final class ContractImplementationService
 
     private const ACTIVE = ['ntp_issued', 'implementing', 'completed'];
 
+    private const INSPECTOR_PERMISSIONS = ['contract.delivery.record', 'contract.inspection.record', 'contract.acceptance.decide'];
+
     public function __construct(
         private readonly AuthorizationPipeline $authorization,
+        private readonly BacService $bac,
         private readonly PlanningPolicyReader $policies,
         private readonly ProcurementRecords $records,
         private readonly Clock $clock,
@@ -358,9 +362,22 @@ final class ContractImplementationService
         }
     }
 
+    /**
+     * docs/10 §15: inspection officers act on assigned contracts only. An active
+     * "inspector" assignment on the activity stands in for office scope for the
+     * delivery, inspection and acceptance steps; the permission is still checked.
+     */
     private function authorize(User $actor, string $permission, Contract $contract): void
     {
-        $this->authorization->authorize($actor, $permission, (int) ProcurementActivity::query()->whereKey($contract->procurement_activity_id)->value('office_id'), 'contract');
+        $activity = ProcurementActivity::query()->findOrFail($contract->procurement_activity_id);
+
+        if (in_array($permission, self::INSPECTOR_PERMISSIONS, true)) {
+            $this->bac->authorizeOnActivity($actor, $permission, $activity, 'contract', ['inspector']);
+
+            return;
+        }
+
+        $this->authorization->authorize($actor, $permission, (int) $activity->office_id, 'contract');
     }
 
     /** @param  list<string>  $statuses */

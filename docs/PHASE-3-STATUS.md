@@ -1,6 +1,8 @@
 # Phase 2.5 and Phase 3 — Status and Remaining Work
 
-Updated 2026-10-20. Covers Phase 2.5 (suppliers, BAC and TWG, MYCA) and Phase 3 (Purchase Request through Notice to Proceed). Earlier phases: `docs/PHASE-1-BACKEND-STATUS.md` and `docs/PHASE-2-STATUS.md`. This note also holds the full list of what remains across all phases.
+Updated 2026-10-20. Covers Phase 2.5 (suppliers, BAC and TWG, MYCA) and Phase 3 (Purchase Request through Notice to Proceed). Earlier phases: `docs/PHASE-1-BACKEND-STATUS.md` and `docs/PHASE-2-STATUS.md`.
+
+**Superseded in part:** Phases 4 to 6 and several items in "Building work" below (meetings, resolutions, suspension, email verification, reminders, OpenAPI, idempotency) are now built. The current remaining-work list is in `docs/BACKEND-COMPLETE-STATUS.md`. Section 1 (BRHMC decisions) below still stands.
 
 ## Where it stands
 

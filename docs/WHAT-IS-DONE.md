@@ -1,18 +1,20 @@
 # BPMS — What Is Done
 
-Status as of 2026-10-20. This lists what is built and tested. What remains (BRHMC decisions, unbuilt work and later phases) is in `docs/PHASE-3-STATUS.md`.
+Status as of 2026-10-20. This lists what is built and tested. What remains (BRHMC decisions, frontend connection and go-live work) is in `docs/BACKEND-COMPLETE-STATUS.md`.
 
-## Test results (2026-10-20)
+## Test results (2026-10-20, backend completion pass)
 
 | Check | Result |
 |---|---|
-| Backend automated tests on SQLite | 144 passed |
-| The same 144 tests on MySQL 8 | 144 passed |
-| End to end over HTTP through the frontend, as the hospital directory's own people | 235 checks passed (Phase 1: 56, Phase 2: 35, Phase 3: 144) |
-| Every screen opened in a browser (headless Chrome) as five roles: HoPE, BAC Secretariat, Budget Officer, Radiology end user, COA auditor | 245 page loads, no errors |
+| Backend automated tests on SQLite | 197 passed (one MySQL-only test skipped) |
+| The same 197 tests on MySQL 8 | 197 passed |
+| End to end over HTTP through the frontend, as the hospital directory's own people and three test suppliers | 331 checks passed (Phase 1: 55, Phase 2: 34, Phase 3: 153, Phases 4–6: 89) |
+| Every screen opened in a browser (headless Chrome) as seven roles: HoPE, BAC Secretariat, Budget Officer, COA auditor, Radiology end user, Accountant, Inspector | 343 page loads (49 screens × 7 roles), no errors |
+| Acceptance criteria FR-ACC-001 to 020 | Each has a test (`REQUIREMENTS_TRACEABILITY.md`) |
+| Route security sweep | Every API route outside the 11 public ones refuses anonymous requests; supplier and staff sessions cannot cross |
 | Clicking through the real screens against the real backend | PR created, submitted, endorsed, approved; CAF prepared and issued with password re-entry; procurement activity opened, mode decided, calendar set, posting recorded, published, bid intake opened |
 | Frontend typecheck and lint | No errors |
-| Frontend production build, sample data and connected | Both build |
+| Frontend production build, connected | Builds |
 
 ## Platform (Phase 0)
 
@@ -117,6 +119,43 @@ Status as of 2026-10-20. This lists what is built and tested. What remains (BRHM
 - **Notice to Proceed:** issued by the HoPE with password re-entry. The activity is then closed.
 - **Cancellation** at any stage, with a reason. It releases the CAF commitment.
 
+## Phase 4 — Supplier portal (backend)
+
+- **Public listing:** opportunities can be browsed without an account. No bids, amounts or bidder names are shown.
+- **Account security:**
+  - email verification by a one-time code, required before a registration is submitted;
+  - password reset that never reveals whether an account exists.
+- **Participation:** a supplier joins an opportunity before it can bid or ask a question. Joining checks eligibility and the deadline.
+- **Notices:** suppliers receive notices for:
+  - registration decisions and returns for correction;
+  - bulletins and the bid opening;
+  - failure and cancellation;
+  - the award, telling the winner and the bidders who were not awarded.
+- **Expiry reminders:** sent to the supplier before its documents expire.
+
+## Phase 5 — Reports (backend)
+
+- **Six reports:** procurement pipeline, PPMP vs APP variance, budget utilisation, supplier compliance, audit trail and red flags.
+  - Each is gated by its permission and filtered by office scope.
+  - Each exports to CSV, XLSX or PDF.
+  - Every run is recorded.
+- **Dashboards:** an own dashboard and a management dashboard.
+- **Search:** by record number, within permission and scope.
+
+## Phase 6 — BAC proceedings and contract implementation (backend)
+
+- **BAC meetings:** attendance and versioned minutes.
+- **BAC resolutions:** approved by someone other than the drafter, then frozen with a hash. They can be linked to the award.
+- **Conflict-of-interest declarations:** made per assignment.
+- **Suspension:** an activity can be suspended and resumed, with a reason.
+- **Contract implementation:**
+  - milestones and deliveries;
+  - inspection, then acceptance;
+  - variations kept as contract versions;
+  - payment tracking, which never claims a disbursement;
+  - close-out and the supplier rating.
+- **Inspectors** act only on contracts they are assigned to.
+
 ## Screens connected to the backend
 
 When switched on, these screens read and write real backend records:
@@ -127,11 +166,11 @@ When switched on, these screens read and write real backend records:
 - **Password re-entry:** the prompt in the screens is checked by the server.
 - **Clock:** the screens use the real date.
 
-Without the switches, every screen runs on the built-in sample data, as before.
+Without the switches, every screen runs on the built-in sample data, as before. The Phase 4 to 6 screens and the remaining Phase 3 screens run on sample data even when connected; their backend is ready.
 
 ## Running it
 
 - Backend on <http://127.0.0.1:8000>.
 - Frontend on <http://127.0.0.1:3000>. Sign in with any directory account; the password is `password`.
-- The running copy uses the `bpms_e2e` database. It holds one procurement taken all the way from Budget Call to closed, made through the real system by the directory's people and three test suppliers. The rule values the open BRHMC decisions need are loaded as clearly labelled test configuration.
-- Run instructions per phase: `docs/PHASE-1-BACKEND-STATUS.md`, `docs/PHASE-2-STATUS.md`, `docs/PHASE-3-STATUS.md`.
+- The running copy uses the `bpms_e2e` database. It holds one procurement taken all the way from Budget Call through contract close-out and rating, made through the real system by the directory's people and three test suppliers. The rule values the open BRHMC decisions need are loaded as clearly labelled test configuration.
+- Run instructions: `docs/BACKEND-COMPLETE-STATUS.md`, and per phase `docs/PHASE-1-BACKEND-STATUS.md`, `docs/PHASE-2-STATUS.md`, `docs/PHASE-3-STATUS.md`.

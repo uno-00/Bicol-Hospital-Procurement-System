@@ -123,9 +123,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth', function (Request $request): array {
             $max = (int) config('security.rate_limits.auth.max_attempts');
             $email = mb_strtolower(trim((string) $request->input('email')));
+            // Step-up, email verification and password reset carry no email: count them
+            // per signed-in user, or per endpoint, so unrelated people never share a bucket.
+            $account = $email !== '' ? $email : ($request->user() !== null ? 'user:'.$request->user()::class.':'.$request->user()->getAuthIdentifier() : 'path:'.$request->path());
 
             return [
-                Limit::perMinute($max)->by('account:'.$email.'|'.$request->ip()),
+                Limit::perMinute($max)->by('account:'.$account.'|'.$request->ip()),
                 Limit::perMinute($max * 10)->by('address:'.$request->ip()),
             ];
         });

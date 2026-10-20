@@ -21,6 +21,19 @@ final class NotificationRecipientResolver
     /** @return list<User> */
     public function resolve(string $recipientRule, ?int $officeId = null): array
     {
+        // Several rules may be combined with commas, e.g. "role:end_user,role:project_proponent".
+        if (str_contains($recipientRule, ',')) {
+            $users = [];
+
+            foreach (array_filter(array_map('trim', explode(',', $recipientRule))) as $rule) {
+                foreach ($this->resolve($rule, $officeId) as $user) {
+                    $users[$user->id] = $user;
+                }
+            }
+
+            return array_values($users);
+        }
+
         if (str_starts_with($recipientRule, 'user:')) {
             $userId = (int) substr($recipientRule, 5);
             $user = User::query()->find($userId);

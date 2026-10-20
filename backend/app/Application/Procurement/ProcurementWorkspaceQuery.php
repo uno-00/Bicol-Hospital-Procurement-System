@@ -51,10 +51,12 @@ final class ProcurementWorkspaceQuery
     {
         $can = fn (string $permission): bool => $this->permissions->hasPermission($actor, $permission);
         $inScope = fn (?int $officeId): bool => $this->scope->allows($actor, $officeId);
-        $activities = $can('procurement.activity.view')
-            ? ProcurementActivity::query()->with('workflowInstance')->orderBy('business_number')->get()->filter(fn (ProcurementActivity $a): bool => $inScope((int) $a->office_id) || ProcurementAssignment::query()->where('procurement_activity_id', $a->id)->where('user_id', $actor->id)->whereNull('released_at')->exists())->values()
-            : collect();
+        $visible = fn (): \Illuminate\Support\Collection => ProcurementActivity::query()->with('workflowInstance')->orderBy('business_number')->get()->filter(fn (ProcurementActivity $a): bool => $inScope((int) $a->office_id) || ProcurementAssignment::query()->where('procurement_activity_id', $a->id)->where('user_id', $actor->id)->whereNull('released_at')->exists())->values();
+        $activities = $can('procurement.activity.view') ? $visible() : collect();
         $activityIds = $activities->pluck('id')->all();
+        // Accounting and inspection see contracts without seeing the bidding behind them,
+        // so the contract list follows contract.record.view and the same scope or assignment.
+        $contractActivityIds = $can('procurement.activity.view') ? $activityIds : ($can('contract.record.view') ? $visible()->pluck('id')->all() : []);
         $seesBids = $can('bidding.submission.view_metadata') || $can('bidding.evaluation.view');
 
         return [
@@ -67,11 +69,15 @@ final class ProcurementWorkspaceQuery
                 'postQualifications' => $can('bidding.evaluation.view') ? $this->postQualifications($activityIds) : [],
                 'bidProtests' => $can('procurement.activity.view') ? $this->protests($activityIds) : [],
                 'awards' => $can('award.decision.view') ? $this->awards($activityIds) : [],
-                'contracts' => $can('contract.record.view') ? $this->contracts($activityIds) : [],
+                'contracts' => $can('contract.record.view') ? $this->contracts($contractActivityIds) : [],
                 'suppliers' => $can('supplier.record.view') ? $this->suppliers($can('supplier.document.view')) : [],
                 'bacCommittees' => $can('bac.committee.view') ? $this->committees() : [],
                 'twgAssignments' => $can('bac.activity.view') ? $this->assignments($activityIds) : [],
                 'mycaRequests' => $can('myca.request.view') ? $this->myca($inScope) : [],
+                // Records tied to a procurement follow that procurement's visibility; general
+                // BAC records are for those who see the committee itself.
+                'bacMeetings' => $can('bac.activity.view') ? $this->meetings($activityIds, $can('bac.committee.view')) : [],
+                'bacResolutions' => $can('bac.activity.view') ? $this->resolutions($activityIds, $can('bac.committee.view')) : [],
                 // Legal reference data (open item 12): empty until BRHMC loads the modes with their basis.
                 'procurementModes' => array_map(static fn ($item): array => ['id' => $item->code, 'code' => $item->code, 'label' => $item->label], app(\App\Application\Policy\ReferenceListResolver::class)->effectiveItems(ProcurementActivityService::MODES_LIST, now())),
             ],
@@ -267,6 +273,8 @@ final class ProcurementWorkspaceQuery
             'openingAt' => $this->activities->eventAt($a, 'opening')?->toIso8601String(),
             'postedAt' => $this->format->iso($a->postings()->min('recorded_at')),
             'philgepsRef' => $a->postings()->where('channel', 'philgeps')->value('reference'),
+            'suspendedAt' => $this->format->iso($a->suspended_at),
+            'suspendReason' => $a->suspend_reason,
             'history' => $this->format->history('procurement_activity', $a->id),
             'createdAt' => $this->format->iso($a->created_at),
             'updatedAt' => $this->format->iso($a->updated_at),
@@ -429,8 +437,55 @@ final class ProcurementWorkspaceQuery
             'performanceSecurity' => $c->security_received_at === null ? null : ['form' => $c->security_form, 'amount' => (string) $c->security_amount, 'reference' => $c->security_reference, 'receivedAt' => $this->format->iso($c->security_received_at), 'validatedBy' => $this->format->email($c->security_validated_by), 'validatedAt' => $this->format->iso($c->security_validated_at)],
             'contentHash' => $c->content_hash,
             'ntp' => $c->ntp_number === null ? null : ['number' => $c->ntp_number, 'issuedAt' => $this->format->iso($c->ntp_issued_at), 'issuedBy' => $this->format->email($c->ntp_issued_by), 'effectiveOn' => $c->ntp_effective_on],
+            ...$this->implementation($c),
             'recordVersion' => (int) $c->record_version,
             'history' => $this->format->history('contract', $c->id),
+        ])->all();
+    }
+
+    /** @return array<string, mixed> Phase 6 records of one contract */
+    private function implementation(Contract $c): array
+    {
+        $terms = app(\App\Application\Contract\ContractImplementationService::class)->currentTerms($c);
+
+        return [
+            'currentTerms' => ['version' => $terms['version'], 'amount' => $terms['amount'], 'completionDueOn' => $terms['completion_due_on']],
+            'milestones' => \App\Models\ContractMilestone::query()->where('contract_id', $c->id)->orderBy('sequence')->get()->map(fn ($m): array => ['id' => $m->id, 'sequence' => $m->sequence, 'title' => $m->title, 'deliverable' => $m->deliverable, 'dueOn' => $m->due_on?->format('Y-m-d'), 'responsible' => $m->responsible, 'status' => $m->status])->all(),
+            'deliveries' => \App\Models\ContractDelivery::query()->with(['inspections', 'acceptances'])->where('contract_id', $c->id)->orderBy('delivered_on')->get()->map(fn ($d): array => [
+                'id' => $d->id, 'milestoneId' => $d->contract_milestone_id, 'reference' => $d->reference, 'deliveredOn' => $d->delivered_on?->format('Y-m-d'), 'description' => $d->description, 'status' => $d->status,
+                'inspections' => $d->inspections->map(fn ($i): array => ['result' => $i->result, 'findings' => $i->findings, 'inspectedOn' => $i->inspected_on?->format('Y-m-d'), 'by' => $this->format->email($i->inspected_by)])->all(),
+                'acceptances' => $d->acceptances->map(fn ($a): array => ['decision' => $a->decision, 'reason' => $a->reason, 'at' => $this->format->iso($a->decided_at), 'by' => $this->format->email($a->decided_by)])->all(),
+            ])->all(),
+            'variations' => \App\Models\ContractVariation::query()->where('contract_id', $c->id)->orderBy('recorded_at')->get()->map(fn ($v): array => ['id' => $v->id, 'type' => $v->variation_type, 'description' => $v->description, 'amountChange' => (string) $v->amount_change, 'daysChange' => $v->days_change, 'authorityReference' => $v->authority_reference, 'reason' => $v->reason, 'at' => $this->format->iso($v->recorded_at)])->all(),
+            // Payments are recorded from accounting evidence; BPMS never disburses.
+            'payments' => \App\Models\ContractPayment::query()->with('events')->where('contract_id', $c->id)->orderBy('created_at')->get()->map(fn ($p): array => ['id' => $p->id, 'reference' => $p->reference, 'amount' => (string) $p->amount, 'status' => $p->status, 'events' => $p->events->map(fn ($e): array => ['status' => $e->status, 'evidence' => $e->evidence_reference, 'note' => $e->note, 'at' => $this->format->iso($e->recorded_at)])->all()])->all(),
+            'closeout' => ($co = \App\Models\ContractCloseout::query()->where('contract_id', $c->id)->first()) === null ? null : ['evidence' => $co->evidence_reference, 'remarks' => $co->remarks, 'at' => $this->format->iso($co->recorded_at), 'by' => $this->format->email($co->recorded_by)],
+            'ratings' => \App\Models\ContractRating::query()->where('contract_id', $c->id)->get()->map(fn ($r): array => ['scores' => $r->scores, 'overall' => (string) $r->overall, 'remarks' => $r->remarks, 'at' => $this->format->iso($r->rated_at), 'by' => $this->format->email($r->rated_by)])->all(),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function meetings(array $activityIds, bool $seesCommittee): array
+    {
+        return \App\Models\BacMeeting::query()->with(['attendance', 'minutes'])->orderBy('scheduled_at')->get()
+            ->filter(fn ($m): bool => $m->procurement_activity_id === null ? $seesCommittee : in_array($m->procurement_activity_id, $activityIds, true))
+            ->values()->map(fn ($m): array => [
+            'id' => $m->id, 'number' => $m->business_number, 'committeeId' => $m->bac_committee_id, 'activityId' => $m->procurement_activity_id, 'type' => $m->meeting_type,
+            'title' => $m->title, 'scheduledAt' => $this->format->iso($m->scheduled_at), 'venue' => $m->venue, 'status' => $m->status, 'heldAt' => $this->format->iso($m->held_at), 'cancelReason' => $m->cancel_reason,
+            'attendance' => $m->attendance->map(fn ($a): array => ['name' => $a->attendee_name, 'kind' => $a->attendee_kind, 'present' => (bool) $a->present, 'userId' => $this->format->email($a->user_id)])->all(),
+            'minutes' => $m->minutes->sortBy('version')->map(fn ($v): array => ['version' => $v->version, 'content' => $v->content, 'hash' => $v->content_hash, 'reason' => $v->reason, 'at' => $this->format->iso($v->recorded_at)])->values()->all(),
+        ])->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function resolutions(array $activityIds, bool $seesCommittee): array
+    {
+        return \App\Models\BacResolution::query()->with('workflowInstance')->orderBy('business_number')->get()
+            ->filter(fn ($r): bool => $r->procurement_activity_id === null ? $seesCommittee : in_array($r->procurement_activity_id, $activityIds, true))
+            ->values()->map(fn ($r): array => [
+            'id' => $r->id, 'number' => $r->business_number, 'type' => $r->resolution_type, 'activityId' => $r->procurement_activity_id, 'meetingId' => $r->bac_meeting_id,
+            'title' => $r->title, 'body' => $r->body, 'status' => $r->workflowInstance->current_state, 'workflowRecordVersion' => (int) $r->workflowInstance->record_version,
+            'recordVersion' => (int) $r->record_version, 'approvedAt' => $this->format->iso($r->approved_at), 'contentHash' => $r->content_hash, 'history' => $this->format->history('bac_resolution', $r->id),
         ])->all();
     }
 

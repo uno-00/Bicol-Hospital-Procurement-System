@@ -185,11 +185,11 @@ Nothing here is visible on screen except login. Everything after depends on it.
 
 Carved out of Phases 4 and 6 because Phase 3 cannot finish without them.
 
-- [x] Supplier registration *(email verification not built)*
+- [x] Supplier registration *(email verification and password reset built in Phase 4)*
 - [!] Supplier document upload and validation with expiry *(built; required-document list not given by BRHMC)*
 - [x] Supplier eligibility status (for the eligibility gate)
 - [x] MYCA records (for the MYCA gate)
-- [x] BAC committee and TWG assignments *(meetings, minutes and resolutions as records not built)*
+- [x] BAC committee and TWG assignments *(meetings, minutes and resolutions built in Phase 6)*
 
 ---
 
@@ -236,46 +236,71 @@ Highest-risk stage. Do not compress it.
 
 ## Stage 5 — Phase 4: Supplier Portal (remainder)
 
-- [ ] Public opportunity browsing (no account needed)
-- [ ] Supplier account creation
-- [ ] BAC Secretariat approval of supplier accounts
-- [ ] Document correction loop
-- [ ] Opportunity search and detail
-- [ ] Participation records
-- [ ] Bid submission wizard
-- [ ] Submission receipt with hash
-- [ ] Supplier notices
-- [ ] Supplier dashboard
+Backend done and tested (`SupplierPortalTest`, e2e Phases 3 and 4–6). The portal screens are not connected yet.
+
+- [x] Public opportunity browsing (no account needed)
+- [x] Supplier account creation *(email verification and password reset; production mail channel open)*
+- [x] BAC Secretariat approval of supplier accounts
+- [x] Document correction loop
+- [x] Opportunity search and detail
+- [x] Participation records *(joining is required before bidding or asking)*
+- [~] Bid submission wizard *(API done; screen not connected)*
+- [x] Submission receipt with hash
+- [x] Supplier notices
+- [~] Supplier dashboard *(APIs done; screen not connected)*
+- [x] Document expiry reminders
+- [ ] Connect the portal screens to the backend
 
 ---
 
 ## Stage 6 — Phase 5: Reports
 
-- [ ] Report registry
-- [ ] Shared filters
-- [ ] Report run logging
-- [ ] PDF / CSV / XLSX export
-- [ ] Procurement pipeline report
-- [ ] PPMP vs APP variance
-- [ ] Budget utilisation
-- [ ] Supplier compliance
-- [ ] Audit trail export for COA
-- [ ] Red flag report
-- [ ] Role-based dashboards
+Backend done and tested (`ReportsTest`, e2e Phases 4–6). The report screens are not connected yet.
+
+- [x] Report registry
+- [x] Shared filters
+- [x] Report run logging
+- [x] PDF / CSV / XLSX export *(official layouts pending, open item 24)*
+- [x] Procurement pipeline report
+- [x] PPMP vs APP variance
+- [x] Budget utilisation
+- [x] Supplier compliance
+- [x] Audit trail export for COA
+- [!] Red flag report *(factual exceptions built; time thresholds wait for policy `reports.red_flags`)*
+- [x] Role-based dashboards (API)
+- [x] Search by record number, within permission and scope
+- [ ] Connect the report, dashboard and search screens to the backend
 
 ---
 
 ## Stage 7 — Phase 6: Related modules
 
-- [ ] BAC administration (remainder)
-- [ ] MYCA (remainder)
-- [ ] Contract implementation milestones
-- [ ] Delivery, inspection, acceptance
-- [ ] Payment status tracking (tracking only, not disbursement)
-- [ ] Contract close-out
-- [ ] Supplier performance rating
+Backend done and tested (`BacProceedingsTest`, `ContractImplementationTest`, e2e Phases 4–6). Screens not connected yet.
+
+- [x] BAC administration (remainder): meetings, attendance, minutes, resolutions, COI declarations, suspend / resume
+- [!] MYCA (remainder) *(validity reminders built; applicability rules, questions G4)*
+- [x] Contract implementation milestones
+- [x] Delivery, inspection, acceptance *(inspectors act on assigned contracts)*
+- [x] Contract variations as versions
+- [x] Payment status tracking (tracking only, not disbursement)
+- [x] Contract close-out
+- [!] Supplier performance rating *(built; waits for policy `contract.performance_rating`)*
 - [ ] Transparency portal (only if approved)
 - [ ] Framework agreements (only if approved)
+- [ ] Connect the BAC proceedings and contract implementation screens to the backend
+
+---
+
+## Stage 7.5 — Backend completion checks (2026-10-20)
+
+- [x] 197 backend tests pass on SQLite and on MySQL 8
+- [x] Acceptance criteria FR-ACC-001 to 020 each mapped to a test (`REQUIREMENTS_TRACEABILITY.md`)
+- [x] Route security sweep: every route outside the public list refuses anonymous, supplier-to-staff and staff-to-supplier requests
+- [x] Delete protection on 21 retained tables
+- [x] `docs/openapi.json` generated from the routes
+- [x] Optional `Idempotency-Key` on every command
+- [x] e2e through the frontend: 331 checks across Phases 1 to 6
+- [x] Browser sweep of every screen as seven roles
 
 ---
 

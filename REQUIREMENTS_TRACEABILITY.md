@@ -32,11 +32,11 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-014 | Document/version foundation | IMPLEMENTED | Artifacts, versions, probe API, approval + supersession |
 | P0-015 | Numbering/reference generation | IMPLEMENTED | `NumberGenerator` with locked sequence counters + probe scheme |
 | P0-016 | Notifications | IMPLEMENTED | Event mappings, in-app centre, queued email, deadline reminders |
-| P0-017 | REST API conventions | PARTIAL | Core `/api/v1` envelope, pagination allowlists, correlation IDs; OpenAPI/TS gen deferred |
+| P0-017 | REST API conventions | PARTIAL | Core `/api/v1` envelope, pagination allowlists, correlation IDs; `php artisan api:openapi` writes `docs/openapi.json` from every route with its permission and guard (`PlatformCompletionTest`). TypeScript type generation not done |
 | P0-018 | Security baseline | IMPLEMENTED | Rate limits, security headers, `SecurityFoundationTest`, `security:verify-secrets` |
 | P0-019 | Automated testing foundation | IMPLEMENTED | 51 PHPUnit tests across P0 feature suites |
 | P0-020 | Module boundary enforcement in CI | NOT_STARTED | |
-| P0-021 | Idempotency key handling on command endpoints | DONE | `RequireIdempotencyKey` middleware + `idempotency_keys` table |
+| P0-021 | Idempotency key handling on command endpoints | DONE | `RequireIdempotencyKey` middleware + `idempotency_keys` table; every staff and supplier command honours an optional `Idempotency-Key`, replays keyed per guard: `PlatformCompletionTest` |
 | P0-022 | Optimistic concurrency control | DONE | `record_version` + `If-Match` via `OptimisticLock` |
 | P0-023 | Effective-dated legal/policy reference data | DONE | Policy versions, rules, resolver by effective date |
 | P0-024 | Working-day and holiday calendar | DONE | `WorkingDayCalculator` + calendar entries API |
@@ -83,11 +83,11 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P2.5 — Prerequisites for procurement
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P25-001 | Supplier registration | IMPLEMENTED | Self-registration on the supplier guard, BAC Secretariat approve / return / reject with reason, append-only status events: `ProcurementPhase3Test`, e2e Phase 3. Email verification not built |
-| P25-002 | Supplier document upload with expiry tracking | BLOCKED | Upload with malware scan, supersession, validity date and validation decision are built and tested. The required-document list is reference data `supplier.required_documents`, which BRHMC has not given (questions A9); until it is loaded, no supplier can be approved or bid. Expiry reminders not built |
+| P25-001 | Supplier registration | IMPLEMENTED | Self-registration on the supplier guard, BAC Secretariat approve / return / reject with reason, append-only status events: `ProcurementPhase3Test`, e2e Phase 3. Email verification and password reset: see P4-002 |
+| P25-002 | Supplier document upload with expiry tracking | BLOCKED | Upload with malware scan, supersession, validity date and validation decision are built and tested. The required-document list is reference data `supplier.required_documents`, which BRHMC has not given (questions A9); until it is loaded, no supplier can be approved or bid. Expiry reminders: see P4-011 |
 | P25-003 | Supplier eligibility status | IMPLEMENTED | Eligible / suspended / blacklisted with reason and reference, independent of any one bid; checked at bid submission and award: `ProcurementPhase3Test` |
 | P25-004 | MYCA records | IMPLEMENTED | Request, endorse, record issuance with evidence and validity window; never claims DBM issued it: `ProcurementPhase3Test` (MYCA gate). Exact required fields still need validation (open items 26–27) |
-| P25-005 | BAC committee and TWG assignments | IMPLEMENTED | Effective-dated committees and members; platform administrators refused; TWG and observers assigned per activity, the assignment standing in for office scope: `ProcurementPhase3Test`, e2e Phase 3. Meetings, minutes, COI declarations and resolutions as records are not built |
+| P25-005 | BAC committee and TWG assignments | IMPLEMENTED | Effective-dated committees and members; platform administrators refused; TWG and observers assigned per activity, the assignment standing in for office scope: `ProcurementPhase3Test`, e2e Phase 3. Meetings, minutes, COI declarations and resolutions: see P6-001 to P6-003 |
 
 ## P3 — Procurement Activity (formerly M3)
 | ID | Requirement | Status | Evidence / Test |
@@ -133,71 +133,71 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P4 — Supplier Portal (formerly M4)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P4-001 | Public opportunity browsing without account | NOT_STARTED | |
-| P4-002 | Supplier account creation | NOT_STARTED | |
-| P4-003 | BAC Secretariat approval of supplier account | NOT_STARTED | |
-| P4-004 | Document correction loop | NOT_STARTED | |
-| P4-005 | Opportunity search and detail | NOT_STARTED | |
-| P4-006 | Participation records | NOT_STARTED | |
-| P4-007 | Bid submission wizard | NOT_STARTED | |
-| P4-008 | Submission receipt with hash | NOT_STARTED | |
-| P4-009 | Supplier notices | NOT_STARTED | |
-| P4-010 | Supplier dashboard | NOT_STARTED | |
-| P4-011 | Document expiry warnings | NOT_STARTED | |
-| P4-012 | Blacklist / suspension enforcement | BLOCKED | Process unresolved — questions A10 |
+| P4-001 | Public opportunity browsing without account | IMPLEMENTED | `GET /public/opportunities[/{activity}]`: public fields only, no bids, amounts or bidder names, clarifications without the asker: `SupplierPortalTest`, e2e Phases 4–6. Portal screen not connected |
+| P4-002 | Supplier account creation | IMPLEMENTED | Self-registration; email verification by single-use code (hashed, 24 h); submission refused until verified (`suppliers.require_verified_email`); password reset that never reveals whether an account exists (1 h, clears sessions): `SupplierPortalTest`, e2e Phases 3 and 4–6. Email goes through the configured mailer; the production channel is open (decision register Part 2) |
+| P4-003 | BAC Secretariat approval of supplier account | IMPLEMENTED | Registration approve / return / reject with reason, append-only events, supplier notice on each decision: `ProcurementPhase3Test`, `SupplierPortalTest` |
+| P4-004 | Document correction loop | IMPLEMENTED | Return with reason → supplier notice → superseding upload → resubmit: `SupplierPortalTest`. Screen not connected |
+| P4-005 | Opportunity search and detail | IMPLEMENTED | Public and signed-in listing and detail: `SupplierPortalTest` |
+| P4-006 | Participation records | IMPLEMENTED | Join checks eligibility and the deadline; bidding and portal clarifications require participation (`NOT_PARTICIPATING`): `SupplierPortalTest`, e2e Phase 3 |
+| P4-007 | Bid submission wizard | IN_PROGRESS | Submission, withdrawal and receipt API built and tested (P3-016); the wizard screen is not connected |
+| P4-008 | Submission receipt with hash | IMPLEMENTED | 64-character receipt hash on submission: `ProcurementPhase3Test`, e2e Phase 3 |
+| P4-009 | Supplier notices | IMPLEMENTED | Own notices only, mark read; sent on registration decisions, bid opening, failure, cancellation, NOA (winner / not awarded) and bulletins: `SupplierPortalTest`, e2e Phases 4–6 |
+| P4-010 | Supplier dashboard | IN_PROGRESS | Profile, participations, bids and notices APIs exist; the dashboard screen is not connected |
+| P4-011 | Document expiry warnings | IMPLEMENTED | Daily reminder run (07:00 Manila) sends the supplier a notice and the Secretariat a notification before expiry, once per document and date: `PlatformCompletionTest`. Lead times come from the reminder rules; what an expired document does beyond blocking is questions A9 |
+| P4-012 | Blacklist / suspension enforcement | BLOCKED | Suspended and blacklisted suppliers cannot join, bid or be awarded (tested). The procedure itself is unresolved — questions A10 |
 
 ## P5 — Reports (formerly M5)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P5-001 | Report registry | NOT_STARTED | |
-| P5-002 | Shared report filters | NOT_STARTED | |
-| P5-003 | Scope-aware report queries | NOT_STARTED | |
-| P5-004 | Report run logging | NOT_STARTED | |
-| P5-005 | PDF / CSV / XLSX export | NOT_STARTED | |
-| P5-006 | Procurement pipeline report | NOT_STARTED | |
-| P5-007 | PPMP vs APP variance report | NOT_STARTED | |
-| P5-008 | Budget utilisation report | NOT_STARTED | |
-| P5-009 | Supplier compliance report | NOT_STARTED | |
-| P5-010 | Audit trail export for COA | NOT_STARTED | |
-| P5-011 | Red flag report | BLOCKED | Exception rules unresolved — decision register Part 2 item 12 |
-| P5-012 | Role-based dashboards | NOT_STARTED | |
+| P5-001 | Report registry | IMPLEMENTED | `GET /reports`: six reports, each listed only to holders of its run permission: `ReportsTest`, e2e Phases 4–6 |
+| P5-002 | Shared report filters | IMPLEMENTED | Fiscal year, office, category, mode, status, dates, record, action, within-days; validated server-side: `ReportsTest` |
+| P5-003 | Scope-aware report queries | IMPLEMENTED | Every report filters rows by the runner's office scope: `ReportsTest` |
+| P5-004 | Report run logging | IMPLEMENTED | `report_runs` (append-only, filters, row count, format) plus an audit event; history under `report.run_history.view`: `ReportsTest` |
+| P5-005 | PDF / CSV / XLSX export | IMPLEMENTED | CSV with BOM and formula-injection guard, XLSX, PDF (dompdf, remote content off) marked "Official layout pending validation": `ReportsTest`, e2e Phases 4–6. Official layouts are open item 24 |
+| P5-006 | Procurement pipeline report | IMPLEMENTED | `procurement_pipeline`: `ReportsTest` |
+| P5-007 | PPMP vs APP variance report | IMPLEMENTED | `ppmp_app_variance`: `ReportsTest` |
+| P5-008 | Budget utilisation report | IMPLEMENTED | `budget_utilization` from the fund ledger: `ReportsTest` |
+| P5-009 | Supplier compliance report | IMPLEMENTED | `supplier_compliance` with expired and expiring documents: `ReportsTest` |
+| P5-010 | Audit trail export for COA | IMPLEMENTED | `audit_trail` with record and action filters, exportable: `ReportsTest`, e2e Phases 4–6 |
+| P5-011 | Red flag report | BLOCKED | `red_flags` lists factual exceptions now (overdue dates, open protests, suspensions, flagged conflict checks, overdue milestones, expired documents). Time-based thresholds come only from policy `reports.red_flags`, unresolved — decision register Part 2 item 12 |
+| P5-012 | Role-based dashboards | IMPLEMENTED | `GET /dashboard` (own queue and counts) and `GET /dashboard/management` (`dashboard.management.view`): `ReportsTest`. Dashboard screens not connected |
 
 ## P6 — Related modules (formerly M6)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P6-001 | BAC administration (remainder) | NOT_STARTED | |
-| P6-002 | BAC activity and minutes | NOT_STARTED | |
-| P6-003 | BAC resolutions | NOT_STARTED | |
-| P6-004 | MYCA request workflow | BLOCKED | Applicability rules unresolved — questions G4 |
-| P6-005 | Contract implementation milestones | NOT_STARTED | |
-| P6-006 | Delivery recording | NOT_STARTED | |
-| P6-007 | Inspection recording | NOT_STARTED | |
-| P6-008 | Acceptance decision | NOT_STARTED | |
-| P6-009 | Contract variation (versioned) | NOT_STARTED | |
-| P6-010 | Payment status tracking (tracking only) | NOT_STARTED | |
-| P6-011 | Contract close-out | NOT_STARTED | |
-| P6-012 | Supplier performance rating | NOT_STARTED | |
+| P6-001 | BAC administration (remainder) | IMPLEMENTED | Conflict-of-interest declaration per assignment, in the assignee's own name; enforced once policy `bac.coi_declaration_required` is active. Activity suspend / resume with reason (gate `procurement.activity.not_suspended`). Inspector assignments (docs/10 §15): `BacProceedingsTest`, `ContractImplementationTest` |
+| P6-002 | BAC activity and minutes | IMPLEMENTED | Meetings scheduled, attendance, held / cancelled, minutes versioned (a correction needs a reason): `BacProceedingsTest`, e2e Phases 4–6. Screens not connected |
+| P6-003 | BAC resolutions | IMPLEMENTED | `bac.resolution` workflow: drafted, submitted, approved by someone else, frozen with a hash; an award resolution can be linked to the award (`BAC_RESOLUTION_INVALID` otherwise): `BacProceedingsTest`, e2e Phases 4–6. Official layout is open item 24 |
+| P6-004 | MYCA request workflow | BLOCKED | Request, endorsement, issuance and validity reminders built (P25-004). Applicability rules unresolved — questions G4 |
+| P6-005 | Contract implementation milestones | IMPLEMENTED | `ContractImplementationTest`, e2e Phases 4–6; overdue milestones reminded and flagged |
+| P6-006 | Delivery recording | IMPLEMENTED | Contract moves to implementing on the first delivery; by assigned inspectors or agency-wide holders: `ContractImplementationTest` |
+| P6-007 | Inspection recording | IMPLEMENTED | Once per delivery (passed / failed / partial with findings): `ContractImplementationTest` |
+| P6-008 | Acceptance decision | IMPLEMENTED | Only after inspection; rejection needs a reason; the contract is completed when every milestone is accepted: `ContractImplementationTest` |
+| P6-009 | Contract variation (versioned) | IMPLEMENTED | Each variation writes a new `contract_versions` row; the signed contract row never changes; authority reference required: `ContractImplementationTest` |
+| P6-010 | Payment status tracking (tracking only) | IMPLEMENTED | Forward-only statuses with evidence, cannot exceed current terms, `disbursed_by_bpms` always false: `ContractImplementationTest`, e2e Phases 4–6 |
+| P6-011 | Contract close-out | IMPLEMENTED | Only from completed, with evidence: `ContractImplementationTest` |
+| P6-012 | Supplier performance rating | BLOCKED | Built and tested against policy `contract.performance_rating` (criteria, scale). Refused with `RATING_METHOD_NOT_CONFIGURED` until BRHMC sets the method |
 | P6-013 | Public transparency portal | BLOCKED | Not confirmed in scope — decision register Part 2 item 23 |
 | P6-014 | Framework agreements | BLOCKED | Not confirmed in scope — decision register Part 2 item 23 |
 
 ## Cross-Cutting
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| X-001 | Server-side authorization | NOT_STARTED | |
-| X-002 | Office scope enforcement | NOT_STARTED | |
-| X-003 | Segregation of duties | BLOCKED | SoD matrix unresolved — questions C3 |
+| X-001 | Server-side authorization | IMPLEMENTED | `AuthorizationPipeline` on every command; every one of the API routes outside a fixed public list of 11 refuses an anonymous request: `RouteSecuritySweepTest` |
+| X-002 | Office scope enforcement | IMPLEMENTED | `OfficeScopeChecker` in commands, workspaces, reports, search and role notifications: `PlatformCompletionTest`, `ReportsTest`, e2e (Pathology never sees Radiology's records) |
+| X-003 | Segregation of duties | BLOCKED | Same-actor rules enforced per transition (`forbids_same_actor_after`), refused with 422. The full SoD matrix is unresolved — questions C3 |
 | X-004 | Append-only audit events | DONE | Hash-chained `audit_events` with scoped search/export |
-| X-005 | Audit integrity/hash chain | NOT_STARTED | |
-| X-006 | Approved artifact versioning | NOT_STARTED | |
-| X-007 | Sealed bid confidentiality | NOT_STARTED | |
-| X-008 | No hard delete of retained records | NOT_STARTED | |
-| X-009 | Super Administrator procurement-authority boundary | NOT_STARTED | |
-| X-010 | Supplier and internal authentication separation | NOT_STARTED | |
-| X-011 | Transactional integrity of material state changes | NOT_STARTED | |
-| X-012 | Traceability chain enforcement | NOT_STARTED | |
-| X-013 | Effective-dated rule resolution (historical accuracy) | NOT_STARTED | |
-| X-014 | No unverified external-action claims | NOT_STARTED | |
-| X-015 | Human decision authority on recommendations | NOT_STARTED | |
+| X-005 | Audit integrity/hash chain | IMPLEMENTED | `audit:verify-chain`; MySQL triggers refuse updates and deletes: `AuditFoundationTest` (MySQL run) |
+| X-006 | Approved artifact versioning | IMPLEMENTED | Superseding versions for documents, CAFs, openings, evaluations, minutes, contracts (variations), APPs and PPMPs; frozen resolutions |
+| X-007 | Sealed bid confidentiality | IMPLEMENTED | Encrypted vault, amount NULL until opening by trigger, never audited, public listing without bids: `ProcurementPhase3Test`, `SupplierPortalTest` |
+| X-008 | No hard delete of retained records | IMPLEMENTED | Delete triggers on 21 retained tables, each tested: `AcceptanceCriteriaTest` (FR-ACC-017) |
+| X-009 | Super Administrator procurement-authority boundary | IMPLEMENTED | `forbidden_for_platform_admin` permissions refused even when granted (`PLATFORM_ADMIN_RESTRICTED`); administrators cannot sit on the BAC: `AcceptanceCriteriaTest` (FR-ACC-015), e2e |
+| X-010 | Supplier and internal authentication separation | IMPLEMENTED | Separate guards; a supplier session never reaches a staff route and the reverse: `RouteSecuritySweepTest`; idempotency replays keyed per guard |
+| X-011 | Transactional integrity of material state changes | IMPLEMENTED | One transaction per transition and per command with row locks: `WorkflowFoundationTest`, `BudgetPhase2Test` |
+| X-012 | Traceability chain enforcement | IMPLEMENTED | PR only from Final PPMP line in the locked Final APP; CAF and MYCA gates; award from ranked post-qualified bid; contract from NOA: `ProcurementPhase3Test`, `AcceptanceCriteriaTest` (FR-ACC-007) |
+| X-013 | Effective-dated rule resolution (historical accuracy) | IMPLEMENTED | Policy versions and reference lists by effective date: `PolicyFoundationTest` |
+| X-014 | No unverified external-action claims | IMPLEMENTED | PhilGEPS postings, DBM packages and MYCA issuance recorded with evidence only; payments `disbursed_by_bpms = false` |
+| X-015 | Human decision authority on recommendations | IMPLEMENTED | Mode, eligibility, ranking, award and resolutions decided by people; the mode advisory never picks |
 | X-016 | Accessibility conformance | BLOCKED | Target level unresolved — decision register Part 2 item 18 |
 
 ## Change Log
@@ -206,3 +206,28 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | 2026-09-05 | Initial repository baseline | Project start |
 | 2026-09-06 | Renumbered M1–M6 to P1–P6 per ADR-009; added P2.5; expanded coverage to all phases; added P0-020 to P0-030 and X-008 to X-016; marked items blocked by unresolved BRHMC decisions | Build order decision and full-lifecycle traceability |
 | 2026-09-07 | P0-002/P0-003/P0-004 marked IMPLEMENTED; P0-001 IN_PROGRESS — Laravel 13 + Next.js 16 scaffold, portable MySQL, DDD module folders | Foundation setup started |
+| 2026-10-20 | P4, P5, P6 and cross-cutting rows updated with evidence; P0-017 and P0-021 extended (OpenAPI, optional idempotency on commands); FR-ACC-001–020 mapped below | Backend completion pass: 197 backend tests on SQLite and MySQL, 331 e2e checks |
+
+## Acceptance criteria (docs/03 FR-ACC)
+| ID | Covered by |
+|---|---|
+| FR-ACC-001 Proposal with missing data | `PlanningSectionTest::submit_is_blocked_when_planning_sections_are_incomplete` |
+| FR-ACC-002 Workflow bypass over the API | `AcceptanceCriteriaTest::acc_002` (no status field is honoured; only named transitions move a record) |
+| FR-ACC-003 Ranking and HoPE selection history | `ProjectRankingTest`, `HopeSelectionTest` |
+| FR-ACC-004 Allocation above balance | `BudgetPhase2Test` (refused under lock; no exception path is configured) |
+| FR-ACC-005 PR from an unapproved PPMP item | `ProcurementPhase3Test` |
+| FR-ACC-006 PR without required MYCA | `ProcurementPhase3Test` (MYCA gate) |
+| FR-ACC-007 Procurement without CAF | `AcceptanceCriteriaTest::acc_007` |
+| FR-ACC-008 Change an issued CAF amount | `ProcurementPhase3Test` (database trigger) |
+| FR-ACC-009 Expired or missing document | `AcceptanceCriteriaTest::acc_009`, `SupplierPortalTest` (cannot join or bid). The configured outcome beyond blocking is questions A9 |
+| FR-ACC-010 Bid after the deadline | `ProcurementPhase3Test`, e2e Phase 3 (refused, attempt kept) |
+| FR-ACC-011 Unauthorized read of a sealed bid | `ProcurementPhase3Test`, e2e Phase 3 |
+| FR-ACC-012 Authorized opening | `ProcurementPhase3Test`, e2e Phase 3 (step-up, hashed opening record) |
+| FR-ACC-013 Post-qualification fails | `ProcurementPhase3Test`, e2e Phase 3 (next-ranked bidder) |
+| FR-ACC-014 Protest or MR filed | `ProcurementPhase3Test`, e2e Phase 3 (gate blocks recommendation, award, NOA, NTP) |
+| FR-ACC-015 Admin issues the NTP | `AcceptanceCriteriaTest::acc_015` |
+| FR-ACC-016 Edit an approved artifact | `BacProceedingsTest` (frozen resolution), `ContractImplementationTest` (variation writes a version), `DocumentFoundationTest` (supersession) |
+| FR-ACC-017 Hard deletion | `AcceptanceCriteriaTest::acc_017` (21 tables) |
+| FR-ACC-018 One audit event per transition | `AcceptanceCriteriaTest::acc_018` |
+| FR-ACC-019 Auditor exports the audit trail | `ReportsTest` (export produced; `report.run` audit event and `report_runs` row per run), e2e Phases 4–6 |
+| FR-ACC-020 Disabled module | `AcceptanceCriteriaTest::acc_020` |
