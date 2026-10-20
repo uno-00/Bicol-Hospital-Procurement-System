@@ -15,7 +15,7 @@ class Award extends Model
 
     protected $table = 'awards';
 
-    protected $fillable = ['id', 'procurement_activity_id', 'bid_submission_id', 'supplier_id', 'amount', 'resolution_number', 'resolution_date', 'resolution_summary', 'recorded_by', 'conflict_check', 'conflict_checked_by', 'conflict_checked_at', 'status', 'decided_by', 'decided_at', 'decline_reason', 'noa_number', 'noa_issued_by', 'noa_issued_at', 'record_version'];
+    protected $fillable = ['id', 'procurement_activity_id', 'bid_submission_id', 'supplier_id', 'amount', 'resolution_number', 'resolution_date', 'resolution_summary', 'recorded_by', 'conflict_check', 'conflict_checked_by', 'conflict_checked_at', 'status', 'decided_by', 'decided_at', 'decline_reason', 'noa_number', 'noa_issued_by', 'noa_issued_at', 'bac_resolution_id', 'record_version'];
 
     protected function casts(): array
     {

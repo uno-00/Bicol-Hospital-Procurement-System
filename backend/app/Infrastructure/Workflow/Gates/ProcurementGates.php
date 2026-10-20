@@ -68,6 +68,9 @@ final class ProcurementGates
             new ProblemListGate('procurement.activity.posting_recorded', 'procurement_activity', 'A posting is recorded.',
                 fn (GateContext $c): array => ProcurementPosting::query()->where('procurement_activity_id', $c->instance->entity_id)->exists() ? [] : ['Record where and when the opportunity was posted.']),
 
+            new ProblemListGate('procurement.activity.not_suspended', 'procurement_activity', 'The activity is not suspended.',
+                fn (GateContext $c): array => $activity($c)->suspended_at === null ? [] : ['The activity is suspended: '.$activity($c)->suspend_reason.' Resume it first.']),
+
             // Bidding (FR-BID-002 to FR-BID-007)
             new ProblemListGate('bidding.key_custody', 'procurement_activity', 'Sealed-bid key custody is configured.',
                 fn (): array => $this->app->make(SealedBidVault::class)->isConfigured() ? [] : ['Who holds the sealed-bid key is not decided yet (decision register, open item 3).']),

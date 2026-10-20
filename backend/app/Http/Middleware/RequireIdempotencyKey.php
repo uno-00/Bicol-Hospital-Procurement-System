@@ -80,6 +80,11 @@ final class RequireIdempotencyKey
     {
         $user = $request->user();
 
-        return $user !== null ? 'user:'.$user->getAuthIdentifier() : null;
+        // Staff and supplier ids overlap, so the guard is part of the scope.
+        return match (true) {
+            $user instanceof \App\Models\SupplierAccount => 'supplier:'.$user->getAuthIdentifier(),
+            $user !== null => 'user:'.$user->getAuthIdentifier(),
+            default => null,
+        };
     }
 }

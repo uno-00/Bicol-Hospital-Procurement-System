@@ -82,6 +82,10 @@ final class BidSubmissionService
             throw new BusinessValidationException('SUPPLIER_NOT_ELIGIBLE_TO_BID', 'This supplier cannot bid yet.', ['supplier' => $problems]);
         }
 
+        if (! \App\Models\SupplierParticipation::query()->where('supplier_id', $supplier->id)->where('procurement_activity_id', $activity->id)->exists()) {
+            throw new BusinessValidationException('NOT_PARTICIPATING', 'Join the opportunity before submitting a bid.', ['activity' => ['Join first.']]);
+        }
+
         if (! is_numeric($bid['amount']) || bccomp((string) $bid['amount'], '0', 2) <= 0) {
             throw new BusinessValidationException('BID_AMOUNT_INVALID', 'Give the bid amount.', ['amount' => ['A positive amount is required.']]);
         }

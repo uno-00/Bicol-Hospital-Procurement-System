@@ -5,6 +5,9 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\Audit\AuditEventController;
 use App\Http\Controllers\Api\V1\Budget\BudgetController;
 use App\Http\Controllers\Api\V1\Procurement\BacMycaController;
+use App\Http\Controllers\Api\V1\Procurement\BacProceedingsController;
+use App\Http\Controllers\Api\V1\Procurement\ContractImplementationController;
+use App\Http\Controllers\Api\V1\Reporting\ReportController;
 use App\Http\Controllers\Api\V1\Procurement\BiddingController;
 use App\Http\Controllers\Api\V1\Procurement\ProcurementActivityController;
 use App\Http\Controllers\Api\V1\Procurement\PurchaseRequestController;
@@ -61,7 +64,7 @@ Route::prefix('v1')
             Route::get('/me', [SupplierAuthController::class, 'me'])->middleware(['auth:supplier', 'guard.supplier']);
         });
 
-        Route::middleware(['auth:internal', 'guard.internal'])->group(function (): void {
+        Route::middleware(['auth:internal', 'guard.internal', 'idempotent'])->group(function (): void {
             Route::get('/admin/modules', [ModuleController::class, 'index'])
                 ->middleware('authorize:admin.module.view,admin');
 
@@ -427,14 +430,62 @@ Route::prefix('v1')
                 Route::post('/requests/{myca}/issuance', [BacMycaController::class, 'stageIssuance']);
                 Route::post('/requests/{myca}/transitions/{transition}', [BacMycaController::class, 'transitionMyca']);
             });
+
+            /* ------------------------- Backend completion: BAC proceedings, Phase 6, Phase 5, search */
+
+            Route::prefix('bac')->middleware(['module.enabled:bac'])->group(function (): void {
+                Route::post('/meetings', [BacProceedingsController::class, 'scheduleMeeting']);
+                Route::post('/meetings/{meeting}/attendance', [BacProceedingsController::class, 'attendance']);
+                Route::post('/meetings/{meeting}/held', [BacProceedingsController::class, 'held']);
+                Route::post('/meetings/{meeting}/cancel', [BacProceedingsController::class, 'cancel']);
+                Route::post('/meetings/{meeting}/minutes', [BacProceedingsController::class, 'minutes']);
+                Route::post('/resolutions', [BacProceedingsController::class, 'draftResolution']);
+                Route::patch('/resolutions/{resolution}', [BacProceedingsController::class, 'updateResolution']);
+                Route::post('/resolutions/{resolution}/transitions/{transition}', [BacProceedingsController::class, 'transitionResolution']);
+            });
+
+            Route::prefix('procurement')->middleware(['module.enabled:procurement'])->group(function (): void {
+                Route::post('/assignments/{assignment}/declaration', [BacProceedingsController::class, 'declare'])->middleware('module.enabled:bac');
+                Route::post('/activities/{activity}/suspend', [BacProceedingsController::class, 'suspend']);
+                Route::post('/activities/{activity}/resume', [BacProceedingsController::class, 'resume']);
+            });
+
+            Route::prefix('contracts')->middleware(['module.enabled:contract'])->group(function (): void {
+                Route::post('/{contract}/milestones', [ContractImplementationController::class, 'milestone']);
+                Route::post('/{contract}/deliveries', [ContractImplementationController::class, 'delivery']);
+                Route::post('/deliveries/{delivery}/inspection', [ContractImplementationController::class, 'inspection']);
+                Route::post('/deliveries/{delivery}/acceptance', [ContractImplementationController::class, 'acceptance']);
+                Route::post('/{contract}/variations', [ContractImplementationController::class, 'variation']);
+                Route::post('/{contract}/payments', [ContractImplementationController::class, 'payment']);
+                Route::post('/payments/{payment}/status', [ContractImplementationController::class, 'paymentStatus']);
+                Route::post('/{contract}/closeout', [ContractImplementationController::class, 'closeout']);
+                Route::post('/{contract}/rating', [ContractImplementationController::class, 'rating']);
+            });
+
+            Route::prefix('reports')->middleware(['module.enabled:reporting'])->group(function (): void {
+                Route::get('/', [ReportController::class, 'catalog']);
+                Route::get('/runs', [ReportController::class, 'history']);
+                Route::get('/{code}', [ReportController::class, 'run'])->middleware('throttle:sensitive');
+            });
+
+            Route::get('/dashboard', [ReportController::class, 'dashboard'])->middleware('module.enabled:reporting');
+            Route::get('/dashboard/management', [ReportController::class, 'managementDashboard'])->middleware('module.enabled:reporting');
+            Route::get('/search', [ReportController::class, 'search']);
         });
 
         /* -------------------------------------- Supplier portal (separate supplier guard) */
 
+        Route::get('/public/opportunities', [SupplierPortalController::class, 'publicOpportunities'])->middleware('module.enabled:procurement');
+        Route::get('/public/opportunities/{activity}', [SupplierPortalController::class, 'publicOpportunity'])->middleware('module.enabled:procurement');
+        Route::post('/supplier/email/verify', [SupplierPortalController::class, 'verifyEmail'])->middleware(['throttle:auth', 'module.enabled:supplier']);
+        Route::post('/supplier/password/forgot', [SupplierPortalController::class, 'forgotPassword'])->middleware(['throttle:auth', 'module.enabled:supplier']);
+        Route::post('/supplier/password/reset', [SupplierPortalController::class, 'resetPassword'])->middleware(['throttle:auth', 'module.enabled:supplier']);
+
+
         Route::post('/supplier/register', [SupplierPortalController::class, 'register'])->middleware(['throttle:auth', 'module.enabled:supplier']);
         Route::get('/supplier/opportunities', [SupplierPortalController::class, 'opportunities'])->middleware('module.enabled:procurement');
 
-        Route::prefix('supplier')->middleware(['auth:supplier', 'guard.supplier', 'module.enabled:supplier'])->group(function (): void {
+        Route::prefix('supplier')->middleware(['auth:supplier', 'guard.supplier', 'module.enabled:supplier', 'idempotent'])->group(function (): void {
             Route::get('/profile', [SupplierPortalController::class, 'profile']);
             Route::patch('/profile', [SupplierPortalController::class, 'updateProfile']);
             Route::post('/documents', [SupplierPortalController::class, 'document']);
@@ -442,6 +493,12 @@ Route::prefix('v1')
             Route::post('/opportunities/{activity}/bids', [SupplierPortalController::class, 'submitBid'])->middleware(['throttle:sensitive', 'module.enabled:bidding']);
             Route::post('/bids/{submission}/withdraw', [SupplierPortalController::class, 'withdraw']);
             Route::get('/bids', [SupplierPortalController::class, 'receipts']);
+            Route::post('/email/resend', [SupplierPortalController::class, 'resendVerification']);
+            Route::post('/opportunities/{activity}/join', [SupplierPortalController::class, 'join']);
+            Route::get('/participations', [SupplierPortalController::class, 'participations']);
+            Route::post('/opportunities/{activity}/clarifications', [SupplierPortalController::class, 'ask']);
+            Route::get('/notices', [SupplierPortalController::class, 'notices']);
+            Route::post('/notices/{notice}/read', [SupplierPortalController::class, 'readNotice']);
         });
 
         Route::post('/platform/commands/echo', [CommandProbeController::class, 'echo'])

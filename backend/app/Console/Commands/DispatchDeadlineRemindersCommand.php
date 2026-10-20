@@ -13,9 +13,9 @@ final class DispatchDeadlineRemindersCommand extends Command
 
     protected $description = 'Dispatch configured deadline reminder notifications.';
 
-    public function handle(DeadlineReminderDispatcher $dispatcher): int
+    public function handle(DeadlineReminderDispatcher $dispatcher, \App\Application\Notification\ReminderService $reminders): int
     {
-        $count = $dispatcher->dispatchDueReminders();
+        $count = $dispatcher->dispatchDueReminders() + $reminders->dispatchDue();
 
         $this->info("Dispatched {$count} deadline reminder notification(s).");
 

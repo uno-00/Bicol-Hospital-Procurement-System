@@ -11,6 +11,7 @@ use App\Application\Procurement\ProcurementActivityService;
 use App\Application\Procurement\ProcurementRecords;
 use App\Application\Supplier\SupplierService;
 use App\Models\Award;
+use App\Models\BacResolution;
 use App\Models\BidProtest;
 use App\Models\BidSubmission;
 use App\Models\ProcurementActivity;
@@ -98,7 +99,8 @@ final class AwardService
 
     /* --------------------------------------------------------- Award */
 
-    public function recordResolution(ProcurementActivity $activity, string $resolutionNumber, string $resolutionDate, string $summary, User $actor, ?string $requestId): Award
+    /** A linked BAC resolution must be approved, recommend award, and belong to this activity; its number is then used. */
+    public function recordResolution(ProcurementActivity $activity, string $resolutionNumber, string $resolutionDate, string $summary, User $actor, ?string $requestId, ?string $bacResolutionId = null): Award
     {
         $this->authorization->authorize($actor, 'award.resolution.record', $activity->office_id, 'bidding');
         $this->activities->assertState($activity, ['post_qualifying']);
@@ -108,7 +110,21 @@ final class AwardService
             throw new BusinessValidationException('POSTQUAL_NOT_PASSED', 'No bidder has passed post-qualification.', ['post_qualification' => ['Complete post-qualification first.']]);
         }
 
-        return DB::transaction(function () use ($activity, $passed, $resolutionNumber, $resolutionDate, $summary, $actor, $requestId): Award {
+        if ($bacResolutionId !== null) {
+            $document = BacResolution::query()->find($bacResolutionId);
+
+            if ($document === null || $document->approved_at === null || $document->resolution_type !== 'recommend_award' || $document->procurement_activity_id !== $activity->id) {
+                throw new BusinessValidationException('BAC_RESOLUTION_INVALID', 'Link an approved BAC resolution recommending award for this activity.', ['bac_resolution_id' => ['Not an approved award resolution of this activity.']]);
+            }
+
+            $resolutionNumber = $document->business_number;
+        }
+
+        if (trim($resolutionNumber) === '') {
+            throw new BusinessValidationException('RESOLUTION_NUMBER_REQUIRED', 'Give the BAC resolution number or link the approved resolution.', ['resolution_number' => ['Required.']]);
+        }
+
+        return DB::transaction(function () use ($activity, $passed, $resolutionNumber, $resolutionDate, $summary, $actor, $requestId, $bacResolutionId): Award {
             if (Award::query()->where('procurement_activity_id', $activity->id)->whereIn('status', ['recommended', 'approved', 'noa_issued'])->lockForUpdate()->exists()) {
                 throw new BusinessValidationException('AWARD_EXISTS', 'An award recommendation is already on record.', ['award' => ['The HoPE must decline it before another is recorded.']]);
             }
@@ -117,7 +133,7 @@ final class AwardService
             $award = Award::query()->create([
                 'id' => Ulid::generate()->toString(), 'procurement_activity_id' => $activity->id, 'bid_submission_id' => $submission->id, 'supplier_id' => $submission->supplier_id,
                 'amount' => $passed->calculated_amount, 'resolution_number' => $resolutionNumber, 'resolution_date' => $resolutionDate, 'resolution_summary' => $summary,
-                'recorded_by' => $actor->id, 'status' => 'recommended', 'record_version' => 1,
+                'recorded_by' => $actor->id, 'status' => 'recommended', 'record_version' => 1, 'bac_resolution_id' => $bacResolutionId,
             ]);
             $this->records->audit($actor, 'award.resolution.recorded', 'procurement_activity', $activity->id, $activity->office_id, null, ['award_id' => $award->id, 'resolution_number' => $resolutionNumber, 'supplier_id' => $award->supplier_id, 'amount' => (string) $award->amount], null, $requestId);
 

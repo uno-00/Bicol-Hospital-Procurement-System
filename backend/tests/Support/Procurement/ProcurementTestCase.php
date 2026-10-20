@@ -42,6 +42,7 @@ abstract class ProcurementTestCase extends PlanningTestCase
     {
         parent::setUp();
         config(['bidding.key_custody' => 'local_test']);
+        \Illuminate\Support\Facades\Mail::fake();
         $this->app->forgetInstance(\App\Domain\Bidding\SealedBidVault::class);
 
         $this->procurementOfficer = $this->staff('procurement@bpms.local', 'Procurement Officer', 'procurement_officer');
@@ -153,6 +154,15 @@ abstract class ProcurementTestCase extends PlanningTestCase
     }
 
     /** An approved, eligible supplier with valid documents, signed in on the supplier guard. */
+    /** The code in the latest account email sent to this address (mail is faked in tests). */
+    protected function mailedToken(string $email): string
+    {
+        $mail = \Illuminate\Support\Facades\Mail::sent(\App\Mail\SupplierAccountMail::class, fn ($m) => $m->hasTo($email))->last();
+        $this->assertNotNull($mail, 'No account email was sent to '.$email);
+
+        return $mail->token;
+    }
+
     protected function eligibleSupplier(string $name, string $email): SupplierAccount
     {
         $this->app['auth']->forgetGuards();
@@ -161,8 +171,9 @@ abstract class ProcurementTestCase extends PlanningTestCase
             'contact_name' => 'Contact Person', 'email' => $email, 'password' => 'a-long-test-password',
         ])->assertCreated();
         $account = SupplierAccount::query()->where('email', $email)->firstOrFail();
+        $this->postJson('/api/v1/supplier/email/verify', ['token' => $this->mailedToken($email)])->assertOk();
 
-        $this->actingAs($account, 'supplier');
+        $this->actingAs($account->fresh(), 'supplier');
 
         foreach (['business_permit', 'tax_clearance'] as $type) {
             $this->post('/api/v1/supplier/documents', ['document_type' => $type, 'file' => $this->pdfFile($type.'.pdf'), 'valid_until' => '2027-12-31'], ['Accept' => 'application/json'])->assertCreated();

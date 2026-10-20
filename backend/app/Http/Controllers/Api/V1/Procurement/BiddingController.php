@@ -158,8 +158,13 @@ final class BiddingController extends Controller
 
     public function resolution(string $activity, Request $request, ProcurementActivityService $activities, AwardService $awards): JsonResponse
     {
-        $validated = $request->validate(['resolution_number' => ['required', 'string', 'max:64'], 'resolution_date' => ['required', 'date_format:Y-m-d'], 'summary' => ['required', 'string', 'max:20000']]);
-        $award = $awards->recordResolution($activities->find($activity), $validated['resolution_number'], $validated['resolution_date'], $validated['summary'], $this->user($request), $this->requestId($request));
+        $validated = $request->validate([
+            'resolution_number' => ['required_without:bac_resolution_id', 'nullable', 'string', 'max:64'],
+            'bac_resolution_id' => ['nullable', 'string', 'size:26'],
+            'resolution_date' => ['required', 'date_format:Y-m-d'],
+            'summary' => ['required', 'string', 'max:20000'],
+        ]);
+        $award = $awards->recordResolution($activities->find($activity), (string) ($validated['resolution_number'] ?? ''), $validated['resolution_date'], $validated['summary'], $this->user($request), $this->requestId($request), $validated['bac_resolution_id'] ?? null);
 
         return ApiResponse::data(['id' => $award->id, 'amount' => (string) $award->amount, 'supplier_id' => $award->supplier_id], status: 201);
     }

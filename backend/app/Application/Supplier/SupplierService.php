@@ -150,6 +150,10 @@ final class SupplierService
 
     public function submitForReview(SupplierAccount $account, ?string $requestId): Supplier
     {
+        if (config('suppliers.require_verified_email') && $account->email_verified_at === null) {
+            throw new BusinessValidationException('EMAIL_NOT_VERIFIED', 'Verify your email address before submitting the registration.', ['email' => ['Use the code sent to your email.']]);
+        }
+
         return DB::transaction(function () use ($account, $requestId): Supplier {
             $supplier = Supplier::query()->whereKey($account->supplier_id)->lockForUpdate()->firstOrFail();
 
@@ -206,6 +210,11 @@ final class SupplierService
             $locked->save();
             $this->event($locked, 'registration', 'under_review', $to, $reason, null, $actor);
             $this->records->audit($actor, 'supplier.registration.'.$to, 'supplier', (string) $locked->id, null, ['status' => 'under_review'], ['status' => $to], $reason, $requestId);
+            SupplierPortalService::notify((int) $locked->id, 'registration_'.$to, 'Registration '.$to, match ($to) {
+                'approved' => 'Your registration was approved. You can now join open opportunities.',
+                'returned' => 'Your registration was returned for correction: '.$reason,
+                default => 'Your registration was rejected: '.$reason,
+            }, 'supplier', (string) $locked->id);
 
             return $locked;
         });
@@ -237,6 +246,10 @@ final class SupplierService
             $locked->validation = $decision;
             $locked->save();
             $this->records->audit($actor, 'supplier.document.'.$decision, 'supplier_document', $locked->id, null, ['validation' => $old], ['validation' => $decision], $reason, $requestId);
+
+            if ($decision === 'needs_correction') {
+                SupplierPortalService::notify((int) $locked->supplier_id, 'document_correction', 'A document needs correction', $locked->document_type.': '.$reason, 'supplier_document', $locked->id);
+            }
 
             return $locked;
         });

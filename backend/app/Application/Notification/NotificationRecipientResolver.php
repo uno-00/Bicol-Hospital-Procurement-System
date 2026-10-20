@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Notification;
 
+use App\Application\Identity\OfficeScopeChecker;
 use App\Models\NotificationEventMapping;
 use App\Models\User;
 use App\Models\UserRole;
@@ -12,7 +13,10 @@ use Carbon\CarbonImmutable;
 
 final class NotificationRecipientResolver
 {
-    public function __construct(private readonly Clock $clock) {}
+    public function __construct(
+        private readonly Clock $clock,
+        private readonly OfficeScopeChecker $scope,
+    ) {}
 
     /** @return list<User> */
     public function resolve(string $recipientRule, ?int $officeId = null): array
@@ -37,9 +41,15 @@ final class NotificationRecipientResolver
                 })
                 ->pluck('user_id');
 
-            $query = User::query()->whereIn('id', $userIds);
+            $users = User::query()->whereIn('id', $userIds)->get();
 
-            return $query->get()->all();
+            // A role rule reaches only the holders whose office scope covers the record,
+            // so one department never receives notices about another department's records.
+            if ($officeId !== null) {
+                $users = $users->filter(fn (User $user): bool => $this->scope->allows($user, $officeId));
+            }
+
+            return $users->values()->all();
         }
 
         return [];

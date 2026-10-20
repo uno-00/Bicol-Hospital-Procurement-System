@@ -28,6 +28,7 @@ final class ProcurementPhase3Test extends ProcurementTestCase
     {
         $this->app['auth']->forgetGuards();
         $this->actingAs($account, 'supplier');
+        $this->postJson("/api/v1/supplier/opportunities/{$activity}/join")->assertCreated();
 
         return $this->post("/api/v1/supplier/opportunities/{$activity}/bids", ['amount' => $amount, 'bid_security_form' => 'Bid Securing Declaration', 'files' => [$this->pdfFile('technical.pdf')]], ['Accept' => 'application/json'])
             ->assertCreated()->json('data.id');

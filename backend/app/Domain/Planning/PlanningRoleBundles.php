@@ -130,7 +130,7 @@ final class PlanningRoleBundles
             'observer' => ['name' => 'Observer', 'permissions' => []],
         ];
 
-        foreach ([self::budgetGrants(), \App\Domain\Procurement\ProcurementRoleBundles::grants()] as $grants) {
+        foreach ([self::budgetGrants(), \App\Domain\Procurement\ProcurementRoleBundles::grants(), \App\Domain\Reporting\ReportingPermissions::grants()] as $grants) {
             foreach ($grants as $role => $permissions) {
                 $bundles[$role]['permissions'] = array_values(array_unique([...$bundles[$role]['permissions'], ...$permissions]));
             }

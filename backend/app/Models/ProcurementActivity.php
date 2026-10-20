@@ -17,11 +17,11 @@ class ProcurementActivity extends Model
 
     protected $table = 'procurement_activities';
 
-    protected $fillable = ['id', 'business_number', 'fiscal_year', 'office_id', 'purchase_request_id', 'caf_id', 'title', 'abc', 'category', 'description', 'delivery_period', 'mode_recommendation', 'mode_requested_by', 'mode_requested_at', 'mode_code', 'mode_label', 'mode_justification', 'mode_decided_by', 'mode_decided_at', 'workflow_instance_id', 'created_by', 'record_version'];
+    protected $fillable = ['id', 'business_number', 'fiscal_year', 'office_id', 'purchase_request_id', 'caf_id', 'title', 'abc', 'category', 'description', 'delivery_period', 'mode_recommendation', 'mode_requested_by', 'mode_requested_at', 'mode_code', 'mode_label', 'mode_justification', 'mode_decided_by', 'mode_decided_at', 'suspended_at', 'suspended_by', 'suspend_reason', 'workflow_instance_id', 'created_by', 'record_version'];
 
     protected function casts(): array
     {
-        return ['fiscal_year' => 'integer', 'abc' => 'decimal:2', 'mode_recommendation' => 'array', 'mode_requested_at' => 'datetime', 'mode_decided_at' => 'datetime', 'record_version' => 'integer'];
+        return ['fiscal_year' => 'integer', 'abc' => 'decimal:2', 'mode_recommendation' => 'array', 'mode_requested_at' => 'datetime', 'mode_decided_at' => 'datetime', 'suspended_at' => 'datetime', 'record_version' => 'integer'];
     }
 
     public function workflowInstance(): BelongsTo

@@ -357,6 +357,7 @@ final class ProcurementActivityService
             }
 
             $this->records->audit($actor, 'procurement.bulletin.issued', 'procurement_activity', $activity->id, $activity->office_id, null, ['bulletin' => $bulletin->business_number, 'material' => $material, 'new_deadline' => $newDeadline], $reason, $requestId);
+            \App\Application\Supplier\SupplierPortalService::notifyParticipants($activity->id, 'bid_bulletin', 'Bid Bulletin '.$bulletin->business_number, $subject.($material ? ' The deadline moved to '.$newDeadline.'.' : ''));
 
             return $bulletin;
         });
@@ -402,6 +403,52 @@ final class ProcurementActivityService
     {
         $this->authorization->authorize($actor, 'procurement.activity.view', $activity->office_id, 'procurement');
         app(\App\Application\Planning\PlanningAttachmentService::class)->attachToRecord('procurement_activity', $activity->id, $kind, null, (int) $activity->office_id, $file, $actor, $requestId);
+    }
+
+    /* ------------------------------------------- Suspension */
+
+    /**
+     * Halts every forward step (gate procurement.activity.not_suspended) while
+     * the activity keeps its stage, so resuming returns it exactly where it was.
+     * Cancellation stays possible. Suspension and resumption are kept as events.
+     */
+    public function suspend(ProcurementActivity $activity, string $reason, User $actor, ?string $requestId): ProcurementActivity
+    {
+        return $this->setSuspension($activity, true, $reason, $actor, $requestId);
+    }
+
+    public function resume(ProcurementActivity $activity, string $reason, User $actor, ?string $requestId): ProcurementActivity
+    {
+        return $this->setSuspension($activity, false, $reason, $actor, $requestId);
+    }
+
+    private function setSuspension(ProcurementActivity $activity, bool $suspend, string $reason, User $actor, ?string $requestId): ProcurementActivity
+    {
+        $this->authorization->authorize($actor, $suspend ? 'procurement.activity.suspend' : 'procurement.activity.resume', $activity->office_id, 'procurement');
+
+        if (trim($reason) === '') {
+            throw new BusinessValidationException('REASON_REQUIRED', 'A reason is required for this action.', ['reason' => ['Give the reason.']]);
+        }
+
+        if ($suspend && in_array($activity->workflowInstance()->value('current_state'), ['closed', 'cancelled', 'failed'], true)) {
+            throw new BusinessValidationException('ACTIVITY_STATE_INVALID', 'A finished activity cannot be suspended.', ['activity' => ['It has ended.']]);
+        }
+
+        return DB::transaction(function () use ($activity, $suspend, $reason, $actor, $requestId): ProcurementActivity {
+            $locked = ProcurementActivity::query()->whereKey($activity->id)->lockForUpdate()->firstOrFail();
+
+            if ($suspend === ($locked->suspended_at !== null)) {
+                throw new BusinessValidationException('SUSPENSION_UNCHANGED', $suspend ? 'The activity is already suspended.' : 'The activity is not suspended.', ['activity' => ['Nothing to change.']]);
+            }
+
+            $locked->fill($suspend ? ['suspended_at' => $this->clock->now(), 'suspended_by' => $actor->id, 'suspend_reason' => $reason] : ['suspended_at' => null, 'suspended_by' => null, 'suspend_reason' => null]);
+            $locked->record_version = (int) $locked->record_version + 1;
+            $locked->save();
+            AppModelsProcurementSuspension::query()->create(['procurement_activity_id' => $locked->id, 'action' => $suspend ? 'suspend' : 'resume', 'reason' => $reason, 'actor_id' => $actor->id, 'occurred_at' => $this->clock->now()]);
+            $this->records->audit($actor, 'procurement.activity.'.($suspend ? 'suspended' : 'resumed'), 'procurement_activity', $locked->id, $locked->office_id, null, ['suspended' => $suspend], $reason, $requestId);
+
+            return $locked;
+        });
     }
 
     /* ------------------------------------------------------- Reads */

@@ -6,13 +6,16 @@ namespace App\Application\BAC;
 
 use App\Application\Identity\AuthorizationPipeline;
 use App\Application\Identity\PermissionResolver;
+use App\Application\Planning\PlanningPolicyReader;
 use App\Application\Procurement\ProcurementRecords;
 use App\Models\BacCommittee;
 use App\Models\BacCommitteeMember;
 use App\Models\ProcurementActivity;
 use App\Models\ProcurementAssignment;
+use App\Models\ProcurementAssignmentDeclaration;
 use App\Models\User;
 use App\Support\Api\Exceptions\BusinessValidationException;
+use App\Support\Api\Exceptions\ForbiddenApiException;
 use App\Support\Clock;
 use App\Support\Ulid;
 use Illuminate\Support\Facades\DB;
@@ -30,11 +33,14 @@ final class BacService
 
     public const ASSIGNMENT_ROLES = ['twg_lead', 'twg_member', 'observer'];
 
+    public const COI_POLICY = 'bac.coi_declaration_required';
+
     public function __construct(
         private readonly AuthorizationPipeline $authorization,
         private readonly ProcurementRecords $records,
         private readonly Clock $clock,
         private readonly PermissionResolver $permissions,
+        private readonly PlanningPolicyReader $policies,
     ) {}
 
     public function createCommittee(string $kind, string $name, string $basis, string $effectiveFrom, ?string $effectiveTo, User $actor, ?string $requestId): BacCommittee
@@ -173,13 +179,55 @@ final class BacService
         $this->authorization->authorize($actor, $permission, $this->isAssigned($activity, $actor, $roles) ? null : (int) $activity->office_id, $module);
     }
 
+    /**
+     * An active assignment of the user to the activity. When BRHMC activates the
+     * policy `bac.coi_declaration_required`, the assignment counts only once
+     * its latest conflict-of-interest declaration is "no_conflict".
+     */
     public function isAssigned(ProcurementActivity $activity, User $user, array $roles = ['twg_lead', 'twg_member']): bool
     {
-        return ProcurementAssignment::query()
+        $assignment = ProcurementAssignment::query()
             ->where('procurement_activity_id', $activity->id)
             ->where('user_id', $user->id)
             ->whereIn('role', $roles)
             ->whereNull('released_at')
-            ->exists();
+            ->first();
+
+        if ($assignment === null) {
+            return false;
+        }
+
+        if ($this->policies->activeVersion(self::COI_POLICY) === null) {
+            return true;
+        }
+
+        return ProcurementAssignmentDeclaration::query()->where('procurement_assignment_id', $assignment->id)->latest('id')->value('declaration') === 'no_conflict';
+    }
+
+    /** The assigned person declares, in their own name, whether they have a conflict of interest. */
+    public function declare(ProcurementAssignment $assignment, string $declaration, string $statement, User $actor, ?string $requestId): ProcurementAssignmentDeclaration
+    {
+        if ((int) $assignment->user_id !== (int) $actor->id) {
+            throw new ForbiddenApiException('FORBIDDEN', 'Only the assigned person makes their own declaration.');
+        }
+
+        if (! in_array($declaration, ['no_conflict', 'conflict'], true) || trim($statement) === '') {
+            throw new BusinessValidationException('DECLARATION_INVALID', 'Declare no_conflict or conflict, with a statement.', ['declaration' => ['no_conflict', 'conflict']]);
+        }
+
+        if ($assignment->released_at !== null) {
+            throw new BusinessValidationException('ASSIGNMENT_RELEASED', 'This assignment was released.', ['assignment' => ['Released.']]);
+        }
+
+        return DB::transaction(function () use ($assignment, $declaration, $statement, $actor, $requestId): ProcurementAssignmentDeclaration {
+            $row = ProcurementAssignmentDeclaration::query()->create([
+                'procurement_assignment_id' => $assignment->id, 'declaration' => $declaration, 'statement' => $statement,
+                'declared_by' => $actor->id, 'declared_at' => $this->clock->now(),
+            ]);
+            $activity = ProcurementActivity::query()->findOrFail($assignment->procurement_activity_id);
+            $this->records->audit($actor, 'bac.assignment.declared', 'procurement_activity', $activity->id, $activity->office_id, null, ['assignment_id' => $assignment->id, 'declaration' => $declaration], $statement, $requestId);
+
+            return $row;
+        });
     }
 }

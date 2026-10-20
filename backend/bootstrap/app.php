@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'idempotency' => \App\Http\Middleware\RequireIdempotencyKey::class,
+            'idempotent' => \App\Http\Middleware\OptionalIdempotencyKey::class,
             'authorize' => \App\Http\Middleware\AuthorizePermission::class,
             'module.enabled' => \App\Http\Middleware\RequireModuleEnabled::class,
             'stepup' => \App\Http\Middleware\RequireStepUp::class,

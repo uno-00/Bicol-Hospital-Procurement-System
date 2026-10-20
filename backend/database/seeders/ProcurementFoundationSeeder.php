@@ -29,7 +29,7 @@ final class ProcurementFoundationSeeder extends Seeder
 
     public function run(): void
     {
-        foreach (ProcurementPermissions::definitions() as $definition) {
+        foreach ([...ProcurementPermissions::definitions(), ...\App\Domain\Reporting\ReportingPermissions::definitions()] as $definition) {
             Permission::query()->updateOrCreate(
                 ['code' => $definition['code']],
                 [
@@ -47,6 +47,7 @@ final class ProcurementFoundationSeeder extends Seeder
             'supplier' => 'Supplier Management',
             'bac' => 'BAC and TWG',
             'myca' => 'Multi-Year Contractual Authority',
+            'reporting' => 'Reports and Dashboards',
         ] as $code => $name) {
             Module::query()->updateOrCreate(['code' => $code], ['name' => $name, 'is_enabled' => true]);
         }
@@ -63,6 +64,8 @@ final class ProcurementFoundationSeeder extends Seeder
             'award.noa' => ['Notice of Award Number', 'NOA'],
             'contract.record' => ['Contract Number', 'CON'],
             'contract.ntp' => ['Notice to Proceed Number', 'NTP'],
+            'bac.meeting' => ['BAC Meeting Number', 'BACM'],
+            'bac.resolution' => ['BAC Resolution Number', 'BACR'],
         ] as $code => [$name, $prefix]) {
             NumberingScheme::query()->updateOrCreate(
                 ['code' => $code],
@@ -102,6 +105,9 @@ final class ProcurementFoundationSeeder extends Seeder
             ['code' => 'close', 'from' => 'ntp_issued', 'to' => 'closed', 'permission' => 'procurement.activity.close'],
         ];
 
+        // A suspended activity cannot move forward; cancel, fail and close stay possible.
+        $activity = array_map(static fn (array $t): array => in_array($t['code'], ['close'], true) ? $t : [...$t, 'gates' => [...($t['gates'] ?? []), 'procurement.activity.not_suspended']], $activity);
+
         foreach (self::CANCELLABLE as $state) {
             $activity[] = ['code' => 'cancel', 'from' => $state, 'to' => 'cancelled', 'permission' => 'procurement.activity.cancel', 'reason_required' => true];
         }
@@ -121,7 +127,34 @@ final class ProcurementFoundationSeeder extends Seeder
             ['code' => 'record_issuance', 'from' => 'endorsed', 'to' => 'issued_recorded', 'permission' => 'myca.record.manage', 'gates' => ['myca.issuance_evidence']],
         ]);
 
+        // Reminder offsets are operational defaults, not legal values; adjust or disable per BRHMC.
         foreach ([
+            'calendar_event' => [[3, 1], 'Procurement date in {{offset_days}} day(s): {{title}}'],
+            'supplier_document' => [[30, 7], 'Supplier document expiring in {{offset_days}} day(s): {{title}}'],
+            'myca_validity' => [[30], 'MYCA validity ends in {{offset_days}} day(s): {{title}}'],
+            'contract_milestone' => [[7, 1], 'Contract milestone due in {{offset_days}} day(s): {{title}}'],
+        ] as $source => [$offsets, $subject]) {
+            $template = NotificationTemplate::query()->updateOrCreate(
+                ['code' => 'reminder.'.$source],
+                ['name' => $subject, 'subject_template' => $subject, 'body_template' => '{{title}} — due {{due_at}}.', 'status' => 'active'],
+            );
+
+            \App\Models\DeadlineReminderRule::query()->updateOrCreate(
+                ['entity_type' => $source],
+                ['offset_days' => $offsets, 'notification_template_id' => $template->id, 'event_type' => 'reminder.'.$source, 'enabled' => true],
+            );
+        }
+
+        $this->workflow('bac.resolution', 'BAC Resolution', 'bac', 'draft', [
+            ['code' => 'submit', 'from' => 'draft', 'to' => 'for_approval', 'permission' => 'bac.resolution.draft', 'assignment_role' => 'bac_chair'],
+            ['code' => 'submit', 'from' => 'returned', 'to' => 'for_approval', 'permission' => 'bac.resolution.draft', 'assignment_role' => 'bac_chair'],
+            ['code' => 'approve', 'from' => 'for_approval', 'to' => 'approved', 'permission' => 'bac.resolution.approve', 'forbids_same_actor_after' => ['submit']],
+            ['code' => 'return', 'from' => 'for_approval', 'to' => 'returned', 'permission' => 'bac.resolution.approve', 'reason_required' => true],
+        ]);
+
+        foreach ([
+            ['workflow.bac.resolution.submit', 'BAC resolution awaiting approval', 'role:bac_chair'],
+            ['workflow.bac.resolution.approve', 'BAC resolution approved', 'role:bac_secretariat'],
             ['workflow.procurement.pr.submit', 'Purchase Request awaiting endorsement', 'role:division_head'],
             ['workflow.procurement.pr.endorse', 'Purchase Request awaiting approval', 'role:procurement_officer'],
             ['workflow.procurement.pr.return', 'Purchase Request returned for correction', 'role:end_user'],

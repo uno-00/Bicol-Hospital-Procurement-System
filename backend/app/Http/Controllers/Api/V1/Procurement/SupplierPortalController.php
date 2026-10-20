@@ -6,6 +6,8 @@ namespace App\Http\Controllers\Api\V1\Procurement;
 
 use App\Application\Bidding\BidSubmissionService;
 use App\Application\Procurement\ProcurementActivityService;
+use App\Application\Supplier\SupplierAccountService;
+use App\Application\Supplier\SupplierPortalService;
 use App\Application\Supplier\SupplierService;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AssignRequestId;
@@ -26,7 +28,7 @@ use Illuminate\Http\Request;
  */
 final class SupplierPortalController extends Controller
 {
-    public function register(Request $request, SupplierService $suppliers): JsonResponse
+    public function register(Request $request, SupplierService $suppliers, SupplierAccountService $accounts): JsonResponse
     {
         $validated = $request->validate([
             'legal_name' => ['required', 'string', 'max:255'],
@@ -42,8 +44,85 @@ final class SupplierPortalController extends Controller
         ]);
 
         $supplier = $suppliers->register([...$validated, 'contact_email' => $validated['email']], $validated['email'], $validated['password'], $this->requestId($request));
+        $accounts->sendVerification(SupplierAccount::query()->where('supplier_id', $supplier->id)->firstOrFail(), $this->requestId($request));
 
-        return ApiResponse::data(['id' => $supplier->id, 'business_number' => $supplier->business_number, 'status' => $supplier->status], status: 201);
+        return ApiResponse::data(['id' => $supplier->id, 'business_number' => $supplier->business_number, 'status' => $supplier->status, 'email_verification' => 'sent'], status: 201);
+    }
+
+    /* ------------------------------------------------ Phase 4 portal */
+
+    public function publicOpportunities(Request $request, SupplierPortalService $portal): JsonResponse
+    {
+        return ApiResponse::data(['opportunities' => $portal->publicOpportunities($request->boolean('open_only', true))]);
+    }
+
+    public function publicOpportunity(string $activity, SupplierPortalService $portal): JsonResponse
+    {
+        return ApiResponse::data($portal->publicOpportunity($activity));
+    }
+
+    public function join(string $activity, Request $request, SupplierPortalService $portal): JsonResponse
+    {
+        $row = $portal->join(ProcurementActivity::query()->findOrFail($activity), $this->account($request), $this->requestId($request));
+
+        return ApiResponse::data(['activity_id' => $row->procurement_activity_id, 'joined_at' => $row->joined_at?->toIso8601String()], status: 201);
+    }
+
+    public function participations(Request $request, SupplierPortalService $portal): JsonResponse
+    {
+        return ApiResponse::data(['participations' => $portal->participations($this->account($request))]);
+    }
+
+    public function ask(string $activity, Request $request, SupplierPortalService $portal): JsonResponse
+    {
+        $validated = $request->validate(['question' => ['required', 'string', 'min:10', 'max:5000']]);
+        $row = $portal->askClarification(ProcurementActivity::query()->findOrFail($activity), $this->account($request), $validated['question'], $this->requestId($request));
+
+        return ApiResponse::data(['id' => $row->id], status: 201);
+    }
+
+    public function notices(Request $request, SupplierPortalService $portal): JsonResponse
+    {
+        return ApiResponse::data(['notices' => $portal->notices($this->account($request))]);
+    }
+
+    public function readNotice(string $notice, Request $request, SupplierPortalService $portal): JsonResponse
+    {
+        $portal->markRead($notice, $this->account($request));
+
+        return ApiResponse::data(['read' => true]);
+    }
+
+    public function verifyEmail(Request $request, SupplierAccountService $accounts): JsonResponse
+    {
+        $validated = $request->validate(['token' => ['required', 'string', 'max:128']]);
+        $account = $accounts->verify($validated['token'], $this->requestId($request));
+
+        return ApiResponse::data(['email' => $account->email, 'verified' => true]);
+    }
+
+    public function resendVerification(Request $request, SupplierAccountService $accounts): JsonResponse
+    {
+        $accounts->sendVerification($this->account($request), $this->requestId($request));
+
+        return ApiResponse::data(['email_verification' => 'sent']);
+    }
+
+    public function forgotPassword(Request $request, SupplierAccountService $accounts): JsonResponse
+    {
+        $validated = $request->validate(['email' => ['required', 'email', 'max:255']]);
+        $accounts->requestReset($validated['email'], $this->requestId($request));
+
+        // The same answer whether or not the email is registered.
+        return ApiResponse::data(['message' => 'If the email is registered, a reset code has been sent.'], status: 202);
+    }
+
+    public function resetPassword(Request $request, SupplierAccountService $accounts): JsonResponse
+    {
+        $validated = $request->validate(['token' => ['required', 'string', 'max:128'], 'password' => ['required', 'string', 'min:12', 'max:255']]);
+        $accounts->reset($validated['token'], $validated['password'], $this->requestId($request));
+
+        return ApiResponse::data(['password_reset' => true]);
     }
 
     public function profile(Request $request): JsonResponse
