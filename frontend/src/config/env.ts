@@ -31,8 +31,11 @@ export const BUDGET_API_COLLECTIONS = ["funds", "allocations", "finalPpmps", "fi
  */
 export const PROCUREMENT_FROM_API = process.env.NEXT_PUBLIC_PROCUREMENT_SOURCE === "api";
 
-/** The Phase 3A collections served by the backend when PROCUREMENT_FROM_API is on. */
-export const PROCUREMENT_API_COLLECTIONS = ["purchaseRequests", "procurementActivities", "procurementModes"] as const;
+/**
+ * The Phase 3 collections served by the backend when PROCUREMENT_FROM_API is on.
+ * `supplierRequirements` is the configured required-document list (questions A9).
+ */
+export const PROCUREMENT_API_COLLECTIONS = ["purchaseRequests", "procurementActivities", "procurementModes", "suppliers", "supplierParticipations", "supplierRequirements"] as const;
 
 /** True when any phase runs on the backend. */
 export const BACKEND_ON = PLANNING_FROM_API || BUDGET_FROM_API || PROCUREMENT_FROM_API;

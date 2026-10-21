@@ -7,7 +7,9 @@ import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/format";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { findProfile, addSupplierNotice } from "@/features/suppliers/actions";
+import { runSupplierAction } from "@/lib/api/procurement-commands";
 import { runTransition } from "@/mock/actions";
 import type { SupplierNotice, SupplierProfile, SupplierStatus } from "@/mock/modules/suppliers/types";
 import { staffRegistrationWorkflow, supplierEligibilityWorkflow } from "@/mock/modules/suppliers/workflows";
@@ -176,8 +178,21 @@ export function SupplierStatusPanel({ profile }: { profile: SupplierProfile }) {
         requireReason={pending?.item.action.requiresReason}
         reasonLabel={pending?.item.action.reasonLabel}
         stepUp={pending?.item.stepUp}
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!pending) {
+            return;
+          }
+
+          if (PROCUREMENT_FROM_API) {
+            // The backend applies the decision, checks the gates and notifies the supplier.
+            const outcome = await runSupplierAction(profile, pending.item.action.code, reason || undefined);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success(pending.item.action.successMessage ?? `${pending.item.action.label} recorded.`);
+
             return;
           }
 

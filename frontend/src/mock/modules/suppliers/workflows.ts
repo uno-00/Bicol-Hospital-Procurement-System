@@ -1,3 +1,4 @@
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { defineWorkflow, type WorkflowStateDef } from "@/mock/workflow";
 import { approvalBlocker, BLACKLIST_PERIOD_DAYS, liftBlacklistBlocker, reinstatementBlocker, resubmitBlocker } from "./rules";
 import type { ParticipationStatus, SupplierParticipation, SupplierProfile } from "./types";
@@ -9,6 +10,7 @@ import type { ParticipationStatus, SupplierParticipation, SupplierProfile } from
  */
 
 export const SUPPLIER_STATES: Record<string, WorkflowStateDef> = {
+  registering: { label: "Registering", tone: "neutral", description: "The supplier account exists and the registration has not been submitted yet." },
   pending: { label: "Pending review", tone: "info", description: "Registration submitted. Waiting for the BAC Secretariat to start the review." },
   under_review: { label: "Under review", tone: "info", description: "The BAC Secretariat is checking the company details and validating each required document." },
   returned: { label: "Returned for correction", tone: "warning", description: "Sent back with reasons. The supplier corrects the flagged items and resubmits from the portal." },
@@ -132,9 +134,12 @@ export const supplierEligibilityWorkflow = defineWorkflow<SupplierProfile>({
       requiresReason: true,
       reasonLabel: "Grounds, BAC resolution and HoPE approval reference",
       confirmTitle: "Record the blacklisting of this supplier?",
-      confirmMessage: `Record a blacklisting decided by the Head of Procuring Entity on the BAC's recommendation. The period is set to ${BLACKLIST_PERIOD_DAYS} days — pending validation by BRHMC (A10).`,
+      // Connected mode sets no period: the blacklisting procedure and its length are open (questions A10).
+      confirmMessage: PROCUREMENT_FROM_API
+        ? "Record a blacklisting decided by the Head of Procuring Entity on the BAC's recommendation. No period is set by the system; the procedure is still to be confirmed by BRHMC (A10)."
+        : `Record a blacklisting decided by the Head of Procuring Entity on the BAC's recommendation. The period is set to ${BLACKLIST_PERIOD_DAYS} days — pending validation by BRHMC (A10).`,
       successMessage: "Blacklisting recorded. The supplier is barred from participating.",
-      patch: (_record, context) => ({ blacklistedAt: context.at, decisionReason: context.reason, blacklistUntil: plusDays(context.at, BLACKLIST_PERIOD_DAYS) }),
+      patch: (_record, context) => ({ blacklistedAt: context.at, decisionReason: context.reason, blacklistUntil: PROCUREMENT_FROM_API ? undefined : plusDays(context.at, BLACKLIST_PERIOD_DAYS) }),
       notify: { roleCodes: ["bac_chair", "procurement_officer", "hope", "legal_officer"], title: "Supplier blacklisted" },
     },
     {
@@ -194,10 +199,13 @@ export const supplierParticipationWorkflow = defineWorkflow<SupplierParticipatio
   actions: [],
 });
 
-/** Registration actions staff can take (the resubmit step belongs to the supplier in the portal). */
+/**
+ * Registration actions staff can take (the resubmit step belongs to the supplier in the portal).
+ * In connected mode a submitted registration is already under review, so there is no "start review" step.
+ */
 export const staffRegistrationWorkflow = {
   ...supplierRegistrationWorkflow,
-  actions: supplierRegistrationWorkflow.actions.filter((action) => !action.permission.startsWith("portal.")),
+  actions: supplierRegistrationWorkflow.actions.filter((action) => !action.permission.startsWith("portal.") && !(PROCUREMENT_FROM_API && action.code === "start_review")),
 };
 
 export const ELIGIBILITY_ACTION_CODES = new Set(supplierEligibilityWorkflow.actions.map((action) => action.code));

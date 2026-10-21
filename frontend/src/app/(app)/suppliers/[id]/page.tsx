@@ -15,11 +15,12 @@ import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { RecordLayout } from "@/components/workflow/record-layout";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { DocumentChecklist } from "@/features/suppliers/document-checklist";
 import { SampleChecklistNote } from "@/features/suppliers/disclosure";
 import { GateChecklist } from "@/features/suppliers/gate-checklist";
-import { PARTICIPATION_META, ratingLabel, shortHash, supplierStatusMeta } from "@/features/suppliers/labels";
+import { PARTICIPATION_META, ratingLabel, shortHash, supplierPlace, supplierStatusMeta } from "@/features/suppliers/labels";
 import { activeSubmission } from "@/features/suppliers/opportunities";
 import { effectiveParticipationStatus } from "@/features/suppliers/participation";
 import { SupplierStatusPanel } from "@/features/suppliers/supplier-status-panel";
@@ -62,7 +63,7 @@ function ProfileTab({ profile }: { profile: SupplierProfile }) {
             { label: "Year established", value: profile.yearEstablished },
             { label: "Category", value: profile.category },
             { label: "Line of business", value: profile.lineOfBusiness, span: 3 },
-            { label: "Principal office", value: `${profile.address}, ${profile.city}, ${profile.province}`, span: 3 },
+            { label: "Principal office", value: [profile.address, supplierPlace(profile)].filter((part) => part && part !== "—").join(", "), span: 3 },
           ]}
         />
       </Card>
@@ -76,7 +77,7 @@ function ProfileTab({ profile }: { profile: SupplierProfile }) {
             { label: "Website", value: profile.website ?? "—" },
             {
               label: "Supplier portal account",
-              value: account ? `${account.email} (${account.name})` : `${profile.email} — activated once the registration is verified`,
+              value: PROCUREMENT_FROM_API ? profile.email : account ? `${account.email} (${account.name})` : `${profile.email} — activated once the registration is verified`,
               hint: "Separate from staff accounts.",
               span: 2,
             },
@@ -106,7 +107,8 @@ function DocumentsTab({ profile }: { profile: SupplierProfile }) {
   const readiness = useMemo(() => documentReadiness(profile), [profile]);
   const validatable = ["under_review", "approved", "suspended", "blacklisted"].includes(profile.status);
   const canValidate = can("supplier.document.validate") && validatable;
-  const canUpload = can("supplier.document.validate") && can("document.version.upload") && profile.status !== "rejected";
+  // Connected mode: documents come only from the supplier's own portal account; staff do not upload on its behalf.
+  const canUpload = !PROCUREMENT_FROM_API && can("supplier.document.validate") && can("document.version.upload") && profile.status !== "rejected";
 
   return (
     <div className="space-y-6">
@@ -208,7 +210,7 @@ function ParticipationTab({ profile }: { profile: SupplierProfile }) {
       sortValue: (row) => row.participation.activityRef,
       cell: (row) => (
         <div className="min-w-60">
-          <p className="font-medium text-slate-900">{row.project?.title ?? row.participation.activityRef}</p>
+          <p className="font-medium text-slate-900">{row.project?.title ?? row.participation.activityTitle ?? row.participation.activityRef}</p>
           <p className="text-xs text-slate-500">
             <RefCode>{row.participation.activityRef}</RefCode>
           </p>
@@ -300,7 +302,7 @@ function PerformanceTab({ profile }: { profile: SupplierProfile }) {
   return (
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-3">
-        <KeyFigure label="Average rating" value={ratingLabel(average)} tone={average < 3 ? "warning" : "neutral"} />
+        <KeyFigure label="Average rating" value={ratingLabel(average, ratings[0].scaleMax)} tone={average < (ratings[0].scaleMax ?? 5) * 0.6 ? "warning" : "neutral"} />
         <KeyFigure label="Contracts rated" value={ratings.length} />
         <KeyFigure label="Latest rating" value={formatDate(ratings[0].ratedAt)} />
       </div>
@@ -313,7 +315,7 @@ function PerformanceTab({ profile }: { profile: SupplierProfile }) {
             <div className="flex items-center gap-3">
               {rating.interim ? <Badge>Interim</Badge> : null}
               <Badge tone={rating.overall < 3 ? "warning" : "neutral"} size="md">
-                {ratingLabel(rating.overall)}
+                {ratingLabel(rating.overall, rating.scaleMax)}
               </Badge>
             </div>
           }
@@ -332,15 +334,16 @@ function PerformanceTab({ profile }: { profile: SupplierProfile }) {
           }
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            {(
-              [
-                ["Quality", rating.quality],
-                ["Timeliness", rating.timeliness],
-                ["Compliance", rating.compliance],
-                ["Responsiveness", rating.responsiveness],
-              ] as const
+            {(rating.scores
+              ? Object.entries(rating.scores).map(([criterion, value]) => [criterion.charAt(0).toUpperCase() + criterion.slice(1).replaceAll("_", " "), value] as const)
+              : ([
+                  ["Quality", rating.quality],
+                  ["Timeliness", rating.timeliness],
+                  ["Compliance", rating.compliance],
+                  ["Responsiveness", rating.responsiveness],
+                ] as const)
             ).map(([label, value]) => (
-              <ProgressBar key={label} label={`${label} · ${value.toFixed(1)}`} value={value} max={5} tone={value < 3 ? "warning" : "neutral"} />
+              <ProgressBar key={label} label={`${label} · ${value.toFixed(1)}`} value={value} max={rating.scaleMax ?? 5} tone={value < (rating.scaleMax ?? 5) * 0.6 ? "warning" : "neutral"} />
             ))}
           </div>
           <p className="mt-4 text-sm text-slate-600">{rating.remarks}</p>
@@ -552,7 +555,7 @@ function SupplierDetailContent() {
               TIN <RefCode>{profile.tin}</RefCode>
             </MetaItem>
             <MetaItem>
-              {profile.city}, {profile.province}
+              {supplierPlace(profile)}
             </MetaItem>
             <MetaItem>{profile.approvedAt ? `Approved ${formatDate(profile.approvedAt)}` : `Submitted ${formatDate(profile.submittedAt)}`}</MetaItem>
             {flagged > 0 ? (

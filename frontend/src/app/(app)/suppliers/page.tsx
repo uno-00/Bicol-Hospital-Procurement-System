@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { routes } from "@/config/routes";
 import { SampleChecklistNote } from "@/features/suppliers/disclosure";
-import { ratingLabel, supplierStatusMeta } from "@/features/suppliers/labels";
+import { ratingLabel, supplierPlace, supplierStatusMeta } from "@/features/suppliers/labels";
 import { formatDate } from "@/lib/format";
 import { useCollection } from "@/mock/hooks";
 import { documentReadiness, EXPIRY_WARNING_DAYS, type DocumentReadiness } from "@/mock/modules/suppliers/rules";
@@ -121,7 +121,7 @@ function RegistryContent() {
       sortValue: (row) => `${row.profile.province} ${row.profile.city}`,
       cell: (row) => (
         <span className="whitespace-nowrap">
-          {row.profile.city}, {row.profile.province}
+          {supplierPlace(row.profile)}
         </span>
       ),
       hideBelow: "lg",

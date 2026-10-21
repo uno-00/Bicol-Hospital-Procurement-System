@@ -245,7 +245,119 @@ function mapProcurementWorkspace(workspace: { collections: Record<string, Row[]>
     }),
   };
 
+  mapped.suppliers = mapList(c.suppliers, mapSupplier);
+  mapped.supplierParticipations = mapList(c.supplierParticipations, (row) => ({
+    ...row,
+    projectKey: row.activityId,
+    joinedBy: "",
+    submittedAt: row.submittedAt ?? undefined,
+    receiptNo: row.receiptNo ?? undefined,
+    receiptHash: row.receiptHash ?? undefined,
+    submissionId: row.submissionId ?? undefined,
+    clarifications: [],
+  }));
+  mapped.supplierRequirements = mapList(c.supplierRequirements, (row) => ({ ...row, id: row.code }));
+
   return mapped as unknown as Record<string, AnyRecord[]>;
+}
+
+const FILE_TYPES = new Set(["pdf", "docx", "xlsx", "jpg", "png"]);
+
+/**
+ * A backend supplier → the screens' supplier profile. Registration and
+ * eligibility are separate on the server; the screens show one status, so an
+ * approved supplier that is suspended or blacklisted shows that instead.
+ */
+function mapSupplier(row: Row): Row {
+  const registration = String(row.status);
+  const eligibility = String(row.eligibilityStatus);
+  const status = registration === "pending" ? "registering" : registration === "approved" && eligibility !== "eligible" ? eligibility : registration;
+  const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : "—");
+
+  return withHistory({
+    id: row.id,
+    status,
+    officeId: null,
+    history: row.history ?? [],
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    recordVersion: row.recordVersion,
+    number: row.number,
+    name: row.legalName,
+    tradeName: row.tradeName ?? undefined,
+    tin: row.tin,
+    address: row.address,
+    city: row.city ?? "",
+    province: row.province ?? "",
+    category: text(row.category),
+    lineOfBusiness: text(row.lineOfBusiness),
+    philgepsRef: text(row.philgepsRef),
+    contactName: row.contactName,
+    contactPosition: row.contactPosition ?? undefined,
+    email: row.contactEmail,
+    phone: text(row.contactPhone),
+    registeredAt: row.createdAt,
+    organizationType: row.organizationType,
+    secDtiNo: text(row.secDtiNo),
+    yearEstablished: row.yearEstablished ?? "—",
+    website: row.website ?? undefined,
+    submittedAt: row.submittedAt ?? "",
+    approvedAt: row.approvedAt ?? undefined,
+    returnReason: registration === "returned" ? row.reviewNote ?? undefined : undefined,
+    returnedAt: row.returnedAt ?? undefined,
+    rejectedAt: row.rejectedAt ?? undefined,
+    decisionReason: registration === "rejected" ? row.reviewNote ?? undefined : row.eligibilityReason ?? undefined,
+    suspendedAt: eligibility === "suspended" ? row.suspendedAt ?? undefined : undefined,
+    blacklistedAt: eligibility === "blacklisted" ? row.blacklistedAt ?? undefined : undefined,
+    blacklistUntil: eligibility === "blacklisted" ? row.eligibilityUntil ?? undefined : undefined,
+    profileVersion: row.recordVersion,
+    inDirectory: false,
+    beneficialOwners: [],
+    documents: mapList(row.documents, (document) => {
+      const extension = String(document.fileName ?? "").split(".").pop()?.toLowerCase() ?? "";
+
+      return {
+        id: document.id,
+        requirement: document.type,
+        version: document.version,
+        fileName: document.fileName,
+        fileType: FILE_TYPES.has(extension) ? extension : "pdf",
+        sizeKb: Math.max(1, Math.round(Number(document.sizeBytes ?? 0) / 1024)),
+        referenceNo: document.referenceNo || "—",
+        issuedAt: document.issuedOn ?? "",
+        expiresAt: document.validUntil ?? null,
+        uploadedAt: document.uploadedAt,
+        uploadedBy: row.legalName,
+        uploadedVia: "portal",
+        sha256: document.sha256 ?? "",
+        validation: document.validation,
+        validatedAt: document.reviewedAt ?? undefined,
+        validatedBy: document.reviewedBy ?? undefined,
+        validationNote: document.reviewNote ?? undefined,
+      };
+    }),
+    performance: mapList(row.ratings, (rating) => {
+      const scores = (rating.scores ?? {}) as Record<string, number>;
+
+      return {
+        id: rating.id,
+        contractNo: rating.contractNo ?? "—",
+        contractId: rating.contractId ?? undefined,
+        projectTitle: rating.projectTitle ?? "—",
+        period: `Rated ${String(rating.ratedAt ?? "").slice(0, 10)}`,
+        overall: Number(rating.overall),
+        quality: 0,
+        timeliness: 0,
+        compliance: 0,
+        responsiveness: 0,
+        scores: Object.fromEntries(Object.entries(scores).map(([key, value]) => [key, Number(value)])),
+        scaleMax: rating.scaleMax ?? undefined,
+        ratedBy: rating.ratedBy ?? "",
+        ratedAt: rating.ratedAt,
+        remarks: rating.remarks ?? "",
+      };
+    }),
+  });
 }
 
 /** Reloads Phase 1 from the backend. Concurrent calls share one request. */

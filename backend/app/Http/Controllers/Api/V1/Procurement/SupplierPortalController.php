@@ -28,6 +28,18 @@ use Illuminate\Http\Request;
  */
 final class SupplierPortalController extends Controller
 {
+    /** Descriptive company details; all optional (questions A9 decides what becomes mandatory). */
+    private const OPTIONAL_PROFILE = [
+        'city' => ['nullable', 'string', 'max:128'],
+        'province' => ['nullable', 'string', 'max:128'],
+        'contact_position' => ['nullable', 'string', 'max:128'],
+        'category' => ['nullable', 'string', 'max:128'],
+        'line_of_business' => ['nullable', 'string', 'max:500'],
+        'sec_dti_no' => ['nullable', 'string', 'max:64'],
+        'year_established' => ['nullable', 'integer', 'min:1800', 'max:2100'],
+        'website' => ['nullable', 'string', 'max:255'],
+    ];
+
     public function register(Request $request, SupplierService $suppliers, SupplierAccountService $accounts): JsonResponse
     {
         $validated = $request->validate([
@@ -39,6 +51,7 @@ final class SupplierPortalController extends Controller
             'contact_name' => ['required', 'string', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:64'],
             'philgeps_reference' => ['nullable', 'string', 'max:64'],
+            ...self::OPTIONAL_PROFILE,
             'email' => ['required', 'email', 'max:255', 'unique:supplier_accounts,email'],
             'password' => ['required', 'string', 'min:12', 'max:255'],
         ]);
@@ -141,6 +154,7 @@ final class SupplierPortalController extends Controller
             'legal_name' => ['sometimes', 'string', 'max:255'], 'trade_name' => ['sometimes', 'nullable', 'string', 'max:255'], 'tin' => ['sometimes', 'string', 'max:32'],
             'organization_type' => ['sometimes', 'string', 'max:64'], 'address' => ['sometimes', 'string', 'max:500'], 'contact_name' => ['sometimes', 'string', 'max:255'],
             'contact_phone' => ['sometimes', 'nullable', 'string', 'max:64'], 'philgeps_reference' => ['sometimes', 'nullable', 'string', 'max:64'],
+            ...array_map(static fn (array $rules): array => ['sometimes', ...$rules], self::OPTIONAL_PROFILE),
         ]);
 
         $supplier = $suppliers->updateProfile($this->account($request), $validated, $request->header('If-Match'), $this->requestId($request));

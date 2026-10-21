@@ -6,7 +6,8 @@ import type { HistoryEntry, Tone } from "@/mock/types";
  * addRecord/updateRecord.
  */
 
-export type SupplierStatus = "pending" | "under_review" | "returned" | "rejected" | "approved" | "suspended" | "blacklisted";
+/** "registering" exists only in connected mode: the account was created and the registration not yet submitted. */
+export type SupplierStatus = "registering" | "pending" | "under_review" | "returned" | "rejected" | "approved" | "suspended" | "blacklisted";
 
 export type OrganizationType = "Corporation" | "Sole proprietorship" | "Partnership" | "Cooperative";
 
@@ -64,6 +65,9 @@ export type PerformanceRating = {
   ratedAt: string;
   remarks: string;
   interim?: boolean;
+  /** Connected mode: the scores by the configured criteria (policy contract.performance_rating), with its scale. */
+  scores?: Record<string, number>;
+  scaleMax?: number;
 };
 
 export type SupplierProfile = {
@@ -138,6 +142,8 @@ export type SupplierParticipation = {
   supplierId: string;
   activityId: string;
   activityRef: string;
+  /** Connected mode: the activity title from the backend. */
+  activityTitle?: string;
   projectKey: string;
   joinedAt: string;
   joinedBy: string;

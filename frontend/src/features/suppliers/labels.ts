@@ -57,6 +57,12 @@ export function shortHash(hash: string | undefined): string {
 }
 
 /** Five-point ratings rendered as a label, e.g. "4.6 / 5". */
-export function ratingLabel(value: number): string {
-  return `${value.toFixed(1)} / 5`;
+/** City and province, leaving out whichever the supplier has not given. */
+export function supplierPlace(profile: { city?: string; province?: string }): string {
+  return [profile.city, profile.province].filter((part) => part && part !== "—").join(", ") || "—";
+}
+
+/** The scale comes from the configured rating method in connected mode; the sample data rates out of 5. */
+export function ratingLabel(value: number, scaleMax = 5): string {
+  return `${value.toFixed(1)} / ${scaleMax}`;
 }

@@ -187,3 +187,41 @@ export function uploadActivityDocument(activityId: string, kind: string, file: F
     await apiUpload(`/procurement/activities/${activityId}/documents`, { kind, file });
   });
 }
+
+/* ------------------------------------------------------------ Suppliers */
+
+const ELIGIBILITY_BY_ACTION: Record<string, "eligible" | "suspended" | "blacklisted"> = {
+  suspend: "suspended",
+  blacklist: "blacklisted",
+  reinstate: "eligible",
+  lift_blacklist: "eligible",
+};
+
+/**
+ * A staff action on a supplier record: the registration decision (approve,
+ * return, reject) or the eligibility standing (suspend, blacklist, reinstate,
+ * lift). The backend notifies the supplier.
+ */
+export function runSupplierAction(supplier: { id: string; recordVersion?: number }, actionCode: string, reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    if (["approve", "return", "reject"].includes(actionCode)) {
+      await apiPost(`/suppliers/${supplier.id}/registration-decision`, { decision: actionCode, reason: reason || null }, versionOf(supplier));
+
+      return;
+    }
+
+    const status = ELIGIBILITY_BY_ACTION[actionCode];
+
+    if (!status) {
+      throw new Error("This action is not available here yet.");
+    }
+
+    await apiPost(`/suppliers/${supplier.id}/eligibility`, { status, reason: reason ?? "" });
+  });
+}
+
+export function validateSupplierDocument(documentId: string, decision: "valid" | "needs_correction", reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/suppliers/documents/${documentId}/validation`, { decision, reason: reason || null });
+  });
+}

@@ -14,7 +14,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { Segmented } from "@/components/ui/tabs";
 import { routes } from "@/config/routes";
 import { SampleValue } from "@/features/suppliers/disclosure";
-import { DOCUMENT_STATE_META, supplierStatusMeta } from "@/features/suppliers/labels";
+import { DOCUMENT_STATE_META, supplierPlace, supplierStatusMeta } from "@/features/suppliers/labels";
 import { SupplierStatusPanel } from "@/features/suppliers/supplier-status-panel";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
@@ -127,7 +127,7 @@ function RegistrationsContent() {
         <div className="min-w-56">
           <p className="font-medium text-slate-900">{row.profile.name}</p>
           <p className="text-xs text-slate-500">
-            <RefCode>{row.profile.number}</RefCode> · {row.profile.city}, {row.profile.province}
+            <RefCode>{row.profile.number}</RefCode> · {supplierPlace(row.profile)}
           </p>
         </div>
       ),

@@ -416,6 +416,7 @@ Route::prefix('v1')
             Route::prefix('suppliers')->middleware(['module.enabled:supplier'])->group(function (): void {
                 Route::post('/{supplier}/registration-decision', [SupplierController::class, 'decide']);
                 Route::post('/documents/{document}/validation', [SupplierController::class, 'validateDocument']);
+                Route::get('/documents/{document}/file', [SupplierController::class, 'documentFile'])->middleware('throttle:sensitive');
                 Route::post('/{supplier}/eligibility', [SupplierController::class, 'eligibility']);
             });
 

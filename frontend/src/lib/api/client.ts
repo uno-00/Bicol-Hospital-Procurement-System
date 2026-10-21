@@ -104,6 +104,19 @@ export function apiUpload<T>(path: string, fields: Record<string, string | Blob 
   return send<T>(path, { method: "POST", version }, form);
 }
 
+/** Downloads a file the backend serves (for example a supplier document); errors come back as the usual JSON envelope. */
+export async function apiDownload(path: string): Promise<Blob> {
+  const response = await fetch(`${API_BASE}${path}`, { headers: { Accept: "application/json" }, credentials: "include" });
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<unknown>;
+
+    throw new ApiError(payload.error?.code ?? "REQUEST_FAILED", payload.error?.message ?? payload.message ?? "The file could not be opened.", payload.error?.field_errors ?? {}, response.status);
+  }
+
+  return response.blob();
+}
+
 /** A readable message from any error thrown by these helpers. */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {

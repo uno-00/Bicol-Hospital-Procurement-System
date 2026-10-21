@@ -8,6 +8,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RefCode } from "@/components/ui/data-display";
 import { useToast } from "@/components/ui/toast";
 import { ExpiryBadge } from "@/components/workflow/documents";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { apiDownload, errorMessage } from "@/lib/api/client";
+import { validateSupplierDocument } from "@/lib/api/procurement-commands";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { buildSimplePdf, downloadBlob } from "@/lib/simple-pdf";
@@ -97,9 +100,11 @@ export function DocumentChecklist({ profile, mode, canUpload, canValidate, actor
                     <p className="text-sm font-semibold text-slate-900">{item.requirement.label}</p>
                     {item.requirement.appliesTo !== "all" ? <Badge tone="neutral">Where applicable</Badge> : null}
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {item.requirement.description} Validity: {item.requirement.validity}.
-                  </p>
+                  {item.requirement.description || item.requirement.validity ? (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {item.requirement.description} {item.requirement.validity ? `Validity: ${item.requirement.validity}.` : null}
+                    </p>
+                  ) : null}
 
                   {current ? (
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
@@ -165,7 +170,19 @@ export function DocumentChecklist({ profile, mode, canUpload, canValidate, actor
                         size="xs"
                         variant="ghost"
                         icon={Download}
-                        onClick={() => {
+                        onClick={async () => {
+                          if (PROCUREMENT_FROM_API && mode === "staff") {
+                            // The real file, served by the backend after the malware scan; the access is audited.
+                            try {
+                              downloadBlob(await apiDownload(`/suppliers/documents/${current.id}/file`), current.fileName);
+                              toast.success("Download started", current.fileName);
+                            } catch (error) {
+                              toast.error("The file could not be opened", errorMessage(error));
+                            }
+
+                            return;
+                          }
+
                           downloadSupplierDocument(profile, item.requirement.label, current);
                           toast.success("Download started", current.fileName);
                         }}
@@ -241,12 +258,21 @@ export function DocumentChecklist({ profile, mode, canUpload, canValidate, actor
         requireReason={pending?.outcome === "needs_correction"}
         reasonLabel="What must the supplier correct?"
         reasonPlaceholder="For example: the permit shown is for 2025; upload the 2026 permit."
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!pending || !actor) {
             return "Your session has ended. Sign in again to continue.";
           }
 
-          validateDocument(profile.id, pending.document.id, pending.outcome, actor, reason);
+          if (PROCUREMENT_FROM_API) {
+            const outcome = await validateSupplierDocument(pending.document.id, pending.outcome, reason || undefined);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+          } else {
+            validateDocument(profile.id, pending.document.id, pending.outcome, actor, reason);
+          }
+
           toast.success(pending.outcome === "valid" ? `${pending.label} marked valid` : `${pending.label} flagged for correction`, "Recorded in the supplier's history and the audit trail.");
         }}
       />

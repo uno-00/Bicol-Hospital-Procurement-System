@@ -12,6 +12,7 @@ use App\Models\SupplierDocument;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /** Phase 2.5, BAC Secretariat side: registration review, document validation, eligibility. */
 final class SupplierController extends Controller
@@ -32,6 +33,17 @@ final class SupplierController extends Controller
         $record = $suppliers->validateDocument(SupplierDocument::query()->findOrFail($document), $validated['decision'], $validated['reason'] ?? null, $this->user($request), $this->requestId($request));
 
         return ApiResponse::data(['id' => $record->id, 'validation' => $record->validation]);
+    }
+
+    public function documentFile(string $document, Request $request, SupplierService $suppliers): Response
+    {
+        $result = $suppliers->documentFile(SupplierDocument::query()->findOrFail($document), $this->user($request), $this->requestId($request));
+
+        return response($result['contents'], 200, [
+            'Content-Type' => 'application/octet-stream',
+            'Content-Disposition' => 'attachment; filename="'.addcslashes($result['name'], '"\\').'"',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     public function eligibility(string $supplier, Request $request, SupplierService $suppliers): JsonResponse

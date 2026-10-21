@@ -255,6 +255,27 @@ final class SupplierService
         });
     }
 
+    /**
+     * A staff member opens a supplier's uploaded file to validate it. Only clean
+     * files are served, and every access is recorded.
+     *
+     * @return array{contents: string, name: string}
+     */
+    public function documentFile(SupplierDocument $document, User $actor, ?string $requestId): array
+    {
+        $this->authorization->authorize($actor, 'supplier.document.view', null, 'supplier');
+
+        if ($document->scan_result !== 'clean') {
+            throw new BusinessValidationException('DOCUMENT_NOT_CLEAN', 'This file did not pass the malware scan and cannot be opened.', ['document' => ['Ask the supplier for a new file.']]);
+        }
+
+        /** @var DocumentStorage $storage */
+        $storage = app('document.storage');
+        $this->records->audit($actor, 'supplier.document.downloaded', 'supplier_document', $document->id, null, null, ['supplier_id' => $document->supplier_id], null, $requestId);
+
+        return ['contents' => $storage->get($document->object_key), 'name' => $document->original_filename];
+    }
+
     /** Account-level eligibility, independent of any one bid (FR-SUP-006). */
     public function setEligibility(Supplier $supplier, string $status, string $reason, ?string $reference, ?string $effectiveUntil, User $actor, ?string $requestId): Supplier
     {
@@ -347,7 +368,7 @@ final class SupplierService
      */
     private function profileFields(array $profile): array
     {
-        return array_intersect_key($profile, array_flip(['legal_name', 'trade_name', 'tin', 'organization_type', 'address', 'contact_name', 'contact_email', 'contact_phone', 'philgeps_reference']));
+        return array_intersect_key($profile, array_flip(['legal_name', 'trade_name', 'tin', 'organization_type', 'address', 'contact_name', 'contact_email', 'contact_phone', 'philgeps_reference', 'city', 'province', 'contact_position', 'category', 'line_of_business', 'sec_dti_no', 'year_established', 'website']));
     }
 
     private function event(Supplier $supplier, string $kind, ?string $from, string $to, ?string $reason, ?string $reference, User|SupplierAccount $actor, ?string $effectiveUntil = null): void

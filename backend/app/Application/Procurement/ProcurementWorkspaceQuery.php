@@ -71,6 +71,9 @@ final class ProcurementWorkspaceQuery
                 'awards' => $can('award.decision.view') ? $this->awards($activityIds) : [],
                 'contracts' => $can('contract.record.view') ? $this->contracts($contractActivityIds) : [],
                 'suppliers' => $can('supplier.record.view') ? $this->suppliers($can('supplier.document.view')) : [],
+                'supplierParticipations' => $can('supplier.participation.view') ? $this->participations($activityIds) : [],
+                // Legal reference data (questions A9): empty until BRHMC loads the required-document list.
+                'supplierRequirements' => array_map(static fn ($item): array => ['code' => $item->code, 'label' => $item->label], app(\App\Application\Policy\ReferenceListResolver::class)->effectiveItems(\App\Application\Supplier\SupplierService::REQUIRED_DOCUMENTS_LIST, now())),
                 'bacCommittees' => $can('bac.committee.view') ? $this->committees() : [],
                 'twgAssignments' => $can('bac.activity.view') ? $this->assignments($activityIds) : [],
                 'mycaRequests' => $can('myca.request.view') ? $this->myca($inScope) : [],
@@ -492,14 +495,77 @@ final class ProcurementWorkspaceQuery
     /** @return list<array<string, mixed>> */
     private function suppliers(bool $withDocuments): array
     {
-        return Supplier::query()->orderBy('legal_name')->get()->map(fn (Supplier $s): array => [
-            'id' => (string) $s->id, 'number' => $s->business_number, 'legalName' => $s->legal_name, 'tradeName' => $s->trade_name, 'tin' => $s->tin,
-            'organizationType' => $s->organization_type, 'address' => $s->address, 'contactName' => $s->contact_name, 'contactEmail' => $s->contact_email,
-            'status' => $s->status, 'eligibilityStatus' => $s->eligibility_status, 'reviewNote' => $s->review_note, 'submittedAt' => $this->format->iso($s->submitted_at),
-            'reviewedBy' => $this->format->email($s->reviewed_by), 'reviewedAt' => $this->format->iso($s->reviewed_at), 'recordVersion' => (int) $s->record_version,
-            'documents' => $withDocuments ? $s->documents()->orderBy('created_at')->get()->map(fn ($d): array => ['id' => $d->id, 'type' => $d->document_type, 'referenceNo' => $d->reference_no, 'issuedOn' => $d->issued_on?->format('Y-m-d'), 'validUntil' => $d->valid_until?->format('Y-m-d'), 'validation' => $d->validation, 'scanResult' => $d->scan_result, 'supersedesId' => $d->supersedes_id, 'fileName' => $d->original_filename, 'uploadedAt' => $this->format->iso($d->created_at)])->all() : [],
-            'statusEvents' => $s->statusEvents()->orderBy('occurred_at')->get()->map(fn ($e): array => ['kind' => $e->kind, 'from' => $e->from_status, 'to' => $e->to_status, 'reason' => $e->reason, 'reference' => $e->reference, 'at' => $this->format->iso($e->occurred_at)])->all(),
-        ])->all();
+        return Supplier::query()->orderBy('legal_name')->get()->map(function (Supplier $s) use ($withDocuments): array {
+            $versions = [];
+            $documents = $withDocuments ? $s->documents()->orderBy('created_at')->get()->map(function ($d) use (&$versions): array {
+                $versions[$d->document_type] = ($versions[$d->document_type] ?? 0) + 1;
+                $review = \App\Models\SupplierDocumentReview::query()->where('supplier_document_id', $d->id)->latest('reviewed_at')->latest('id')->first();
+
+                return [
+                    'id' => $d->id, 'type' => $d->document_type, 'version' => $versions[$d->document_type], 'referenceNo' => $d->reference_no,
+                    'issuedOn' => $d->issued_on?->format('Y-m-d'), 'validUntil' => $d->valid_until?->format('Y-m-d'), 'validation' => $d->validation, 'scanResult' => $d->scan_result,
+                    'supersedesId' => $d->supersedes_id, 'fileName' => $d->original_filename, 'sizeBytes' => (int) $d->size_bytes, 'sha256' => $d->sha256, 'uploadedAt' => $this->format->iso($d->created_at),
+                    'reviewedAt' => $this->format->iso($review?->reviewed_at), 'reviewedBy' => $review === null ? null : $this->format->name($review->reviewed_by), 'reviewNote' => $review?->reason,
+                ];
+            })->all() : [];
+            $events = $s->statusEvents()->orderBy('occurred_at')->orderBy('id')->get();
+            $last = static fn (string $to) => $events->last(fn ($e): bool => $e->to_status === $to);
+
+            return [
+                'id' => (string) $s->id, 'number' => $s->business_number, 'legalName' => $s->legal_name, 'tradeName' => $s->trade_name, 'tin' => $s->tin,
+                'organizationType' => $s->organization_type, 'category' => $s->category, 'lineOfBusiness' => $s->line_of_business, 'secDtiNo' => $s->sec_dti_no, 'yearEstablished' => $s->year_established,
+                'address' => $s->address, 'city' => $s->city, 'province' => $s->province, 'website' => $s->website, 'philgepsRef' => $s->philgeps_reference,
+                'contactName' => $s->contact_name, 'contactPosition' => $s->contact_position, 'contactEmail' => $s->contact_email, 'contactPhone' => $s->contact_phone,
+                'status' => $s->status, 'eligibilityStatus' => $s->eligibility_status, 'reviewNote' => $s->review_note, 'submittedAt' => $this->format->iso($s->submitted_at),
+                'reviewedBy' => $this->format->email($s->reviewed_by), 'reviewedAt' => $this->format->iso($s->reviewed_at), 'recordVersion' => (int) $s->record_version,
+                'approvedAt' => $this->format->iso($last('approved')?->occurred_at), 'returnedAt' => $this->format->iso($last('returned')?->occurred_at), 'rejectedAt' => $this->format->iso($last('rejected')?->occurred_at),
+                'suspendedAt' => $this->format->iso($last('suspended')?->occurred_at), 'blacklistedAt' => $this->format->iso($last('blacklisted')?->occurred_at),
+                'eligibilityReason' => $s->eligibility_status === 'eligible' ? null : $last($s->eligibility_status)?->reason,
+                'eligibilityReference' => $s->eligibility_status === 'eligible' ? null : $last($s->eligibility_status)?->reference,
+                'eligibilityUntil' => $s->eligibility_status === 'eligible' ? null : $last($s->eligibility_status)?->effective_until,
+                'createdAt' => $this->format->iso($s->created_at), 'updatedAt' => $this->format->iso($s->updated_at),
+                'history' => $this->format->history('supplier', (string) $s->id),
+                'documents' => $documents,
+                'statusEvents' => $events->map(fn ($e): array => ['kind' => $e->kind, 'from' => $e->from_status, 'to' => $e->to_status, 'reason' => $e->reason, 'reference' => $e->reference, 'at' => $this->format->iso($e->occurred_at)])->all(),
+                'ratings' => \App\Models\ContractRating::query()->where('supplier_id', $s->id)->orderBy('rated_at')->get()->map(function ($r): array {
+                    $contract = Contract::query()->find($r->contract_id);
+                    $version = \App\Models\LegalPolicyVersion::query()->find($r->legal_policy_version_id);
+                    $scale = $version === null ? null : (app(\App\Application\Planning\PlanningPolicyReader::class)->rules($version)['scale_max'] ?? null);
+
+                    return ['id' => (string) $r->id, 'scaleMax' => $scale === null ? null : (float) $scale, 'contractId' => $r->contract_id, 'contractNo' => $contract?->business_number, 'projectTitle' => $contract === null ? null : ProcurementActivity::query()->whereKey($contract->procurement_activity_id)->value('title'),
+                        'scores' => $r->scores, 'overall' => (string) $r->overall, 'remarks' => $r->remarks, 'ratedAt' => $this->format->iso($r->rated_at), 'ratedBy' => $this->format->name($r->rated_by)];
+                })->all(),
+            ];
+        })->all();
+    }
+
+    /**
+     * Supplier participation per procurement, with its stage derived from the
+     * bid and the award records (there is no separate participation status).
+     *
+     * @param  list<string>  $activityIds
+     * @return list<array<string, mixed>>
+     */
+    private function participations(array $activityIds): array
+    {
+        return \App\Models\SupplierParticipation::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('joined_at')->get()->map(function ($p): array {
+            $bid = BidSubmission::query()->where('procurement_activity_id', $p->procurement_activity_id)->where('supplier_id', $p->supplier_id)->latest('submitted_at')->first();
+            $award = Award::query()->where('procurement_activity_id', $p->procurement_activity_id)->whereNotNull('noa_number')->latest('created_at')->first();
+            $status = match (true) {
+                $award !== null => (int) $award->supplier_id === (int) $p->supplier_id ? 'awarded' : 'not_awarded',
+                $bid === null => 'joined',
+                $bid->withdrawn_at !== null => 'withdrawn',
+                $bid->opened_at !== null => 'opened',
+                default => 'submitted',
+            };
+
+            return [
+                'id' => (string) $p->id, 'status' => $status, 'officeId' => null, 'history' => [], 'supplierId' => (string) $p->supplier_id, 'activityId' => $p->procurement_activity_id,
+                'activityRef' => ProcurementActivity::query()->whereKey($p->procurement_activity_id)->value('business_number'), 'activityTitle' => ProcurementActivity::query()->whereKey($p->procurement_activity_id)->value('title'), 'joinedAt' => $this->format->iso($p->joined_at),
+                'submittedAt' => $this->format->iso($bid?->submitted_at), 'receiptNo' => $bid?->receipt_number, 'receiptHash' => $bid?->package_hash, 'submissionId' => $bid?->id,
+                'createdAt' => $this->format->iso($p->joined_at), 'updatedAt' => $this->format->iso($p->joined_at),
+            ];
+        })->all();
     }
 
     /** @return list<array<string, mixed>> */

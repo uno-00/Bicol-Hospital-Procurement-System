@@ -1,4 +1,6 @@
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { compareAmounts, fromCentavos, toCentavos } from "@/lib/decimal";
+import { getMockState } from "@/mock/store";
 import { formatDate } from "@/lib/format";
 import { daysFromToday } from "@/mock/clock";
 import type { SupplierBase } from "@/mock/types";
@@ -150,11 +152,30 @@ export const DOCUMENT_REQUIREMENTS: DocumentRequirement[] = [
 
 export const REQUIREMENTS_BY_CODE = new Map(DOCUMENT_REQUIREMENTS.map((requirement) => [requirement.code, requirement]));
 
+/**
+ * Connected mode: the list BRHMC configured (reference list supplier.required_documents),
+ * one list for every supplier. Validity periods and category rules are not configured,
+ * so none are shown or applied.
+ */
+function configuredRequirements(): DocumentRequirement[] {
+  const items = (getMockState().collections.supplierRequirements ?? []) as unknown as Array<{ code: string; label: string }>;
+
+  return items.map((item) => ({ code: item.code, label: item.label, shortLabel: item.label, description: "", validity: "", expires: false, appliesTo: "all" }));
+}
+
 export function requirementsFor(category: string): DocumentRequirement[] {
+  if (PROCUREMENT_FROM_API) {
+    return configuredRequirements();
+  }
+
   return DOCUMENT_REQUIREMENTS.filter((requirement) => requirement.appliesTo === "all" || requirement.appliesTo.includes(category));
 }
 
 export function requirementLabel(code: string): string {
+  if (PROCUREMENT_FROM_API) {
+    return configuredRequirements().find((requirement) => requirement.code === code)?.shortLabel ?? code.replaceAll("_", " ");
+  }
+
   return REQUIREMENTS_BY_CODE.get(code)?.shortLabel ?? code;
 }
 
@@ -302,7 +323,7 @@ export function participationBlocker(profile: SupplierProfile | undefined): stri
 
 /** Portal capabilities follow the company's standing (src/mock/supplier-session.ts). */
 export function portalBaseStatus(status: SupplierStatus): SupplierBase["status"] {
-  return status === "under_review" ? "pending" : status;
+  return status === "under_review" || status === "registering" ? "pending" : status;
 }
 
 export type SecurityFormCode = "declaration" | "cash" | "bank" | "surety";

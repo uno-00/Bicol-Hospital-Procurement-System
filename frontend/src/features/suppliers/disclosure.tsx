@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Eye, ListChecks } from "lucide-react";
 import { MockBadge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/feedback";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 
 const PENDING = "Pending validation by BRHMC";
 
@@ -25,6 +26,19 @@ export function SampleValuesFootnote({ className }: { className?: string }) {
 
 /** The required-document checklist awaits BRHMC's confirmation (question A9). */
 export function SampleChecklistNote({ compact = false }: { compact?: boolean }) {
+  if (PROCUREMENT_FROM_API) {
+    // The list itself is configuration (reference list supplier.required_documents); what remains open is the expiry rule.
+    if (compact) {
+      return <MockBadge>Expiry rule pending · A9</MockBadge>;
+    }
+
+    return (
+      <Alert variant="provisional" icon={ListChecks} title={<span className="inline-flex flex-wrap items-center gap-2">Required documents <MockBadge>Expiry rule pending · A9</MockBadge></span>}>
+        These are the documents on the configured list. A missing, expired or unvalidated document blocks approval, joining and bidding. What happens when a document expires during a procurement is awaiting BRHMC&apos;s confirmation.
+      </Alert>
+    );
+  }
+
   if (compact) {
     return <MockBadge>Checklist pending validation · A9</MockBadge>;
   }
