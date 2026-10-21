@@ -35,7 +35,19 @@ export const PROCUREMENT_FROM_API = process.env.NEXT_PUBLIC_PROCUREMENT_SOURCE =
  * The Phase 3 collections served by the backend when PROCUREMENT_FROM_API is on.
  * `supplierRequirements` is the configured required-document list (questions A9).
  */
-export const PROCUREMENT_API_COLLECTIONS = ["purchaseRequests", "procurementActivities", "procurementModes", "suppliers", "supplierParticipations", "supplierRequirements"] as const;
+export const PROCUREMENT_API_COLLECTIONS = [
+  "purchaseRequests",
+  "procurementActivities",
+  "procurementModes",
+  "suppliers",
+  "supplierParticipations",
+  "supplierRequirements",
+  "bidSubmissions",
+  "bidOpenings",
+  "bidEvaluations",
+  "postQualifications",
+  "bidProtests",
+] as const;
 
 /** True when any phase runs on the backend. */
 export const BACKEND_ON = PLANNING_FROM_API || BUDGET_FROM_API || PROCUREMENT_FROM_API;

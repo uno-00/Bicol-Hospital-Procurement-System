@@ -7,16 +7,17 @@ import { Card } from "@/components/ui/card";
 import { DescriptionList, Money } from "@/components/ui/data-display";
 import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/feedback";
-import { Field, Select, Textarea } from "@/components/ui/form";
+import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { supersedeOpeningRecord } from "@/lib/api/procurement-commands";
 import { cn } from "@/lib/cn";
 import { percentOf } from "@/lib/decimal";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
-import { BAC_ROSTER } from "@/mock/modules/bidding/constants";
-import { presentCount } from "@/mock/modules/bidding/rules";
+import { openingRoster, presentCount } from "@/mock/modules/bidding/rules";
 import type { BidOpening } from "@/mock/modules/bidding/types";
 import { actorOf, useSession } from "@/mock/session";
 import { patchBiddingRecord } from "../store-ops";
@@ -27,13 +28,18 @@ function SupersedeForm({ opening, onClose }: { opening: BidOpening; onClose: () 
   const readings = opening.readings ?? [];
   const [submissionId, setSubmissionId] = useState(readings[0]?.submissionId ?? "");
   const [remark, setRemark] = useState(readings[0]?.remarks ?? "");
+  // Connected mode: the backend corrects a misread amount, never a remark.
+  const [amount, setAmount] = useState(readings[0]?.amountAsRead ?? "");
+  const connected = PROCUREMENT_FROM_API;
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<{ remark?: string; reason?: string }>({});
 
-  function save() {
+  async function save() {
     const nextErrors: typeof errors = {};
 
-    if (remark.trim().length < 5) nextErrors.remark = "Describe the corrected entry (at least 5 characters).";
+    if (connected) {
+      if (!/^d+(.d{1,2})?$/.test(amount.trim())) nextErrors.remark = "Enter the amount as it should have been read, for example 4650000.00.";
+    } else if (remark.trim().length < 5) nextErrors.remark = "Describe the corrected entry (at least 5 characters).";
     if (reason.trim().length < 10) nextErrors.reason = "Explain why the record must be corrected (at least 10 characters).";
 
     if (Object.keys(nextErrors).length > 0) {
@@ -46,6 +52,19 @@ function SupersedeForm({ opening, onClose }: { opening: BidOpening; onClose: () 
     }
 
     const version = (opening.recordVersion ?? 1) + 1;
+
+    if (connected) {
+      const outcome = await supersedeOpeningRecord(opening.activityId, { [submissionId]: amount.trim() }, reason.trim());
+
+      if (!outcome.ok) {
+        setErrors({ reason: outcome.error });
+        return;
+      }
+
+      toast.success(`Opening record version ${version} issued`, "The earlier version is preserved in the supersession history.");
+      onClose();
+      return;
+    }
 
     patchBiddingRecord<BidOpening>(
       "bidOpenings",
@@ -68,14 +87,18 @@ function SupersedeForm({ opening, onClose }: { opening: BidOpening; onClose: () 
       open
       onClose={onClose}
       title="Correct the opening record"
-      description="A correction never overwrites the original: it issues a new version of the record with the reason, and keeps the earlier version in the history. Amounts as read cannot be changed here."
+      description={
+        connected
+          ? "A correction never overwrites the original: it issues a new version of the record with the corrected amount as read and the reason, and keeps the earlier version."
+          : "A correction never overwrites the original: it issues a new version of the record with the reason, and keeps the earlier version in the history. Amounts as read cannot be changed here."
+      }
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Issue corrected version</Button>
+          <Button onClick={() => void save()}>Issue corrected version</Button>
         </>
       }
     >
@@ -87,22 +110,38 @@ function SupersedeForm({ opening, onClose }: { opening: BidOpening; onClose: () 
             onChange={(event) => {
               setSubmissionId(event.target.value);
               setRemark(readings.find((reading) => reading.submissionId === event.target.value)?.remarks ?? "");
+              setAmount(readings.find((reading) => reading.submissionId === event.target.value)?.amountAsRead ?? "");
             }}
             options={readings.map((reading) => ({ value: reading.submissionId, label: `${supplierName(reading.supplierId)} — ${reading.receiptNo}` }))}
           />
         </Field>
-        <Field label="Corrected remark" htmlFor="supersede-remark" required error={errors.remark}>
-          <Textarea
-            id="supersede-remark"
-            rows={2}
-            value={remark}
-            invalid={Boolean(errors.remark)}
-            onChange={(event) => {
-              setRemark(event.target.value);
-              setErrors((current) => ({ ...current, remark: undefined }));
-            }}
-          />
-        </Field>
+        {connected ? (
+          <Field label="Corrected amount as read" htmlFor="supersede-amount" required error={errors.remark}>
+            <Input
+              id="supersede-amount"
+              inputMode="decimal"
+              value={amount}
+              invalid={Boolean(errors.remark)}
+              onChange={(event) => {
+                setAmount(event.target.value);
+                setErrors((current) => ({ ...current, remark: undefined }));
+              }}
+            />
+          </Field>
+        ) : (
+          <Field label="Corrected remark" htmlFor="supersede-remark" required error={errors.remark}>
+            <Textarea
+              id="supersede-remark"
+              rows={2}
+              value={remark}
+              invalid={Boolean(errors.remark)}
+              onChange={(event) => {
+                setRemark(event.target.value);
+                setErrors((current) => ({ ...current, remark: undefined }));
+              }}
+            />
+          </Field>
+        )}
         <Field label="Reason for the correction" htmlFor="supersede-reason" required error={errors.reason}>
           <Textarea
             id="supersede-reason"
@@ -202,7 +241,7 @@ export function OpeningRecord({ opening, canSupersede }: { opening: BidOpening; 
             items={[
               { label: "Approved budget (ABC)", value: <Money value={opening.abc} /> },
               { label: "Opened", value: formatDateTime(opening.openedAt), hint: `by ${opening.openedBy ?? "—"} (identity re-confirmed)` },
-              { label: "Quorum", value: `${present} of ${BAC_ROSTER.length} BAC members present` },
+              { label: "Quorum", value: `${present} of ${openingRoster(opening).length} BAC members present` },
               { label: "Observers", value: opening.observers.length > 0 ? opening.observers.map((observer) => observer.name).join(", ") : "None recorded" },
               { label: "Video evidence", value: opening.video.reference ?? "Not recorded" },
               { label: "Intake closed", value: formatDateTime(opening.intakeClosedAt), hint: `${opening.receivedCount ?? readings.length} submission(s) frozen` },

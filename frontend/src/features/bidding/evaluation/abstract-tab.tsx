@@ -8,12 +8,14 @@ import { Card } from "@/components/ui/card";
 import { Money } from "@/components/ui/data-display";
 import { THEAD_CLASS, TH_CLASS } from "@/components/ui/data-table";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { generateBidAbstract } from "@/lib/api/procurement-commands";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
 import { BAC_ROSTER } from "@/mock/modules/bidding/constants";
-import { STANDING_LABELS, bidderStanding, computeRanking, correctionTotal } from "@/mock/modules/bidding/rules";
+import { STANDING_LABELS, bidderStanding, computeRanking, correctionTotal, openingRoster } from "@/mock/modules/bidding/rules";
 import type { BidEvaluation, BidOpening } from "@/mock/modules/bidding/types";
 import { officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
@@ -32,8 +34,21 @@ export function AbstractTab({ evaluation, opening, canGenerate }: { evaluation: 
   const ordered = [...evaluation.bidders].sort((a, b) => (rankOf(a.submissionId) ?? 99) - (rankOf(b.submissionId) ?? 99));
   const suffix = evaluation.activityId.replace(/^act-/, "");
 
-  function generate() {
+  async function generate() {
     if (!user) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      // Numbered and frozen with a hash by the backend from the findings on record.
+      const outcome = await generateBidAbstract(evaluation.activityId);
+
+      if (!outcome.ok) {
+        toast.error("Bid Abstract not generated", outcome.error);
+        return;
+      }
+
+      toast.success("Bid Abstract generated", "The BAC Chairperson can now record the ranking.");
       return;
     }
 
@@ -65,9 +80,9 @@ export function AbstractTab({ evaluation, opening, canGenerate }: { evaluation: 
       className="print:border-0 print:shadow-none"
       actions={
         <div className="flex flex-wrap items-center gap-2 print:hidden">
-          {canGenerate && evaluation.status === "completed" && !evaluation.abstractGeneratedAt ? (
-            <Button size="sm" icon={Sparkles} onClick={generate}>
-              Generate Bid Abstract
+          {canGenerate && evaluation.status === "completed" && (!evaluation.abstractGeneratedAt || evaluation.abstractStale) ? (
+            <Button size="sm" icon={Sparkles} onClick={() => void generate()}>
+              {evaluation.abstractStale ? "Generate again" : "Generate Bid Abstract"}
             </Button>
           ) : null}
           <Button size="sm" variant="secondary" icon={Printer} onClick={() => window.print()}>
@@ -145,7 +160,7 @@ export function AbstractTab({ evaluation, opening, canGenerate }: { evaluation: 
         </div>
 
         <div className="grid gap-6 pt-4 text-center text-xs text-slate-600 sm:grid-cols-3 lg:grid-cols-5">
-          {BAC_ROSTER.map((member) => (
+          {(opening ? openingRoster(opening) : BAC_ROSTER).map((member) => (
             <div key={member.id}>
               <div className="mx-auto mb-1 h-8 w-full max-w-40 border-b border-slate-400" aria-hidden />
               <p className="font-medium text-slate-800">{member.name}</p>

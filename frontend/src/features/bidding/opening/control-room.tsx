@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { SAMPLE_QUORUM } from "@/mock/modules/bidding/constants";
-import { deadlinePassed, effectiveNowMs, presentCount, videoSatisfied } from "@/mock/modules/bidding/rules";
+import { deadlinePassed, effectiveNowMs, presentCount, quorumOf, videoSatisfied } from "@/mock/modules/bidding/rules";
 import type { BidOpening } from "@/mock/modules/bidding/types";
 import { countdownTo } from "../ui";
 
@@ -70,6 +70,10 @@ export function ControlRoom({ opening, activeCount, sealedCount }: { opening: Bi
   const countdown = countdownTo(opening.bidDeadline, effectiveNowMs(opening));
   const present = presentCount(opening);
   const passed = deadlinePassed(opening);
+  const quorum = quorumOf(opening);
+  const connected = Boolean(opening.roster);
+  const quorumMet = quorum.required !== null && present >= quorum.required;
+  const observersNeeded = connected ? (opening.quorum?.observers ?? null) : null;
 
   const checks: CheckItem[] = [
     {
@@ -84,28 +88,41 @@ export function ControlRoom({ opening, activeCount, sealedCount }: { opening: Bi
     },
     {
       id: "quorum",
-      label: `BAC quorum present (${present} of ${SAMPLE_QUORUM.of})`,
-      detail: present >= SAMPLE_QUORUM.required ? "Quorum met." : `At least ${SAMPLE_QUORUM.required} of ${SAMPLE_QUORUM.of} regular members must be recorded present.`,
-      state: present >= SAMPLE_QUORUM.required ? "done" : "pending",
-      sample: `Quorum of ${SAMPLE_QUORUM.required} of ${SAMPLE_QUORUM.of} — pending BRHMC confirmation (DR-7)`,
+      label: `BAC quorum present (${present} of ${quorum.of})`,
+      detail: quorum.required === null
+        ? "No quorum rule is configured yet (open item 7). The opening stays blocked until BRHMC sets it."
+        : quorumMet
+          ? "Quorum met."
+          : `At least ${quorum.required} of ${quorum.of} regular members must be recorded present.`,
+      state: quorumMet ? "done" : "pending",
+      sample: connected ? (quorum.required === null ? "Quorum rule not configured (DR-7)" : undefined) : `Quorum of ${SAMPLE_QUORUM.required} of ${SAMPLE_QUORUM.of} — pending BRHMC confirmation (DR-7)`,
     },
     {
       id: "observers",
       label: `Observers recorded (${opening.observers.length})`,
-      detail: opening.observers.length > 0 ? opening.observers.map((observer) => observer.name).join(", ") : "Invited observers are recorded as they sign in. Their absence does not block the opening.",
-      state: opening.observers.length > 0 ? "done" : "pending",
+      detail:
+        opening.observers.length > 0
+          ? opening.observers.map((observer) => observer.name).join(", ")
+          : connected
+            ? observersNeeded
+              ? `The configured rule requires ${observersNeeded} observer${observersNeeded === 1 ? "" : "s"} before the bids can be opened.`
+              : "Invited observers are recorded as they sign in."
+            : "Invited observers are recorded as they sign in. Their absence does not block the opening.",
+      state: opening.observers.length >= (observersNeeded ?? 1) ? "done" : "pending",
     },
     {
       id: "video",
       label: opening.video.required ? "Video evidence reference recorded" : "Video evidence (not required by current setting)",
       detail: opening.video.reference ? opening.video.reference : opening.video.required ? "Record the recording reference before opening." : "Recording is optional under the current configuration.",
       state: videoSatisfied(opening) ? "done" : "pending",
-      sample: "Blocking requirement or recorded evidence — configurable, pending BRHMC (DR-6)",
+      sample: connected ? undefined : "Blocking requirement or recorded evidence — configurable, pending BRHMC (DR-6)",
     },
     {
       id: "key",
       label: "Decryption key released only by the authorised opening",
-      detail: "Server-held key. Whether the key is split among BAC members is pending BRHMC decision.",
+      detail: connected
+        ? "The sealed bids are decrypted only by the authorised opening. Who holds the key in production is still to be decided by BRHMC."
+        : "Server-held key. Whether the key is split among BAC members is pending BRHMC decision.",
       state: "info",
       sample: "Key custody model pending BRHMC (DR-3)",
     },
@@ -138,7 +155,7 @@ export function ControlRoom({ opening, activeCount, sealedCount }: { opening: Bi
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-4">
             <Figure icon={LockKeyhole} label="Sealed submissions" value={sealedCount} hint={activeCount - sealedCount > 0 ? `${activeCount - sealedCount} opened` : "Contents unreadable"} />
-            <Figure icon={Users} label="Attendance" value={present} suffix={`/ ${SAMPLE_QUORUM.of}`} hint={`${SAMPLE_QUORUM.required} needed for quorum`} />
+            <Figure icon={Users} label="Attendance" value={present} suffix={`/ ${quorum.of}`} hint={quorum.required === null ? "Quorum rule not configured" : `${quorum.required} needed for quorum`} />
             <Figure icon={Video} label="Evidence" value={opening.video.reference ? "1" : "0"} hint={opening.video.required ? "Video required" : "Video optional"} />
           </div>
         </div>
@@ -198,7 +215,7 @@ export function OpenBidsDialog({
   opening: BidOpening;
   activeCount: number;
   stepUp: boolean;
-  onConfirm: () => string | void;
+  onConfirm: () => string | void | Promise<string | void>;
 }) {
   const present = presentCount(opening);
   const count = opening.receivedCount ?? activeCount;
@@ -211,7 +228,7 @@ export function OpenBidsDialog({
         </p>
         <ul className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
           <li>
-            <span className="font-medium">Quorum:</span> {present} of {SAMPLE_QUORUM.of} BAC members present ({SAMPLE_QUORUM.required} required)
+            <span className="font-medium">Quorum:</span> {present} of {quorumOf(opening).of} BAC members present ({quorumOf(opening).required ?? "no rule configured"} required)
           </li>
           <li>
             <span className="font-medium">Observers:</span> {opening.observers.length > 0 ? opening.observers.map((observer) => observer.name).join(", ") : "none recorded"}

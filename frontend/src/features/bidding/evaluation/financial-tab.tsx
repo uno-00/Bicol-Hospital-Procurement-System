@@ -11,6 +11,8 @@ import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordEvaluation } from "@/lib/api/procurement-commands";
 import { cn } from "@/lib/cn";
 import { compareAmounts, isValidAmount, percentOf, subtractAmounts, sumAmounts } from "@/lib/decimal";
 import { formatDateTime, formatMoney } from "@/lib/format";
@@ -58,7 +60,7 @@ function FinancialForm({ evaluation, bidder, submissions, onClose }: { evaluatio
     setErrors((current) => ({ ...current, [`${id}-description`]: "", [`${id}-amount`]: "" }));
   }
 
-  function save() {
+  async function save() {
     const nextErrors: Record<string, string> = {};
 
     for (const draft of drafts) {
@@ -79,6 +81,28 @@ function FinancialForm({ evaluation, bidder, submissions, onClose }: { evaluatio
 
     const actor = actorOf(user);
     const supplier = supplierName(bidder.supplierId);
+    const corrections = drafts.map((draft) => ({ id: draft.id, description: draft.description.trim(), amount: signed(draft) }));
+
+    if (PROCUREMENT_FROM_API) {
+      const grounds = exceeds ? `Calculated bid ${formatMoney(calculated)} exceeds the ABC of ${formatMoney(evaluation.abc)}.` : undefined;
+      const outcome = await recordEvaluation(
+        evaluation.activityId,
+        bidder.submissionId,
+        "financial",
+        exceeds ? "fail" : "pass",
+        { calculated_amount: calculated, corrections, notes: [notes.trim(), grounds].filter(Boolean).join(" ") || undefined },
+        recorded ? reason.trim() : undefined,
+      );
+
+      if (!outcome.ok) {
+        toast.error("Financial evaluation not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Financial evaluation saved", `${supplier}: calculated bid ${formatMoney(calculated)}${exceeds ? " — exceeds the ABC" : ""}.`);
+      onClose();
+      return;
+    }
 
     updateBidder(
       evaluation,
@@ -120,7 +144,7 @@ function FinancialForm({ evaluation, bidder, submissions, onClose }: { evaluatio
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Save calculation</Button>
+          <Button onClick={() => void save()}>Save calculation</Button>
         </>
       }
     >

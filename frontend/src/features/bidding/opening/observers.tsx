@@ -10,6 +10,8 @@ import { EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordObserver } from "@/lib/api/procurement-commands";
 import { formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { OBSERVER_ACCOUNTS, OBSERVER_KIND_LABELS } from "@/mock/modules/bidding/constants";
@@ -22,14 +24,15 @@ const OTHER = "__other__";
 function ObserverForm({ opening, onClose }: { opening: BidOpening; onClose: () => void }) {
   const { user } = useSession();
   const toast = useToast();
-  const available = OBSERVER_ACCOUNTS.filter((account) => !opening.observers.some((observer) => observer.userId === account.userId));
+  // Connected mode records name and organization only, so an account already signed in is matched by name.
+  const available = OBSERVER_ACCOUNTS.filter((account) => !opening.observers.some((observer) => observer.userId === account.userId || observer.name === account.name));
   const [choice, setChoice] = useState(available[0]?.userId ?? OTHER);
   const [name, setName] = useState("");
   const [organization, setOrganization] = useState("");
   const [kind, setKind] = useState<ObserverKind>("private_sector");
   const [errors, setErrors] = useState<{ name?: string; organization?: string }>({});
 
-  function save() {
+  async function save() {
     if (!user) {
       return;
     }
@@ -59,6 +62,19 @@ function ObserverForm({ opening, onClose }: { opening: BidOpening; onClose: () =
       observer = { id: newId("obs"), name: account.name, organization: account.organization, kind: account.kind, userId: account.userId, signedInAt: nowIso(), recordedBy: user.name };
     }
 
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await recordObserver(opening.activityId, { name: observer.name, organization: observer.organization, kind: observer.kind });
+
+      if (!outcome.ok) {
+        toast.error("Observer not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Observer recorded", `${observer.name} signed in.`);
+      onClose();
+      return;
+    }
+
     patchBiddingRecord<BidOpening>("bidOpenings", opening.id, { observers: [...opening.observers, observer] }, actorOf(user), `Recorded observer ${observer.name} for ${opening.activityRef}`, {
       historyAction: `Recorded observer attendance: ${observer.name} (${observer.organization})`,
     });
@@ -77,7 +93,7 @@ function ObserverForm({ opening, onClose }: { opening: BidOpening; onClose: () =
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Record observer</Button>
+          <Button onClick={() => void save()}>Record observer</Button>
         </>
       }
     >

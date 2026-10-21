@@ -15,6 +15,7 @@ import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history"
 import { DocumentList } from "@/components/workflow/documents";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { AbstractTab } from "@/features/bidding/evaluation/abstract-tab";
 import { BidderCards } from "@/features/bidding/evaluation/bidder-cards";
@@ -30,11 +31,12 @@ import { ActivityProtests } from "@/features/bidding/protests/activity-protests"
 import { StatusActionsCard } from "@/features/bidding/status-card";
 import { patchBiddingRecord } from "@/features/bidding/store-ops";
 import { CountdownChip } from "@/features/bidding/ui";
+import { runEvaluationAction } from "@/lib/api/procurement-commands";
 import { formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
 import { useCollection } from "@/mock/hooks";
-import { biddersInContention, pendingCompleteness, pendingFinancial, pendingTechnical } from "@/mock/modules/bidding/rules";
+import { biddersInContention, computeRanking, pendingCompleteness, pendingFinancial, pendingTechnical } from "@/mock/modules/bidding/rules";
 import type { ActivityLite, BidEvaluation, BidOpening, BidProtest, BidSubmission, EvaluationStatus, PostQualification } from "@/mock/modules/bidding/types";
 import { evaluationWorkflow, openingWorkflow } from "@/mock/modules/bidding/workflows";
 import { canSeeOffice, officeName } from "@/mock/people";
@@ -52,9 +54,9 @@ const STEPS = [
   { id: "ranked", label: "Post-qualification", description: "In rank order" },
 ];
 
-const STAGE_INDEX: Record<EvaluationStatus, number> = { completeness: 0, technical: 1, financial: 2, completed: 3, ranked: 4, failed: 0 };
+const STAGE_INDEX: Record<EvaluationStatus, number> = { opened: 0, completeness: 0, technical: 1, financial: 2, completed: 3, ranked: 4, failed: 0 };
 
-const DEFAULT_TAB: Record<EvaluationStatus, string> = { completeness: "completeness", technical: "technical", financial: "financial", completed: "abstract", ranked: "postqual", failed: "abstract" };
+const DEFAULT_TAB: Record<EvaluationStatus, string> = { opened: "completeness", completeness: "completeness", technical: "technical", financial: "financial", completed: "abstract", ranked: "postqual", failed: "abstract" };
 
 /** When the Bid Abstract is printed, the stepper and the side column (marked data-print-hide) are left out. */
 const PRINT_ABSTRACT_ONLY = "print:[&_div:has(>[data-print-hide])]:hidden";
@@ -66,8 +68,19 @@ function names(list: Array<{ supplierId: string }>): string {
 /** What happens next at this stage, and who acts. */
 function stageGuidance(evaluation: BidEvaluation): { who?: string; text: string } | null {
   switch (evaluation.status) {
+    case "opened":
+      return { who: "With the BAC Secretariat and TWG", text: "Start the evaluation, then record the completeness of each bid. The BAC confirms each bidder's eligibility." };
     case "completeness": {
       const pending = pendingCompleteness(evaluation);
+
+      if (PROCUREMENT_FROM_API) {
+        const eligibility = evaluation.bidders.filter((bidder) => bidder.completeness.result === "complete" && bidder.eligibility?.result === "pending");
+
+        return {
+          who: "With the BAC Secretariat and TWG, and the BAC for eligibility",
+          text: [pending.length > 0 ? `Record the documents found in each bid. Pending: ${names(pending)}.` : null, eligibility.length > 0 ? `Eligibility to be confirmed by the BAC: ${names(eligibility)}.` : null].filter(Boolean).join(" "),
+        };
+      }
 
       return {
         who: "With the BAC Secretariat and TWG",
@@ -182,6 +195,9 @@ function EvaluationContent() {
   const hideOnPrint = printAbstract ? "print:hidden" : undefined;
   const guidance = stageGuidance(evaluation);
   const evaluating = ["completeness", "technical", "financial"].includes(evaluation.status);
+  // Connected mode: findings of a reached stage can be recorded or corrected (with a reason) while the activity is under evaluation.
+  const stageOpen = (stage: "completeness" | "technical" | "financial") =>
+    PROCUREMENT_FROM_API ? evaluation.activityState === "evaluating" && STAGE_INDEX[evaluation.status] >= STAGE_INDEX[stage] && evaluation.status !== "ranked" : evaluation.status === stage;
 
   function handleDone(toStatus: string) {
     const message = afterEvaluationTransition(toStatus, { evaluation: current, postQuals, activities, user: sessionUser });
@@ -263,7 +279,8 @@ function EvaluationContent() {
               <StatusActionsCard
                 workflow={evaluationWorkflow}
                 record={evaluation}
-                onDone={handleDone}
+                onDone={PROCUREMENT_FROM_API ? (toStatus) => setTab(DEFAULT_TAB[toStatus as EvaluationStatus] ?? null) : handleDone}
+                runner={PROCUREMENT_FROM_API ? (actionCode, reason) => runEvaluationAction(current, actionCode, reason, computeRanking(current).map((entry) => entry.submissionId)) : undefined}
                 description={
                   guidance ? (
                     <div>
@@ -300,9 +317,9 @@ function EvaluationContent() {
             <Tabs tabs={tabs} value={activeTab} onChange={setTab} />
           </div>
 
-          {activeTab === "completeness" ? <CompletenessTab evaluation={evaluation} submissions={submissions} editable={evaluation.status === "completeness" && can("bidding.completeness.record")} /> : null}
-          {activeTab === "technical" ? <TechnicalTab evaluation={evaluation} submissions={submissions} editable={evaluation.status === "technical" && can("bidding.evaluation.record")} /> : null}
-          {activeTab === "financial" ? <FinancialTab evaluation={evaluation} submissions={submissions} editable={evaluation.status === "financial" && can("bidding.evaluation.record")} /> : null}
+          {activeTab === "completeness" ? <CompletenessTab evaluation={evaluation} submissions={submissions} editable={stageOpen("completeness") && can("bidding.completeness.record")} /> : null}
+          {activeTab === "technical" ? <TechnicalTab evaluation={evaluation} submissions={submissions} editable={stageOpen("technical") && can("bidding.evaluation.record")} /> : null}
+          {activeTab === "financial" ? <FinancialTab evaluation={evaluation} submissions={submissions} editable={stageOpen("financial") && can("bidding.evaluation.record")} /> : null}
           {activeTab === "abstract" ? <AbstractTab evaluation={evaluation} opening={opening} canGenerate={can("bidding.abstract.generate")} /> : null}
           {activeTab === "ranking" ? <RankingTab evaluation={evaluation} /> : null}
           {activeTab === "postqual" ? <PostQualTab evaluation={evaluation} postQuals={evaluationPostQuals} submissions={submissions} unresolvedProtests={unresolved} /> : null}
@@ -311,7 +328,7 @@ function EvaluationContent() {
             <Card title="Documents">
               <DocumentList
                 documents={evaluation.documents}
-                canUpload={can("document.version.upload")}
+                canUpload={!PROCUREMENT_FROM_API && can("document.version.upload")}
                 kinds={["TWG report", "TWG worksheet", "Bid Abstract", "Clarification request", "Supporting document"]}
                 onUpload={(file, kind) =>
                   patchBiddingRecord<BidEvaluation>(

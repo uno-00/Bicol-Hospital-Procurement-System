@@ -1,6 +1,7 @@
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { formatDateTime } from "@/lib/format";
 import { supplierName } from "@/mock/directory";
-import { defineWorkflow } from "@/mock/workflow";
+import { defineWorkflow, type WorkflowActionDef } from "@/mock/workflow";
 import { SAMPLE_QUORUM } from "./constants";
 import {
   biddersInContention,
@@ -16,6 +17,7 @@ import {
   quorumMet,
   videoSatisfied,
 } from "./rules";
+import type { MockRecord } from "@/mock/types";
 import type { BidEvaluation, BidOpening, BidProtest, BidSubmission, PostQualification } from "./types";
 
 function names(list: Array<{ supplierId: string }>): string {
@@ -81,12 +83,17 @@ export const openingWorkflow = defineWorkflow<BidOpening>({
           issues.push("No bids were received — declare a failed procurement instead.");
         }
 
-        if (!quorumMet(record)) {
-          issues.push(`Quorum not met: ${presentCount(record)} of ${SAMPLE_QUORUM.of} BAC members present; at least ${SAMPLE_QUORUM.required} required (pending BRHMC confirmation).`);
-        }
+        if (record.roster) {
+          // Connected mode: the backend's own quorum, observer and video checks (configured rules).
+          issues.push(...(record.gateProblems ?? []));
+        } else {
+          if (!quorumMet(record)) {
+            issues.push(`Quorum not met: ${presentCount(record)} of ${SAMPLE_QUORUM.of} BAC members present; at least ${SAMPLE_QUORUM.required} required (pending BRHMC confirmation).`);
+          }
 
-        if (!videoSatisfied(record)) {
-          issues.push("Record the video evidence reference first — required by the current configuration (pending BRHMC, DR-6).");
+          if (!videoSatisfied(record)) {
+            issues.push("Record the video evidence reference first — required by the current configuration (pending BRHMC, DR-6).");
+          }
         }
 
         return issues.length > 0 ? issues.join(" ") : null;
@@ -116,6 +123,70 @@ export const openingWorkflow = defineWorkflow<BidOpening>({
   ],
 });
 
+/**
+ * The actions of a workflow in connected mode: steps the backend does not have
+ * are dropped, and an action may start from other states.
+ */
+function connectedActions<R extends MockRecord>(actions: WorkflowActionDef<R>[], connected: { drop?: string[]; from?: Record<string, string[]> }): WorkflowActionDef<R>[] {
+  if (!PROCUREMENT_FROM_API) {
+    return actions;
+  }
+
+  return actions.filter((action) => !(connected.drop ?? []).includes(action.code)).map((action) => (connected.from?.[action.code] ? { ...action, from: connected.from[action.code] } : action));
+}
+
+/** Connected-mode evaluation actions: start, record the ranking, or declare a failure — each a backend step. */
+const CONNECTED_EVALUATION_ACTIONS: WorkflowActionDef<BidEvaluation>[] = [
+  {
+    code: "start_evaluation",
+    label: "Start evaluation",
+    from: ["opened"],
+    to: "completeness",
+    permission: "bidding.completeness.record",
+    confirmMessage: "The activity moves to evaluation. Completeness and eligibility findings can then be recorded for each opened bid.",
+    successMessage: "Evaluation started. Record the completeness and eligibility findings.",
+  },
+  {
+    code: "record_ranking",
+    label: "Record ranking",
+    from: ["completed"],
+    to: "ranked",
+    permission: "bidding.ranking.record",
+    confirmMessage:
+      "The responsive bids are recorded in the order shown on the Ranking tab, by calculated price. The system checks that the evaluation method is configured; post-qualification of the rank 1 bidder then starts.",
+    successMessage: "Ranking recorded. Post-qualification of the rank 1 bidder has started.",
+    guard: (record) => {
+      if (!record.abstractGeneratedAt) {
+        return "Generate the Bid Abstract first (BAC Secretariat).";
+      }
+
+      if (record.abstractStale) {
+        return "A finding changed after the Bid Abstract was generated. Generate it again first.";
+      }
+
+      return computeRanking(record).length === 0 ? "No responsive bid to rank." : null;
+    },
+  },
+  {
+    code: "declare_failed",
+    label: "Declare failed procurement",
+    from: ["completeness", "technical", "financial", "completed", "ranked"],
+    to: "failed",
+    permission: "bidding.failed.declare",
+    variant: "danger",
+    requiresReason: true,
+    reasonLabel: "Reason for declaring a failed procurement",
+    successMessage: "Failed procurement declared and recorded.",
+    guard: (record) => {
+      const remaining = biddersInContention(record);
+
+      return remaining > 0
+        ? `${remaining} bidder${remaining === 1 ? " remains" : "s remain"} in contention. A failure is declared only when no bidder remains — the next-ranked bidder is always considered first.`
+        : null;
+    },
+  },
+];
+
 /** Evaluation per activity: completeness → technical → financial → completed → ranked (FR-BID-005…007). */
 export const evaluationWorkflow = defineWorkflow<BidEvaluation>({
   id: "bidding.evaluation",
@@ -123,6 +194,7 @@ export const evaluationWorkflow = defineWorkflow<BidEvaluation>({
   entityLabel: "Bid evaluation",
   collection: "bidEvaluations",
   states: {
+    opened: { label: "Bids opened", tone: "info", description: "The bids are open and read. The evaluation starts when the BAC Secretariat or the TWG starts it on the activity." },
     completeness: { label: "Completeness check", tone: "info", description: "Checking each opened bid for the required documents. Original supplier files are never altered." },
     technical: { label: "Technical evaluation", tone: "info", description: "The TWG records pass or fail against every specification, with notes." },
     financial: { label: "Financial evaluation", tone: "info", description: "The TWG records the calculated bid price, including arithmetic corrections." },
@@ -130,7 +202,8 @@ export const evaluationWorkflow = defineWorkflow<BidEvaluation>({
     ranked: { label: "Ranked — post-qualification", tone: "info", description: "Ranking recorded (lowest calculated responsive bid first). Post-qualification proceeds in rank order." },
     failed: { label: "Failed procurement", tone: "danger", description: "No bidder remained in contention. Declared failed with a recorded reason.", terminal: true },
   },
-  actions: [
+  // Connected mode: the stage follows the recorded findings, so there are no "close stage" steps.
+  actions: PROCUREMENT_FROM_API ? CONNECTED_EVALUATION_ACTIONS : [
     {
       code: "close_completeness",
       label: "Close completeness check",
@@ -231,13 +304,15 @@ export const postQualWorkflow = defineWorkflow<PostQualification>({
   name: "Post-qualification",
   entityLabel: "Post-qualification",
   collection: "postQualifications",
+  // Connected mode: saving the findings readies the record for the decision; the backend has no submit or return step.
   states: {
     in_progress: { label: "In progress", tone: "info", description: "The TWG is verifying legal, technical and financial documents and conducting site and stock verification." },
-    for_decision: { label: "Findings submitted", tone: "info", description: "The TWG findings are with the BAC Chairperson for the pass or fail decision." },
+    for_decision: { label: PROCUREMENT_FROM_API ? "For decision" : "Findings submitted", tone: "info", description: "The TWG findings are with the BAC Chairperson for the pass or fail decision." },
     passed: { label: "Passed", tone: "success", description: "Post-qualified. The BAC may prepare its award recommendation, unless a protest is unresolved.", terminal: true },
     failed: { label: "Failed", tone: "danger", description: "Post-disqualified with a recorded reason. The next-ranked bidder is post-qualified.", terminal: true },
   },
-  actions: [
+  actions: connectedActions<PostQualification>([
+
     {
       code: "submit_findings",
       label: "Submit findings to the BAC Chair",
@@ -295,7 +370,7 @@ export const postQualWorkflow = defineWorkflow<PostQualification>({
       patch: (_record, context) => ({ decidedAt: context.at, decidedBy: context.actorName, decisionReason: context.reason }),
       notify: { roleCodes: ["twg_evaluator", "bac_secretariat"], title: "Post-qualification failed — next-ranked bidder to be post-qualified" },
     },
-  ],
+  ], { drop: ["submit_findings", "return_findings"] }),
 });
 
 /** Protests and motions for reconsideration (FR-BID-009). */
@@ -309,7 +384,7 @@ export const protestWorkflow = defineWorkflow<BidProtest>({
     under_review: { label: "Under review", tone: "info", description: "Taken up for review. Award steps for this activity remain suspended." },
     resolved: { label: "Resolved", tone: "success", description: "Decision recorded with its basis. This protest no longer blocks the award.", terminal: true },
   },
-  actions: [
+  actions: connectedActions<BidProtest>([
     {
       code: "take_up",
       label: "Take up for review",
@@ -348,5 +423,6 @@ export const protestWorkflow = defineWorkflow<BidProtest>({
       patch: (_record, context) => ({ decision: "denied" as const, decisionReason: context.reason, resolvedAt: context.at, resolvedBy: context.actorName }),
       notify: { roleCodes: ["bac_secretariat"], title: "Protest resolved — denied" },
     },
-  ],
+  // Connected mode: a filed protest is decided directly; the backend has no separate "take up" step.
+  ], { drop: ["take_up"], from: { grant: ["filed", "under_review"], deny: ["filed", "under_review"] } }),
 });

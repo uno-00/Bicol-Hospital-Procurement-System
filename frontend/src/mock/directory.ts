@@ -1,3 +1,5 @@
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { loadedCollection } from "@/mock/loaded-collections";
 import type { SupplierAccountDemo, SupplierBase } from "@/mock/types";
 
 /**
@@ -20,8 +22,17 @@ export const SUPPLIERS: SupplierBase[] = [
 
 export const SUPPLIERS_BY_ID = new Map(SUPPLIERS.map((supplier) => [supplier.id, supplier]));
 
+/** Connected mode: the suppliers loaded from the backend (the sample directory is not used). */
 export function supplierById(id: string | null | undefined): SupplierBase | undefined {
-  return id ? SUPPLIERS_BY_ID.get(id) : undefined;
+  if (!id) {
+    return undefined;
+  }
+
+  if (PROCUREMENT_FROM_API) {
+    return loadedCollection("suppliers").find((supplier) => supplier.id === id) as unknown as SupplierBase | undefined;
+  }
+
+  return SUPPLIERS_BY_ID.get(id);
 }
 
 export function supplierName(id: string | null | undefined): string {

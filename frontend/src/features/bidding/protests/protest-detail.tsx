@@ -8,6 +8,8 @@ import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history"
 import { DocumentList } from "@/components/workflow/documents";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { runProtestAction } from "@/lib/api/procurement-commands";
 import { formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
@@ -49,7 +51,7 @@ export function ProtestDetail({ protest }: { protest: BidProtest }) {
 
       <section className="space-y-3">
         <h3 className={SECTION_TITLE}>Next step</h3>
-        <NextStepActions workflow={protestWorkflow} record={protest} />
+        <NextStepActions workflow={protestWorkflow} record={protest} runner={PROCUREMENT_FROM_API ? (actionCode, reason) => runProtestAction(protest, actionCode, reason) : undefined} />
       </section>
 
       <DescriptionList
@@ -80,7 +82,7 @@ export function ProtestDetail({ protest }: { protest: BidProtest }) {
         <h3 className={SECTION_TITLE}>Documents</h3>
         <DocumentList
           documents={protest.documents}
-          canUpload={can("document.version.upload")}
+          canUpload={!PROCUREMENT_FROM_API && can("document.version.upload")}
           kinds={["Motion for reconsideration", "Protest", "Supporting evidence", "Legal opinion", "Resolution"]}
           onUpload={(file, kind) => {
             if (!user) {

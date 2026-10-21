@@ -1,5 +1,6 @@
 import { BUDGET_API_COLLECTIONS, BUDGET_FROM_API, PLANNING_API_COLLECTIONS, PLANNING_FROM_API, PROCUREMENT_API_COLLECTIONS, PROCUREMENT_FROM_API } from "@/config/env";
 import { registerRoleEditReader, type RoleEdit } from "@/mock/access/role-edit-source";
+import { registerCollectionReader } from "@/mock/loaded-collections";
 import { timestampFromToday } from "@/mock/clock";
 import { MOCK_MODULES } from "@/mock/modules";
 import type { AnyRecord, AuditEvent, NotificationItem } from "@/mock/types";
@@ -22,6 +23,7 @@ let serverSnapshot: MockState | null = null;
 
 // Role edits are read from the loaded state only — never from a seed still being built.
 registerRoleEditReader(() => (current?.collections.roleOverrides ?? []) as unknown as RoleEdit[]);
+registerCollectionReader((name) => current?.collections[name] ?? []);
 let seedSignature: string | null = null;
 const listeners = new Set<() => void>();
 

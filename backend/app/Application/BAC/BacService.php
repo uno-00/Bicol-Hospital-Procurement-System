@@ -119,6 +119,26 @@ final class BacService
         });
     }
 
+    /**
+     * The BAC members seated today, for the opening's attendance roster.
+     *
+     * @return list<array{user_id: int, member_role: string}>
+     */
+    public function activeBacMembers(): array
+    {
+        $today = $this->clock->now()->format('Y-m-d');
+
+        return BacCommitteeMember::query()
+            ->where('effective_from', '<=', $today)
+            ->where(fn ($query) => $query->whereNull('effective_to')->orWhere('effective_to', '>=', $today))
+            ->whereIn('member_role', ['chairperson', 'vice_chairperson', 'member', 'provisional_member'])
+            ->whereHas('committee', fn ($query) => $query->where('kind', 'bac')->where('effective_from', '<=', $today)->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $today)))
+            ->orderBy('id')
+            ->get(['user_id', 'member_role'])
+            ->map(static fn ($member): array => ['user_id' => (int) $member->user_id, 'member_role' => (string) $member->member_role])
+            ->all();
+    }
+
     /** True when the user is an active BAC (not TWG) member today. */
     public function isActiveBacMember(int $userId): bool
     {

@@ -17,7 +17,9 @@ import { DocumentList } from "@/components/workflow/documents";
 import { LifecycleStepper } from "@/components/workflow/lifecycle";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { runOpeningAction } from "@/lib/api/procurement-commands";
 import { LinkedRecordsCard, type LinkedItem } from "@/features/bidding/linked-records";
 import { AttendancePanel, VideoEvidenceCard } from "@/features/bidding/opening/attendance";
 import { ControlRoom, OpenBidsDialog, RehearsalPanel } from "@/features/bidding/opening/control-room";
@@ -92,7 +94,7 @@ function OpeningContent() {
   const openAvailability = evaluateActions(openingWorkflow, opening, actorOf(user)).find((item) => item.action.code === "open_bids");
   const activeTab = tab ?? (opening.status === "opened" ? "record" : "submissions");
   const canSimulate = canAny(["bidding.intake.close", "bidding.opening.execute", "bidding.opening.prepare"]);
-  const showRehearsal = preparing && (canSimulate || Boolean(opening.simulatedNow)) && (Boolean(opening.simulatedNow) || !deadlinePassed(opening));
+  const showRehearsal = !PROCUREMENT_FROM_API && preparing && (canSimulate || Boolean(opening.simulatedNow)) && (Boolean(opening.simulatedNow) || !deadlinePassed(opening));
   const activityProtests = protests.filter((item) => item.activityId === activityId);
   const unresolvedProtests = activityProtests.filter((item) => item.status !== "resolved").length;
 
@@ -108,7 +110,21 @@ function OpeningContent() {
     }
   }
 
-  function confirmOpen(): string | void {
+  async function confirmOpen(): Promise<string | void> {
+    if (PROCUREMENT_FROM_API) {
+      // The backend checks the quorum, observers, video and key custody, then unseals and records the opening.
+      const outcome = await runOpeningAction(current, "open_bids");
+
+      if (!outcome.ok) {
+        return outcome.error;
+      }
+
+      toast.success("Bids opened. Amounts have been read and recorded.");
+      setTab("record");
+
+      return;
+    }
+
     const result = runTransition(openingWorkflow, current.id, "open_bids", actorOf(sessionUser));
 
     if (!result.ok) {
@@ -184,7 +200,8 @@ function OpeningContent() {
           <StatusActionsCard
             workflow={openingWorkflow}
             record={opening}
-            onDone={handleDone}
+            onDone={PROCUREMENT_FROM_API ? (toStatus) => (toStatus === "opened" ? setTab("record") : undefined) : handleDone}
+            runner={PROCUREMENT_FROM_API ? (actionCode, reason) => runOpeningAction(current, actionCode, reason) : undefined}
             intercept={{ open_bids: () => setConfirmingOpen(true) }}
             waiting={waiting}
             footer={
@@ -242,7 +259,7 @@ function OpeningContent() {
           <Card title="Documents">
             <DocumentList
               documents={opening.documents}
-              canUpload={can("document.version.upload")}
+              canUpload={!PROCUREMENT_FROM_API && can("document.version.upload")}
               kinds={["Minutes of opening", "Attendance sheet", "Abstract as read", "Bid bulletin", "Observer invitation", "Supporting document"]}
               onUpload={(file, kind) =>
                 patchBiddingRecord<BidOpening>(

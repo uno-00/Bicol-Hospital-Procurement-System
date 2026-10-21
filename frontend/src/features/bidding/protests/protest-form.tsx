@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { fileProtest } from "@/lib/api/procurement-commands";
 import { addNotification, newId, nowIso } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
 import { supplierName } from "@/mock/directory";
@@ -60,13 +62,14 @@ export function ProtestForm({
     setErrors((current) => ({ ...current, [field]: undefined }));
   }
 
-  function save() {
+  async function save() {
     const nextErrors: Errors = {};
 
     if (!activityId) nextErrors.activityId = "Choose the procurement the filing concerns.";
     if (!supplierId || !bidders.some((item) => item.supplierId === supplierId)) nextErrors.supplierId = "Choose the bidder who filed it.";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(filedDate)) nextErrors.filedDate = "Enter the date the filing was received.";
-    else if (filedDate > DEMO_TODAY) nextErrors.filedDate = "The filing date cannot be in the future.";
+    // Connected mode records the filing as received when it is saved, so no date is entered.
+    if (!PROCUREMENT_FROM_API && !/^\d{4}-\d{2}-\d{2}$/.test(filedDate)) nextErrors.filedDate = "Enter the date the filing was received.";
+    else if (!PROCUREMENT_FROM_API && filedDate > DEMO_TODAY) nextErrors.filedDate = "The filing date cannot be in the future.";
     if (contested.trim().length < 10) nextErrors.contested = "State the decision being contested (at least 10 characters).";
     if (grounds.trim().length < 30) nextErrors.grounds = "Summarise the bidder's grounds (at least 30 characters).";
 
@@ -78,6 +81,20 @@ export function ProtestForm({
     const opening = eligible.find((item) => item.activityId === activityId);
 
     if (!user || !opening) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      // The backend numbers the filing and records it as received now; the award steps are blocked until it is resolved.
+      const outcome = await fileProtest(activityId, { kind, supplierId, contestedDecision: contested.trim(), grounds: grounds.trim() });
+
+      if (!outcome.ok) {
+        toast.error("Filing not recorded", outcome.error);
+        return;
+      }
+
+      toast.success(`${PROTEST_KIND_LABELS[kind]} recorded`, "The award recommendation is blocked until it is resolved.");
+      onClose();
       return;
     }
 
@@ -139,7 +156,7 @@ export function ProtestForm({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Record filing</Button>
+          <Button onClick={() => void save()}>Record filing</Button>
         </>
       }
     >
@@ -179,22 +196,26 @@ export function ProtestForm({
             options={(Object.keys(PROTEST_KIND_LABELS) as ProtestKind[]).map((value) => ({ value, label: PROTEST_KIND_LABELS[value] }))}
           />
         </Field>
-        <Field label="Date received" htmlFor="protest-date" required error={errors.filedDate}>
-          <Input
-            id="protest-date"
-            type="date"
-            max={DEMO_TODAY}
-            value={filedDate}
-            invalid={Boolean(errors.filedDate)}
-            onChange={(event) => {
-              setFiledDate(event.target.value);
-              clear("filedDate");
-            }}
-          />
-        </Field>
-        <Field label="Time received" htmlFor="protest-time">
-          <Input id="protest-time" type="time" value={filedTime} onChange={(event) => setFiledTime(event.target.value)} />
-        </Field>
+        {PROCUREMENT_FROM_API ? null : (
+          <Field label="Date received" htmlFor="protest-date" required error={errors.filedDate}>
+            <Input
+              id="protest-date"
+              type="date"
+              max={DEMO_TODAY}
+              value={filedDate}
+              invalid={Boolean(errors.filedDate)}
+              onChange={(event) => {
+                setFiledDate(event.target.value);
+                clear("filedDate");
+              }}
+            />
+          </Field>
+        )}
+        {PROCUREMENT_FROM_API ? null : (
+          <Field label="Time received" htmlFor="protest-time">
+            <Input id="protest-time" type="time" value={filedTime} onChange={(event) => setFiledTime(event.target.value)} />
+          </Field>
+        )}
         <Field label="Decision being contested" htmlFor="protest-contested" required error={errors.contested} className="sm:col-span-2" hint="For example: post-disqualification notice dated 7 Sep 2026">
           <Input
             id="protest-contested"

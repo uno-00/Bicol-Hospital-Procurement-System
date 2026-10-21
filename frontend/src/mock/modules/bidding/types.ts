@@ -96,9 +96,15 @@ export interface BidOpening extends MockRecord {
   /** Prototype-only: a simulated "now" so reviewers can try intake closure before the real deadline. */
   simulatedNow?: string;
   documents: DocumentRef[];
+  /** Connected mode: the BAC members seated today, the configured quorum rule (null until set, open item 7) and what still blocks the opening. */
+  roster?: Array<{ memberId: string; name: string; role: string }>;
+  quorum?: { members: number | null; observers: number | null } | null;
+  gateProblems?: string[];
+  recordHash?: string;
 }
 
-export type EvaluationStatus = "completeness" | "technical" | "financial" | "completed" | "ranked" | "failed";
+/** "opened" exists only in connected mode: bids are open and the evaluation has not been started on the activity. */
+export type EvaluationStatus = "opened" | "completeness" | "technical" | "financial" | "completed" | "ranked" | "failed";
 
 export interface Specification {
   id: string;
@@ -146,7 +152,11 @@ export interface EvaluationBidder {
     notes?: string;
     recordedBy?: string;
     recordedAt?: string;
+    /** Connected mode: the TWG's recorded financial result. */
+    result?: ItemResult;
   };
+  /** Connected mode: eligibility confirmed by the BAC (a separate finding on the backend). */
+  eligibility?: { result: "pending" | "eligible" | "ineligible"; notes?: string; recordedBy?: string; recordedAt?: string };
 }
 
 export type PostQualStanding = "not_started" | "in_progress" | "for_decision" | "passed" | "failed";
@@ -184,6 +194,10 @@ export interface BidEvaluation extends MockRecord {
   failedAt?: string;
   failureReason?: string;
   documents: DocumentRef[];
+  /** Connected mode: the activity's workflow state, and whether a later finding made the abstract out of date. */
+  activityState?: string;
+  abstractStale?: boolean;
+  rankingVersion?: number;
 }
 
 export type PostQualStatus = "in_progress" | "for_decision" | "passed" | "failed";
@@ -215,6 +229,8 @@ export interface PostQualification extends MockRecord {
   twgLeadId: string;
   checklist: PostQualItem[];
   siteVisit?: { date: string; location: string; findings: string };
+  /** Connected mode: the TWG summary of findings, used when no checklist is configured. */
+  summary?: string;
   decidedAt?: string;
   decidedBy?: string;
   decisionReason?: string;

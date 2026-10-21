@@ -53,6 +53,11 @@ export function officeCodeOf(officeId: string | null | undefined): string | null
   return OFFICES.find((office) => office.id === officeId)?.code ?? null;
 }
 
+/** User id of the screens' directory → the email the backend knows. Ids that are already emails pass through. */
+export function emailOf(userId: string): string {
+  return USERS.find((user) => user.id === userId)?.email ?? userId;
+}
+
 /** Email from the backend → user id of the screens' directory. */
 export function userIdOf(email: unknown): string {
   return typeof email === "string" ? (userIdByEmail.get(email) ?? email) : "";
@@ -257,8 +262,206 @@ function mapProcurementWorkspace(workspace: { collections: Record<string, Row[]>
     clarifications: [],
   }));
   mapped.supplierRequirements = mapList(c.supplierRequirements, (row) => ({ ...row, id: row.code }));
+  mapped.bidSubmissions = mapList(c.bidSubmissions, (row) => ({
+    ...row,
+    bidAmount: row.bidAmount ?? undefined,
+    withdrawnAt: row.withdrawnAt ?? undefined,
+  }));
+  mapped.bidOpenings = mapList(c.bidOpenings, (row) => ({
+    ...withOffice(row, "officeId"),
+    projectKey: row.activityId,
+    bidDeadline: row.bidDeadline ?? "",
+    openingAt: row.openingAt ?? "",
+    attendance: mapList(row.attendance, (entry) => ({ ...entry, memberId: userIdOf(entry.memberId), note: entry.note ?? undefined })),
+    roster: mapList(row.roster, (member) => ({ ...member, memberId: userIdOf(member.memberId) })),
+    observers: mapList(row.observers, (observer) => ({ ...observer, recordedBy: userIdOf(observer.recordedBy) })),
+    video: { required: Boolean((row.video as Row | null)?.required), reference: (row.video as Row | null)?.reference ?? undefined },
+    receivedCount: row.receivedCount ?? undefined,
+    intakeClosedAt: row.intakeClosedAt ?? undefined,
+    openedAt: row.openedAt ?? undefined,
+    openedBy: row.openedBy ? (USERS.find((user) => user.email === row.openedBy)?.name ?? row.openedBy) : undefined,
+    readings: Array.isArray(row.readings) ? mapList(row.readings, (reading) => ({ ...reading, remarks: undefined })) : undefined,
+    recordVersion: row.recordVersion ?? undefined,
+    recordHash: row.recordHash ?? undefined,
+    documents: [],
+    history: [],
+  }));
+
+  mapped.bidEvaluations = mapList(c.bidEvaluations, (row) => mapEvaluation(row, c));
+  const activityOf = (activityId: unknown) => ((c.procurementActivities ?? []) as Row[]).find((activity) => activity.id === activityId);
+  mapped.postQualifications = mapList(c.postQualifications, (row) => {
+    const activity = activityOf(row.activityId);
+    const findings = (row.findings ?? null) as Row | null;
+    const saved = Array.isArray(findings?.checklist) ? (findings.checklist as Row[]) : [];
+    // The configured checklist (FR-BID-008); a saved item that is no longer configured stays as recorded.
+    const configured = mapList(row.checklistItems, (item) => ({ id: item.id, label: item.label, group: postQualGroupOf(String(item.id)) }));
+    const checklist = [
+      ...configured.map((item) => {
+        const recorded = saved.find((entry) => entry.id === item.id);
+
+        return { ...item, result: recorded?.result ?? "pending", note: recorded?.note ?? undefined };
+      }),
+      ...saved.filter((entry) => !configured.some((item) => item.id === entry.id)),
+    ];
+
+    return {
+      id: row.id,
+      status: row.status === "in_progress" && findings ? "for_decision" : row.status,
+      activityId: row.activityId,
+      activityRef: activity?.referenceNo ?? "",
+      projectKey: row.activityId,
+      title: activity?.title ?? "",
+      officeId: officeIdOf(activity?.officeId),
+      evaluationId: row.activityId,
+      submissionId: row.submissionId,
+      supplierId: row.supplierId,
+      rank: row.rank,
+      calculatedAmount: row.calculatedAmount,
+      noticeSentAt: row.createdAt ?? "",
+      documentsDueAt: "",
+      twgLeadId: userIdOf(row.twgLead),
+      checklist,
+      siteVisit: (findings?.siteVisit as Row | undefined) ?? undefined,
+      summary: (findings?.summary as string | undefined) ?? undefined,
+      decidedAt: row.decidedAt ?? undefined,
+      decidedBy: row.decidedBy ? (USERS.find((user) => user.email === row.decidedBy)?.name ?? row.decidedBy) : undefined,
+      decisionReason: row.decisionReason ?? undefined,
+      recordVersion: row.recordVersion,
+      documents: [],
+      history: [],
+      createdAt: row.createdAt ?? "",
+      updatedAt: row.decidedAt ?? row.createdAt ?? "",
+    };
+  });
+  mapped.bidProtests = mapList(c.bidProtests, (row) => {
+    const activity = activityOf(row.activityId);
+
+    return {
+      ...row,
+      activityRef: activity?.referenceNo ?? "",
+      title: activity?.title ?? "",
+      officeId: officeIdOf(activity?.officeId),
+      supplierId: row.supplierId ?? "",
+      receivedBy: USERS.find((user) => user.email === row.receivedBy)?.name ?? row.receivedBy,
+      decision: row.decision ?? undefined,
+      decisionReason: row.decisionReason ?? undefined,
+      resolvedAt: row.resolvedAt ?? undefined,
+      resolvedBy: row.resolvedBy ? (USERS.find((user) => user.email === row.resolvedBy)?.name ?? row.resolvedBy) : undefined,
+      documents: [],
+      history: [],
+      createdAt: row.filedAt,
+      updatedAt: row.resolvedAt ?? row.filedAt,
+    };
+  });
 
   return mapped as unknown as Record<string, AnyRecord[]>;
+}
+
+/** A configured post-qualification item's group, from its code prefix (legal., technical., financial.); anything else is verification. */
+function postQualGroupOf(code: string): string {
+  const prefix = code.split(".")[0];
+
+  return ["legal", "technical", "financial"].includes(prefix) ? prefix : "verification";
+}
+
+type Entry = { result: string; data?: Row | null; version: number; reason?: string | null; recordedBy?: string | null; recordedAt?: string | null } | null;
+
+/**
+ * A backend evaluation → the screens' evaluation record. The backend keeps
+ * versioned findings per bid and has no evaluation sub-stages, so the stage
+ * shown is derived from what has been recorded.
+ */
+function mapEvaluation(row: Row, c: Record<string, Row[]>): Row {
+  const submissions = (c.bidSubmissions ?? []) as Row[];
+  const postQuals = (c.postQualifications ?? []) as Row[];
+  const bidders = mapList(row.bidders, (bidder) => {
+    const completeness = bidder.completeness as Entry;
+    const eligibility = bidder.eligibility as Entry;
+    const technical = bidder.technical as Entry;
+    const financial = bidder.financial as Entry;
+    const submission = submissions.find((item) => item.id === bidder.submissionId);
+
+    return {
+      submissionId: bidder.submissionId,
+      supplierId: bidder.supplierId,
+      receiptNo: bidder.receiptNo,
+      amountAsRead: bidder.amountAsRead,
+      bidSecurity: submission?.bidSecurity ?? null,
+      completeness: completeness
+        ? { result: completeness.result, missing: (completeness.data?.missing as string[] | undefined) ?? [], notes: (completeness.data?.notes as string | undefined) ?? completeness.reason ?? undefined, recordedBy: completeness.recordedBy ?? undefined, recordedAt: completeness.recordedAt ?? undefined }
+        : { result: "pending", missing: [] },
+      eligibility: eligibility
+        ? { result: eligibility.result, notes: (eligibility.data?.notes as string | undefined) ?? eligibility.reason ?? undefined, recordedBy: eligibility.recordedBy ?? undefined, recordedAt: eligibility.recordedAt ?? undefined }
+        : { result: "pending" },
+      technical: technical
+        ? { result: technical.result, items: (technical.data?.items as Row[] | undefined) ?? [], recordedBy: technical.recordedBy ?? undefined, recordedAt: technical.recordedAt ?? undefined, version: technical.version }
+        : { result: "pending", items: [], version: 0 },
+      financial: financial
+        ? {
+            calculatedAmount: financial.data?.calculated_amount,
+            corrections: (financial.data?.corrections as Row[] | undefined) ?? [],
+            notes: (financial.data?.notes as string | undefined) ?? undefined,
+            recordedBy: financial.recordedBy ?? undefined,
+            recordedAt: financial.recordedAt ?? undefined,
+            result: financial.result,
+          }
+        : { corrections: [] },
+    };
+  });
+  const state = String(row.activityState ?? "");
+  const usable = (bidder: Row) => (bidder.completeness as Row).result === "complete" && (bidder.eligibility as Row).result === "eligible";
+  const status =
+    state === "failed" || state === "cancelled"
+      ? "failed"
+      : Array.isArray(row.ranking)
+        ? "ranked"
+        : state === "opened"
+          ? "opened"
+          : bidders.some((bidder) => (bidder.completeness as Row).result === "pending" || ((bidder.completeness as Row).result === "complete" && (bidder.eligibility as Row).result === "pending"))
+            ? "completeness"
+            : bidders.some((bidder) => usable(bidder) && (bidder.technical as Row).result === "pending")
+              ? "technical"
+              : bidders.some((bidder) => usable(bidder) && (bidder.technical as Row).result === "pass" && (bidder.financial as Row).calculatedAmount === undefined)
+                ? "financial"
+                : "completed";
+  const standingOf = (submissionId: unknown) => {
+    const postQual = postQuals.find((item) => item.submissionId === submissionId);
+
+    return postQual ? (postQual.status === "passed" || postQual.status === "failed" || postQual.status === "for_decision" ? postQual.status : "in_progress") : "not_started";
+  };
+  const twgIds = Array.isArray(row.twgMemberIds) ? (row.twgMemberIds as string[]) : [];
+
+  return {
+    id: row.id,
+    status,
+    activityId: row.activityId,
+    activityRef: row.activityRef,
+    projectKey: row.activityId,
+    title: row.title,
+    officeId: officeIdOf(row.officeId),
+    abc: row.abc,
+    modeLabel: row.modeLabel ?? "",
+    openedAt: row.openedAt ?? "",
+    twgMemberIds: twgIds.map(userIdOf),
+    twgMembers: twgIds.map((email) => USERS.find((user) => user.email === email)?.name ?? email),
+    specifications: row.specifications ?? [],
+    completenessItems: row.completenessItems ?? [],
+    bidders,
+    abstractNo: row.abstractNo ?? undefined,
+    abstractGeneratedAt: row.abstractGeneratedAt ?? undefined,
+    abstractStale: Boolean(row.abstractStale),
+    ranking: Array.isArray(row.ranking)
+      ? (row.ranking as Row[]).map((entry) => ({ rank: entry.rank, submissionId: entry.submission_id, supplierId: String(entry.supplier_id), calculatedAmount: entry.calculated_amount ?? "0.00", postQual: standingOf(entry.submission_id) }))
+      : undefined,
+    rankingVersion: row.rankingVersion ?? undefined,
+    rankedAt: row.rankedAt ?? undefined,
+    rankedBy: row.rankedBy ? (USERS.find((user) => user.email === row.rankedBy)?.name ?? row.rankedBy) : undefined,
+    activityState: state,
+    documents: [],
+    history: [],
+    createdAt: row.openedAt ?? "",
+    updatedAt: row.openedAt ?? "",
+  };
 }
 
 const FILE_TYPES = new Set(["pdf", "docx", "xlsx", "jpg", "png"]);

@@ -14,7 +14,9 @@ import { Segmented } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { DocumentList } from "@/components/workflow/documents";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { recordPostQualFindings, runPostQualAction } from "@/lib/api/procurement-commands";
 import { formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
@@ -51,15 +53,20 @@ function FindingsForm({ record, onClose }: { record: PostQualification; onClose:
   const [visitDate, setVisitDate] = useState(toLocalInput(record.siteVisit?.date));
   const [location, setLocation] = useState(record.siteVisit?.location ?? "");
   const [findings, setFindings] = useState(record.siteVisit?.findings ?? "");
+  const [summary, setSummary] = useState(record.summary ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Connected mode with no configured checklist (FR-BID-008): the TWG writes a summary of what was verified.
+  const needsSummary = PROCUREMENT_FROM_API && items.length === 0;
 
   function update(id: string, change: { result?: ItemResult; note?: string }) {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...change } : item)));
     setErrors((current) => ({ ...current, [id]: "" }));
   }
 
-  function save() {
+  async function save() {
     const nextErrors: Record<string, string> = {};
+
+    if (needsSummary && summary.trim().length < 20) nextErrors.summary = "Summarise the legal, technical and financial verification (at least 20 characters).";
 
     for (const item of items) {
       if (item.result === "fail" && item.note.trim().length < 10) nextErrors[item.id] = "State the finding (at least 10 characters).";
@@ -83,6 +90,28 @@ function FindingsForm({ record, onClose }: { record: PostQualification; onClose:
     }
 
     const assessed = items.filter((item) => item.result !== "pending").length;
+
+    if (PROCUREMENT_FROM_API) {
+      if (assessed < items.length) {
+        toast.error("Findings not saved", `Assess every checklist item first (${items.length - assessed} pending).`);
+        return;
+      }
+
+      const outcome = await recordPostQualFindings(record.id, {
+        checklist: items.map((item) => ({ id: item.id, group: item.group, label: item.label, result: item.result, note: item.note.trim() || undefined })),
+        siteVisit: anyVisit ? { date: `${visitDate}:00+08:00`, location: location.trim(), findings: findings.trim() } : undefined,
+        summary: summary.trim() || undefined,
+      });
+
+      if (!outcome.ok) {
+        toast.error("Findings not saved", outcome.error);
+        return;
+      }
+
+      toast.success("Findings saved", "They are with the BAC Chairperson for the pass or fail decision.");
+      onClose();
+      return;
+    }
 
     patchBiddingRecord<PostQualification>(
       "postQualifications",
@@ -111,7 +140,7 @@ function FindingsForm({ record, onClose }: { record: PostQualification; onClose:
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Save findings</Button>
+          <Button onClick={() => void save()}>Save findings</Button>
         </>
       }
     >
@@ -142,6 +171,11 @@ function FindingsForm({ record, onClose }: { record: PostQualification; onClose:
             </ul>
           </section>
         ))}
+        {needsSummary ? (
+          <Field label="Summary of findings" htmlFor="pq-summary" required error={errors.summary || null} hint="No post-qualification checklist is configured yet (FR-BID-008).">
+            <Textarea id="pq-summary" rows={4} value={summary} invalid={Boolean(errors.summary)} onChange={(event) => setSummary(event.target.value)} />
+          </Field>
+        ) : null}
         <section className="space-y-3">
           <h3 className={GROUP_TITLE}>Site and stock verification visit</h3>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -193,7 +227,13 @@ function PostQualDetail({
 
   return (
     <div className="space-y-6">
-      <StatusActionsCard workflow={postQualWorkflow} record={record} onDone={handleDone} title="Next step for this bidder">
+      <StatusActionsCard
+        workflow={postQualWorkflow}
+        record={record}
+        onDone={PROCUREMENT_FROM_API ? undefined : handleDone}
+        runner={PROCUREMENT_FROM_API ? (actionCode, reason) => runPostQualAction(record, actionCode, reason) : undefined}
+        title="Next step for this bidder"
+      >
         {record.status === "passed" && unresolvedProtests.length > 0 ? (
           <Alert tone="warning" icon={Gavel} title="Award recommendation blocked">
             {unresolvedProtests.map((protest) => protest.referenceNo).join(", ")} must be resolved first.
@@ -213,7 +253,7 @@ function PostQualDetail({
       <Card
         title={`${supplierName(record.supplierId)} — rank ${record.rank}`}
         actions={
-          record.status === "in_progress" && can("bidding.postqual.conduct") ? (
+          (record.status === "in_progress" || (PROCUREMENT_FROM_API && record.status === "for_decision")) && can("bidding.postqual.conduct") ? (
             <Button size="sm" variant="outline" icon={PencilLine} onClick={() => setEditing(true)}>
               Update findings
             </Button>
@@ -225,9 +265,9 @@ function PostQualDetail({
             columns={2}
             items={[
               { label: "Notice of post-qualification", value: formatDateTime(record.noticeSentAt), hint: "Served by the BAC Secretariat — tracked, not transmitted" },
-              { label: "Documents due", value: formatDateTime(record.documentsDueAt) },
+              { label: "Documents due", value: record.documentsDueAt ? formatDateTime(record.documentsDueAt) : "Period not configured" },
               { label: "TWG lead", value: userName(record.twgLeadId) },
-              { label: "Checklist", value: pending > 0 ? `${record.checklist.length - pending} of ${record.checklist.length} assessed` : "All items assessed" },
+              { label: "Checklist", value: record.checklist.length === 0 ? "No checklist configured (FR-BID-008)" : pending > 0 ? `${record.checklist.length - pending} of ${record.checklist.length} assessed` : "All items assessed" },
               ...(record.decidedAt ? [{ label: "Decision", value: `${record.status === "passed" ? "Passed" : "Failed"} — ${record.decidedBy ?? ""}`, hint: formatDateTime(record.decidedAt) }] : []),
             ]}
           />
@@ -254,6 +294,12 @@ function PostQualDetail({
               </ul>
             </section>
           ))}
+          {record.summary ? (
+            <section>
+              <h3 className={GROUP_TITLE}>Summary of findings</h3>
+              <p className="mt-1.5 text-sm text-slate-700">{record.summary}</p>
+            </section>
+          ) : null}
           {record.siteVisit ? (
             <section>
               <h3 className={GROUP_TITLE}>Site and stock verification visit</h3>
@@ -269,7 +315,7 @@ function PostQualDetail({
       <Card title="Documents">
         <DocumentList
           documents={record.documents}
-          canUpload={can("document.version.upload")}
+          canUpload={!PROCUREMENT_FROM_API && can("document.version.upload")}
           kinds={["Mayor's permit", "Tax clearance", "Financial statements", "Post-qualification report", "Notice", "Supporting document"]}
           onUpload={(file, kind) => {
             if (!user) {

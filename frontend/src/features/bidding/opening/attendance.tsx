@@ -10,8 +10,10 @@ import { ProgressBar } from "@/components/ui/feedback";
 import { Checkbox, Field, Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
-import { BAC_ROSTER, SAMPLE_QUORUM } from "@/mock/modules/bidding/constants";
-import { presentCount } from "@/mock/modules/bidding/rules";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordAttendance, recordVideoReference } from "@/lib/api/procurement-commands";
+import { SAMPLE_QUORUM } from "@/mock/modules/bidding/constants";
+import { openingRoster, presentCount, quorumOf } from "@/mock/modules/bidding/rules";
 import type { BidOpening } from "@/mock/modules/bidding/types";
 import { actorOf, useSession } from "@/mock/session";
 import { patchBiddingRecord } from "../store-ops";
@@ -20,11 +22,35 @@ import { SampleValueNote } from "../ui";
 function AttendanceForm({ opening, onClose }: { opening: BidOpening; onClose: () => void }) {
   const { user } = useSession();
   const toast = useToast();
-  const [rows, setRows] = useState(() => BAC_ROSTER.map((member) => opening.attendance.find((entry) => entry.memberId === member.id) ?? { memberId: member.id, present: false }));
+  const roster = openingRoster(opening);
+  const quorum = quorumOf(opening);
+  const [rows, setRows] = useState(() => roster.map((member) => opening.attendance.find((entry) => entry.memberId === member.id) ?? { memberId: member.id, present: false }));
+  const [saving, setSaving] = useState(false);
   const present = rows.filter((row) => row.present).length;
 
-  function save() {
+  async function save() {
     if (!user) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const changed = rows.filter((row) => {
+        const before = opening.attendance.find((entry) => entry.memberId === row.memberId);
+
+        return before === undefined ? row.present || Boolean(row.note?.trim()) : before.present !== row.present || (before.note ?? "") !== (row.note?.trim() ?? "");
+      });
+
+      setSaving(true);
+      const outcome = await recordAttendance(opening.activityId, changed.map((row) => ({ ...row, note: row.note?.trim() || undefined })));
+      setSaving(false);
+
+      if (!outcome.ok) {
+        toast.error("Attendance not saved", outcome.error);
+        return;
+      }
+
+      toast.success("Attendance recorded", quorum.required === null ? "No quorum rule is configured yet." : present >= quorum.required ? "Quorum is met for the opening." : `Quorum not yet met: ${quorum.required} members are needed.`);
+      onClose();
       return;
     }
 
@@ -33,8 +59,8 @@ function AttendanceForm({ opening, onClose }: { opening: BidOpening; onClose: ()
       opening.id,
       { attendance: rows.map((row) => ({ memberId: row.memberId, present: row.present, note: row.note?.trim() || undefined })) },
       actorOf(user),
-      `Recorded BAC attendance for ${opening.activityRef}: ${present} of ${BAC_ROSTER.length} present`,
-      { historyAction: `Recorded BAC attendance (${present} of ${BAC_ROSTER.length} present)` },
+      `Recorded BAC attendance for ${opening.activityRef}: ${present} of ${roster.length} present`,
+      { historyAction: `Recorded BAC attendance (${present} of ${roster.length} present)` },
     );
     toast.success("Attendance recorded", present >= SAMPLE_QUORUM.required ? "Quorum is met for the opening." : `Quorum not yet met: ${SAMPLE_QUORUM.required} members are needed.`);
     onClose();
@@ -45,20 +71,22 @@ function AttendanceForm({ opening, onClose }: { opening: BidOpening; onClose: ()
       open
       onClose={onClose}
       title="Record BAC attendance"
-      description={`Mark the regular members present at the opening venue. ${SAMPLE_QUORUM.required} of ${SAMPLE_QUORUM.of} constitute a quorum.`}
+      description={quorum.required === null ? "Mark the regular members present at the opening venue. No quorum rule is configured yet (open item 7)." : `Mark the regular members present at the opening venue. ${quorum.required} of ${quorum.of} constitute a quorum.`}
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Save attendance</Button>
+          <Button onClick={() => void save()} loading={saving}>
+            Save attendance
+          </Button>
         </>
       }
     >
       <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
         {rows.map((row, index) => {
-          const member = BAC_ROSTER.find((candidate) => candidate.id === row.memberId);
+          const member = roster.find((candidate) => candidate.id === row.memberId);
 
           return (
             <li key={row.memberId} className="grid gap-3 px-4 py-3 sm:grid-cols-2 sm:items-center">
@@ -85,8 +113,8 @@ function AttendanceForm({ opening, onClose }: { opening: BidOpening; onClose: ()
         })}
       </ul>
       <p className="mt-3 text-sm text-slate-600">
-        <span className="font-semibold tabular-nums">{present}</span> of {SAMPLE_QUORUM.of} present ·{" "}
-        {present >= SAMPLE_QUORUM.required ? <span className="font-medium text-slate-900">quorum met</span> : <span className="font-medium text-amber-700">no quorum yet</span>}
+        <span className="font-semibold tabular-nums">{present}</span> of {quorum.of} present ·{" "}
+        {quorum.required !== null && present >= quorum.required ? <span className="font-medium text-slate-900">quorum met</span> : <span className="font-medium text-amber-700">no quorum yet</span>}
       </p>
     </Modal>
   );
@@ -96,7 +124,9 @@ export function AttendancePanel({ opening, editable }: { opening: BidOpening; ed
   const [editing, setEditing] = useState(false);
   const present = presentCount(opening);
   const recorded = opening.attendance.some((entry) => entry.present);
-  const met = present >= SAMPLE_QUORUM.required;
+  const roster = openingRoster(opening);
+  const quorum = quorumOf(opening);
+  const met = quorum.required !== null && present >= quorum.required;
 
   return (
     <Card
@@ -112,13 +142,17 @@ export function AttendancePanel({ opening, editable }: { opening: BidOpening; ed
     >
       <div className="space-y-3 px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <ProgressBar value={present} max={SAMPLE_QUORUM.of} tone={!recorded ? "neutral" : met ? "brand" : "warning"} label={`${present} of ${SAMPLE_QUORUM.of} present`} className="min-w-56 flex-1" />
+          <ProgressBar value={present} max={Math.max(quorum.of, 1)} tone={!recorded ? "neutral" : met ? "brand" : "warning"} label={`${present} of ${quorum.of} present`} className="min-w-56 flex-1" />
           {recorded ? <StatusBadge label={met ? "Quorum met" : "No quorum"} tone={met ? "success" : "warning"} /> : <Badge tone="neutral">Not yet recorded</Badge>}
         </div>
-        <SampleValueNote decision={`quorum of ${SAMPLE_QUORUM.required} of ${SAMPLE_QUORUM.of} BAC members, DR-7`} />
+        {opening.roster ? (
+          quorum.required === null ? <SampleValueNote decision="the quorum rule, DR-7 — not configured, so the opening stays blocked" /> : <p className="text-xs text-slate-500">Configured quorum: {quorum.required} BAC members present.</p>
+        ) : (
+          <SampleValueNote decision={`quorum of ${SAMPLE_QUORUM.required} of ${SAMPLE_QUORUM.of} BAC members, DR-7`} />
+        )}
       </div>
       <ul className="divide-y divide-slate-100 border-t border-slate-100">
-        {BAC_ROSTER.map((member) => {
+        {roster.map((member) => {
           const entry = opening.attendance.find((item) => item.memberId === member.id);
           const isPresent = entry?.present ?? false;
 
@@ -159,7 +193,7 @@ function VideoForm({ opening, onClose }: { opening: BidOpening; onClose: () => v
   const [reference, setReference] = useState(opening.video.reference ?? "");
   const [error, setError] = useState<string | null>(null);
 
-  function save() {
+  async function save() {
     const trimmed = reference.trim();
 
     if (trimmed !== "" && trimmed.length < 6) {
@@ -168,6 +202,25 @@ function VideoForm({ opening, onClose }: { opening: BidOpening; onClose: () => v
     }
 
     if (!user) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      // Whether video is required is the configured rule (open item 6); only the reference is recorded here.
+      if (trimmed === "" || trimmed === (opening.video.reference ?? "")) {
+        onClose();
+        return;
+      }
+
+      const outcome = await recordVideoReference(opening.activityId, trimmed);
+
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
+
+      toast.success("Video evidence recorded");
+      onClose();
       return;
     }
 
@@ -204,17 +257,21 @@ function VideoForm({ opening, onClose }: { opening: BidOpening; onClose: () => v
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Save</Button>
+          <Button onClick={() => void save()}>Save</Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Checkbox
-          label="Require a video evidence reference before the bids can be opened"
-          description="Configurable setting — whether video is a blocking requirement is pending BRHMC (DR-6)."
-          checked={required}
-          onChange={(event) => setRequired(event.target.checked)}
-        />
+        {opening.roster ? (
+          <p className="text-sm text-slate-600">{opening.video.required ? "The configured rule requires this reference before the bids can be opened." : "The configured rule does not require video before the opening."}</p>
+        ) : (
+          <Checkbox
+            label="Require a video evidence reference before the bids can be opened"
+            description="Configurable setting — whether video is a blocking requirement is pending BRHMC (DR-6)."
+            checked={required}
+            onChange={(event) => setRequired(event.target.checked)}
+          />
+        )}
         <Field label="Recording reference" htmlFor="video-reference" error={error} hint="For example: BAC-VID-2026-0922-01 (BAC Secretariat NAS)">
           <Input
             id="video-reference"
@@ -251,7 +308,7 @@ export function VideoEvidenceCard({ opening, editable }: { opening: BidOpening; 
           {opening.video.reference ? <StatusBadge label="Reference recorded" tone="success" /> : <StatusBadge label="No reference yet" tone={opening.video.required ? "warning" : "neutral"} />}
         </div>
         <p className="text-slate-700">{opening.video.reference ?? "No recording reference has been recorded."}</p>
-        <SampleValueNote decision="video as blocking requirement or recorded evidence, DR-6" />
+        {opening.roster ? null : <SampleValueNote decision="video as blocking requirement or recorded evidence, DR-6" />}
       </div>
       {editing ? <VideoForm opening={opening} onClose={() => setEditing(false)} /> : null}
     </Card>

@@ -12,6 +12,8 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordEvaluation } from "@/lib/api/procurement-commands";
 import { nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
 import type { BidEvaluation, BidSubmission, EvaluationBidder, ItemResult } from "@/mock/modules/bidding/types";
@@ -55,7 +57,7 @@ function TechnicalForm({ evaluation, bidder, submissions, onClose }: { evaluatio
     setNoteErrors((current) => ({ ...current, [specId]: "" }));
   }
 
-  function save() {
+  async function save() {
     const missingNotes = Object.fromEntries(lines.filter((line) => line.result === "fail" && line.note.trim().length < 10).map((line) => [line.specId, "State the finding that makes this specification fail."]));
 
     if (Object.keys(missingNotes).length > 0) {
@@ -80,6 +82,33 @@ function TechnicalForm({ evaluation, bidder, submissions, onClose }: { evaluatio
     const actor = actorOf(user);
     const supplier = supplierName(bidder.supplierId);
     const version = finalised ? bidder.technical.version + 1 : Math.max(1, bidder.technical.version);
+
+    if (PROCUREMENT_FROM_API) {
+      // The backend records a final pass or fail; a partly recorded worksheet is not a finding yet.
+      if (result === "pending") {
+        toast.error("Not recorded", "Record pass or fail for every specification first.");
+        return;
+      }
+
+      const failed = lines.filter((line) => line.result === "fail").map((line) => `${evaluation.specifications.find((spec) => spec.id === line.specId)?.label ?? line.specId}: ${line.note.trim()}`);
+      const outcome = await recordEvaluation(
+        evaluation.activityId,
+        bidder.submissionId,
+        "technical",
+        result,
+        { items: lines.map((line) => ({ specId: line.specId, result: line.result, note: line.note.trim() || undefined })), notes: failed.length > 0 ? failed.join("; ") : undefined },
+        finalised ? reason.trim() : undefined,
+      );
+
+      if (!outcome.ok) {
+        toast.error("Technical results not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Technical results saved", `${supplier}: ${result === "pass" ? "passed every specification" : "non-responsive"}.`);
+      onClose();
+      return;
+    }
     const passed = lines.filter((line) => line.result === "pass").length;
     const summary = result === "pass" ? "passed every specification" : result === "fail" ? "non-responsive" : `${passed} of ${lines.length} specifications recorded`;
 
@@ -127,7 +156,7 @@ function TechnicalForm({ evaluation, bidder, submissions, onClose }: { evaluatio
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Save results</Button>
+          <Button onClick={() => void save()}>Save results</Button>
         </>
       }
     >

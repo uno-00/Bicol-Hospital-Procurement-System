@@ -1,6 +1,6 @@
 import { PROCUREMENT_FROM_API } from "@/config/env";
 import { compareAmounts, fromCentavos, toCentavos } from "@/lib/decimal";
-import { getMockState } from "@/mock/store";
+import { loadedCollection } from "@/mock/loaded-collections";
 import { formatDate } from "@/lib/format";
 import { daysFromToday } from "@/mock/clock";
 import type { SupplierBase } from "@/mock/types";
@@ -158,7 +158,7 @@ export const REQUIREMENTS_BY_CODE = new Map(DOCUMENT_REQUIREMENTS.map((requireme
  * so none are shown or applied.
  */
 function configuredRequirements(): DocumentRequirement[] {
-  const items = (getMockState().collections.supplierRequirements ?? []) as unknown as Array<{ code: string; label: string }>;
+  const items = loadedCollection("supplierRequirements") as unknown as Array<{ code: string; label: string }>;
 
   return items.map((item) => ({ code: item.code, label: item.label, shortLabel: item.label, description: "", validity: "", expires: false, appliesTo: "all" }));
 }

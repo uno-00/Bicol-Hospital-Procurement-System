@@ -156,7 +156,9 @@ export function SampleValueNote({ decision, className }: { decision: string; cla
 const STANDING_TONES: Record<BidderStanding, Tone> = {
   pending: "info",
   failed_completeness: "danger",
+  ineligible: "danger",
   failed_technical: "danger",
+  failed_financial: "danger",
   over_abc: "danger",
   responsive: "success",
 };

@@ -24,6 +24,7 @@ use App\Models\MycaRequest;
 use App\Models\PostQualification;
 use App\Models\ProcurementActivity;
 use App\Models\ProcurementAssignment;
+use App\Models\ProcurementCalendarEvent;
 use App\Models\PurchaseRequest;
 use App\Models\Supplier;
 use App\Models\User;
@@ -313,17 +314,33 @@ final class ProcurementWorkspaceQuery
     {
         $rows = [];
 
+        $openingService = app(\App\Application\Bidding\BidOpeningService::class);
+        $videoPolicy = app(\App\Application\Planning\PlanningPolicyReader::class)->activeVersion('bidding.opening_video');
+        $videoRequired = $videoPolicy === null ? null : (bool) (app(\App\Application\Planning\PlanningPolicyReader::class)->rules($videoPolicy)['required_before_opening'] ?? false);
+        $quorumPolicy = app(\App\Application\Planning\PlanningPolicyReader::class)->activeVersion('bidding.opening_quorum');
+        $quorumRules = $quorumPolicy === null ? null : app(\App\Application\Planning\PlanningPolicyReader::class)->rules($quorumPolicy);
+        // null while BRHMC has not configured the quorum and observer rule (open item 7).
+        $quorum = $quorumRules === null ? null : ['members' => isset($quorumRules['min_members_present']) ? (int) $quorumRules['min_members_present'] : null, 'observers' => isset($quorumRules['min_observers']) ? (int) $quorumRules['min_observers'] : null];
+        $roster = array_map(fn (array $m): array => ['memberId' => $this->format->email($m['user_id']), 'name' => $this->format->name($m['user_id']), 'role' => $m['member_role']], app(\App\Application\BAC\BacService::class)->activeBacMembers());
+
         foreach ($activities as $a) {
+            $state = $a->workflowInstance->current_state;
             $opening = BidOpening::query()->where('procurement_activity_id', $a->id)->first();
 
-            if ($opening === null) {
+            // The opening record is created on first use; while bids are being received the screens still list the scheduled opening.
+            if ($opening === null && $state !== 'receiving') {
                 continue;
             }
 
-            $record = BidOpeningRecord::query()->where('bid_opening_id', $opening->id)->orderByDesc('version')->first();
+            $record = $opening === null ? null : BidOpeningRecord::query()->where('bid_opening_id', $opening->id)->orderByDesc('version')->first();
             $rows[] = [
-                'id' => $opening->id,
-                'status' => $opening->opened_at !== null ? 'opened' : ($opening->intake_closed_at !== null ? 'intake_closed' : 'scheduled'),
+                'id' => $opening?->id ?? 'opening-'.$a->id,
+                'status' => $state === 'failed' && $opening?->opened_at === null ? 'failed' : ($opening?->opened_at !== null ? 'opened' : ($opening?->intake_closed_at !== null ? 'intake_closed' : 'scheduled')),
+                'activityState' => $state,
+                'roster' => $roster,
+                'quorum' => $quorum,
+                'gateProblems' => in_array($state, ['posted', 'receiving'], true) ? [...$openingService->quorumProblems($a), ...$openingService->videoProblems($a)] : [],
+                'supersessions' => $opening === null ? [] : BidOpeningRecord::query()->where('bid_opening_id', $opening->id)->where('version', '>', 1)->orderBy('version')->get()->map(fn ($r): array => ['id' => (string) $r->id, 'version' => (int) $r->version, 'at' => $this->format->iso($r->recorded_at), 'by' => $this->format->name($r->recorded_by), 'reason' => $r->reason])->all(),
                 'activityId' => $a->id,
                 'activityRef' => $a->business_number,
                 'title' => $a->title,
@@ -331,15 +348,16 @@ final class ProcurementWorkspaceQuery
                 'abc' => (string) $a->abc,
                 'modeLabel' => $a->mode_label,
                 'bidDeadline' => $this->activities->eventAt($a, 'deadline')?->toIso8601String(),
-                'openingAt' => $this->format->iso($opening->scheduled_at),
-                'venue' => $opening->venue,
-                'attendance' => $opening->attendance()->get()->map(fn ($r): array => ['memberId' => $this->format->email($r->user_id), 'present' => (bool) $r->present, 'note' => $r->note])->all(),
-                'observers' => $opening->observers()->get()->map(fn ($o): array => ['id' => (string) $o->id, 'name' => $o->name, 'organization' => $o->organization, 'kind' => $o->kind, 'signedInAt' => $this->format->iso($o->signed_in_at), 'recordedBy' => $this->format->email($o->recorded_by)])->all(),
-                'video' => ['required' => null, 'reference' => $opening->video_reference],
-                'receivedCount' => $opening->received_count,
-                'intakeClosedAt' => $this->format->iso($opening->intake_closed_at),
-                'openedAt' => $this->format->iso($opening->opened_at),
-                'openedBy' => $this->format->email($opening->opened_by),
+                'openingAt' => $opening === null ? $this->activities->eventAt($a, 'opening')?->toIso8601String() : $this->format->iso($opening->scheduled_at),
+                'venue' => $opening?->venue ?? ProcurementCalendarEvent::query()->where('procurement_activity_id', $a->id)->where('type', 'opening')->value('venue') ?? '',
+                'attendance' => $opening === null ? [] : $opening->attendance()->get()->map(fn ($r): array => ['memberId' => $this->format->email($r->user_id), 'present' => (bool) $r->present, 'note' => $r->note])->all(),
+                'observers' => $opening === null ? [] : $opening->observers()->get()->map(fn ($o): array => ['id' => (string) $o->id, 'name' => $o->name, 'organization' => $o->organization, 'kind' => $o->kind, 'signedInAt' => $this->format->iso($o->signed_in_at), 'recordedBy' => $this->format->email($o->recorded_by)])->all(),
+                // required is null while BRHMC has not configured the video rule (open item 6).
+                'video' => ['required' => $videoRequired, 'reference' => $opening?->video_reference],
+                'receivedCount' => $opening?->received_count,
+                'intakeClosedAt' => $this->format->iso($opening?->intake_closed_at),
+                'openedAt' => $this->format->iso($opening?->opened_at),
+                'openedBy' => $this->format->email($opening?->opened_by),
                 'readings' => $record === null ? null : array_map(static fn (array $r): array => ['submissionId' => $r['submission_id'], 'supplierId' => (string) $r['supplier_id'], 'receiptNo' => $r['receipt_number'], 'submittedAt' => $r['submitted_at'], 'bidSecurity' => $r['bid_security'], 'amountAsRead' => $r['amount_as_read'], 'documentsCount' => $r['documents_count']], $record->readings),
                 'recordVersion' => $record?->version,
                 'recordHash' => $record?->content_hash,
@@ -365,9 +383,18 @@ final class ProcurementWorkspaceQuery
 
             $ranking = $this->evaluations->latestRanking($a);
             $abstract = BidAbstract::query()->where('procurement_activity_id', $a->id)->latest('generated_at')->first();
+            $lastEntryAt = \App\Models\BidEvaluationEntry::query()->where('procurement_activity_id', $a->id)->max('recorded_at');
+            $opening = BidOpening::query()->where('procurement_activity_id', $a->id)->first();
             $rows[] = [
                 'id' => $a->id,
                 'activityId' => $a->id,
+                'activityState' => $a->workflowInstance->current_state,
+                'openedAt' => $this->format->iso($opening?->opened_at),
+                // The TOR specifications are the Purchase Request lines; the bid checklist is reference data BRHMC loads (FR-BID-005).
+                'specifications' => \App\Models\PurchaseRequestLine::query()->where('purchase_request_id', $a->purchase_request_id)->orderBy('line_number')->get()->map(fn ($line): array => ['id' => (string) $line->id, 'label' => $line->description, 'requirement' => $line->specification])->all(),
+                'completenessItems' => array_map(static fn ($item): array => ['id' => $item->code, 'label' => $item->label], app(\App\Application\Policy\ReferenceListResolver::class)->effectiveItems('bidding.completeness_items', now())),
+                // An abstract generated before the latest finding no longer reflects the evaluation and must be regenerated.
+                'abstractStale' => $abstract !== null && $lastEntryAt !== null && \Carbon\CarbonImmutable::parse($lastEntryAt)->greaterThan($abstract->generated_at),
                 'activityRef' => $a->business_number,
                 'title' => $a->title,
                 'officeId' => $this->format->officeCode($a->office_id),
@@ -376,7 +403,7 @@ final class ProcurementWorkspaceQuery
                 'twgMemberIds' => ProcurementAssignment::query()->where('procurement_activity_id', $a->id)->whereNull('released_at')->whereIn('role', ['twg_lead', 'twg_member'])->pluck('user_id')->map(fn ($id) => $this->format->email($id))->all(),
                 'bidders' => $opened->map(function (BidSubmission $s): array {
                     $latest = $this->evaluations->latest($s);
-                    $entry = static fn (string $kind): ?array => isset($latest[$kind]) ? ['result' => $latest[$kind]->result, 'data' => $latest[$kind]->data, 'version' => $latest[$kind]->version, 'reason' => $latest[$kind]->reason] : null;
+                    $entry = fn (string $kind): ?array => isset($latest[$kind]) ? ['result' => $latest[$kind]->result, 'data' => $latest[$kind]->data, 'version' => $latest[$kind]->version, 'reason' => $latest[$kind]->reason, 'recordedBy' => $this->format->name($latest[$kind]->recorded_by), 'recordedAt' => $this->format->iso($latest[$kind]->recorded_at)] : null;
 
                     return ['submissionId' => $s->id, 'supplierId' => (string) $s->supplier_id, 'receiptNo' => $s->receipt_number, 'amountAsRead' => (string) $s->amount_as_read,
                         'completeness' => $entry('completeness'), 'eligibility' => $entry('eligibility'), 'technical' => $entry('technical'), 'financial' => $entry('financial'),
@@ -401,7 +428,10 @@ final class ProcurementWorkspaceQuery
             'id' => $p->id, 'status' => $p->status, 'activityId' => $p->procurement_activity_id, 'submissionId' => $p->bid_submission_id,
             'supplierId' => (string) BidSubmission::query()->whereKey($p->bid_submission_id)->value('supplier_id'), 'rank' => $p->rank, 'calculatedAmount' => (string) $p->calculated_amount,
             'findings' => $p->findings, 'findingsBy' => $this->format->email($p->findings_by), 'decidedAt' => $this->format->iso($p->decided_at), 'decidedBy' => $this->format->email($p->decided_by),
-            'decisionReason' => $p->decision_reason, 'recordVersion' => (int) $p->record_version,
+            'decisionReason' => $p->decision_reason, 'recordVersion' => (int) $p->record_version, 'createdAt' => $this->format->iso($p->created_at),
+            'twgLead' => $this->format->email(ProcurementAssignment::query()->where('procurement_activity_id', $p->procurement_activity_id)->where('role', 'twg_lead')->whereNull('released_at')->value('user_id')),
+            // Legal reference data BRHMC loads (FR-BID-008): empty until configured.
+            'checklistItems' => array_map(static fn ($item): array => ['id' => $item->code, 'label' => $item->label], app(\App\Application\Policy\ReferenceListResolver::class)->effectiveItems('bidding.postqual_items', now())),
         ])->all();
     }
 

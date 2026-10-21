@@ -46,6 +46,9 @@ export function WaitingList({ items }: { items: WaitingItem[] }) {
   );
 }
 
+/** Sends a status action to the backend (connected mode). */
+export type ActionRunner = (actionCode: string, reason?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+
 /**
  * The actions this person can take from the record's status, then what the record
  * waits on. Actions blocked only by who the person is (permission, scope) are not shown.
@@ -56,6 +59,7 @@ export function NextStepActions<R extends MockRecord>({
   onDone,
   intercept,
   waiting = [],
+  runner,
 }: {
   workflow: WorkflowDef<R>;
   record: R;
@@ -64,6 +68,8 @@ export function NextStepActions<R extends MockRecord>({
   intercept?: Partial<Record<string, () => void>>;
   /** Extra waiting rows that are not actions of this record. */
   waiting?: WaitingItem[];
+  /** Connected mode: sends the action to the backend instead of the sample transition. */
+  runner?: ActionRunner;
 }) {
   const { user } = useSession();
   const toast = useToast();
@@ -121,8 +127,21 @@ export function NextStepActions<R extends MockRecord>({
         requireReason={pending?.action.requiresReason}
         reasonLabel={pending?.action.reasonLabel}
         stepUp={pending?.stepUp}
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!pending) {
+            return;
+          }
+
+          if (runner) {
+            const outcome = await runner(pending.action.code, reason || undefined);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success(pending.action.successMessage ?? `${pending.action.label} recorded.`);
+            onDone?.(pending.action.to);
+
             return;
           }
 
@@ -155,10 +174,12 @@ export function StatusActionsCard<R extends MockRecord>({
   footer,
   intercept,
   waiting,
+  runner,
 }: {
   workflow: WorkflowDef<R>;
   record: R;
   onDone?: (toStatus: string) => void;
+  runner?: ActionRunner;
   title?: string;
   /** Replaces the status description (e.g. stage guidance that names who acts). */
   description?: ReactNode;
@@ -175,7 +196,7 @@ export function StatusActionsCard<R extends MockRecord>({
       <div className="space-y-4">
         {lead ? typeof lead === "string" ? <p className="text-sm text-slate-600">{lead}</p> : lead : null}
         {children}
-        <NextStepActions workflow={workflow} record={record} onDone={onDone} intercept={intercept} waiting={waiting} />
+        <NextStepActions workflow={workflow} record={record} onDone={onDone} intercept={intercept} waiting={waiting} runner={runner} />
         {footer ? <div className="border-t border-slate-100 pt-4">{footer}</div> : null}
       </div>
     </Card>

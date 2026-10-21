@@ -1,7 +1,8 @@
 "use client";
 
 import { apiPatch, apiPost, apiUpload, errorMessage } from "@/lib/api/client";
-import { refreshPlanning } from "@/lib/api/planning-sync";
+import { emailOf, refreshPlanning } from "@/lib/api/planning-sync";
+import { getMockState } from "@/mock/store";
 import type { ProcurementActivity, PrLineItem, PurchaseRequest } from "@/mock/modules/procurement/types";
 
 /**
@@ -223,5 +224,130 @@ export function runSupplierAction(supplier: { id: string; recordVersion?: number
 export function validateSupplierDocument(documentId: string, decision: "valid" | "needs_correction", reason?: string): Promise<ProcurementResult> {
   return run(async () => {
     await apiPost(`/suppliers/documents/${documentId}/validation`, { decision, reason: reason || null });
+  });
+}
+
+/* -------------------------------------------------------- Bid opening */
+
+/** Runs a status action on a procurement activity, at the activity's current workflow version. */
+export function runActivityTransition(activityId: string, actionCode: string, reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    const activity = (getMockState().collections.procurementActivities ?? []).find((record) => record.id === activityId);
+    await apiPost(`/procurement/activities/${activityId}/transitions/${actionCode}`, reason ? { reason } : {}, workflowVersionOf(activity));
+  });
+}
+
+export function closeBidIntake(activityId: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/close-intake`, {});
+  });
+}
+
+/** Attendance of the BAC members whose entry changed; the backend counts only members seated today. */
+export function recordAttendance(activityId: string, rows: Array<{ memberId: string; present: boolean; note?: string }>): Promise<ProcurementResult> {
+  return run(async () => {
+    for (const row of rows) {
+      await apiPost(`/bidding/activities/${activityId}/attendance`, { user_email: emailOf(row.memberId), present: row.present, note: row.note || null });
+    }
+  });
+}
+
+export function recordObserver(activityId: string, observer: { name: string; organization: string; kind: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/observers`, observer);
+  });
+}
+
+export function recordVideoReference(activityId: string, reference: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/video`, { reference });
+  });
+}
+
+/** A superseding opening record: the corrected amounts as read, by submission, with the reason. */
+export function supersedeOpeningRecord(activityId: string, corrections: Record<string, string>, reason: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/opening-record`, { corrections, reason });
+  });
+}
+
+/** A status action on the bid opening: closing intake has its own endpoint; opening and failure are activity transitions. */
+export function runOpeningAction(opening: { activityId: string }, actionCode: string, reason?: string): Promise<ProcurementResult> {
+  return actionCode === "close_intake" ? closeBidIntake(opening.activityId) : runActivityTransition(opening.activityId, actionCode, reason);
+}
+
+/* --------------------------------------------------------- Evaluation */
+
+/** One versioned finding on an opened bid; a correction of an earlier finding carries a reason. */
+export function recordEvaluation(activityId: string, submissionId: string, kind: "completeness" | "eligibility" | "technical" | "financial", result: string, data: Record<string, unknown>, reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/submissions/${submissionId}/evaluation`, { kind, result, data, reason: reason || null });
+  });
+}
+
+export function generateBidAbstract(activityId: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/abstract`, {});
+  });
+}
+
+/**
+ * A status action on the evaluation. Recording the ranking stores the BAC's
+ * order and then moves the activity to post-qualification.
+ */
+export function runEvaluationAction(evaluation: { activityId: string; rankingVersion?: number }, actionCode: string, reason?: string, rankedSubmissionIds: string[] = []): Promise<ProcurementResult> {
+  if (actionCode === "record_ranking") {
+    return run(async () => {
+      await apiPost(`/bidding/activities/${evaluation.activityId}/ranking`, { submission_ids: rankedSubmissionIds, reason: reason || null });
+      const activity = (getMockState().collections.procurementActivities ?? []).find((record) => record.id === evaluation.activityId);
+      await apiPost(`/procurement/activities/${evaluation.activityId}/transitions/rank`, {}, workflowVersionOf(activity));
+    });
+  }
+
+  return runActivityTransition(evaluation.activityId, actionCode, reason);
+}
+
+/* --------------------------------------------------- Post-qualification */
+
+/** The TWG findings: the checklist results, the site visit and a summary. Saving them readies the record for the decision. */
+export function recordPostQualFindings(postQualId: string, findings: { checklist: Array<{ id: string; group: string; label: string; result: string; note?: string }>; siteVisit?: { date: string; location: string; findings: string }; summary?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/post-qualifications/${postQualId}/findings`, { findings });
+  });
+}
+
+/** The BAC Chairperson's decision. A failure opens the next-ranked bidder's post-qualification on the backend. */
+export function runPostQualAction(postQual: { id: string }, actionCode: string, reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    if (actionCode !== "pass" && actionCode !== "fail") {
+      throw new Error("This action is not available here yet.");
+    }
+
+    await apiPost(`/bidding/post-qualifications/${postQual.id}/decision`, { decision: actionCode, reason: reason || null });
+  });
+}
+
+/* -------------------------------------------------------------- Protests */
+
+export function fileProtest(activityId: string, protest: { kind: string; supplierId?: string; contestedDecision: string; grounds: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/protests`, {
+      kind: protest.kind,
+      supplier_id: protest.supplierId ? Number(protest.supplierId) : null,
+      contested_decision: protest.contestedDecision,
+      grounds: protest.grounds,
+    });
+  });
+}
+
+export function runProtestAction(protest: { id: string }, actionCode: string, reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    const decision = actionCode === "grant" ? "granted" : actionCode === "deny" ? "denied" : null;
+
+    if (!decision) {
+      throw new Error("This action is not available here yet.");
+    }
+
+    await apiPost(`/bidding/protests/${protest.id}/resolve`, { decision, reason: reason ?? "" });
   });
 }

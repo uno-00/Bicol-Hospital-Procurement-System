@@ -1,6 +1,6 @@
 import { compareAmounts, sumAmounts } from "@/lib/decimal";
 import { DEMO_NOW, toDate } from "@/mock/clock";
-import { SAMPLE_QUORUM } from "./constants";
+import { BAC_ROSTER, SAMPLE_QUORUM, type BacMember } from "./constants";
 import type { BidEvaluation, BidOpening, EvaluationBidder, PostQualification, RankingEntry } from "./types";
 
 /**
@@ -22,8 +22,35 @@ export function presentCount(opening: Pick<BidOpening, "attendance">): number {
   return opening.attendance.filter((entry) => entry.present).length;
 }
 
-export function quorumMet(opening: Pick<BidOpening, "attendance">): boolean {
-  return presentCount(opening) >= SAMPLE_QUORUM.required;
+const MEMBER_ROLE_LABELS: Record<string, string> = {
+  chairperson: "Chairperson",
+  vice_chairperson: "Vice-Chairperson",
+  member: "Member",
+  provisional_member: "Provisional member",
+};
+
+/** Who is counted for the quorum: the BAC seated today in connected mode, the sample roster otherwise. */
+export function openingRoster(opening: Pick<BidOpening, "roster">): BacMember[] {
+  if (opening.roster) {
+    return opening.roster.map((member) => ({ id: member.memberId, userId: member.memberId, name: member.name, position: MEMBER_ROLE_LABELS[member.role] ?? member.role }));
+  }
+
+  return BAC_ROSTER;
+}
+
+/** The quorum rule: configured in connected mode (null until BRHMC sets it, open item 7), the sample value otherwise. */
+export function quorumOf(opening: Pick<BidOpening, "roster" | "quorum">): { required: number | null; of: number } {
+  if (opening.roster) {
+    return { required: opening.quorum?.members ?? null, of: opening.roster.length };
+  }
+
+  return SAMPLE_QUORUM;
+}
+
+export function quorumMet(opening: Pick<BidOpening, "attendance" | "roster" | "quorum">): boolean {
+  const { required } = quorumOf(opening);
+
+  return required !== null && presentCount(opening) >= required;
 }
 
 export function videoSatisfied(opening: Pick<BidOpening, "video">): boolean {
@@ -39,16 +66,20 @@ export function correctionTotal(bidder: EvaluationBidder): string {
   return sumAmounts(bidder.financial.corrections.map((correction) => correction.amount));
 }
 
-export type BidderStanding = "pending" | "failed_completeness" | "failed_technical" | "over_abc" | "responsive";
+export type BidderStanding = "pending" | "failed_completeness" | "ineligible" | "failed_technical" | "failed_financial" | "over_abc" | "responsive";
 
 /** Where a bidder stands in the evaluation, in the order the checks apply. */
 export function bidderStanding(bidder: EvaluationBidder, abc: string): BidderStanding {
   if (bidder.completeness.result === "incomplete") return "failed_completeness";
+  if (bidder.eligibility?.result === "ineligible") return "ineligible";
   if (bidder.technical.result === "fail") return "failed_technical";
 
   const calculated = calculatedOf(bidder);
 
   if (calculated !== undefined && compareAmounts(calculated, abc) > 0) return "over_abc";
+  if (bidder.financial.result === "fail") return "failed_financial";
+  // Connected mode also needs the BAC's eligibility confirmation; the sample data has no such finding.
+  if (bidder.eligibility && bidder.eligibility.result !== "eligible") return "pending";
   if (bidder.completeness.result === "complete" && bidder.technical.result === "pass" && calculated !== undefined) return "responsive";
 
   return "pending";
@@ -57,7 +88,9 @@ export function bidderStanding(bidder: EvaluationBidder, abc: string): BidderSta
 export const STANDING_LABELS: Record<BidderStanding, string> = {
   pending: "Under evaluation",
   failed_completeness: "Incomplete — failed",
+  ineligible: "Ineligible",
   failed_technical: "Technically non-responsive",
+  failed_financial: "Financially non-responsive",
   over_abc: "Exceeds ABC — disqualified",
   responsive: "Responsive",
 };
