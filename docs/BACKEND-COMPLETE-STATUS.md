@@ -12,7 +12,9 @@ The backend now covers every phase in the build order, Phase 0 through Phase 6. 
 | The same tests on MySQL 8 | 197 passed, none skipped |
 | End to end over HTTP through the frontend, as the directory's own people and three test suppliers | 331 checks passed. Phase 1: 55. Phase 2: 34. Phase 3: 153. Phases 4–6: 89 |
 | Every screen opened in headless Chrome as seven roles (HoPE, BAC Secretariat, Budget, COA auditor, Radiology end user, Accountant, Inspector) | 343 page loads (49 screens × 7 roles), no errors |
-| Frontend typecheck, lint, production build (connected mode) | No errors (4 old lint warnings) |
+| Frontend typecheck, lint, production build (sample-data and connected modes) | No errors (4 old lint warnings) |
+| Dependency audits | `composer audit` and `npm audit` clean. Next.js 16.3.4 had a critical advisory (remote code execution in `next/og`) and others; upgraded to 16.3.8, with `sharp` 0.35.5 and `source-map-js` 1.2.2 |
+| Audit chain on the e2e database | `audit:verify-chain` verified all 191 events |
 | Acceptance criteria FR-ACC-001 to 020 | Each mapped to a test in `REQUIREMENTS_TRACEABILITY.md` |
 | API routes | Every route outside the public list of 11 refuses an anonymous request. A supplier session never reaches a staff route, and a staff session never reaches a supplier route (`RouteSecuritySweepTest`) |
 | OpenAPI | `docs/openapi.json`, 196 paths, generated with `php artisan api:openapi --output=../docs/openapi.json` |
