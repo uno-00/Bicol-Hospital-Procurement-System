@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { backendRole } from "@/lib/api/bac-sync";
+import { emailOf } from "@/lib/api/planning-sync";
+import { addCommitteeMember, createCommittee } from "@/lib/api/procurement-commands";
 import { formatDate } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { addRecord } from "@/mock/modules/bac/mutations";
@@ -34,7 +38,7 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
   const [members, setMembers] = useState<CommitteeMember[]>([]);
   const [errors, setErrors] = useState<FormErrors>({});
 
-  function submit() {
+  async function submit() {
     if (!user) {
       return;
     }
@@ -44,16 +48,43 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
     const trimmedCode = code.trim().toUpperCase();
 
     if (name.trim().length < 30) next.name = "Enter the full name, e.g. Technical Working Group — IT Equipment.";
-    if (!/^TWG-[A-Z]{2,4}$/.test(trimmedCode)) next.code = "Use TWG- followed by 2 to 4 letters, e.g. TWG-IT.";
+    if (!PROCUREMENT_FROM_API && !/^TWG-[A-Z]{2,4}$/.test(trimmedCode)) next.code = "Use TWG- followed by 2 to 4 letters, e.g. TWG-IT.";
     else if (committees.some((committee) => committee.code === trimmedCode)) next.code = "Another committee already uses this code.";
     if (mandate.trim().length < 20) next.mandate = "Describe what the TWG supports (at least 20 characters).";
-    if (!/^\d{4}-\d{3}$/.test(officeOrderNo.trim())) next.officeOrderNo = "Use the format YYYY-NNN, for example 2026-035.";
+    if (PROCUREMENT_FROM_API ? officeOrderNo.trim().length < 3 : !/^\d{4}-\d{3}$/.test(officeOrderNo.trim())) next.officeOrderNo = "Use the format YYYY-NNN, for example 2026-035.";
     if (!effectiveFrom) next.effectiveFrom = "Enter the effective date.";
     if (hasCompositionErrors(composition)) next.composition = composition;
 
     setErrors(next);
 
     if (Object.keys(next).length > 0) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      if (members.some((member) => !member.userId)) {
+        setErrors({ name: "Every member needs a BPMS account." });
+        return;
+      }
+
+      const created = await createCommittee({ kind: "twg", name: name.trim(), basis: `${officeOrderNo.trim()} — ${mandate.trim()}`, effectiveFrom });
+
+      if (!created.ok) {
+        setErrors({ name: created.error });
+        return;
+      }
+
+      for (const member of members) {
+        const added = await addCommitteeMember(created.value, { email: emailOf(member.userId ?? ""), role: backendRole(member.role), effectiveFrom });
+
+        if (!added.ok) {
+          toast.error(`${member.name} was not added`, added.error);
+          return;
+        }
+      }
+
+      toast.success("Technical Working Group constituted");
+      onClose();
       return;
     }
 
@@ -108,7 +139,7 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit}>Constitute TWG</Button>
+          <Button onClick={() => void submit()}>Constitute TWG</Button>
         </>
       }
     >

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ClipboardList, FilePen, FileText, Hourglass, Info, ListOrdered, SearchX, ShieldCheck, Stamp } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -312,7 +313,7 @@ function MycaDetail() {
           <Card title="Documents" description="Supporting documents, and the certified copy of the DBM-issued MYCA once received.">
             <DocumentList
               documents={current.documents}
-              canUpload={canUpload}
+              canUpload={!PROCUREMENT_FROM_API && canUpload}
               kinds={budgetUpload ? BUDGET_DOCUMENT_KINDS : PROPONENT_DOCUMENT_KINDS}
               onUpload={upload}
               emptyText="No documents attached yet."

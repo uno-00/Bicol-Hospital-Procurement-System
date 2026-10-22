@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { resolutionBody } from "@/lib/api/bac-sync";
+import { draftResolution, updateResolution } from "@/lib/api/procurement-commands";
 import { compareAmounts, isValidAmount } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -67,22 +70,24 @@ function Body({ resolution, onClose, onSaved }: { resolution?: BacResolution; on
     setResolved(template.resolved.join("\n"));
   }
 
-  function submit() {
+  async function submit() {
     if (!user) {
       return;
     }
 
     const next: FormErrors = {};
     const clean = amount.replaceAll(",", "").trim();
+    // Connected mode stores the resolution text; the award takes its bidder and amount from post-qualification.
+    const structured = !PROCUREMENT_FROM_API;
 
     if (title.trim().length < 20) next.title = "Enter the full title of the resolution.";
     if (type !== "other" && !activity) next.activityId = "Link the procurement activity this resolution decides on.";
-    if (needsSupplier && !supplierId) next.supplierId = "Choose the bidder.";
-    if (type === "recommend_award") {
+    if (structured && needsSupplier && !supplierId) next.supplierId = "Choose the bidder.";
+    if (structured && type === "recommend_award") {
       if (!isValidAmount(clean) || compareAmounts(clean, "0") <= 0) next.amount = "Enter the contract amount, e.g. 912500.00.";
       else if (activity && compareAmounts(clean, activity.abc) > 0) next.amount = `The amount exceeds the ABC of ${formatMoney(activity.abc)}.`;
     }
-    if (type === "recommend_mode" && !modeLabel) next.modeLabel = "Choose the recommended mode.";
+    if (structured && type === "recommend_mode" && !modeLabel) next.modeLabel = "Choose the recommended mode.";
     if (!resolvedOn) next.resolvedOn = "Enter the date of the resolution.";
     if (lines(whereas).length === 0) next.whereas = "Add at least one WHEREAS clause (one per line).";
     if (lines(resolved).length === 0) next.resolved = "Add at least one RESOLVED clause (one per line).";
@@ -90,6 +95,23 @@ function Body({ resolution, onClose, onSaved }: { resolution?: BacResolution; on
     setErrors(next);
 
     if (Object.keys(next).length > 0) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const body = resolutionBody(lines(whereas), lines(resolved));
+      const outcome = resolution
+        ? await updateResolution(resolution as unknown as { id: string; recordVersion?: number }, { title: title.trim(), body })
+        : await draftResolution({ type, title: title.trim(), body, activityId: activity?.id, meetingId: meetingId || undefined });
+
+      if (!outcome.ok) {
+        setErrors({ title: outcome.error });
+        return;
+      }
+
+      toast.success(resolution ? "Resolution updated" : "Resolution drafted", resolution ? undefined : "It is saved as a draft and numbered by the system.");
+      const savedId = resolution ? resolution.id : (outcome as { ok: true; value: unknown }).value;
+      onSaved(String(savedId));
       return;
     }
 
@@ -153,7 +175,7 @@ function Body({ resolution, onClose, onSaved }: { resolution?: BacResolution; on
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit}>{resolution ? "Save changes" : "Save draft"}</Button>
+          <Button onClick={() => void submit()}>{resolution ? "Save changes" : "Save draft"}</Button>
         </>
       }
     >

@@ -8,6 +8,8 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, FileChip, FileDrop, Input, MoneyInput, Select, Textarea, type PickedFile } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { stageMycaIssuance } from "@/lib/api/procurement-commands";
 import { compareAmounts, isValidAmount, sumAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
@@ -54,7 +56,7 @@ function Body({ request, onClose }: { request: MycaRequest; onClose: () => void 
   const years = request.yearlyAmounts.map((row) => row.fiscalYear);
   const total = sumAmounts(years.map((year) => (isValidAmount(amounts[year] ?? "") ? normalise(amounts[year]) : "0")));
 
-  function save() {
+  async function save() {
     if (!user) {
       return;
     }
@@ -74,6 +76,25 @@ function Body({ request, onClose }: { request: MycaRequest; onClose: () => void 
     setErrors(next);
 
     if (Object.keys(next).length > 0) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      // Recorded from the DBM-issued document, which is uploaded with it; BPMS never issues a MYCA.
+      if (!file?.file) {
+        setErrors({ evidence: "Attach the certified true copy of the DBM-issued MYCA." });
+        return;
+      }
+
+      const staged = await stageMycaIssuance(request.id, { reference: reference.trim(), authority: issuedBy, issuedOn, validFrom, validTo, evidence: file.file });
+
+      if (!staged.ok) {
+        setErrors({ reference: staged.error });
+        return;
+      }
+
+      toast.success("Issuance details saved", "Check them against the certified copy, then use “Record MYCA issuance” to complete the record.");
+      onClose();
       return;
     }
 
@@ -115,7 +136,7 @@ function Body({ request, onClose }: { request: MycaRequest; onClose: () => void 
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={Save} onClick={save}>
+          <Button icon={Save} onClick={() => void save()}>
             Save details
           </Button>
         </>

@@ -517,3 +517,146 @@ export function rateSupplier(contractId: string, rating: { scores: Record<string
     await apiPost(`/contracts/${contractId}/rating`, rating);
   });
 }
+
+/* ------------------------------------------------------------ BAC, MYCA */
+
+/**
+ * A status action on a BAC or MYCA record. Resolutions and MYCA requests are
+ * backend workflows; meetings and TWG teams have their own endpoints.
+ */
+export function runBacAction(collection: string, record: { id: string; workflowRecordVersion?: number; members?: Array<{ key: string; replaced?: unknown }> }, actionCode: string, reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    switch (collection) {
+      case "bacResolutions":
+        await apiPost(`/bac/resolutions/${record.id}/transitions/${actionCode}`, reason ? { reason } : {}, workflowVersionOf(record));
+        return;
+      case "mycaRequests":
+        await apiPost(`/myca/requests/${record.id}/transitions/${actionCode}`, reason ? { reason } : {}, workflowVersionOf(record));
+        return;
+      case "bacMeetings":
+        if (actionCode === "record_held") {
+          await apiPost(`/bac/meetings/${record.id}/held`, {});
+          return;
+        }
+
+        if (actionCode === "cancel") {
+          await apiPost(`/bac/meetings/${record.id}/cancel`, { reason: reason ?? "" });
+          return;
+        }
+
+        break;
+      case "twgAssignments":
+        if (actionCode === "release") {
+          // The backend assigns one person at a time: releasing the team releases each active member.
+          for (const member of (record.members ?? []).filter((item) => !item.replaced)) {
+            await apiPost(`/procurement/assignments/${member.key}/release`, { reason: reason ?? "" });
+          }
+
+          return;
+        }
+
+        break;
+    }
+
+    throw new Error("This action is not available here yet.");
+  });
+}
+
+export function createCommittee(committee: { kind: "bac" | "twg"; name: string; basis?: string; effectiveFrom: string }): Promise<ProcurementResult<string>> {
+  return run(async () => (await apiPost<{ id: string }>("/bac/committees", { kind: committee.kind, name: committee.name, basis: committee.basis || null, effective_from: committee.effectiveFrom })).id);
+}
+
+export function addCommitteeMember(committeeId: string, member: { email: string; role: string; effectiveFrom: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bac/committees/${committeeId}/members`, { user_email: member.email, member_role: member.role, effective_from: member.effectiveFrom });
+  });
+}
+
+export function endCommitteeMember(membershipId: string, end: { effectiveTo: string; reason: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bac/memberships/${membershipId}/end`, { effective_to: end.effectiveTo, reason: end.reason });
+  });
+}
+
+export function assignToActivity(activityId: string, assignment: { email: string; role: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/activities/${activityId}/assignments`, { user_email: assignment.email, role: assignment.role });
+  });
+}
+
+export function releaseAssignment(assignmentId: string, reason: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/assignments/${assignmentId}/release`, { reason });
+  });
+}
+
+/** The assigned person's own conflict-of-interest declaration. */
+export function declareConflict(assignmentId: string, declaration: "no_conflict" | "conflict", statement: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/procurement/assignments/${assignmentId}/declaration`, { declaration, statement });
+  });
+}
+
+export function scheduleMeeting(meeting: { committeeId: string; type: string; title: string; scheduledAt: string; venue?: string; activityId?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost("/bac/meetings", {
+      bac_committee_id: meeting.committeeId,
+      type: meeting.type,
+      title: meeting.title,
+      scheduled_at: meeting.scheduledAt,
+      venue: meeting.venue || null,
+      procurement_activity_id: meeting.activityId || null,
+    });
+  });
+}
+
+export function recordMeetingAttendance(meetingId: string, attendees: Array<{ email?: string; name: string; kind: string; present: boolean }>): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bac/meetings/${meetingId}/attendance`, { attendees: attendees.map((item) => ({ user_email: item.email || null, name: item.name, kind: item.kind, present: item.present })) });
+  });
+}
+
+/** A new version of the minutes; a correction of recorded minutes needs a reason. */
+export function recordMinutes(meetingId: string, content: string, reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bac/meetings/${meetingId}/minutes`, { content, reason: reason || null });
+  });
+}
+
+export function draftResolution(resolution: { type: string; title: string; body: string; activityId?: string; meetingId?: string }): Promise<ProcurementResult<string>> {
+  return run(async () =>
+    (
+      await apiPost<{ id: string }>("/bac/resolutions", {
+        type: resolution.type,
+        title: resolution.title,
+        body: resolution.body,
+        procurement_activity_id: resolution.activityId || null,
+        bac_meeting_id: resolution.meetingId || null,
+      })
+    ).id,
+  );
+}
+
+export function updateResolution(resolution: { id: string; recordVersion?: number }, changes: { title?: string; body?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPatch(`/bac/resolutions/${resolution.id}`, changes, versionOf(resolution));
+  });
+}
+
+export function createMycaRequest(request: { proposalId: string; title: string; yearAmounts: Record<string, string>; justification: string }): Promise<ProcurementResult<string>> {
+  return run(async () => (await apiPost<{ id: string }>("/myca/requests", { project_proposal_id: request.proposalId, title: request.title, year_amounts: request.yearAmounts, justification: request.justification })).id);
+}
+
+/** The issuance as recorded from the official evidence, before the "record issuance" step. BPMS never issues a MYCA. */
+export function stageMycaIssuance(requestId: string, issuance: { reference: string; authority: string; issuedOn: string; validFrom: string; validTo: string; evidence: File }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiUpload(`/myca/requests/${requestId}/issuance`, {
+      issuance_reference: issuance.reference,
+      issuing_authority: issuance.authority,
+      issued_on: issuance.issuedOn,
+      valid_from: issuance.validFrom,
+      valid_to: issuance.validTo,
+      evidence: issuance.evidence,
+    });
+  });
+}

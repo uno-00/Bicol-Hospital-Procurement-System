@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class BacProceedingsService
 {
-    public const MEETING_TYPES = ['pre_procurement', 'pre_bid', 'bid_opening', 'evaluation', 'post_qualification', 'deliberation', 'regular', 'special'];
+    public const MEETING_TYPES = ['pre_procurement', 'pre_bid', 'bid_opening', 'evaluation', 'post_qualification', 'deliberation', 'mode_decision', 'regular', 'special'];
 
     public const RESOLUTION_TYPES = ['recommend_award', 'declare_failure', 'postqual_result', 'recommend_mode', 'bidding_documents', 'other'];
 

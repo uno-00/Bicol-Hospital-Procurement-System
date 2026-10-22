@@ -6,6 +6,8 @@ import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/but
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { runBacAction } from "@/lib/api/procurement-commands";
 import { runTransition } from "@/mock/actions";
 import { actorOf, useSession } from "@/mock/session";
 import type { MockRecord } from "@/mock/types";
@@ -89,8 +91,22 @@ export function NextStepActions<R extends MockRecord>({
         requireReason={pending?.action.requiresReason}
         reasonLabel={pending?.action.reasonLabel}
         stepUp={pending?.stepUp}
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!pending) {
+            return;
+          }
+
+          if (PROCUREMENT_FROM_API) {
+            // Connected mode: the backend runs the step and its checks.
+            const outcome = await runBacAction(workflow.collection, record as unknown as Parameters<typeof runBacAction>[1], pending.action.code, reason || undefined);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success(pending.action.successMessage ?? `${pending.action.label} recorded.`);
+            onDone?.(pending.action.to);
+
             return;
           }
 

@@ -7,6 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { emailOf } from "@/lib/api/planning-sync";
+import { recordMeetingAttendance } from "@/lib/api/procurement-commands";
+import { useCollection } from "@/mock/hooks";
+import type { BacCommittee } from "@/mock/modules/bac/types";
+import { expectedAttendance } from "@/lib/api/bac-sync";
 import { newId } from "@/mock/actions";
 import { updateRecord } from "@/mock/modules/bac/mutations";
 import { ATTENDEE_KIND_LABELS } from "@/mock/modules/bac/labels";
@@ -22,7 +28,9 @@ const KIND_ORDER: AttendeeKind[] = ["member", "secretariat", "twg", "observer", 
 export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: BacMeeting; editable: boolean; lockedNote?: string }) {
   const { user } = useSession();
   const toast = useToast();
-  const [rows, setRows] = useState<AttendanceEntry[]>(meeting.attendance);
+  const committees = useCollection<BacCommittee>("bacCommittees");
+  // Connected mode: before attendance is recorded, the committee's current members are the expected attendees.
+  const [rows, setRows] = useState<AttendanceEntry[]>(() => (PROCUREMENT_FROM_API && meeting.attendance.length === 0 ? expectedAttendance(committees.find((committee) => committee.id === meeting.committeeId)) : meeting.attendance));
   const [guestName, setGuestName] = useState("");
   const [guestOrg, setGuestOrg] = useState("");
   const [guestKind, setGuestKind] = useState<AttendeeKind>("observer");
@@ -49,8 +57,25 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
     setGuestError(null);
   }
 
-  function save() {
+  async function save() {
     if (!user) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      if (rows.some((row) => row.present === null)) {
+        toast.error("Attendance not saved", "Mark every attendee present or absent.");
+        return;
+      }
+
+      const outcome = await recordMeetingAttendance(meeting.id, rows.map((row) => ({ email: row.userId ? emailOf(row.userId) : undefined, name: row.name, kind: row.kind, present: row.present === true })));
+
+      if (!outcome.ok) {
+        toast.error("Attendance not saved", outcome.error);
+        return;
+      }
+
+      toast.success("Attendance saved");
       return;
     }
 
@@ -64,7 +89,7 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
   }
 
   const quorumTone = !quorum.recorded ? "neutral" : quorum.met ? "success" : "danger";
-  const quorumLabel = !quorum.recorded ? "Attendance not complete" : quorum.met ? "Quorum met" : "Quorum not met";
+  const quorumLabel = PROCUREMENT_FROM_API ? (quorum.recorded ? "Attendance recorded" : "Attendance not complete") : !quorum.recorded ? "Attendance not complete" : quorum.met ? "Quorum met" : "Quorum not met";
 
   return (
     <div className="space-y-5">
@@ -72,7 +97,7 @@ export function AttendancePanel({ meeting, editable, lockedNote }: { meeting: Ba
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-700">
             <span className="text-lg font-semibold tabular-nums text-slate-900">{quorum.present}</span> of {quorum.voting} voting members present ·{" "}
-            <span className="font-medium">{quorum.required} needed</span>
+            <span className="font-medium">{PROCUREMENT_FROM_API ? "quorum rule not configured" : `${quorum.required} needed`}</span>
           </p>
           <StatusBadge label={quorumLabel} tone={quorumTone} />
         </div>

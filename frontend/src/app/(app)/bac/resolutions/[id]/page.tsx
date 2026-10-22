@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, FilePen, FileText, Info, ListOrdered, Printer, ScrollText, SearchX } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, DescriptionList, Money, RefCode } from "@/components/ui/data-display";
@@ -230,7 +231,7 @@ function ResolutionDetail() {
 
           {tab === "documents" ? (
             <Card title="Documents">
-              <DocumentList documents={current.documents} canUpload={can("bac.resolution.draft")} kinds={DOCUMENT_KINDS} onUpload={upload} emptyText="No documents attached yet." />
+              <DocumentList documents={current.documents} canUpload={!PROCUREMENT_FROM_API && can("bac.resolution.draft")} kinds={DOCUMENT_KINDS} onUpload={upload} emptyText="No documents attached yet." />
             </Card>
           ) : null}
 

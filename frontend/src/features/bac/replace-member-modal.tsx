@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { emailOf } from "@/lib/api/planning-sync";
+import { assignToActivity, releaseAssignment } from "@/lib/api/procurement-commands";
 import { addNotification, newId, nowIso } from "@/mock/actions";
 import { updateRecord } from "@/mock/modules/bac/mutations";
 import { DEMO_TODAY } from "@/mock/clock";
@@ -32,7 +35,7 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
   const [reason, setReason] = useState(member.declaration.status === "conflict" ? "Member inhibited after declaring a conflict of interest." : "");
   const [error, setError] = useState<string | null>(null);
 
-  function submit() {
+  async function submit() {
     if (!user) {
       return;
     }
@@ -42,6 +45,24 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
 
     if (!fromPool && !fromDirectory) return setError("Choose the replacement from the list of BPMS users.");
     if (reason.trim().length < 5) return setError("Give the reason for the replacement (at least 5 characters).");
+
+    if (PROCUREMENT_FROM_API) {
+      const userId = fromPool?.userId ?? fromDirectory?.id;
+
+      if (!userId) return setError("The replacement needs a BPMS account.");
+
+      const released = await releaseAssignment(member.key, reason.trim());
+
+      if (!released.ok) return setError(released.error);
+
+      const assigned = await assignToActivity(assignment.activityId, { email: emailOf(userId), role: member.role === "twg_head" ? "twg_lead" : "twg_member" });
+
+      if (!assigned.ok) return setError(assigned.error);
+
+      toast.success("Member replaced");
+      onClose();
+      return;
+    }
 
     const at = nowIso();
     const replacement: TwgAssignmentMember = {
@@ -94,7 +115,7 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit}>Replace member</Button>
+          <Button onClick={() => void submit()}>Replace member</Button>
         </>
       }
     >

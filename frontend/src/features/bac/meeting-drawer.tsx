@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ClipboardList, FileText, ListOrdered, NotebookPen, SearchX, Users } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { DescriptionList } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { Drawer } from "@/components/ui/modal";
@@ -162,7 +163,7 @@ function Body({ meeting }: { meeting: BacMeeting }) {
       {tab === "minutes" ? <MinutesPanel key={meeting.updatedAt} meeting={meeting} editable={can("bac.activity.record") && meeting.status === "held"} /> : null}
 
       {tab === "documents" ? (
-        <DocumentList documents={meeting.documents} canUpload={can("bac.activity.record") && meeting.status !== "cancelled"} kinds={DOCUMENT_KINDS} onUpload={upload} emptyText="No documents attached to this meeting." />
+        <DocumentList documents={meeting.documents} canUpload={!PROCUREMENT_FROM_API && can("bac.activity.record") && meeting.status !== "cancelled"} kinds={DOCUMENT_KINDS} onUpload={upload} emptyText="No documents attached to this meeting." />
       ) : null}
 
       {tab === "history" ? <HistoryTimeline history={meeting.history} workflow={meetingWorkflow} /> : null}

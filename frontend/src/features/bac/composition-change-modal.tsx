@@ -7,6 +7,10 @@ import { Alert } from "@/components/ui/feedback";
 import { Field, FileChip, FileDrop, Input, Textarea, type PickedFile } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { backendRole } from "@/lib/api/bac-sync";
+import { emailOf } from "@/lib/api/planning-sync";
+import { addCommitteeMember, endCommitteeMember } from "@/lib/api/procurement-commands";
 import { formatDate } from "@/lib/format";
 import { addNotification, newId, nowIso } from "@/mock/actions";
 import { updateRecord } from "@/mock/modules/bac/mutations";
@@ -49,7 +53,7 @@ function Body({ committee, onClose }: { committee: BacCommittee; onClose: () => 
     const next: FormErrors = {};
     const composition = validateComposition(committee.kind, members);
 
-    if (!ORDER_PATTERN.test(officeOrderNo.trim())) next.officeOrderNo = "Use the format YYYY-NNN, for example 2026-034.";
+    if (PROCUREMENT_FROM_API ? officeOrderNo.trim().length < 3 : !ORDER_PATTERN.test(officeOrderNo.trim())) next.officeOrderNo = "Use the format YYYY-NNN, for example 2026-034.";
     else if (committee.versions.some((version) => version.officeOrderNo === officeOrderNo.trim())) next.officeOrderNo = "This Office Order is already recorded for the committee.";
     if (!effectiveFrom) next.effectiveFrom = "Enter the date the Office Order takes effect.";
     else if (effectiveFrom <= latest.effectiveFrom) next.effectiveFrom = `Must be after ${formatDate(latest.effectiveFrom)}, when the latest composition took effect.`;
@@ -64,8 +68,40 @@ function Body({ committee, onClose }: { committee: BacCommittee; onClose: () => 
     }
   }
 
-  function record() {
+  async function record() {
     if (!user) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const kept = (member: { key: string; role: string }) => latest.members.some((old) => old.key === member.key && old.role === member.role);
+      const reasonText = `${reason.trim()} (Office Order No. ${officeOrderNo.trim()})`;
+
+      for (const old of latest.members.filter((member) => !members.some((item) => item.key === member.key && item.role === member.role))) {
+        const ended = await endCommitteeMember(old.key, { effectiveTo: effectiveFrom, reason: reasonText });
+
+        if (!ended.ok) {
+          toast.error(`${old.name}'s membership was not ended`, ended.error);
+          return;
+        }
+      }
+
+      for (const member of members.filter((item) => !kept(item))) {
+        if (!member.userId) {
+          toast.error(`${member.name} has no BPMS account`, "Every member needs a BPMS account.");
+          return;
+        }
+
+        const added = await addCommitteeMember(committee.id, { email: emailOf(member.userId), role: backendRole(member.role), effectiveFrom });
+
+        if (!added.ok) {
+          toast.error(`${member.name} was not added`, added.error);
+          return;
+        }
+      }
+
+      toast.success("Composition change recorded", `Effective ${formatDate(effectiveFrom)}.`);
+      onClose();
       return;
     }
 
@@ -137,7 +173,7 @@ function Body({ committee, onClose }: { committee: BacCommittee; onClose: () => 
             <Button variant="secondary" icon={ArrowLeft} onClick={() => setStep("edit")}>
               Back to edit
             </Button>
-            <Button icon={ShieldCheck} onClick={record}>
+            <Button icon={ShieldCheck} onClick={() => void record()}>
               Record composition change
             </Button>
           </>

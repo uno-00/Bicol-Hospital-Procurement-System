@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { createMycaRequest } from "@/lib/api/procurement-commands";
 import { cn } from "@/lib/cn";
 import { compareAmounts, isValidAmount, subtractAmounts, sumAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
@@ -106,7 +108,7 @@ function Body({ request, onClose, onSaved }: { request?: MycaRequest; onClose: (
     }
   }
 
-  function save() {
+  async function save() {
     if (!user) {
       return;
     }
@@ -147,6 +149,35 @@ function Body({ request, onClose, onSaved }: { request?: MycaRequest; onClose: (
       justification: justification.trim(),
       applicability: answers,
     };
+
+    if (PROCUREMENT_FROM_API) {
+      // The backend records the request against the multi-year project proposal; a revision is a new request.
+      if (request) {
+        setErrors({ title: "A recorded MYCA request is not revised; return it and submit a new request if the details change." });
+        return;
+      }
+
+      if (!proposal?.id) {
+        setErrors({ title: "Link the project proposal flagged as multi-year (its reference number)." });
+        return;
+      }
+
+      const created = await createMycaRequest({
+        proposalId: proposal.id,
+        title: title.trim(),
+        yearAmounts: Object.fromEntries(years.map((year) => [String(year), clean(amounts[year])])),
+        justification: justification.trim(),
+      });
+
+      if (!created.ok) {
+        setErrors({ title: created.error });
+        return;
+      }
+
+      toast.success("MYCA request saved as a draft", "Submit it for endorsement when ready.");
+      onSaved(created.value);
+      return;
+    }
 
     if (request) {
       updateRecord<MycaRequest>("mycaRequests", request.id, fields, actorOf(user), `Revised ${request.number}`, { historyAction: "Request details revised", auditAction: "myca.request.update" });
@@ -193,7 +224,7 @@ function Body({ request, onClose, onSaved }: { request?: MycaRequest; onClose: (
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={Save} onClick={save}>
+          <Button icon={Save} onClick={() => void save()}>
             {request ? "Save changes" : "Save draft"}
           </Button>
         </>

@@ -7,6 +7,9 @@ import { Alert } from "@/components/ui/feedback";
 import { Checkbox, Field, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { emailOf } from "@/lib/api/planning-sync";
+import { assignToActivity } from "@/lib/api/procurement-commands";
 import { addNotification, newId, nowIso } from "@/mock/actions";
 import { addRecord } from "@/mock/modules/bac/mutations";
 import { BASE_ROLES_BY_CODE } from "@/mock/access/roles";
@@ -62,7 +65,7 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   }
 
-  function submit() {
+  async function submit() {
     if (!user) {
       return;
     }
@@ -74,12 +77,36 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
     if (!activity) next.activityId = "Choose the procurement activity.";
     if (!committee) next.committeeId = "Choose the Technical Working Group.";
     else if (!chosen.some((member) => member.role === "twg_head")) next.members = "Include the TWG Head.";
-    else if (chosen.length < 2) next.members = "Assign at least two TWG members.";
-    if (scope.length === 0) next.scope = "Choose at least one task for the TWG.";
+    else if (!PROCUREMENT_FROM_API && chosen.length < 2) next.members = "Assign at least two TWG members.";
+    if (!PROCUREMENT_FROM_API && scope.length === 0) next.scope = "Choose at least one task for the TWG.";
 
     setErrors(next);
 
     if (!activity || !committee || Object.keys(next).length > 0) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      // One backend assignment per person; the lead is the TWG Head.
+      const provisional = STAFF.find((candidate) => candidate.id === provisionalId);
+      const people = [...chosen.map((member) => ({ userId: member.userId, name: member.name, role: member.role === "twg_head" ? "twg_lead" : "twg_member" })), ...(provisional ? [{ userId: provisional.id, name: provisional.name, role: "twg_member" }] : [])];
+
+      for (const person of people) {
+        if (!person.userId) {
+          toast.error(`${person.name} has no BPMS account`, "Only people with BPMS accounts can be assigned.");
+          return;
+        }
+
+        const outcome = await assignToActivity(activity.id, { email: emailOf(person.userId), role: person.role });
+
+        if (!outcome.ok) {
+          toast.error(`${person.name} was not assigned`, outcome.error);
+          return;
+        }
+      }
+
+      toast.success("TWG assigned", "Each member's conflict-of-interest declaration is recorded in their own name.");
+      onClose();
       return;
     }
 
@@ -152,7 +179,7 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={ShieldCheck} onClick={submit}>
+          <Button icon={ShieldCheck} onClick={() => void submit()}>
             Assign TWG
           </Button>
         </>

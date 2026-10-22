@@ -3,6 +3,7 @@
 import { BadgeCheck, UserPlus, X } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { Select } from "@/components/ui/form";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { newId } from "@/mock/actions";
 import { BASE_ROLES_BY_CODE } from "@/mock/access/roles";
 import { BAC_MAX_VOTING_MEMBERS, BAC_MIN_VOTING_MEMBERS, TWG_MIN_MEMBERS } from "@/mock/modules/bac/rules";
@@ -49,12 +50,12 @@ export function validateComposition(kind: CommitteeKind, members: CommitteeMembe
     if (count("chairperson") !== 1) general.push("Designate exactly one Chairperson.");
     if (count("vice_chairperson") > 1) general.push("Designate at most one Vice-Chairperson.");
     if (count("secretariat_head") > 1) general.push("Designate at most one Head of the BAC Secretariat.");
-    if (voting < BAC_MIN_VOTING_MEMBERS || voting > BAC_MAX_VOTING_MEMBERS) {
+    if (!PROCUREMENT_FROM_API && (voting < BAC_MIN_VOTING_MEMBERS || voting > BAC_MAX_VOTING_MEMBERS)) {
       general.push(`The BAC needs ${BAC_MIN_VOTING_MEMBERS} to ${BAC_MAX_VOTING_MEMBERS} voting members (currently ${voting}).`);
     }
   } else {
     if (count("twg_head") !== 1) general.push("Designate exactly one TWG Head.");
-    if (members.length < TWG_MIN_MEMBERS) general.push(`A TWG needs at least ${TWG_MIN_MEMBERS} members.`);
+    if (!PROCUREMENT_FROM_API && members.length < TWG_MIN_MEMBERS) general.push(`A TWG needs at least ${TWG_MIN_MEMBERS} members.`);
   }
 
   return { rows, general };

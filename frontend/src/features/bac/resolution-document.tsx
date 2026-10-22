@@ -51,7 +51,7 @@ export function ResolutionDocument({ resolution, committee, className }: { resol
           <p className="mt-3 text-sm font-semibold uppercase tracking-widest">Bids and Awards Committee</p>
           <div className="mx-auto mt-4 h-px w-40 bg-slate-400" />
           <h2 className="mt-4 text-lg font-bold uppercase">BAC Resolution No. {resolution.seq}</h2>
-          <p className="text-sm">Series of {resolution.seq.slice(0, 4)}</p>
+          <p className="text-sm">Series of {resolution.seq.match(/\d{4}/)?.[0] ?? resolution.seq.slice(0, 4)}</p>
           <p className="mx-auto mt-4 max-w-2xl font-semibold uppercase">{resolution.title}</p>
         </header>
 

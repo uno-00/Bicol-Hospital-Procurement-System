@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { useCollection } from "@/mock/hooks";
 import { SPINE } from "@/mock/spine";
 
@@ -31,7 +32,7 @@ export function useProposalLookup(): (reference: ProposalReference) => ProposalL
     const byId = new Map<string, ProposalLink>();
     const byNumber = new Map<string, ProposalLink>();
 
-    for (const project of SPINE) {
+    for (const project of PROCUREMENT_FROM_API ? [] : SPINE) {
       const link: ProposalLink = { id: project.proposalId, number: project.proposalNo, title: project.title };
 
       byId.set(project.proposalId, link);

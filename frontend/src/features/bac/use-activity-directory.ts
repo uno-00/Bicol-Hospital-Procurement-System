@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { useCollection } from "@/mock/hooks";
 import { SPINE, STAGES, type ActivityStage } from "@/mock/spine";
 
@@ -37,7 +38,8 @@ export function useActivityDirectory(): { list: ActivityInfo[]; byId: Map<string
   return useMemo(() => {
     const byId = new Map<string, ActivityInfo>();
 
-    for (const project of SPINE) {
+    // Connected mode lists the real activities only; the sample storyline is for demonstration data.
+    for (const project of PROCUREMENT_FROM_API ? [] : SPINE) {
       if (!project.activityId) {
         continue;
       }

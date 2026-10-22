@@ -1,12 +1,23 @@
 import { compareAmounts } from "@/lib/decimal";
 import { daysFromToday } from "@/mock/clock";
 import { spineByActivity, type ActivityStage } from "@/mock/spine";
-import { defineWorkflow } from "@/mock/workflow";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { loadedCollection } from "@/mock/loaded-collections";
+import type { MockRecord } from "@/mock/types";
+import { defineWorkflow, type WorkflowActionDef } from "@/mock/workflow";
 import { mycaRequired } from "./rules";
 import { declarationSummary, quorumOf, sumYearAmounts } from "./selectors";
 import type { BacMeeting, BacResolution, MycaRequest, TwgAssignment } from "./types";
 
 /** Evidence document kind required before a MYCA issuance can be recorded. */
+/**
+ * Connected mode drops the steps the backend does not have: the TWG team is active
+ * when assigned (no separate confirmation), and minutes are versioned, not approved.
+ */
+function connected<R extends MockRecord>(actions: WorkflowActionDef<R>[], drop: string[]): WorkflowActionDef<R>[] {
+  return PROCUREMENT_FROM_API ? actions.filter((action) => !drop.includes(action.code)) : actions;
+}
+
 export const MYCA_EVIDENCE_KIND = "MYCA issued by DBM (certified copy)";
 
 const RELEASABLE_STAGES = new Set<ActivityStage>(["noa_issued", "contracted", "ntp_issued", "closed", "failed", "cancelled"]);
@@ -24,10 +35,17 @@ export const twgAssignmentWorkflow = defineWorkflow<TwgAssignment>({
   collection: "twgAssignments",
   states: {
     pending_coi: { label: "Declarations pending", tone: "info", description: "Assigned to the activity. Every member must sign a conflict-of-interest declaration before the TWG starts work." },
-    active: { label: "Active", tone: "success", description: "All members declared no conflict of interest. The TWG may review, evaluate and post-qualify for this activity." },
+    active: {
+      label: "Active",
+      tone: "success",
+      // Connected mode: the team is active once assigned; declarations are required only when BRHMC activates the policy.
+      description: PROCUREMENT_FROM_API
+        ? "The TWG may review, evaluate and post-qualify for this activity. Each member records a conflict-of-interest declaration in their own name; it becomes a condition once BRHMC activates the declaration policy."
+        : "All members declared no conflict of interest. The TWG may review, evaluate and post-qualify for this activity.",
+    },
     released: { label: "Released", tone: "neutral", terminal: true, description: "The assignment ended when the procurement reached award or closed. Its records are kept for audit." },
   },
-  actions: [
+  actions: connected<TwgAssignment>([
     {
       code: "confirm",
       label: "Confirm assignment",
@@ -61,13 +79,15 @@ export const twgAssignmentWorkflow = defineWorkflow<TwgAssignment>({
       confirmMessage: "The TWG is released from this activity. Its declarations, findings and history stay on record.",
       successMessage: "TWG released from the activity.",
       guard: (record) => {
-        const stage = spineByActivity(record.activityId)?.stage;
+        const stage = PROCUREMENT_FROM_API
+          ? (loadedCollection("procurementActivities").find((activity) => activity.id === record.activityId)?.status as ActivityStage | undefined)
+          : spineByActivity(record.activityId)?.stage;
 
         return stage && RELEASABLE_STAGES.has(stage) ? null : "The TWG stays assigned until the award is decided or the procurement ends.";
       },
       patch: (_record, context) => ({ releasedAt: context.at }),
     },
-  ],
+  ], ["confirm"]),
 });
 
 /* ------------------------------------------------------------------ */
@@ -84,7 +104,7 @@ export const meetingWorkflow = defineWorkflow<BacMeeting>({
     minutes_approved: { label: "Minutes approved", tone: "success", terminal: true, description: "Minutes approved and kept as the official record of the proceeding." },
     cancelled: { label: "Cancelled", tone: "danger", terminal: true, description: "The meeting did not take place. The reason is kept in the history." },
   },
-  actions: [
+  actions: connected<BacMeeting>([
     {
       code: "record_held",
       label: "Record meeting as held",
@@ -96,6 +116,10 @@ export const meetingWorkflow = defineWorkflow<BacMeeting>({
       guard: (record) => {
         if (daysFromToday(record.scheduledAt) > 0) {
           return "The meeting date has not arrived yet.";
+        }
+
+        if (PROCUREMENT_FROM_API) {
+          return record.attendance.length > 0 ? null : "Record the attendance first.";
         }
 
         const quorum = quorumOf(record);
@@ -157,7 +181,7 @@ export const meetingWorkflow = defineWorkflow<BacMeeting>({
       reasonLabel: "Reason for cancelling",
       notify: { roleCodes: ["bac_chair", "bac_member"], title: "BAC meeting cancelled" },
     },
-  ],
+  ], ["submit_minutes", "approve_minutes", "return_minutes"]),
 });
 
 /* ------------------------------------------------------------------ */
@@ -232,12 +256,12 @@ export const resolutionWorkflow = defineWorkflow<BacResolution>({
 
 /** Business gate for submitting a MYCA request. */
 export function mycaCompleteness(record: MycaRequest): string | null {
-  if (!mycaRequired(record.applicability)) return "Under the applicability rule (G4, awaiting BRHMC confirmation) this project does not need a MYCA. Review the applicability answers.";
+  if (!PROCUREMENT_FROM_API && !mycaRequired(record.applicability)) return "Under the applicability rule (G4, awaiting BRHMC confirmation) this project does not need a MYCA. Review the applicability answers.";
   if (record.endFiscalYear <= record.startFiscalYear) return "A MYCA covers two or more fiscal years.";
   if (record.yearlyAmounts.length !== record.endFiscalYear - record.startFiscalYear + 1) return "Enter an amount for every fiscal year covered.";
   if (compareAmounts(sumYearAmounts(record.yearlyAmounts), record.totalCost) !== 0) return "The yearly amounts must add up to the total contract cost.";
   if (record.justification.trim().length < 40) return "Explain why the contract has to run over several fiscal years.";
-  if (record.documents.length === 0) return "Attach the supporting documents (cost estimate and implementation schedule) first.";
+  if (!PROCUREMENT_FROM_API && record.documents.length === 0) return "Attach the supporting documents (cost estimate and implementation schedule) first.";
 
   return null;
 }
@@ -310,7 +334,7 @@ export const mycaWorkflow = defineWorkflow<MycaRequest>({
       successMessage: "MYCA issuance recorded. The MYCA gate now uses this authority.",
       guard: (record) => {
         if (!record.issuance) return "Enter the MYCA reference, yearly amounts and validity from the DBM-issued document first.";
-        if (!record.documents.some((document) => document.kind === MYCA_EVIDENCE_KIND)) return "Attach the certified copy of the DBM-issued MYCA as evidence.";
+        if (!PROCUREMENT_FROM_API && !record.documents.some((document) => document.kind === MYCA_EVIDENCE_KIND)) return "Attach the certified copy of the DBM-issued MYCA as evidence.";
 
         return null;
       },

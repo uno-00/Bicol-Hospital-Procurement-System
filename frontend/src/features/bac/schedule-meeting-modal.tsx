@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { scheduleMeeting } from "@/lib/api/procurement-commands";
 import { formatDateTime } from "@/lib/format";
 import { addNotification, newId, nowIso } from "@/mock/actions";
 import { addRecord } from "@/mock/modules/bac/mutations";
@@ -66,7 +68,7 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
     }
   }
 
-  function submit() {
+  async function submit() {
     if (!user) {
       return;
     }
@@ -82,13 +84,26 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
     else if (daysFromToday(date) < 0) next.date = "Choose today or a later date.";
     if (!start || !end || end <= start) next.time = "The end time must be after the start time.";
     if (venue.trim().length < 5) next.venue = "Enter the venue.";
-    if (items.length === 0) next.agenda = "List at least one agenda item, one per line.";
+    if (!PROCUREMENT_FROM_API && items.length === 0) next.agenda = "List at least one agenda item, one per line.";
 
     setErrors(next);
 
-    const bac = committees.find((committee) => committee.id === BAC_COMMITTEE_ID);
+    const bac = PROCUREMENT_FROM_API ? committees.find((committee) => committee.kind === "bac" && committee.status === "active") : committees.find((committee) => committee.id === BAC_COMMITTEE_ID);
 
     if (Object.keys(next).length > 0 || !bac) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await scheduleMeeting({ committeeId: bac.id, type, title: title.trim(), scheduledAt: `${date}T${start}:00+08:00`, venue: venue.trim(), activityId: activityId || undefined });
+
+      if (!outcome.ok) {
+        setErrors({ title: outcome.error });
+        return;
+      }
+
+      toast.success("Meeting scheduled");
+      onClose();
       return;
     }
 

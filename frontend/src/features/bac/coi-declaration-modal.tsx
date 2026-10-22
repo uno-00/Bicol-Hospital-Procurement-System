@@ -6,6 +6,8 @@ import { Checkbox, Field, Input, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { declareConflict } from "@/lib/api/procurement-commands";
 import { addNotification, nowIso } from "@/mock/actions";
 import { updateRecord } from "@/mock/modules/bac/mutations";
 import { DEMO_TODAY, daysFromToday } from "@/mock/clock";
@@ -26,7 +28,7 @@ function Body({ assignment, member, mode, onClose }: { assignment: TwgAssignment
   const [signedOn, setSignedOn] = useState(DEMO_TODAY);
   const [error, setError] = useState<string | null>(null);
 
-  function submit() {
+  async function submit() {
     if (!user) {
       return;
     }
@@ -34,6 +36,20 @@ function Body({ assignment, member, mode, onClose }: { assignment: TwgAssignment
     if (mode === "self" && !agree) return setError("Confirm that the declaration is true and correct.");
     if (outcome === "conflict" && note.trim().length < 10) return setError("Describe the relationship or interest (at least 10 characters).");
     if (mode === "record" && (!signedOn || daysFromToday(signedOn) > 0)) return setError("Enter the date on the signed form (today or earlier).");
+
+    if (PROCUREMENT_FROM_API) {
+      // The backend accepts the declaration only from the assigned person, in their own name.
+      if (mode !== "self") return setError("Each assigned person declares in their own name in BPMS; a signed form is kept as a document.");
+
+      const saved = await declareConflict(member.key, outcome, note.trim() || COI_DECLARATION_TEXT);
+
+      if (!saved.ok) return setError(saved.error);
+
+      if (outcome === "conflict") toast.warning("Conflict recorded", "The BAC Secretariat designates a replacement.");
+      else toast.success("Declaration signed", "No conflict of interest.");
+      onClose();
+      return;
+    }
 
     const declaration: CoiDeclaration = {
       status: outcome,
@@ -82,7 +98,7 @@ function Body({ assignment, member, mode, onClose }: { assignment: TwgAssignment
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant={outcome === "conflict" ? "danger" : "primary"} onClick={submit}>
+          <Button variant={outcome === "conflict" ? "danger" : "primary"} onClick={() => void submit()}>
             {mode === "self" ? "Sign declaration" : "Record declaration"}
           </Button>
         </>

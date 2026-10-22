@@ -4,8 +4,10 @@ import { useState } from "react";
 import { CircleCheck, NotebookPen, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, EmptyState } from "@/components/ui/feedback";
-import { Field, Textarea } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordMinutes } from "@/lib/api/procurement-commands";
 import { formatDateTime } from "@/lib/format";
 import { nowIso } from "@/mock/actions";
 import { updateRecord } from "@/mock/modules/bac/mutations";
@@ -26,6 +28,8 @@ export function MinutesPanel({ meeting, editable }: { meeting: BacMeeting; edita
   const { user } = useSession();
   const toast = useToast();
   const [text, setText] = useState(meeting.minutes?.text ?? template(meeting));
+  // Connected mode: the reason for a new version of recorded minutes.
+  const [correction, setCorrection] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   if (meeting.status === "scheduled" || meeting.status === "cancelled") {
@@ -39,13 +43,31 @@ export function MinutesPanel({ meeting, editable }: { meeting: BacMeeting; edita
     );
   }
 
-  function save() {
+  async function save() {
     if (!user) {
       return;
     }
 
     if (text.trim().length < 80) {
       setError("The minutes are too short — summarise the discussion and action on each agenda item.");
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      if (meeting.minutes && correction.trim().length < 10) {
+        setError("Say why the recorded minutes are corrected (at least 10 characters).");
+        return;
+      }
+
+      const outcome = await recordMinutes(meeting.id, text.trim(), meeting.minutes ? correction.trim() : undefined);
+
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
+
+      setCorrection("");
+      toast.success("Minutes recorded", meeting.minutes ? "A new version was recorded; the earlier one is kept." : undefined);
       return;
     }
 
@@ -65,7 +87,8 @@ export function MinutesPanel({ meeting, editable }: { meeting: BacMeeting; edita
       <div className="space-y-3">
         {meeting.minutes ? (
           <p className="text-xs text-slate-500">
-            Last saved by {meeting.minutes.preparedByName}, {formatDateTime(meeting.minutes.preparedAt)}
+            Last saved {meeting.minutes.preparedByName ? `by ${meeting.minutes.preparedByName}, ` : ""}
+            {formatDateTime(meeting.minutes.preparedAt)}
           </p>
         ) : (
           <Alert tone="info">A draft based on the agenda has been prepared for you. Complete each item, then save.</Alert>
@@ -83,8 +106,13 @@ export function MinutesPanel({ meeting, editable }: { meeting: BacMeeting; edita
             }}
           />
         </Field>
+        {PROCUREMENT_FROM_API && meeting.minutes ? (
+          <Field label="Reason for the corrected version" htmlFor={`minutes-reason-${meeting.id}`} required hint="The recorded minutes are kept; this saves a new version.">
+            <Input id={`minutes-reason-${meeting.id}`} value={correction} onChange={(event) => setCorrection(event.target.value)} />
+          </Field>
+        ) : null}
         <div className="flex justify-end">
-          <Button icon={Save} disabled={text.trim() === (meeting.minutes?.text ?? "")} onClick={save}>
+          <Button icon={Save} disabled={text.trim() === (meeting.minutes?.text ?? "")} onClick={() => void save()}>
             Save minutes
           </Button>
         </div>

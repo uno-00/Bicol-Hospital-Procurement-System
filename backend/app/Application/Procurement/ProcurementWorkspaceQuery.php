@@ -627,6 +627,9 @@ final class ProcurementWorkspaceQuery
         return ProcurementAssignment::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('assigned_at')->get()->map(fn (ProcurementAssignment $a): array => [
             'id' => (string) $a->id, 'activityId' => $a->procurement_activity_id, 'userId' => $this->format->email($a->user_id), 'name' => $this->format->name($a->user_id), 'role' => $a->role,
             'assignedAt' => $this->format->iso($a->assigned_at), 'assignedBy' => $this->format->email($a->assigned_by), 'releasedAt' => $this->format->iso($a->released_at), 'releaseReason' => $a->release_reason,
+            'declaration' => ($d = \App\Models\ProcurementAssignmentDeclaration::query()->where('procurement_assignment_id', $a->id)->latest('id')->first()) === null ? null : ['declaration' => $d->declaration, 'statement' => $d->statement, 'at' => $this->format->iso($d->declared_at)],
+            // Declarations are required only once BRHMC activates the policy.
+            'declarationRequired' => app(\App\Application\Planning\PlanningPolicyReader::class)->activeVersion(\App\Application\BAC\BacService::COI_POLICY) !== null,
         ])->all();
     }
 
