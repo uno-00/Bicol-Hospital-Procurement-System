@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/feedback";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import type { BidBulletin, PublishedClarification } from "@/mock/modules/suppliers/opportunities";
 import { BID_SECURITY_FORMS, CLARIFICATION_CUTOFF_DAYS, percentOfAmount } from "@/mock/modules/suppliers/rules";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { SampleValue } from "./disclosure";
 import { clarificationCutoff, isPastDemoNow, type Opportunity } from "./opportunities";
 
@@ -18,15 +19,18 @@ export function OpportunityFacts({ opportunity }: { opportunity: Opportunity }) 
         { label: "Approved budget for the contract (ABC)", value: <Money value={opportunity.abc} className="font-semibold" /> },
         { label: "Mode of procurement", value: opportunity.modeLabel },
         { label: "Category", value: opportunity.category },
-        { label: "Source of funds", value: "General Appropriations Act (GAA) 2026" },
+        ...(PROCUREMENT_FROM_API ? [] : [{ label: "Source of funds", value: "General Appropriations Act (GAA) 2026" }]),
         { label: "Delivery period", value: opportunity.detail.deliveryPeriod },
         { label: "Place of delivery", value: opportunity.detail.deliveryPlace },
         { label: "Lots", value: opportunity.detail.lot },
-        {
-          label: "Bidding documents fee",
-          value: opportunity.negotiated ? "None for a Request for Quotation" : <SampleValue>{formatMoney(opportunity.docsFee)}</SampleValue>,
-          hint: opportunity.negotiated ? undefined : "Paid at the BRHMC Cashier and recorded by the BAC Secretariat — not processed online.",
-        },
+        // The fee schedule is not configured in BPMS; the bidding documents state it.
+        PROCUREMENT_FROM_API
+          ? { label: "Bidding documents fee", value: "As stated in the bidding documents" }
+          : {
+              label: "Bidding documents fee",
+              value: opportunity.negotiated ? "None for a Request for Quotation" : <SampleValue>{formatMoney(opportunity.docsFee)}</SampleValue>,
+              hint: opportunity.negotiated ? undefined : "Paid at the BRHMC Cashier and recorded by the BAC Secretariat — not processed online.",
+            },
       ]}
     />
   );
@@ -34,11 +38,14 @@ export function OpportunityFacts({ opportunity }: { opportunity: Opportunity }) 
 
 /** Posting, pre-bid, clarification cut-off, bulletins, deadline and opening in date order. */
 export function OpportunitySchedule({ opportunity }: { opportunity: Opportunity }) {
-  const cutoff = opportunity.negotiated ? undefined : clarificationCutoff(opportunity.deadline, CLARIFICATION_CUTOFF_DAYS);
+  // The clarification cut-off is a sample period; with the backend it is not shown until it is configured.
+  const cutoff = opportunity.negotiated || PROCUREMENT_FROM_API ? undefined : clarificationCutoff(opportunity.deadline, CLARIFICATION_CUTOFF_DAYS);
   const events: Array<TimelineItem & { sortAt: string }> = [];
 
   if (opportunity.postedAt) {
-    events.push({ id: "posted", sortAt: opportunity.postedAt, at: `${opportunity.postedAt.slice(0, 10)}T08:00:00+08:00`, title: opportunity.negotiated ? "Request for Quotation posted" : "Invitation to Bid posted", icon: Megaphone });
+    // A posting date alone is shown at the start of the office day; a recorded timestamp as it is.
+    const postedAt = opportunity.postedAt.length > 10 ? opportunity.postedAt : `${opportunity.postedAt}T08:00:00+08:00`;
+    events.push({ id: "posted", sortAt: opportunity.postedAt, at: postedAt, title: opportunity.negotiated ? "Request for Quotation posted" : "Invitation to Bid posted", icon: Megaphone });
   }
 
   if (opportunity.preBidAt) {

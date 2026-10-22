@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { askPortalClarification } from "@/lib/api/portal-sync";
 import { formatDateTime } from "@/lib/format";
 import { CLARIFICATION_CUTOFF_DAYS } from "@/mock/modules/suppliers/rules";
 import type { SupplierParticipation, SupplierProfile } from "@/mock/modules/suppliers/types";
@@ -35,7 +37,8 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
   const [question, setQuestion] = useState("");
   const [errors, setErrors] = useState<Errors>({});
 
-  const cutoff = opportunity.negotiated ? opportunity.deadline : clarificationCutoff(opportunity.deadline, CLARIFICATION_CUTOFF_DAYS);
+  // With the backend, questions are taken while the opportunity is open; the sample cut-off period is not configured.
+  const cutoff = opportunity.negotiated || PROCUREMENT_FROM_API ? opportunity.deadline : clarificationCutoff(opportunity.deadline, CLARIFICATION_CUTOFF_DAYS);
   const intakeOpen = opportunity.stage === "posted" || opportunity.stage === "receiving";
   const closed = !intakeOpen || isPastDemoNow(cutoff);
   const active = participation !== undefined && (participation.status === "joined" || participation.status === "submitted");
@@ -43,7 +46,7 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
   const canAsk = permitted && active && !closed;
   const mine = [...(participation?.clarifications ?? [])].sort((a, b) => b.askedAt.localeCompare(a.askedAt));
 
-  function submit() {
+  async function submit() {
     const found: Errors = {};
     const trimmed = question.trim();
 
@@ -62,7 +65,17 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
       return;
     }
 
-    askClarification(participation, section, trimmed, portal.actor, profile.name);
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await askPortalClarification(opportunity.activityId, `${section.trim()}: ${trimmed}`);
+
+      if (!outcome.ok) {
+        toast.error("The question was not sent", outcome.error);
+        return;
+      }
+    } else {
+      askClarification(participation, section, trimmed, portal.actor, profile.name);
+    }
+
     setSection("");
     setQuestion("");
     toast.success("Question sent to the BAC Secretariat", "The answer is published to every prospective bidder, without your company's name.");
@@ -88,7 +101,7 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
               <li key={item.id} className="space-y-1.5 px-5 py-4 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-slate-500">
-                    {item.section} · asked {formatDateTime(item.askedAt)} by {item.askedBy}
+                    {item.section ? `${item.section} · ` : ""}asked {formatDateTime(item.askedAt)} by {item.askedBy}
                   </span>
                   <StatusBadge label={item.status === "answered" ? "Answered" : "Awaiting answer"} tone={item.status === "answered" ? "success" : "info"} />
                 </div>
@@ -114,7 +127,7 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
           cutoff ? (
             <span className="inline-flex flex-wrap items-center gap-1.5">
               Requests close {formatDateTime(cutoff)}
-              {opportunity.negotiated ? null : <SampleValue>{`${CLARIFICATION_CUTOFF_DAYS} calendar days before the deadline`}</SampleValue>}
+              {opportunity.negotiated || PROCUREMENT_FROM_API ? null : <SampleValue>{`${CLARIFICATION_CUTOFF_DAYS} calendar days before the deadline`}</SampleValue>}
             </span>
           ) : undefined
         }
@@ -147,7 +160,7 @@ export function ClarificationsPanel({ opportunity, profile, participation, porta
             </Field>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-slate-500">Answers are published as clarifications or in a bid bulletin for every prospective bidder.</p>
-              <Button icon={Send} onClick={submit}>
+              <Button icon={Send} onClick={() => void submit()}>
                 Send question
               </Button>
             </div>

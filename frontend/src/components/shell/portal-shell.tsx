@@ -9,6 +9,8 @@ import { Alert } from "@/components/ui/feedback";
 import { Avatar } from "@/components/ui/data-display";
 import { Menu } from "@/components/ui/menu";
 import { routes } from "@/config/routes";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { portalSignOut } from "@/lib/api/portal-sync";
 import { cn } from "@/lib/cn";
 import { supplierSignOut, useSupplierSession } from "@/mock/supplier-session";
 import { BrandMark } from "./brand";
@@ -81,6 +83,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   icon: LogOut,
                   danger: true,
                   onSelect: () => {
+                    if (PROCUREMENT_FROM_API) {
+                      void portalSignOut().finally(() => router.replace(routes.portalLogin));
+
+                      return;
+                    }
+
                     supplierSignOut();
                     router.replace(routes.portalLogin);
                   },

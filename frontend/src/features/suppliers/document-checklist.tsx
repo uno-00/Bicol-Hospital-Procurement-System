@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { ExpiryBadge } from "@/components/workflow/documents";
 import { PROCUREMENT_FROM_API } from "@/config/env";
 import { apiDownload, errorMessage } from "@/lib/api/client";
+import { uploadPortalDocument } from "@/lib/api/portal-sync";
 import { validateSupplierDocument } from "@/lib/api/procurement-commands";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
@@ -74,6 +75,22 @@ export function DocumentChecklist({ profile, mode, canUpload, canValidate, actor
   async function handleUpload(requirement: DocumentRequirement, input: Parameters<typeof uploadDocumentVersion>[1]) {
     if (!actor) {
       throw new Error("Not signed in");
+    }
+
+    if (PROCUREMENT_FROM_API && mode === "portal") {
+      if (!input.file) {
+        throw new Error("Choose the file again; it could not be read.");
+      }
+
+      // The backend stores the file, scans it and keeps the earlier versions.
+      const outcome = await uploadPortalDocument({ type: requirement.code, file: input.file, referenceNo: input.referenceNo, issuedOn: input.issuedAt, validUntil: input.expiresAt });
+
+      if (!outcome.ok) {
+        throw new Error(outcome.error);
+      }
+
+      toast.success(`${requirement.shortLabel} uploaded`, "The new version is waiting for validation by the BAC Secretariat.");
+      return;
     }
 
     const saved = await uploadDocumentVersion(profile.id, input, actor, mode);

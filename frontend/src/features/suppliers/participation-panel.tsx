@@ -9,7 +9,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RefCode } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { joinPortalOpportunity, withdrawPortalBid } from "@/lib/api/portal-sync";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { documentReadiness } from "@/mock/modules/suppliers/rules";
 import type { BidSubmissionRecord, SupplierParticipation, SupplierProfile } from "@/mock/modules/suppliers/types";
@@ -78,9 +80,21 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
   const canWithdraw = Boolean(submission && submission.status === "submitted" && opportunity.acceptingBids && canBid);
   const withdrawnAt = participation?.status === "withdrawn" ? [...participation.history].reverse().find((entry) => entry.action.startsWith("Withdrew"))?.at : undefined;
 
-  function join(): string | void {
+  async function join(): Promise<string | void> {
     if (!portal.actor) {
       return "Your session has ended. Sign in again to continue.";
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      // The backend checks the standing, the documents and the deadline.
+      const outcome = await joinPortalOpportunity(opportunity.activityId);
+
+      if (!outcome.ok) {
+        return outcome.error;
+      }
+
+      toast.success(`You joined ${opportunity.reference}`, opportunity.acceptingBids ? "You can now submit a sealed bid before the deadline." : "Bid bulletins and answers to clarifications will appear in your notices.");
+      return;
     }
 
     if (!opportunity.joinable || isPastDemoNow(opportunity.deadline)) {
@@ -104,9 +118,20 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
     toast.success(`You joined ${opportunity.reference}`, opportunity.acceptingBids ? "You can now submit a sealed bid before the deadline." : "Bid bulletins and answers to clarifications will appear in your notices.");
   }
 
-  function withdraw(reason: string): string | void {
+  async function withdraw(reason: string): Promise<string | void> {
     if (!portal.actor || !submission) {
       return "Your session has ended. Sign in again to continue.";
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await withdrawPortalBid(submission.id);
+
+      if (!outcome.ok) {
+        return outcome.error;
+      }
+
+      toast.success("Bid withdrawn", "The sealed bid will not be opened. You may submit a new bid before the deadline.");
+      return;
     }
 
     if (isPastDemoNow(opportunity.deadline)) {
@@ -126,7 +151,7 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
             <dl className="space-y-2">
               <Fact label="Joined">{formatDate(participation.joinedAt)}</Fact>
               <Fact label="Joined by">{participation.joinedBy}</Fact>
-              {opportunity.negotiated ? null : (
+              {opportunity.negotiated || PROCUREMENT_FROM_API ? null : (
                 <Fact label="Bidding documents fee">
                   {participation.docsFeeReceiptNo ? (
                     <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
@@ -221,7 +246,7 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
             <p>
               You will receive the bidding documents, every bid bulletin and the answers to clarification requests for <span className="font-medium text-slate-900">{opportunity.title}</span>.
             </p>
-            {opportunity.negotiated ? null : (
+            {opportunity.negotiated || PROCUREMENT_FROM_API ? null : (
               <p className="text-xs text-slate-500">
                 The bidding documents fee of {formatMoney(opportunity.docsFee)} is paid at the BRHMC Cashier; the BAC Secretariat records the official receipt. Joining does not make your company eligible — each bid is evaluated against the requirements.
               </p>
@@ -239,7 +264,7 @@ export function ParticipationPanel({ opportunity, profile, participation, submis
         message="The sealed bid is returned unopened and cannot be reinstated. You may submit a new bid before the deadline. The withdrawal is recorded in the bid register and your participation history."
         confirmLabel="Withdraw bid"
         tone="danger"
-        requireReason
+        requireReason={!PROCUREMENT_FROM_API}
         reasonLabel="Reason for withdrawal (as stated in your letter)"
         reasonPlaceholder="For example: revising the technical proposal after Bid Bulletin No. 1."
         onConfirm={({ reason }) => withdraw(reason)}

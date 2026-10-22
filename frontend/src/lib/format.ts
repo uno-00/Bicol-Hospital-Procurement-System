@@ -57,7 +57,12 @@ export function formatMoney(value: string | number | null | undefined): string {
 export function formatMoneyCompact(value: string | number | null | undefined): string {
   const amount = toNumber(value);
 
-  return Number.isNaN(amount) ? String(value) : compactCurrency.format(amount);
+  if (Number.isNaN(amount)) {
+    return String(value);
+  }
+
+  // Node and browser ICU disagree on compact zero ("₱0" against "₱0.0"), which breaks hydration.
+  return amount === 0 ? "₱0" : compactCurrency.format(amount);
 }
 
 export function formatNumber(value: number): string {

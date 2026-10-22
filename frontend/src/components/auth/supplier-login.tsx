@@ -11,8 +11,10 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DEMO_PASSWORD } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/form";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { supplierStatusMeta } from "@/features/suppliers/labels";
+import { portalSignIn } from "@/lib/api/portal-sync";
 import { SUPPLIER_ACCOUNTS, supplierById } from "@/mock/directory";
 import { supplierSignIn, useSupplierSession } from "@/mock/supplier-session";
 
@@ -56,6 +58,7 @@ export function SupplierLogin({ next, account }: { next: string; account: string
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [accountId, setAccountId] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
 
   useEffect(() => {
     if (status === "signed_in") {
@@ -70,11 +73,26 @@ export function SupplierLogin({ next, account }: { next: string; account: string
     }
   }, [account]);
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
 
     if (email.trim() === "" || password === "") {
       setError("Enter your company email address and password.");
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      // The backend checks the password and starts the supplier session (separate from staff).
+      setSigningIn(true);
+      const failure = await portalSignIn(email.trim(), password);
+      setSigningIn(false);
+
+      if (failure) {
+        setError(failure);
+        return;
+      }
+
+      router.replace(next);
       return;
     }
 
@@ -155,11 +173,21 @@ export function SupplierLogin({ next, account }: { next: string; account: string
                 }}
               />
             </Field>
-            <Button type="submit" size="lg" className="w-full" iconRight={ArrowRight}>
+            <Button type="submit" size="lg" className="w-full" iconRight={ArrowRight} loading={signingIn}>
               Sign in
             </Button>
+            {PROCUREMENT_FROM_API ? (
+              <p className="text-center text-sm">
+                <Link href={routes.portalForgotPassword} className="text-link">
+                  Forgot your password?
+                </Link>
+              </p>
+            ) : null}
           </form>
 
+          {/* Supplier accounts are the companies' own; the backend publishes no list of them. */}
+          {PROCUREMENT_FROM_API ? null : (
+          <>
           <div className="my-6 flex items-center gap-3" aria-hidden>
             <span className="h-px flex-1 bg-slate-200" />
             <span className="text-xs font-medium text-slate-500">or</span>
@@ -206,6 +234,8 @@ export function SupplierLogin({ next, account }: { next: string; account: string
               ) : null}
             </div>
           </form>
+          </>
+          )}
 
           <div className="mt-6 space-y-2 border-t border-slate-100 pt-5 text-sm text-slate-600">
             <p>

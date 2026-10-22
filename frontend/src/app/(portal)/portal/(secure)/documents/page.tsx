@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { KeyFigure } from "@/components/ui/data-display";
@@ -13,6 +13,9 @@ import { addSupplierNotice } from "@/features/suppliers/actions";
 import { SampleChecklistNote } from "@/features/suppliers/disclosure";
 import { DocumentChecklist } from "@/features/suppliers/document-checklist";
 import { RequirePortalPermission, usePortal } from "@/features/suppliers/portal";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { routes } from "@/config/routes";
+import { resendVerificationEmail, submitPortalRegistration } from "@/lib/api/portal-sync";
 import { formatDate } from "@/lib/format";
 import { runTransition } from "@/mock/actions";
 import { documentReadiness, resubmitBlocker } from "@/mock/modules/suppliers/rules";
@@ -30,7 +33,9 @@ function DocumentsContent() {
   }
 
   const canUpload = portal.can("portal.document.upload") && profile.status !== "rejected" && profile.status !== "blacklisted";
-  const blocker = profile.status === "returned" ? resubmitBlocker(profile) : null;
+  // With the backend, the Secretariat's review decides; the portal does not hold back a resubmission.
+  const blocker = profile.status === "returned" && !PROCUREMENT_FROM_API ? resubmitBlocker(profile) : null;
+  const emailVerified = (profile as { emailVerified?: boolean }).emailVerified !== false;
   const corrections = readiness.needsCorrection.length + readiness.expired.length + readiness.missing.length;
   const expiring = readiness.expiring.length + readiness.pendingExpiring.length;
   const expiredOrMissing = readiness.expired.length + readiness.missing.length;
@@ -72,6 +77,43 @@ function DocumentsContent() {
         <KeyFigure label="Expired or missing" value={expiredOrMissing} tone={expiredOrMissing > 0 ? "danger" : "neutral"} />
       </div>
 
+      {PROCUREMENT_FROM_API && !emailVerified ? (
+        <Alert tone="warning" title="Verify your email address">
+          <p>Your registration can be submitted once the company email is verified.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <LinkButton size="sm" href={routes.portalVerifyEmail}>
+              Enter the verification code
+            </LinkButton>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                const outcome = await resendVerificationEmail();
+
+                if (outcome.ok) {
+                  toast.success("A new code was sent", "Check your company email.");
+                } else {
+                  toast.error("The code was not sent", outcome.error);
+                }
+              }}
+            >
+              Send a new code
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+
+      {PROCUREMENT_FROM_API && profile.status === "registering" ? (
+        <Card title="Submit your registration">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="max-w-2xl text-sm text-slate-600">Upload the required documents below, then submit the registration. The BAC Secretariat reviews the company details and validates each document.</p>
+            <Button icon={Send} disabled={!emailVerified || !portal.can("portal.profile.manage")} onClick={() => setConfirmResubmit(true)}>
+              Submit registration
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
       {profile.status === "returned" ? (
         <Card title="Resubmit your registration">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -94,12 +136,27 @@ function DocumentsContent() {
       <ConfirmDialog
         open={confirmResubmit}
         onClose={() => setConfirmResubmit(false)}
-        title="Resubmit your registration?"
-        message="Your corrected registration goes back to the BAC Secretariat. You can still update documents while it waits for review."
-        confirmLabel="Resubmit registration"
-        onConfirm={() => {
+        title={profile.status === "registering" ? "Submit your registration?" : "Resubmit your registration?"}
+        message={
+          profile.status === "registering"
+            ? "Your registration goes to the BAC Secretariat for review. You can still update documents while it waits for review."
+            : "Your corrected registration goes back to the BAC Secretariat. You can still update documents while it waits for review."
+        }
+        confirmLabel={profile.status === "registering" ? "Submit registration" : "Resubmit registration"}
+        onConfirm={async () => {
           if (!portal.actor) {
             return "Your session has ended. Sign in again to continue.";
+          }
+
+          if (PROCUREMENT_FROM_API) {
+            const outcome = await submitPortalRegistration();
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success("Registration submitted", "The BAC Secretariat reviews it next.");
+            return;
           }
 
           const result = runTransition(supplierRegistrationWorkflow, profile.id, "resubmit", portal.actor);

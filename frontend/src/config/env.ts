@@ -23,11 +23,11 @@ export const BUDGET_API_COLLECTIONS = ["funds", "allocations", "finalPpmps", "fi
 
 
 /**
- * When "api", Phase 3A — Purchase Requests and procurement activities up to
- * bid intake — reads and writes through the backend. CAFs and the ledger come
- * with NEXT_PUBLIC_BUDGET_SOURCE=api. Set it together with the Phase 1 and 2
- * flags. Bidding, award, contract, supplier and BAC screens still use the
- * sample data; their backend endpoints exist (docs/PHASE-3-STATUS.md).
+ * When "api", Phases 3 to 6 read and write through the backend: Purchase
+ * Requests, procurement activities, suppliers, bidding, award, contract,
+ * contract implementation, BAC and MYCA, and the supplier portal (its own
+ * supplier session). CAFs and the ledger come with NEXT_PUBLIC_BUDGET_SOURCE=api.
+ * Set it together with the Phase 1 and 2 flags.
  */
 export const PROCUREMENT_FROM_API = process.env.NEXT_PUBLIC_PROCUREMENT_SOURCE === "api";
 
@@ -54,6 +54,7 @@ export const PROCUREMENT_API_COLLECTIONS = [
   "bacMeetings",
   "bacResolutions",
   "mycaRequests",
+  "supplierNotices",
 ] as const;
 
 /** True when any phase runs on the backend. */

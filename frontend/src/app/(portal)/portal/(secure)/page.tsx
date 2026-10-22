@@ -13,6 +13,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { TextLink } from "@/components/ui/text-link";
 import { TONE_DOT } from "@/components/ui/tone";
 import { ExpiryBadge } from "@/components/workflow/documents";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { DOCUMENT_STATE_META, NOTICE_META, supplierStatusMeta } from "@/features/suppliers/labels";
 import { useOpportunities, type Opportunity } from "@/features/suppliers/opportunities";
@@ -35,6 +36,16 @@ function NextStepCard({ profile, readiness }: { profile: SupplierProfile; readin
   let body: ReactNode;
 
   switch (profile.status) {
+    case "registering":
+      body = (
+        <>
+          <p>Upload the required documents, then submit your registration for review by the BAC Secretariat.</p>
+          <LinkButton href={routes.portalDocuments} size="sm">
+            Upload documents and submit
+          </LinkButton>
+        </>
+      );
+      break;
     case "pending":
       body = <p>Waiting for the BAC Secretariat to start the review. You can still update documents.</p>;
       break;
@@ -98,7 +109,8 @@ function CompletenessCard({ profile, readiness, canEditProfile }: { profile: Sup
     { id: "identity", label: "Company identity", done: Boolean(profile.name && profile.tin && profile.secDtiNo), href: canEditProfile ? routes.portalProfile : undefined },
     { id: "contact", label: "Address and contact details", done: Boolean(profile.address && profile.city && profile.province && profile.phone && profile.email), href: canEditProfile ? routes.portalProfile : undefined },
     { id: "representative", label: "Authorised representative", done: Boolean(profile.contactName && profile.contactPosition), href: canEditProfile ? routes.portalProfile : undefined },
-    { id: "owners", label: "Beneficial ownership declared", done: profile.beneficialOwners.length > 0 && ownership <= 100, href: canEditProfile ? routes.portalProfile : undefined },
+    // Beneficial ownership declarations are not kept by the backend yet.
+    ...(PROCUREMENT_FROM_API ? [] : [{ id: "owners", label: "Beneficial ownership declared", done: profile.beneficialOwners.length > 0 && ownership <= 100, href: canEditProfile ? routes.portalProfile : undefined }]),
     { id: "uploaded", label: "Every required document uploaded", done: readiness.missing.length === 0, href: routes.portalDocuments },
     { id: "current", label: "Documents current and validated", done: readiness.expired.length + readiness.needsCorrection.length + readiness.pending.length === 0, href: routes.portalDocuments },
   ];

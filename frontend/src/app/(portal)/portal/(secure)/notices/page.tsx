@@ -14,7 +14,9 @@ import { Segmented } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { TONE_DOT } from "@/components/ui/tone";
 import { routes } from "@/config/routes";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { markNoticesRead } from "@/features/suppliers/actions";
+import { markPortalNoticesRead } from "@/lib/api/portal-sync";
 import { NOTICE_META } from "@/features/suppliers/labels";
 import { useOpportunities } from "@/features/suppliers/opportunities";
 import { RequirePortalPermission, usePortal, type PortalContext } from "@/features/suppliers/portal";
@@ -111,6 +113,11 @@ function NoticesBody({ portal, supplierId }: { portal: PortalContext; supplierId
 
   function markRead(ids: string[]) {
     if (!portal.actor || ids.length === 0) {
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      void markPortalNoticesRead(ids);
       return;
     }
 

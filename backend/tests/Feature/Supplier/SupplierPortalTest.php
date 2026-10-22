@@ -106,7 +106,18 @@ final class SupplierPortalTest extends ProcurementTestCase
         $this->assertArrayNotHasKey('asked_by_name', $public['clarifications'][0]);
         $this->assertCount(1, $public['bulletins']);
 
+        $this->assertSame('website', \App\Models\ProcurementPosting::query()->where('procurement_activity_id', $activity)->value('channel'));
+        $this->assertNotNull($public['posted_at']);
+        $this->assertNull($public['philgeps_reference']);
+
         $this->actingAs($supplier, 'supplier');
+        // The supplier sees its own question and the answer; the profile carries the configured list and why it may not bid.
+        $own = $this->getJson('/api/v1/supplier/participations')->assertOk()->json('data.participations.0.clarifications');
+        $this->assertSame(['Is a warranty of two years acceptable?', 'Yes.'], [$own[0]['question'], $own[0]['answer']]);
+        $profile = $this->getJson('/api/v1/supplier/profile')->assertOk()->json('data');
+        $this->assertNotEmpty($profile['required_documents']);
+        $this->assertSame([], $profile['bidding_problems']);
+        $this->assertArrayHasKey('city', $profile);
         $notices = $this->getJson('/api/v1/supplier/notices')->assertOk()->json('data.notices');
         $this->assertContains('bid_bulletin', array_column($notices, 'kind'));
         $this->assertContains('registration_approved', array_column($notices, 'kind'));

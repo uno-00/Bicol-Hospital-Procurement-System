@@ -83,11 +83,12 @@ function UploadDocumentDialogBody({ onClose, requirement, current, onBehalfOf, o
         referenceNo: referenceNo.trim(),
         issuedAt,
         expiresAt: expiresAt || null,
+        file: file.file,
       });
       onClose();
-    } catch {
+    } catch (error) {
       setSaving(false);
-      setErrors({ form: "The document could not be saved. Please try again." });
+      setErrors({ form: error instanceof Error && error.message ? error.message : "The document could not be saved. Please try again." });
     }
   }
 
@@ -116,10 +117,12 @@ function UploadDocumentDialogBody({ onClose, requirement, current, onBehalfOf, o
       <div className="space-y-4">
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm">
           <p className="font-medium text-slate-900">{requirement.label}</p>
-          <p className="mt-0.5 text-xs text-slate-500">{requirement.description}</p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-            Validity: {requirement.validity} <MockBadge>Pending validation · A9</MockBadge>
-          </p>
+          {requirement.description ? <p className="mt-0.5 text-xs text-slate-500">{requirement.description}</p> : null}
+          {requirement.validity ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+              Validity: {requirement.validity} <MockBadge>Pending validation · A9</MockBadge>
+            </p>
+          ) : null}
           {current ? (
             <p className="mt-1.5 text-xs text-slate-500">
               Replaces v{current.version} ({current.referenceNo}

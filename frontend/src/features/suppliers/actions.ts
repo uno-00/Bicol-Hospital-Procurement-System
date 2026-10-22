@@ -37,6 +37,8 @@ export interface NewDocumentInput {
   referenceNo: string;
   issuedAt: string;
   expiresAt: string | null;
+  /** The picked file, uploaded to the backend in connected mode. */
+  file?: File;
 }
 
 /** Adds a new version for review. Approved versions are never overwritten (docs/07 §9). */

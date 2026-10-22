@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Procurement;
 
 use App\Application\Bidding\BidSubmissionService;
+use App\Application\Policy\ReferenceListResolver;
 use App\Application\Procurement\ProcurementActivityService;
 use App\Application\Supplier\SupplierAccountService;
 use App\Application\Supplier\SupplierPortalService;
@@ -138,12 +139,20 @@ final class SupplierPortalController extends Controller
         return ApiResponse::data(['password_reset' => true]);
     }
 
-    public function profile(Request $request): JsonResponse
+    public function profile(Request $request, SupplierService $suppliers, ReferenceListResolver $referenceLists): JsonResponse
     {
         $supplier = Supplier::query()->with('documents')->findOrFail($this->account($request)->supplier_id);
+        $required = $referenceLists->effectiveItems(SupplierService::REQUIRED_DOCUMENTS_LIST, now());
 
         return ApiResponse::data([
-            ...$supplier->only(['id', 'business_number', 'legal_name', 'trade_name', 'tin', 'organization_type', 'address', 'contact_name', 'contact_email', 'contact_phone', 'philgeps_reference', 'status', 'eligibility_status', 'review_note', 'record_version']),
+            ...$supplier->only(['id', 'business_number', 'legal_name', 'trade_name', 'tin', 'organization_type', 'address', 'contact_name', 'contact_email', 'contact_phone', 'philgeps_reference', 'status', 'eligibility_status', 'review_note', 'record_version', ...array_keys(self::OPTIONAL_PROFILE)]),
+            'submitted_at' => $supplier->submitted_at?->toIso8601String(),
+            'created_at' => $supplier->created_at?->toIso8601String(),
+            'updated_at' => $supplier->updated_at?->toIso8601String(),
+            // The configured document list (legal reference data) and why the supplier cannot bid yet.
+            'required_documents' => array_map(static fn ($item): array => ['code' => $item->code, 'label' => $item->label], $required),
+            'bidding_problems' => $suppliers->biddingProblems($supplier),
+            'email_verified' => $this->account($request)->email_verified_at !== null,
             'documents' => $supplier->documents->map(static fn ($d): array => $d->only(['id', 'document_type', 'reference_no', 'issued_on', 'valid_until', 'validation', 'scan_result', 'supersedes_id', 'original_filename', 'created_at']))->all(),
         ]);
     }

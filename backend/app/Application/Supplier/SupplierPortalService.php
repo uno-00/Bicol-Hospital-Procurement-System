@@ -121,7 +121,11 @@ final class SupplierPortalService
                     default => 'submitted',
                 };
 
-                return ['activity_id' => $activity->id, 'reference' => $activity->business_number, 'title' => $activity->title, 'joined_at' => $p->joined_at?->toIso8601String(), 'status' => $status, 'receipt_number' => $bid?->receipt_number];
+                // The supplier's own questions on this opportunity, with any answer.
+                $questions = ProcurementClarification::query()->where('procurement_activity_id', $activity->id)->where('supplier_id', $p->supplier_id)->orderBy('asked_at')->get()
+                    ->map(static fn (ProcurementClarification $c): array => ['id' => $c->id, 'question' => $c->question, 'asked_at' => $c->asked_at?->toIso8601String(), 'answer' => $c->answer, 'answered_at' => $c->answered_at?->toIso8601String()])->all();
+
+                return ['activity_id' => $activity->id, 'reference' => $activity->business_number, 'title' => $activity->title, 'joined_at' => $p->joined_at?->toIso8601String(), 'status' => $status, 'receipt_number' => $bid?->receipt_number, 'clarifications' => $questions];
             })->all();
     }
 
@@ -200,6 +204,8 @@ final class SupplierPortalService
             'bid_deadline' => $this->activities->eventAt($activity, 'deadline')?->toIso8601String(),
             'opening_at' => $this->activities->eventAt($activity, 'opening')?->toIso8601String(),
             'delivery_period' => $activity->delivery_period,
+            'posted_at' => ($posted = $activity->postings()->min('recorded_at')) === null ? null : CarbonImmutable::parse($posted)->toIso8601String(),
+            'philgeps_reference' => $activity->postings()->where('channel', 'philgeps')->value('reference'),
         ];
 
         if (! $detail) {

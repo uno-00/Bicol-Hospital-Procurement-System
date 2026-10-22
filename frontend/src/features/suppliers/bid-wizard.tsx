@@ -11,6 +11,7 @@ import { RefCode, Stepper } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
 import { Checkbox, Field, FileChip, Input, MoneyInput, type PickedFile } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { compareAmounts, isValidAmount, toCentavos } from "@/lib/decimal";
@@ -20,6 +21,7 @@ import { BID_SECURITY_FORMS, checklistFor, participationBlocker, percentOfAmount
 import type { BidSubmissionRecord, SupplierParticipation, SupplierProfile } from "@/mock/modules/suppliers/types";
 import { submitSealedBid, type SealedBidReceipt } from "./actions";
 import { pesosInWords } from "./amount-words";
+import { ConnectedBidWizard } from "./bid-wizard-connected";
 import { SampleValue } from "./disclosure";
 import { DOCUMENT_STATE_META } from "./labels";
 import { intakeMessage, isPastDemoNow, type Opportunity } from "./opportunities";
@@ -130,7 +132,11 @@ type Errors = Record<string, string>;
  * financial step is never stored: only receipt metadata is recorded, and the
  * sealed package stays unreadable until the authorised opening.
  */
-export function BidSubmissionWizard({ opportunity, profile, participation, existingSubmission, portal }: BidWizardProps) {
+export function BidSubmissionWizard(props: BidWizardProps) {
+  return PROCUREMENT_FROM_API ? <ConnectedBidWizard {...props} /> : <SampleBidWizard {...props} />;
+}
+
+function SampleBidWizard({ opportunity, profile, participation, existingSubmission, portal }: BidWizardProps) {
   const toast = useToast();
   const [step, setStep] = useState(0);
   const [files, setFiles] = useState<Record<string, PickedFile | null>>({});

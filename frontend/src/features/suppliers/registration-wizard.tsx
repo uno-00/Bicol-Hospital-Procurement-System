@@ -12,7 +12,9 @@ import { Alert } from "@/components/ui/feedback";
 import { Checkbox, Field, FileChip, Input, Select, Textarea, type PickedFile } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { registerSupplierAccount } from "@/lib/api/portal-sync";
 import { cn } from "@/lib/cn";
 import { addNotification, addRecord, newId, nowIso } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
@@ -24,12 +26,18 @@ import { getMockState } from "@/mock/store";
 import { SampleChecklistNote } from "./disclosure";
 import { sha256Hex } from "./hash";
 
-const STEPS = [
+const ALL_STEPS = [
   { id: "company", label: "Company" },
   { id: "contact", label: "Contact & account" },
   { id: "documents", label: "Documents" },
   { id: "review", label: "Review & submit" },
 ];
+
+/** With the backend, documents are uploaded after the email is verified and the supplier signs in. */
+const STEPS = PROCUREMENT_FROM_API ? ALL_STEPS.filter((item) => item.id !== "documents") : ALL_STEPS;
+
+/** The backend password rule (SupplierPortalController::register). */
+const MIN_PASSWORD = PROCUREMENT_FROM_API ? 12 : 8;
 
 const ORGANIZATION_TYPES: OrganizationType[] = ["Corporation", "Sole proprietorship", "Partnership", "Cooperative"];
 
@@ -178,6 +186,8 @@ interface Done {
   email: string;
   uploaded: number;
   required: number;
+  /** The backend sent an email verification code; documents follow after sign-in. */
+  verify?: boolean;
 }
 
 /** Public supplier registration (docs/06 AUTH-03, FR-SUP-002/003). Creates a pending registration for the BAC Secretariat. */
@@ -192,6 +202,7 @@ export function RegistrationWizard() {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
 
+  const stepId = STEPS[step].id;
   const requirements = useMemo(() => (form.category ? requirementsFor(form.category) : []), [form.category]);
 
   function update<K extends keyof RegistrationForm>(field: K, value: RegistrationForm[K]) {
@@ -203,24 +214,24 @@ export function RegistrationWizard() {
     return documents[code] ?? { file: null, referenceNo: "", issuedAt: "", expiresAt: "" };
   }
 
-  function validate(index: number): Errors {
+  function validate(id: string): Errors {
     const found: Errors = {};
 
-    if (index === 0) {
+    if (id === "company") {
       if (form.name.trim().length < 5) found.name = "Enter the registered business name exactly as on your SEC, DTI or CDA certificate.";
       if (!form.organizationType) found.organizationType = "Choose the type of organization.";
       if (form.secDtiNo.trim().length < 5) found.secDtiNo = "Enter the SEC, DTI or CDA registration number.";
 
       if (!TIN.test(form.tin.trim())) {
         found.tin = "Enter the TIN in the format 000-000-000-000.";
-      } else if (suppliers.some((supplier) => supplier.tin === form.tin.trim() && supplier.status !== "rejected")) {
+      } else if (!PROCUREMENT_FROM_API && suppliers.some((supplier) => supplier.tin === form.tin.trim() && supplier.status !== "rejected")) {
         found.tin = "A supplier with this TIN is already registered. Sign in with that account instead.";
       }
 
       const year = Number(form.yearEstablished);
 
       if (!Number.isInteger(year) || year < 1900 || year > Number(DEMO_TODAY.slice(0, 4))) found.yearEstablished = "Enter a valid year.";
-      if (!PHILGEPS.test(form.philgepsRef.trim())) found.philgepsRef = "Enter your PhilGEPS registration number, for example PG-2026-0104512.";
+      if (PROCUREMENT_FROM_API ? form.philgepsRef.trim().length > 64 : !PHILGEPS.test(form.philgepsRef.trim())) found.philgepsRef = "Enter your PhilGEPS registration number, for example PG-2026-0104512.";
       if (!form.category) found.category = "Choose the category that best describes what you supply.";
       if (form.lineOfBusiness.trim().length < 10) found.lineOfBusiness = "Describe your line of business (at least 10 characters).";
       if (form.address.trim().length < 5) found.address = "Enter the street address of your principal office.";
@@ -228,7 +239,7 @@ export function RegistrationWizard() {
       if (!form.province) found.province = "Choose the province.";
     }
 
-    if (index === 1) {
+    if (id === "contact") {
       const email = form.email.trim().toLowerCase();
 
       if (form.contactName.trim().length < 5) found.contactName = "Enter the full name of the authorised representative.";
@@ -236,17 +247,17 @@ export function RegistrationWizard() {
 
       if (!EMAIL.test(email)) {
         found.email = "Enter a valid email address.";
-      } else if (suppliers.some((supplier) => supplier.email.toLowerCase() === email) || SUPPLIER_ACCOUNTS.some((account) => account.email.toLowerCase() === email)) {
+      } else if (!PROCUREMENT_FROM_API && (suppliers.some((supplier) => supplier.email.toLowerCase() === email) || SUPPLIER_ACCOUNTS.some((account) => account.email.toLowerCase() === email))) {
         found.email = "This email is already used by a supplier account.";
       }
 
       if (form.phone.replace(/\D/g, "").length < 10) found.phone = "Enter a phone number with area code, for example +63 52 555 0100.";
       if (form.website.trim() && !/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(form.website.trim().replace(/^https?:\/\//, ""))) found.website = "Enter a valid website address, or leave it blank.";
-      if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) found.password = "Use at least 8 characters with letters and numbers.";
+      if (form.password.length < MIN_PASSWORD || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) found.password = `Use at least ${MIN_PASSWORD} characters with letters and numbers.`;
       if (form.passwordConfirm !== form.password) found.passwordConfirm = "The passwords do not match.";
     }
 
-    if (index === 2) {
+    if (id === "documents") {
       for (const requirement of requirements) {
         const draft = draftOf(requirement.code);
         const prefix = `doc-${requirement.code}`;
@@ -261,7 +272,7 @@ export function RegistrationWizard() {
       }
     }
 
-    if (index === 3) {
+    if (id === "review") {
       if (!form.consentPrivacy) found.consentPrivacy = "Your consent is needed to process this registration.";
       if (!form.consentTruth) found.consentTruth = "Confirm the declaration to submit.";
     }
@@ -270,7 +281,7 @@ export function RegistrationWizard() {
   }
 
   function next() {
-    const found = validate(step);
+    const found = validate(STEPS[step].id);
     setErrors(found);
 
     if (Object.values(found).some(Boolean)) {
@@ -286,7 +297,44 @@ export function RegistrationWizard() {
     }
   }
 
+  async function submitToBackend() {
+    setSaving(true);
+    const outcome = await registerSupplierAccount({
+      legal_name: form.name.trim(),
+      trade_name: form.tradeName.trim() || null,
+      tin: form.tin.trim(),
+      organization_type: form.organizationType,
+      address: form.address.trim(),
+      city: form.city.trim(),
+      province: form.province,
+      category: form.category,
+      line_of_business: form.lineOfBusiness.trim(),
+      sec_dti_no: form.secDtiNo.trim(),
+      year_established: Number(form.yearEstablished),
+      website: form.website.trim() || null,
+      philgeps_reference: form.philgepsRef.trim() || null,
+      contact_name: form.contactName.trim(),
+      contact_position: form.contactPosition.trim(),
+      contact_phone: form.phone.trim(),
+      email: form.email.trim().toLowerCase(),
+      password: form.password,
+    });
+    setSaving(false);
+
+    if (!outcome.ok) {
+      toast.error("Your registration could not be submitted", outcome.error);
+      return;
+    }
+
+    setDone({ number: outcome.value.business_number, name: form.name.trim(), email: form.email.trim().toLowerCase(), uploaded: 0, required: 0, verify: true });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function submit() {
+    if (PROCUREMENT_FROM_API) {
+      return submitToBackend();
+    }
+
     setSaving(true);
 
     try {
@@ -388,6 +436,31 @@ export function RegistrationWizard() {
     }
   }
 
+  if (done?.verify) {
+    return (
+      <Card>
+        <div className="mx-auto max-w-xl py-6 text-center">
+          <CircleCheck className="mx-auto size-8 text-brand-600" aria-hidden />
+          <h2 className="mt-4 text-xl font-semibold text-slate-900">Account created</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            {done.name} is registered as <RefCode className="font-semibold text-slate-900">{done.number}</RefCode>. The registration is not yet submitted for review.
+          </p>
+          <ol className="mx-auto mt-6 max-w-md space-y-2 text-left text-sm text-slate-700">
+            <li>1. Enter the verification code sent to {done.email}.</li>
+            <li>2. Sign in and upload the required documents.</li>
+            <li>3. Submit the registration. The BAC Secretariat reviews it and may return it with reasons for correction.</li>
+          </ol>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <LinkButton href={`${routes.portalVerifyEmail}?email=${encodeURIComponent(done.email)}`}>Enter the verification code</LinkButton>
+            <LinkButton href={routes.portalLogin} variant="secondary">
+              Go to supplier sign in
+            </LinkButton>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
   if (done) {
     return (
       <Card>
@@ -430,7 +503,7 @@ export function RegistrationWizard() {
         <Stepper steps={STEPS} current={step} />
       </Card>
 
-      {step === 0 ? (
+      {stepId === "company" ? (
         <Card title="Company details" description="As shown on your registration certificates.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Registered business name" htmlFor="reg-name" required error={errors.name} className="sm:col-span-2">
@@ -458,10 +531,10 @@ export function RegistrationWizard() {
             <Field label="Year established" htmlFor="reg-year" required error={errors.yearEstablished}>
               <Input id="reg-year" value={form.yearEstablished} invalid={Boolean(errors.yearEstablished)} inputMode="numeric" maxLength={4} onChange={(event) => update("yearEstablished", event.target.value.replace(/\D/g, ""))} />
             </Field>
-            <Field label="PhilGEPS registration no." htmlFor="reg-philgeps" required error={errors.philgepsRef}>
+            <Field label="PhilGEPS registration no." htmlFor="reg-philgeps" required={!PROCUREMENT_FROM_API} hint={PROCUREMENT_FROM_API ? "Optional" : undefined} error={errors.philgepsRef}>
               <Input id="reg-philgeps" value={form.philgepsRef} invalid={Boolean(errors.philgepsRef)} placeholder="PG-2026-0000000" onChange={(event) => update("philgepsRef", event.target.value.toUpperCase())} />
             </Field>
-            <Field label="Category" htmlFor="reg-category" required error={errors.category} hint="Your category decides which documents are required.">
+            <Field label="Category" htmlFor="reg-category" required error={errors.category} hint={PROCUREMENT_FROM_API ? undefined : "Your category decides which documents are required."}>
               <Select
                 id="reg-category"
                 value={form.category}
@@ -494,7 +567,7 @@ export function RegistrationWizard() {
         </Card>
       ) : null}
 
-      {step === 1 ? (
+      {stepId === "contact" ? (
         <Card title="Authorised representative and portal account" description="This person receives notices and submits bids for the company.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name" htmlFor="reg-contact" required error={errors.contactName}>
@@ -512,7 +585,7 @@ export function RegistrationWizard() {
             <Field label="Website" htmlFor="reg-website" error={errors.website} hint="Optional" className="sm:col-span-2">
               <Input id="reg-website" value={form.website} invalid={Boolean(errors.website)} placeholder="www.company.example" onChange={(event) => update("website", event.target.value)} />
             </Field>
-            <Field label="Password" htmlFor="reg-password" required error={errors.password} hint="At least 8 characters with letters and numbers.">
+            <Field label="Password" htmlFor="reg-password" required error={errors.password} hint={`At least ${MIN_PASSWORD} characters with letters and numbers.`}>
               <Input id="reg-password" type="password" value={form.password} invalid={Boolean(errors.password)} autoComplete="new-password" onChange={(event) => update("password", event.target.value)} />
             </Field>
             <Field label="Confirm password" htmlFor="reg-password-confirm" required error={errors.passwordConfirm}>
@@ -523,7 +596,7 @@ export function RegistrationWizard() {
         </Card>
       ) : null}
 
-      {step === 2 ? (
+      {stepId === "documents" ? (
         <div className="space-y-6">
           <SampleChecklistNote />
           <Card title="Required documents" description={`For ${form.category}. You may attach them now or after signing in; the Secretariat cannot approve the registration until every required document is on file.`} padded={false}>
@@ -542,7 +615,7 @@ export function RegistrationWizard() {
         </div>
       ) : null}
 
-      {step === 3 ? (
+      {stepId === "review" ? (
         <div className="space-y-6">
           <Card title="Review" actions={<Button size="xs" variant="ghost" onClick={() => setStep(0)}>Edit details</Button>}>
             <DescriptionList

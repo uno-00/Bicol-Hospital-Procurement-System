@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Money, RefCode } from "@/components/ui/data-display";
 import { Alert } from "@/components/ui/feedback";
 import { MetaItem } from "@/components/ui/page-header";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { formatDateTime } from "@/lib/format";
 import { BAC_SECRETARIAT_CONTACT, FINANCIAL_PROPOSAL_DOCS, type BidDocumentSlot } from "@/mock/modules/suppliers/opportunities";
 import type { Tone } from "@/mock/types";
@@ -53,7 +54,7 @@ export function OpportunityOverview({ opportunity }: { opportunity: Opportunity 
         <div className="mt-5 border-t border-slate-100 pt-5">
           <OpportunityFacts opportunity={opportunity} />
         </div>
-        <SampleValuesFootnote className="mt-5 text-xs text-slate-500" />
+        {PROCUREMENT_FROM_API ? null : <SampleValuesFootnote className="mt-5 text-xs text-slate-500" />}
       </Card>
     </div>
   );
@@ -81,6 +82,16 @@ function SlotList({ title, slots }: { title: string; slots: BidDocumentSlot[] })
 export function OpportunityRequirements({ opportunity }: { opportunity: Opportunity }) {
   const detail = opportunity.detail;
 
+  if (PROCUREMENT_FROM_API) {
+    // Eligibility requirements, bid documents and bid security forms are not configured in BPMS yet.
+    return (
+      <Card title="Requirements" description="Registration with BRHMC is not automatic eligibility for every procurement.">
+        <p className="text-sm text-slate-700">The eligibility requirements, the documents to submit with the bid and the acceptable forms of bid security are stated in the bidding documents for {opportunity.reference}.</p>
+        <p className="mt-3 text-sm text-slate-700">Your registration documents must be current and validated by the BAC Secretariat before you can join or bid.</p>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <Card title="Eligibility requirements" description="Registration with BRHMC is not automatic eligibility — every bidder is checked against these requirements.">
@@ -104,6 +115,18 @@ export function OpportunityRequirements({ opportunity }: { opportunity: Opportun
 
 export function BacContactCard() {
   const contact = BAC_SECRETARIAT_CONTACT;
+
+  if (PROCUREMENT_FROM_API) {
+    return (
+      <Card title="BAC Secretariat">
+        <p className="flex items-start gap-2 text-sm text-slate-700">
+          <MapPin className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
+          Bids and Awards Committee Secretariat, Bicol Regional Hospital and Medical Center
+        </p>
+        <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">Questions on the scope or requirements are answered only through clarification requests, so every bidder receives the same answer.</p>
+      </Card>
+    );
+  }
 
   return (
     <Card title="BAC Secretariat">

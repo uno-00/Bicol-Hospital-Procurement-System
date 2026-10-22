@@ -743,7 +743,7 @@ const FILE_TYPES = new Set(["pdf", "docx", "xlsx", "jpg", "png"]);
  * eligibility are separate on the server; the screens show one status, so an
  * approved supplier that is suspended or blacklisted shows that instead.
  */
-function mapSupplier(row: Row): Row {
+export function mapSupplier(row: Row): Row {
   const registration = String(row.status);
   const eligibility = String(row.eligibilityStatus);
   const status = registration === "pending" ? "registering" : registration === "approved" && eligibility !== "eligible" ? eligibility : registration;

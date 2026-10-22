@@ -12,7 +12,9 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { updatePortalProfile } from "@/lib/api/portal-sync";
 import { RequirePortalPermission, usePortal, type PortalActor } from "@/features/suppliers/portal";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addNotification, newId, nowIso, updateRecord } from "@/mock/actions";
@@ -66,6 +68,8 @@ function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; acto
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const dirty = (Object.keys(initial) as Array<keyof Fields>).some((key) => values[key] !== initial[key]);
+  // The backend accepts changes only before the registration is submitted or after it is returned.
+  const locked = PROCUREMENT_FROM_API && profile.status !== "registering" && profile.status !== "returned";
   const provinceOptions = PROVINCES.includes(values.province) ? PROVINCES : [values.province, ...PROVINCES];
 
   function set<K extends keyof Fields>(key: K, value: string) {
@@ -73,7 +77,7 @@ function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; acto
     setErrors((previous) => ({ ...previous, [key]: undefined }));
   }
 
-  function save() {
+  async function save() {
     const found: Errors = {};
 
     if (values.address.trim().length < 5) found.address = "Enter the street address of your principal office.";
@@ -93,6 +97,29 @@ function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; acto
     }
 
     const version = profile.profileVersion + 1;
+
+    if (PROCUREMENT_FROM_API) {
+      // The sign-in email is the account's and is not changed here.
+      const outcome = await updatePortalProfile({
+        trade_name: values.tradeName.trim() || null,
+        address: values.address.trim(),
+        city: values.city.trim(),
+        province: values.province,
+        contact_phone: values.phone.trim(),
+        website: values.website.trim() || null,
+        line_of_business: values.lineOfBusiness.trim(),
+        contact_name: values.contactName.trim(),
+        contact_position: values.contactPosition.trim(),
+      });
+
+      if (!outcome.ok) {
+        toast.error("The profile was not saved", outcome.error);
+        return;
+      }
+
+      toast.success("Company profile saved", "The BAC Secretariat sees the updated details.");
+      return;
+    }
 
     updateRecord<SupplierProfile>(
       "suppliers",
@@ -135,16 +162,17 @@ function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; acto
       description={`Version ${profile.profileVersion} · last updated ${formatDateTime(profile.updatedAt)}`}
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button variant="secondary" disabled={!dirty} onClick={() => { setValues(initial); setErrors({}); }}>
+          {locked ? <p className="mr-auto text-xs text-slate-500">To change a detail now, ask the BAC Secretariat to return the registration for correction.</p> : null}
+          <Button variant="secondary" disabled={!dirty || locked} onClick={() => { setValues(initial); setErrors({}); }}>
             Discard changes
           </Button>
-          <Button icon={Save} disabled={!dirty} onClick={save}>
+          <Button icon={Save} disabled={!dirty || locked} onClick={() => void save()}>
             Save profile
           </Button>
         </div>
       }
     >
-      <div className="space-y-6">
+      <fieldset disabled={locked} className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Trade name" htmlFor="profile-trade" hint="Optional">
             <Input id="profile-trade" value={values.tradeName} onChange={(event) => set("tradeName", event.target.value)} />
@@ -171,13 +199,13 @@ function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; acto
             <Input id="profile-position" value={values.contactPosition} invalid={Boolean(errors.contactPosition)} onChange={(event) => set("contactPosition", event.target.value)} />
           </Field>
           <Field label="Company email" htmlFor="profile-email" required error={errors.email}>
-            <Input id="profile-email" type="email" value={values.email} invalid={Boolean(errors.email)} onChange={(event) => set("email", event.target.value)} />
+            <Input id="profile-email" type="email" value={values.email} readOnly={PROCUREMENT_FROM_API} invalid={Boolean(errors.email)} onChange={(event) => set("email", event.target.value)} />
           </Field>
           <Field label="Phone" htmlFor="profile-phone" required error={errors.phone}>
             <Input id="profile-phone" type="tel" value={values.phone} invalid={Boolean(errors.phone)} onChange={(event) => set("phone", event.target.value)} />
           </Field>
         </div>
-      </div>
+      </fieldset>
     </Card>
   );
 }
@@ -406,7 +434,8 @@ function ProfileContent() {
       <PageHeader title="Company profile" description="The BAC Secretariat and bid notices use these details, so keep them current." />
       <LegalIdentityCard profile={portal.profile} />
       <CompanyDetailsForm key={`details-${portal.profile.profileVersion}`} profile={portal.profile} actor={portal.actor} />
-      <BeneficialOwnersEditor key={`owners-${portal.profile.beneficialOwnershipDeclaredAt ?? "none"}`} profile={portal.profile} actor={portal.actor} />
+      {/* Beneficial ownership declarations are not kept by the backend yet. */}
+      {PROCUREMENT_FROM_API ? null : <BeneficialOwnersEditor key={`owners-${portal.profile.beneficialOwnershipDeclaredAt ?? "none"}`} profile={portal.profile} actor={portal.actor} />}
     </div>
   );
 }

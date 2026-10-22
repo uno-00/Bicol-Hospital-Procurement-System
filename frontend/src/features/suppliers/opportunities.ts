@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { DEMO_NOW, daysFromToday, toDate } from "@/mock/clock";
 import { supplierName } from "@/mock/directory";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { usePortalBackend } from "@/lib/api/portal-sync";
 import { useCollection } from "@/mock/hooks";
 import { opportunityDetailFor, PUBLISHED_OPPORTUNITY_KEYS, type BidBulletin, type OpportunityDetail, type PublishedClarification } from "@/mock/modules/suppliers/opportunities";
 import { biddingDocumentsFee } from "@/mock/modules/suppliers/rules";
@@ -238,7 +240,9 @@ function readLive(raw: Record<string, unknown>): LiveActivity | null {
 
 /** Live activity records by id, from the Procurement module (empty when that module has no data). */
 export function useLiveActivities(): Map<string, LiveActivity> {
-  const activities = useCollection<Record<string, unknown>>("procurementActivities");
+  usePortalBackend();
+  // With the backend, the portal and the public pages read what is published (the same for everyone).
+  const activities = useCollection<Record<string, unknown>>(PROCUREMENT_FROM_API ? "portalOpportunities" : "procurementActivities");
 
   return useMemo(() => {
     const live = new Map<string, LiveActivity>();
@@ -435,7 +439,7 @@ function buildLiveOpportunity(live: LiveActivity): Opportunity | null {
     return null;
   }
 
-  const published = opportunityDetailFor(live.id, live.title, { description: live.description, deliveryPeriod: live.deliveryPeriod });
+  const published = PROCUREMENT_FROM_API ? publishedDetail(live) : opportunityDetailFor(live.id, live.title, { description: live.description, deliveryPeriod: live.deliveryPeriod });
 
   return assemble({
     key: live.id,
@@ -457,6 +461,24 @@ function buildLiveOpportunity(live: LiveActivity): Opportunity | null {
   });
 }
 
+/** What the backend publishes; the rest is in the bidding documents, which BPMS does not hold as configuration. */
+function publishedDetail(live: LiveActivity): OpportunityDetail {
+  const stated = "As stated in the bidding documents";
+
+  return {
+    key: live.id,
+    scope: live.description ?? live.title ?? "",
+    deliveryPeriod: live.deliveryPeriod ?? stated,
+    deliveryPlace: stated,
+    lot: stated,
+    eligibility: [],
+    eligibilityDocs: [],
+    technicalDocs: [],
+    bulletins: [],
+    publishedClarifications: [],
+  };
+}
+
 function recentlyPosted(postedAt: string | undefined): boolean {
   return postedAt !== undefined && daysFromToday(postedAt) >= -RECENT_WINDOW_DAYS;
 }
@@ -469,7 +491,7 @@ export function useOpportunities(): Opportunity[] {
     const result: Opportunity[] = [];
     const spineActivityIds = new Set<string>();
 
-    for (const project of SPINE) {
+    for (const project of PROCUREMENT_FROM_API ? [] : SPINE) {
       if (!project.activityId) {
         continue;
       }

@@ -12,6 +12,7 @@ import { DataTable, type Column, type TableFilter } from "@/components/ui/data-t
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { shortHash } from "@/features/suppliers/labels";
 import { useOpportunities } from "@/features/suppliers/opportunities";
@@ -140,7 +141,7 @@ function SubmissionsBody({ profile }: { profile: SupplierProfile }) {
             {Number(row.bidSecurity.amount) > 0 ? <p className="tabular-nums text-slate-500">{formatMoney(row.bidSecurity.amount)}</p> : null}
           </div>
         ) : (
-          <span className="text-xs text-slate-500">{row.bidSecurity === null ? "Not required" : "—"}</span>
+          <span className="text-xs text-slate-500">{PROCUREMENT_FROM_API ? "Sealed with the bid" : row.bidSecurity === null ? "Not required" : "—"}</span>
         ),
       hideBelow: "xl",
     },
