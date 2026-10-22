@@ -17,9 +17,13 @@ export function toDate(value: string): Date {
 }
 
 /** Whole days from the demo "today" to the given date (negative = in the past). */
+const MANILA_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
+
 export function daysFromToday(value: string): number {
   const today = toDate(DEMO_TODAY).getTime();
-  const target = toDate(value.slice(0, 10)).getTime();
+  // A timestamp counts on its Manila date (backend times are in UTC, so the text date can be a day early).
+  const instant = value.length > 10 ? new Date(value) : null;
+  const target = toDate(instant && !Number.isNaN(instant.getTime()) ? MANILA_DATE.format(instant) : value.slice(0, 10)).getTime();
 
   return Math.round((target - today) / DAY_MS);
 }

@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
 import { StatCard } from "@/components/ui/stat-card";
 import { TextLink } from "@/components/ui/text-link";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { DateBlock, ROW_LINK } from "@/features/dashboard/ui";
 import { DASHBOARD_WIDGETS } from "@/features/dashboard/widgets";
@@ -16,11 +17,23 @@ import { cn } from "@/lib/cn";
 import { sumAmounts } from "@/lib/decimal";
 import { formatMoneyCompact, formatTime } from "@/lib/format";
 import { DEMO_NOW, daysFromToday, toDate } from "@/mock/clock";
-import { useMockState } from "@/mock/hooks";
+import { useCollection, useMockState } from "@/mock/hooks";
 import { canSeeOffice, officeName } from "@/mock/people";
 import { workQueueFor } from "@/mock/registry";
 import { actorOf, useSession } from "@/mock/session";
-import { LIFECYCLE_PHASES, phaseIndexOf, SPINE } from "@/mock/spine";
+import { LIFECYCLE_PHASES, phaseIndexOf, SPINE, type ActivityStage, type SpineProject } from "@/mock/spine";
+
+interface LiveActivity {
+  id: string;
+  title: string;
+  officeId: string;
+  status: string;
+  abc: string;
+  calendar?: Array<{ id: string; type: string; label: string; plannedAt: string; status: string }>;
+}
+
+/** What the dashboard needs from a procurement, from the sample storyline or the backend. */
+type DashboardProject = Pick<SpineProject, "key" | "title" | "officeId" | "abc"> & { stage: ActivityStage | string; activityId?: string; calendar?: LiveActivity["calendar"] };
 
 /** Module cards shown to one user, lowest `order` first. */
 const MAX_WIDGETS = 4;
@@ -38,12 +51,37 @@ function DashboardContent() {
 
   const seesProcurement = canAny(["procurement.activity.view", "procurement.pr.view"]);
 
-  const projects = useMemo(() => (user && seesProcurement ? SPINE.filter((project) => canSeeOffice(user, project.officeId)) : []), [user, seesProcurement]);
+  const liveActivities = useCollection<LiveActivity>("procurementActivities");
+  // With the backend, the dashboard reads the loaded procurement activities instead of the sample storyline.
+  const projects = useMemo<DashboardProject[]>(() => {
+    if (!user || !seesProcurement) {
+      return [];
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      return liveActivities
+        .filter((activity) => canSeeOffice(user, activity.officeId))
+        .map((activity) => ({ key: activity.id, title: activity.title, officeId: activity.officeId, stage: activity.status as ActivityStage, abc: activity.abc, activityId: activity.id, calendar: activity.calendar ?? [] }));
+    }
+
+    return SPINE.filter((project) => canSeeOffice(user, project.officeId));
+  }, [user, seesProcurement, liveActivities]);
 
   const deadlines = useMemo(() => {
+    if (PROCUREMENT_FROM_API) {
+      return projects
+        .flatMap((project) =>
+          (project.calendar ?? [])
+            .filter((event) => event.status === "scheduled" && toDate(event.plannedAt).getTime() >= DEMO_NOW.getTime())
+            .map((event) => ({ id: event.id, label: event.label, project: project.title, at: event.plannedAt, href: routes.activity(project.key) })),
+        )
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .slice(0, 5);
+    }
+
     const events: Array<{ id: string; label: string; project: string; at: string; href: string }> = [];
 
-    for (const project of projects) {
+    for (const project of projects as SpineProject[]) {
       const href = project.activityId ? routes.activity(project.activityId) : routes.purchaseRequest(project.prId);
 
       if (project.keyDates.bidDeadline && daysFromToday(project.keyDates.bidDeadline) >= 0) {
@@ -56,7 +94,7 @@ function DashboardContent() {
     }
 
     events.push(
-      ...projects
+      ...(projects as SpineProject[])
         .filter((project) => project.key === "ambulance")
         .map((project) => ({ id: "ambulance-prebid", label: "Pre-bid conference", project: project.title, at: "2026-09-17T09:00:00+08:00", href: project.activityId ? routes.activity(project.activityId) : routes.activities })),
     );
@@ -69,14 +107,14 @@ function DashboardContent() {
   }
 
   const awaiting = workItems.filter((item) => item.actions.some((action) => action.permitted)).length;
-  const active = projects.filter((project) => !["draft_pr", "submitted", "returned", "closed", "failed", "cancelled"].includes(project.stage));
+  const active = projects.filter((project) => !["draft_pr", "submitted", "returned", "closed", "failed", "cancelled"].includes(String(project.stage)));
   const activeValue = sumAmounts(active.map((project) => project.abc));
   const widgets = DASHBOARD_WIDGETS.filter((widget) => canAny(widget.anyPermission)).slice(0, MAX_WIDGETS);
   const showPipeline = seesProcurement && !widgets.some((widget) => PIPELINE_WIDGET_IDS.has(widget.id));
 
   const phases = LIFECYCLE_PHASES.map((phase, index) => ({
     ...phase,
-    count: projects.filter((project) => project.stage !== "closed" && phaseIndexOf(project.stage === "failed" ? "receiving" : project.stage) === index).length,
+    count: projects.filter((project) => project.stage !== "closed" && phaseIndexOf(project.stage === "failed" ? "receiving" : (project.stage as ActivityStage)) === index).length,
   })).filter((phase) => phase.count > 0);
   const maxCount = Math.max(1, ...phases.map((phase) => phase.count));
 
@@ -174,7 +212,7 @@ function DashboardContent() {
 
   if (showPipeline) {
     side.push(
-      <Card key="pipeline" title="Procurement pipeline" description="FY 2026 procurements in your scope.">
+      <Card key="pipeline" title="Procurement pipeline" description={PROCUREMENT_FROM_API ? "Procurements in your scope." : "FY 2026 procurements in your scope."}>
         {phases.length === 0 ? (
           <EmptyState icon={Briefcase} title="No procurements in your scope" compact />
         ) : (

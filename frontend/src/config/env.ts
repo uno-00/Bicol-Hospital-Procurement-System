@@ -55,6 +55,7 @@ export const PROCUREMENT_API_COLLECTIONS = [
   "bacResolutions",
   "mycaRequests",
   "supplierNotices",
+  "reportRuns",
 ] as const;
 
 /** True when any phase runs on the backend. */

@@ -11,7 +11,7 @@ export type ReportSlug =
 
 export type ReportCategory = "operational" | "budget" | "compliance" | "audit";
 
-export type ReportOutput = "screen" | "csv" | "pdf";
+export type ReportOutput = "screen" | "csv" | "xlsx" | "pdf";
 
 export type ReportRunStatus = "completed" | "exported" | "no_results";
 

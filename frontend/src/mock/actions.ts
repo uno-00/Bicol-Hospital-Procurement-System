@@ -1,3 +1,4 @@
+import { sendNotificationsRead } from "@/lib/api/notifications-sync";
 import { getMockState, resetMockState, setMockState } from "@/mock/store";
 import type { AnyRecord, AuditEvent, HistoryEntry, MockRecord, NotificationItem, Tone } from "@/mock/types";
 import { evaluateActions, type ActorContext, type WorkflowDef } from "@/mock/workflow";
@@ -205,6 +206,7 @@ export function recordAudit(actor: Actor, action: string, entityType: string, en
 }
 
 export function markNotificationRead(notificationId: string, userId: string): void {
+  sendNotificationsRead([notificationId]);
   setMockState((state) => ({
     ...state,
     notifications: state.notifications.map((item) =>
@@ -215,6 +217,7 @@ export function markNotificationRead(notificationId: string, userId: string): vo
 
 export function markNotificationsRead(notificationIds: string[], userId: string): void {
   const ids = new Set(notificationIds);
+  sendNotificationsRead(notificationIds);
 
   setMockState((state) => ({
     ...state,

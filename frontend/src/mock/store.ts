@@ -69,6 +69,9 @@ function buildSeed(): MockState {
     for (const name of PROCUREMENT_API_COLLECTIONS) {
       collections[name] = [];
     }
+
+    // With every phase on the backend, notifications are the user's own inbox (lib/api/notifications-sync.ts).
+    notifications.length = 0;
   }
 
   notifications.sort((a, b) => b.at.localeCompare(a.at));

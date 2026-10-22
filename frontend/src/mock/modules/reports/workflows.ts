@@ -38,5 +38,6 @@ export const reportRunWorkflow = defineWorkflow<ReportRun>({
 export const OUTPUT_LABELS: Record<ReportOutput, string> = {
   screen: "On screen",
   csv: "CSV file",
+  xlsx: "Excel file",
   pdf: "PDF (print)",
 };

@@ -9,7 +9,9 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { routes } from "@/config/routes";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { ReportWorkspace } from "@/features/reports/report-workspace";
+import { ConnectedReportWorkspace } from "@/features/reports/report-workspace-connected";
 import { reportDefinition } from "@/mock/modules/reports/definitions";
 
 export default function ReportPage() {
@@ -39,7 +41,7 @@ export default function ReportPage() {
   return (
     <RequirePermission anyOf={definition.runPermissions}>
       <Suspense fallback={<FullPageLoader />}>
-        <ReportWorkspace key={definition.slug} definition={definition} />
+        {PROCUREMENT_FROM_API ? <ConnectedReportWorkspace key={definition.slug} definition={definition} /> : <ReportWorkspace key={definition.slug} definition={definition} />}
       </Suspense>
     </RequirePermission>
   );

@@ -8,8 +8,10 @@ import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
 import { TextLink } from "@/components/ui/text-link";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import type { DashboardWidget } from "@/features/dashboard/types";
+import { CONNECTED_REPORT_WIDGETS } from "./reports-connected";
 import { computeBudget } from "@/features/reports/compute/budget";
 import { AWARDED_STAGES, computePipeline } from "@/features/reports/compute/pipeline";
 import { evaluateRedFlags, flagVisible, sortFlags, type RedFlag } from "@/features/reports/compute/red-flags";
@@ -234,10 +236,13 @@ function SavingsWidget() {
   );
 }
 
+/** With every phase on the backend the cards read real records (widgets/reports-connected.tsx). */
+const pick = (id: keyof typeof CONNECTED_REPORT_WIDGETS, sample: () => React.ReactNode) => (PROCUREMENT_FROM_API ? CONNECTED_REPORT_WIDGETS[id] : sample);
+
 /** Dashboard cards contributed by the reports module (owned by that module). Management cards come first. */
 export const reportsWidgets: DashboardWidget[] = [
-  { id: "reports.pipeline-value", title: "Procurement value by lifecycle phase", anyPermission: ["dashboard.management.view", "report.budget.run"], column: "main", order: 1, Component: PipelineValueWidget },
-  { id: "reports.budget-utilisation", title: "Budget utilisation FY 2026", anyPermission: ["dashboard.management.view", "report.budget.run"], column: "side", order: 2, Component: BudgetUtilisationWidget },
-  { id: "reports.red-flags", title: "Red flags", anyPermission: ["dashboard.management.view", "report.compliance.run"], column: "main", order: 3, Component: RedFlagsWidget },
-  { id: "reports.savings", title: "Savings vs ABC", anyPermission: ["dashboard.management.view", "report.budget.run"], column: "side", order: 4, Component: SavingsWidget },
+  { id: "reports.pipeline-value", title: "Procurement value by lifecycle phase", anyPermission: ["dashboard.management.view", "report.budget.run"], column: "main", order: 1, Component: pick("reports.pipeline-value", PipelineValueWidget) },
+  { id: "reports.budget-utilisation", title: "Budget utilisation", anyPermission: ["dashboard.management.view", "report.budget.run"], column: "side", order: 2, Component: pick("reports.budget-utilisation", BudgetUtilisationWidget) },
+  { id: "reports.red-flags", title: "Red flags", anyPermission: ["dashboard.management.view", "report.compliance.run"], column: "main", order: 3, Component: pick("reports.red-flags", RedFlagsWidget) },
+  { id: "reports.savings", title: "Savings vs ABC", anyPermission: ["dashboard.management.view", "report.budget.run"], column: "side", order: 4, Component: pick("reports.savings", SavingsWidget) },
 ];

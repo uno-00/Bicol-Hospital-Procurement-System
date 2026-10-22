@@ -15,6 +15,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { HistoryTimeline } from "@/components/workflow/history";
 import { routes } from "@/config/routes";
 import { rerunHref } from "@/features/reports/scope";
+import { useReportRunsBackend } from "@/lib/api/reports-sync";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { dateFromToday } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
@@ -101,6 +102,7 @@ function RunDetails({ run, canRerun }: { run: ReportRun; canRerun: boolean }) {
 
 function HistoryContent() {
   const { user, canAny } = useSession();
+  useReportRunsBackend(canAny(["report.run_history.view"]));
   const runs = useCollection<ReportRun>("reportRuns");
   const params = useSearchParams();
   const router = useRouter();

@@ -11,6 +11,7 @@ import { MetaItem, PageHeader } from "@/components/ui/page-header";
 import { TextLink } from "@/components/ui/text-link";
 import { routes } from "@/config/routes";
 import { rerunHref, scopeLabel } from "@/features/reports/scope";
+import { useReportRunsBackend } from "@/lib/api/reports-sync";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { permissionLabel } from "@/mock/access/permission-catalog";
@@ -56,6 +57,7 @@ function ReportCard({ definition, allowed, lastRun }: { definition: ReportDefini
 
 function CatalogueContent() {
   const { user, can, canAny } = useSession();
+  useReportRunsBackend(can("report.run_history.view"));
   const runs = useCollection<ReportRun>("reportRuns");
 
   if (!user) {

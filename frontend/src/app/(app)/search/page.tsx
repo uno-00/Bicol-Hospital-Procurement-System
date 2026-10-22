@@ -2,16 +2,65 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { ChevronRight, SearchX } from "lucide-react";
 import { FullPageLoader } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
 import { RefCode } from "@/components/ui/data-display";
 import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { apiGet } from "@/lib/api/client";
 import { useMockState } from "@/mock/hooks";
 import { searchRecords, type SearchHit } from "@/mock/registry";
 import { actorOf, useSession } from "@/mock/session";
+
+const BACKEND_TYPES: Record<string, { entity: string; module: string }> = {
+  budget_call: { entity: "Budget call", module: "Planning" },
+  project_proposal: { entity: "Project proposal", module: "Planning" },
+  purchase_request: { entity: "Purchase request", module: "Procurement" },
+  procurement_activity: { entity: "Procurement activity", module: "Procurement" },
+  caf: { entity: "Certificate of Availability of Funds", module: "Budget" },
+  contract: { entity: "Contract", module: "Award & Contracts" },
+  supplier: { entity: "Supplier", module: "Suppliers" },
+};
+
+/** Connected mode: the backend search (FR-PLT-007). Null while not connected or not yet answered. */
+function useBackendSearch(query: string): SearchHit[] | null {
+  const [result, setResult] = useState<{ query: string; hits: SearchHit[] } | null>(null);
+
+  useEffect(() => {
+    if (!PROCUREMENT_FROM_API || query.trim().length < 2) {
+      return;
+    }
+
+    let live = true;
+
+    apiGet<{ results: Array<{ type: string; id: string; number: string | null; title: string; path: string }> }>(`/search?q=${encodeURIComponent(query.trim())}`)
+      .then((data) => {
+        if (live) {
+          setResult({
+            query,
+            hits: (data.results ?? []).map((row) => ({
+              key: `${row.type}-${row.id}`,
+              title: row.title || row.number || row.id,
+              reference: row.number ?? undefined,
+              href: row.path,
+              entityLabel: BACKEND_TYPES[row.type]?.entity ?? row.type,
+              moduleLabel: BACKEND_TYPES[row.type]?.module ?? "Records",
+            })),
+          });
+        }
+      })
+      .catch(() => live && setResult({ query, hits: [] }));
+
+    return () => {
+      live = false;
+    };
+  }, [query]);
+
+  return result && result.query === query ? result.hits : null;
+}
 
 function SearchResults() {
   const params = useSearchParams();
@@ -19,7 +68,19 @@ function SearchResults() {
   const { user } = useSession();
   const state = useMockState();
 
-  const hits = useMemo(() => (user ? searchRecords(state, actorOf(user), query) : []), [state, user, query]);
+  const local = useMemo(() => (user ? searchRecords(state, actorOf(user), query) : []), [state, user, query]);
+  const backend = useBackendSearch(query);
+  // The backend search comes first (it applies permissions and scope on the server); records it does not
+  // index are still found in the records loaded for this user.
+  const hits = useMemo(() => {
+    if (!backend) {
+      return local;
+    }
+
+    const seen = new Set(backend.map((hit) => hit.href));
+
+    return [...backend, ...local.filter((hit) => !seen.has(hit.href))];
+  }, [backend, local]);
 
   const groups = useMemo(() => {
     const map = new Map<string, SearchHit[]>();

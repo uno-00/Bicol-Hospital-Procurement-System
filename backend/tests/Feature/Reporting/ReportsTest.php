@@ -119,6 +119,21 @@ final class ReportsTest extends ProcurementTestCase
     }
 
     #[Test]
+    public function the_audit_trail_shows_when_the_event_happened_and_every_role_reads_its_own_notifications(): void
+    {
+        $this->as($this->auditor)->getJson('/api/v1/reports/procurement_pipeline')->assertOk();
+        $event = \App\Models\AuditEvent::query()->where('action', 'report.run')->latest('sequence')->firstOrFail();
+        $rows = $this->as($this->auditor)->getJson('/api/v1/reports/audit_trail?action=report.run')->assertOk()->json('data.rows');
+        $this->assertSame($event->occurred_at->toIso8601String(), end($rows)['at']);
+
+        foreach (\App\Domain\Planning\PlanningRoleBundles::all() as $code => $bundle) {
+            $this->assertContains('notification.own.view', $bundle['permissions'], $code);
+        }
+
+        $this->as($this->auditor)->getJson('/api/v1/notifications')->assertOk();
+    }
+
+    #[Test]
     public function a_csv_cell_cannot_inject_a_spreadsheet_formula(): void
     {
         $csv = app(\App\Infrastructure\Reporting\ReportExporter::class)->csv([['key' => 'a', 'label' => 'A']], [['a' => '=HYPERLINK("http://evil")'], ['a' => '-5']]);

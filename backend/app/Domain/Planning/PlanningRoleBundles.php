@@ -136,6 +136,11 @@ final class PlanningRoleBundles
             }
         }
 
+        // Every role reads its own notifications, as in the frontend's every-role bundle (provisional, open item 11).
+        foreach ($bundles as $role => $bundle) {
+            $bundles[$role]['permissions'] = array_values(array_unique([...$bundle['permissions'], 'notification.own.view']));
+        }
+
         return $bundles;
     }
 

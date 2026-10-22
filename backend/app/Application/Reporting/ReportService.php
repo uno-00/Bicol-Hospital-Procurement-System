@@ -342,11 +342,12 @@ final class ReportService
         $query = AuditEvent::query()->orderBy('sequence');
 
         if (isset($filters['date_from'])) {
-            $query->where('created_at', '>=', CarbonImmutable::parse($filters['date_from'])->startOfDay());
+            // Dates are Manila days; occurred_at is the application time (created_at is the database clock).
+            $query->where('occurred_at', '>=', CarbonImmutable::parse($filters['date_from'], 'Asia/Manila')->startOfDay()->utc());
         }
 
         if (isset($filters['date_to'])) {
-            $query->where('created_at', '<=', CarbonImmutable::parse($filters['date_to'])->endOfDay());
+            $query->where('occurred_at', '<=', CarbonImmutable::parse($filters['date_to'], 'Asia/Manila')->endOfDay()->utc());
         }
 
         foreach (['entity_type', 'entity_id', 'action'] as $field) {
@@ -361,7 +362,7 @@ final class ReportService
 
         return $query->get()->filter(fn (AuditEvent $e): bool => $e->office_id === null || $this->scope->allows($actor, (int) $e->office_id))
             ->map(static fn (AuditEvent $e): array => [
-                'sequence' => $e->sequence, 'at' => $e->created_at?->toIso8601String(), 'actor_type' => $e->actor_type, 'actor_id' => $e->actor_id,
+                'sequence' => $e->sequence, 'at' => $e->occurred_at?->toIso8601String(), 'actor_type' => $e->actor_type, 'actor_id' => $e->actor_id,
                 'action' => $e->action, 'entity_type' => $e->entity_type, 'entity_id' => $e->entity_id, 'reason' => $e->reason, 'hash' => $e->event_hash,
             ])->values()->all();
     }
