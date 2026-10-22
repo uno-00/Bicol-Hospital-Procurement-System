@@ -29,7 +29,16 @@ export function supplierById(id: string | null | undefined): SupplierBase | unde
   }
 
   if (PROCUREMENT_FROM_API) {
-    return loadedCollection("suppliers").find((supplier) => supplier.id === id) as unknown as SupplierBase | undefined;
+    const supplier = loadedCollection("suppliers").find((item) => item.id === id) as unknown as SupplierBase | undefined;
+
+    if (supplier) {
+      return supplier;
+    }
+
+    // Users who cannot see the supplier registry (accounting, inspection) still see the name carried on the contract.
+    const contract = loadedCollection("contracts").find((item) => item.supplierId === id && typeof item.supplierName === "string");
+
+    return contract ? ({ id, name: String(contract.supplierName) } as unknown as SupplierBase) : undefined;
   }
 
   return SUPPLIERS_BY_ID.get(id);

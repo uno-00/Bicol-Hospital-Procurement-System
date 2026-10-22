@@ -8,7 +8,9 @@ import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Checkbox, Field, Select, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { WorkflowActions } from "@/components/workflow/workflow-actions";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { closeOutContract, rateSupplier } from "@/lib/api/procurement-commands";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addNotification, nowIso } from "@/mock/actions";
@@ -51,12 +53,18 @@ function RatingSummary({ contract }: { contract: Contract }) {
     return null;
   }
 
+  // Connected mode: the scored criteria and the configured scale; the backend's overall is their average.
+  const scaleMax = contract.ratingMethod?.scaleMax ?? 5;
+  const criteria = PROCUREMENT_FROM_API
+    ? Object.keys(rating.scores).map((code) => ({ code, label: code.charAt(0).toUpperCase() + code.slice(1).replaceAll("_", " "), description: "", weight: null as number | null }))
+    : RATING_CRITERIA.map((criterion) => ({ ...criterion, weight: criterion.weight as number | null }));
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
         <div className="rounded-lg bg-slate-50 px-5 py-3 text-center ring-1 ring-inset ring-slate-200">
           <p className="text-3xl font-semibold tabular-nums text-slate-900">{rating.overall}</p>
-          <p className="text-xs text-slate-500">weighted score out of 5</p>
+          <p className="text-xs text-slate-500">{PROCUREMENT_FROM_API ? `average out of ${scaleMax}` : "weighted score out of 5"}</p>
         </div>
         <p className="text-sm text-slate-600">
           {supplierName(contract.supplierId)} rated by <span className="font-medium text-slate-900">{rating.ratedByName}</span> on {formatDate(rating.ratedAt)}.
@@ -72,7 +80,7 @@ function RatingSummary({ contract }: { contract: Contract }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {RATING_CRITERIA.map((criterion) => {
+            {criteria.map((criterion) => {
               const score = rating.scores[criterion.code] ?? 0;
 
               return (
@@ -81,9 +89,11 @@ function RatingSummary({ contract }: { contract: Contract }) {
                     <p className="font-medium text-slate-900">{criterion.label}</p>
                     <p className="text-xs text-slate-500">{criterion.description}</p>
                   </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{criterion.weight}%</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{criterion.weight === null ? "—" : `${criterion.weight}%`}</td>
                   <td className="whitespace-nowrap px-4 py-2.5">
-                    <span className="mr-2 font-semibold tabular-nums text-slate-900">{score} / 5</span>
+                    <span className="mr-2 font-semibold tabular-nums text-slate-900">
+                      {score} / {scaleMax}
+                    </span>
                     <Stars score={score} />
                   </td>
                 </tr>
@@ -93,6 +103,68 @@ function RatingSummary({ contract }: { contract: Contract }) {
         </table>
       </div>
       <blockquote className="rounded-lg border-l-2 border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700">“{rating.comments}”</blockquote>
+    </div>
+  );
+}
+
+/** Connected mode: scores by the configured criteria and scale; the backend averages them. */
+function ConfiguredRatingForm({ contract }: { contract: Contract }) {
+  const toast = useToast();
+  const method = contract.ratingMethod;
+  const [scores, setScores] = useState<Record<string, string>>({});
+  const [comments, setComments] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  if (!method || method.criteria.length === 0 || !method.scaleMax) {
+    return <PendingValue>The rating method is not configured yet (policy contract.performance_rating): criteria and scale are for BRHMC to set</PendingValue>;
+  }
+
+  const scale = Array.from({ length: Math.floor(method.scaleMax) }, (_, index) => index + 1);
+
+  async function submit() {
+    if (!method || method.criteria.some((criterion) => !scores[criterion])) {
+      setError("Score every criterion.");
+      return;
+    }
+
+    if (comments.trim().length < 20) {
+      setError("Explain the rating (at least 20 characters).");
+      return;
+    }
+
+    const outcome = await rateSupplier(contract.id, { scores: Object.fromEntries(method.criteria.map((criterion) => [criterion, Number(scores[criterion])])), remarks: comments.trim() });
+
+    if (!outcome.ok) {
+      setError(outcome.error);
+      return;
+    }
+
+    toast.success("Rating recorded");
+  }
+
+  return (
+    <div className="space-y-4 rounded-lg border border-slate-200 p-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {method.criteria.map((criterion) => (
+          <Field key={criterion} label={criterion.charAt(0).toUpperCase() + criterion.slice(1).replaceAll("_", " ")} htmlFor={`rate-${criterion}`} required>
+            <Select
+              id={`rate-${criterion}`}
+              value={scores[criterion] ?? ""}
+              placeholder="Choose a score"
+              onChange={(event) => setScores((current) => ({ ...current, [criterion]: event.target.value }))}
+              options={scale.map((value) => ({ value: String(value), label: `${value} of ${method.scaleMax}` }))}
+            />
+          </Field>
+        ))}
+      </div>
+      <Field label="Comments" htmlFor="rate-comments" required error={error}>
+        <Textarea id="rate-comments" rows={3} value={comments} invalid={Boolean(error)} onChange={(event) => setComments(event.target.value)} />
+      </Field>
+      <div className="flex justify-end">
+        <Button icon={Star} onClick={() => void submit()}>
+          Record rating
+        </Button>
+      </div>
     </div>
   );
 }
@@ -192,7 +264,7 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
     setConfirmed((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]));
   }
 
-  function submit() {
+  async function submit() {
     if (!user) return;
 
     if (remarks.trim().length < 10) {
@@ -201,6 +273,20 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
     }
 
     setError(null);
+
+    if (PROCUREMENT_FROM_API) {
+      // Recording the close-out closes the contract on the backend; the confirmed items are its evidence.
+      const evidence = CLOSEOUT_MANUAL.filter((item) => confirmed.includes(item.code)).map((item) => item.label).join("; ");
+      const outcome = await closeOutContract(contract.id, { evidence: evidence || "Close-out confirmed by the Procurement Unit", remarks: remarks.trim() });
+
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
+
+      toast.success("Contract closed out");
+      return;
+    }
 
     const items = CLOSEOUT_MANUAL.filter((item) => confirmed.includes(item.code)).map((item) => item.code);
     const allConfirmed = items.length === CLOSEOUT_MANUAL.length;
@@ -236,8 +322,8 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
       </Field>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PendingValue>Checklist items pending BRHMC validation</PendingValue>
-        <Button variant="secondary" icon={ClipboardCheck} onClick={submit}>
-          Save checklist
+        <Button variant={PROCUREMENT_FROM_API ? "primary" : "secondary"} icon={ClipboardCheck} onClick={() => void submit()}>
+          {PROCUREMENT_FROM_API ? "Record close-out" : "Save checklist"}
         </Button>
       </div>
       {contract.closeout ? (
@@ -264,7 +350,11 @@ export function CloseoutPanel({ contract, onDone }: { contract: Contract; onDone
         {contract.rating ? (
           <RatingSummary contract={contract} />
         ) : canRate ? (
-          <RatingForm contract={contract} />
+          PROCUREMENT_FROM_API ? (
+            <ConfiguredRatingForm contract={contract} />
+          ) : (
+            <RatingForm contract={contract} />
+          )
         ) : (
           <EmptyState
             icon={Star}

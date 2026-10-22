@@ -1,10 +1,11 @@
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { compareAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { supplierById } from "@/mock/directory";
 import { SPINE } from "@/mock/spine";
 import { getMockState } from "@/mock/store";
 import type { DocumentRef } from "@/mock/types";
-import { defineWorkflow } from "@/mock/workflow";
+import { defineWorkflow, type WorkflowActionDef } from "@/mock/workflow";
 import { CLOSEOUT_MANUAL } from "./config";
 import { allSignaturesDone, closeoutBlockers, counterpartSignaturesDone, latestConflictCheck, milestoneProgress, milestoneTotal, nextNumber, securityValidated } from "./logic";
 import type { Award, Contract } from "./types";
@@ -148,7 +149,11 @@ export const awardWorkflow = defineWorkflow<Award>({
       to: "noa_issued",
       permission: "award.noa.issue",
       confirmTitle: "Issue the Notice of Award?",
-      confirmMessage: "A numbered Notice of Award is generated for the winning bidder. Sending it to the supplier is done by staff and recorded separately.",
+      confirmMessage: PROCUREMENT_FROM_API
+        ? "A numbered Notice of Award is generated for the winning bidder. The EPA check is not defined yet (decision register item 1), so the Notice passes it only by your recorded confirmation. Sending it to the supplier is done by staff."
+        : "A numbered Notice of Award is generated for the winning bidder. Sending it to the supplier is done by staff and recorded separately.",
+      requiresReason: PROCUREMENT_FROM_API,
+      reasonLabel: PROCUREMENT_FROM_API ? "EPA confirmation (recorded as the override reason)" : undefined,
       successMessage: "Notice of Award issued.",
       guard: (record) => protestBlocker(record.activityId, record.protest.status) ?? supplierBlocker(record.supplierId),
       patch: (_record, context) => ({ noaNo: nextNoaNumber(), noaIssuedAt: context.at, noaIssuedByName: context.actorName }),
@@ -170,6 +175,26 @@ function milestoneTotalBlocker(contract: Contract): string | null {
     : `The milestone amounts (${formatMoney(total)}) must add up to the contract amount (${formatMoney(contract.amount)}).`;
 }
 
+/**
+ * Connected mode: the backend has no separate legal-review state (the review is
+ * recorded on the draft and moves it to signature), moves the contract to
+ * implementing and completed by itself, and records the close-out from the
+ * close-out panel. Those sample steps are dropped.
+ */
+function connectedContractActions(actions: WorkflowActionDef<Contract>[]): WorkflowActionDef<Contract>[] {
+  if (!PROCUREMENT_FROM_API) {
+    return actions;
+  }
+
+  return actions
+    .filter((action) => !["submit_legal", "return_draft", "start_implementation", "record_completion", "close_out"].includes(action.code))
+    .map((action) =>
+      action.code === "clear_legal"
+        ? { ...action, label: "Record legal review", from: ["draft"], requiresReason: true, reasonLabel: "Legal review remarks", forbidSameActorAs: undefined, patch: undefined }
+        : action,
+    );
+}
+
 export const contractWorkflow = defineWorkflow<Contract>({
   id: "contract.lifecycle",
   name: "Contract, NTP and implementation",
@@ -185,7 +210,7 @@ export const contractWorkflow = defineWorkflow<Contract>({
     completed: { label: "Completed", tone: "success", description: "Every deliverable accepted. Close-out evidence and the supplier rating are being completed." },
     closed: { label: "Closed", tone: "neutral", terminal: true, description: "Contract closed out. The record is read-only and kept for audit." },
   },
-  actions: [
+  actions: connectedContractActions([
     {
       code: "submit_legal",
       label: "Submit for legal review",
@@ -330,5 +355,5 @@ export const contractWorkflow = defineWorkflow<Contract>({
       patch: (_record, context) => ({ closedAt: context.at }),
       notify: { roleCodes: ["procurement_officer", "bac_secretariat"], title: "Contract closed out" },
     },
-  ],
+  ]),
 });

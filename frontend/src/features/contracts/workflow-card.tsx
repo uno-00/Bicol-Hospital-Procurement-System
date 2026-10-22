@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import type { ActionRunner } from "@/features/bidding/status-card";
 import { runTransition } from "@/mock/actions";
 import { actorOf, useSession } from "@/mock/session";
 import type { MockRecord } from "@/mock/types";
@@ -34,10 +35,13 @@ export function WorkflowCard<R extends MockRecord>({
   title = "Next step",
   tasks = [],
   extraAction,
+  runner,
 }: {
   workflow: WorkflowDef<R>;
   record: R;
   onDone?: (toStatus: string) => void;
+  /** Connected mode: sends the action to the backend instead of the sample transition. */
+  runner?: ActionRunner;
   /** Rendered under the status description, e.g. a <GateList/>. */
   children?: ReactNode;
   title?: string;
@@ -105,8 +109,21 @@ export function WorkflowCard<R extends MockRecord>({
         requireReason={pending?.action.requiresReason}
         reasonLabel={pending?.action.reasonLabel}
         stepUp={pending?.stepUp}
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!pending || !user) {
+            return;
+          }
+
+          if (runner) {
+            const outcome = await runner(pending.action.code, reason || undefined);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success(pending.action.successMessage ?? `${pending.action.label} recorded.`);
+            onDone?.(pending.action.to);
+
             return;
           }
 

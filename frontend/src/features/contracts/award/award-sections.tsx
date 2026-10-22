@@ -13,6 +13,7 @@ import { Field, Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { compareAmounts, percentOf, subtractAmounts } from "@/lib/decimal";
@@ -221,14 +222,15 @@ export function NoaPanel({ award }: { award: Award }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {!award.noaReceivedAt ? (
+              {/* Connected mode: the receipt and the PhilGEPS notice are not recorded on the backend yet. */}
+              {!award.noaReceivedAt && !PROCUREMENT_FROM_API ? (
                 <Can anyOf={["award.resolution.record", "award.noa.issue"]}>
                   <Button size="sm" variant="secondary" icon={MailCheck} onClick={() => setReceiptOpen(true)}>
                     Record supplier&apos;s receipt
                   </Button>
                 </Can>
               ) : null}
-              {!award.philgepsNotice ? (
+              {!award.philgepsNotice && !PROCUREMENT_FROM_API ? (
                 <Can anyOf={["award.resolution.record"]}>
                   <Button size="sm" variant="secondary" icon={Globe} onClick={() => setPostingOpen(true)}>
                     Record PhilGEPS posting

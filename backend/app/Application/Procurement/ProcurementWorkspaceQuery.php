@@ -69,7 +69,8 @@ final class ProcurementWorkspaceQuery
                 'bidEvaluations' => $can('bidding.evaluation.view') ? $this->evaluationRows($activities) : [],
                 'postQualifications' => $can('bidding.evaluation.view') ? $this->postQualifications($activityIds) : [],
                 'bidProtests' => $can('procurement.activity.view') ? $this->protests($activityIds) : [],
-                'awards' => $can('award.decision.view') ? $this->awards($activityIds) : [],
+                // Whoever prepares contracts sees the awards whose Notice of Award was issued, which the contract is created from.
+                'awards' => $can('award.decision.view') ? $this->awards($activityIds) : ($can('contract.record.create') ? array_values(array_filter($this->awards($activityIds), static fn (array $award): bool => $award['status'] === 'noa_issued')) : []),
                 'contracts' => $can('contract.record.view') ? $this->contracts($contractActivityIds) : [],
                 'suppliers' => $can('supplier.record.view') ? $this->suppliers($can('supplier.document.view')) : [],
                 'supplierParticipations' => $can('supplier.participation.view') ? $this->participations($activityIds) : [],
@@ -454,7 +455,10 @@ final class ProcurementWorkspaceQuery
             'amount' => (string) $a->amount, 'resolutionNo' => $a->resolution_number, 'resolutionDate' => $a->resolution_date, 'resolutionSummary' => $a->resolution_summary,
             'recordedBy' => $this->format->email($a->recorded_by), 'conflictCheck' => $a->conflict_check, 'conflictCheckedBy' => $this->format->email($a->conflict_checked_by),
             'decidedBy' => $this->format->email($a->decided_by), 'decidedAt' => $this->format->iso($a->decided_at), 'declineReason' => $a->decline_reason,
-            'noaNo' => $a->noa_number, 'noaIssuedAt' => $this->format->iso($a->noa_issued_at), 'recordVersion' => (int) $a->record_version,
+            'noaNo' => $a->noa_number, 'noaIssuedAt' => $this->format->iso($a->noa_issued_at), 'noaIssuedBy' => $this->format->email($a->noa_issued_by), 'recordVersion' => (int) $a->record_version,
+            'conflictCheckedAt' => $this->format->iso($a->conflict_checked_at), 'bacResolutionId' => $a->bac_resolution_id, 'createdAt' => $this->format->iso($a->created_at),
+            // The check content is reference data BRHMC validates (FR-BID-011); empty until configured.
+            'conflictItems' => array_map(static fn ($item): array => ['code' => $item->code, 'label' => $item->label], app(\App\Application\Policy\ReferenceListResolver::class)->effectiveItems('award.conflict_check_items', now())),
         ])->all();
     }
 
@@ -464,6 +468,12 @@ final class ProcurementWorkspaceQuery
         return Contract::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('business_number')->get()->map(fn (Contract $c): array => [
             'id' => $c->id, 'number' => $c->business_number, 'status' => $c->status, 'activityId' => $c->procurement_activity_id, 'awardId' => $c->award_id,
             'supplierId' => (string) $c->supplier_id, 'title' => $c->title, 'amount' => (string) $c->amount, 'terms' => $c->terms, 'deliveryPeriod' => $c->delivery_period,
+            // Accounting and inspection see the contract without the bidding records behind it, so it carries its own context.
+            'supplierName' => Supplier::query()->whereKey($c->supplier_id)->value('legal_name'),
+            'officeId' => $this->format->officeCode(ProcurementActivity::query()->whereKey($c->procurement_activity_id)->value('office_id')),
+            'activityRef' => ProcurementActivity::query()->whereKey($c->procurement_activity_id)->value('business_number'),
+            'abc' => (string) ProcurementActivity::query()->whereKey($c->procurement_activity_id)->value('abc'),
+            'noaNumber' => Award::query()->whereKey($c->award_id)->value('noa_number'),
             'signatureLadder' => $c->signature_ladder,
             'signatures' => ContractSignature::query()->where('contract_id', $c->id)->orderBy('step')->get()->map(fn ($s): array => ['step' => $s->step, 'role' => $s->signatory_role, 'name' => $s->signatory_name, 'signedAt' => $this->format->iso($s->signed_at), 'recordedBy' => $this->format->email($s->recorded_by), 'evidence' => $s->evidence_reference])->all(),
             'legalReview' => $c->legal_reviewed_at === null ? null : ['remarks' => $c->legal_review_remarks, 'by' => $this->format->email($c->legal_reviewed_by), 'at' => $this->format->iso($c->legal_reviewed_at)],
@@ -485,13 +495,17 @@ final class ProcurementWorkspaceQuery
             'currentTerms' => ['version' => $terms['version'], 'amount' => $terms['amount'], 'completionDueOn' => $terms['completion_due_on']],
             'milestones' => \App\Models\ContractMilestone::query()->where('contract_id', $c->id)->orderBy('sequence')->get()->map(fn ($m): array => ['id' => $m->id, 'sequence' => $m->sequence, 'title' => $m->title, 'deliverable' => $m->deliverable, 'dueOn' => $m->due_on?->format('Y-m-d'), 'responsible' => $m->responsible, 'status' => $m->status])->all(),
             'deliveries' => \App\Models\ContractDelivery::query()->with(['inspections', 'acceptances'])->where('contract_id', $c->id)->orderBy('delivered_on')->get()->map(fn ($d): array => [
-                'id' => $d->id, 'milestoneId' => $d->contract_milestone_id, 'reference' => $d->reference, 'deliveredOn' => $d->delivered_on?->format('Y-m-d'), 'description' => $d->description, 'status' => $d->status,
+                'id' => $d->id, 'milestoneId' => $d->contract_milestone_id, 'reference' => $d->reference, 'deliveredOn' => $d->delivered_on?->format('Y-m-d'), 'description' => $d->description, 'status' => $d->status, 'recordedBy' => $this->format->email($d->recorded_by),
                 'inspections' => $d->inspections->map(fn ($i): array => ['result' => $i->result, 'findings' => $i->findings, 'inspectedOn' => $i->inspected_on?->format('Y-m-d'), 'by' => $this->format->email($i->inspected_by)])->all(),
                 'acceptances' => $d->acceptances->map(fn ($a): array => ['decision' => $a->decision, 'reason' => $a->reason, 'at' => $this->format->iso($a->decided_at), 'by' => $this->format->email($a->decided_by)])->all(),
             ])->all(),
-            'variations' => \App\Models\ContractVariation::query()->where('contract_id', $c->id)->orderBy('recorded_at')->get()->map(fn ($v): array => ['id' => $v->id, 'type' => $v->variation_type, 'description' => $v->description, 'amountChange' => (string) $v->amount_change, 'daysChange' => $v->days_change, 'authorityReference' => $v->authority_reference, 'reason' => $v->reason, 'at' => $this->format->iso($v->recorded_at)])->all(),
+            'variations' => \App\Models\ContractVariation::query()->where('contract_id', $c->id)->orderBy('recorded_at')->get()->map(fn ($v): array => ['id' => $v->id, 'type' => $v->variation_type, 'description' => $v->description, 'amountChange' => (string) $v->amount_change, 'daysChange' => $v->days_change, 'authorityReference' => $v->authority_reference, 'reason' => $v->reason, 'at' => $this->format->iso($v->recorded_at), 'by' => $this->format->email($v->recorded_by), 'version' => \App\Models\ContractVersion::query()->where('contract_variation_id', $v->id)->value('version')])->all(),
+            // Version 1 is the signed contract; each variation adds a version and never changes it.
+            // The configured rating method (policy contract.performance_rating); null until BRHMC sets it.
+            'ratingMethod' => ($ratingPolicy = app(\App\Application\Planning\PlanningPolicyReader::class)->activeVersion('contract.performance_rating')) === null ? null : (static fn (array $rules): array => ['criteria' => array_values((array) ($rules['criteria'] ?? [])), 'scaleMax' => isset($rules['scale_max']) ? (float) $rules['scale_max'] : null])(app(\App\Application\Planning\PlanningPolicyReader::class)->rules($ratingPolicy)),
+            'versions' => \App\Models\ContractVersion::query()->where('contract_id', $c->id)->orderBy('version')->get()->map(fn ($v): array => ['version' => (int) $v->version, 'amount' => (string) $v->amount, 'completionDueOn' => $v->completion_due_on === null ? null : \Carbon\CarbonImmutable::parse($v->completion_due_on)->toDateString(), 'reason' => $v->reason, 'at' => $this->format->iso($v->recorded_at), 'by' => $this->format->email($v->recorded_by)])->all(),
             // Payments are recorded from accounting evidence; BPMS never disburses.
-            'payments' => \App\Models\ContractPayment::query()->with('events')->where('contract_id', $c->id)->orderBy('created_at')->get()->map(fn ($p): array => ['id' => $p->id, 'reference' => $p->reference, 'amount' => (string) $p->amount, 'status' => $p->status, 'events' => $p->events->map(fn ($e): array => ['status' => $e->status, 'evidence' => $e->evidence_reference, 'note' => $e->note, 'at' => $this->format->iso($e->recorded_at)])->all()])->all(),
+            'payments' => \App\Models\ContractPayment::query()->with('events')->where('contract_id', $c->id)->orderBy('created_at')->get()->map(fn ($p): array => ['id' => $p->id, 'deliveryId' => $p->contract_delivery_id, 'reference' => $p->reference, 'amount' => (string) $p->amount, 'status' => $p->status, 'createdAt' => $this->format->iso($p->created_at), 'by' => $this->format->email($p->created_by), 'events' => $p->events->map(fn ($e): array => ['status' => $e->status, 'evidence' => $e->evidence_reference, 'note' => $e->note, 'at' => $this->format->iso($e->recorded_at), 'by' => $this->format->email($e->recorded_by)])->all()])->all(),
             'closeout' => ($co = \App\Models\ContractCloseout::query()->where('contract_id', $c->id)->first()) === null ? null : ['evidence' => $co->evidence_reference, 'remarks' => $co->remarks, 'at' => $this->format->iso($co->recorded_at), 'by' => $this->format->email($co->recorded_by)],
             'ratings' => \App\Models\ContractRating::query()->where('contract_id', $c->id)->get()->map(fn ($r): array => ['scores' => $r->scores, 'overall' => (string) $r->overall, 'remarks' => $r->remarks, 'at' => $this->format->iso($r->rated_at), 'by' => $this->format->email($r->rated_by)])->all(),
         ];

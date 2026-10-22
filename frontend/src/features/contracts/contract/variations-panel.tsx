@@ -20,6 +20,8 @@ import { officeById } from "@/mock/people";
 import { useSession } from "@/mock/session";
 import { addDays } from "../format";
 import { PendingValue, notFuture } from "../shared";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordVariation } from "@/lib/api/procurement-commands";
 import { changeContract, newDocument, withDocument } from "./contract-ops";
 
 /** Variations are recorded from signature until completion. */
@@ -101,9 +103,13 @@ export function VariationsPanel({ contract }: { contract: Contract }) {
           <p className="text-sm text-slate-600">
             Approved changes to time, cost or scope are recorded as variations. Each one creates a new contract version; earlier versions are kept unchanged for audit.
           </p>
-          <PendingValue>
-            Cumulative limit of {VARIATION_LIMIT_PERCENT}% of the original contract amount ({formatMoney(cap)}) pending BRHMC validation
-          </PendingValue>
+          {PROCUREMENT_FROM_API ? (
+            <PendingValue>No cumulative limit is applied: the legal limit on variations is still to be confirmed by BRHMC</PendingValue>
+          ) : (
+            <PendingValue>
+              Cumulative limit of {VARIATION_LIMIT_PERCENT}% of the original contract amount ({formatMoney(cap)}) pending BRHMC validation
+            </PendingValue>
+          )}
         </div>
         {canRecord ? (
           <Button size="sm" icon={FilePlus2} onClick={() => setOpen(true)}>
@@ -200,7 +206,8 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
   const signedCost = direction === "none" || !amountOk ? "0.00" : direction === "deductive" ? fromCentavos(-toCentavos(clean)) : fromCentavos(toCentavos(clean));
   const newAmount = sumAmounts([contract.amount, signedCost]);
   const newCompletion = extendsCompletion && dayCount > 0 ? addDays(contract.completionDate, dayCount) : contract.completionDate;
-  const withinLimit = variationWithinLimit(contract, signedCost, VARIATION_LIMIT_PERCENT);
+  // Connected mode applies no limit: the legal limit is not configured.
+  const withinLimit = PROCUREMENT_FROM_API || variationWithinLimit(contract, signedCost, VARIATION_LIMIT_PERCENT);
   const version = contract.versions.reduce((max, item) => Math.max(max, item.version), 0) + 1;
   const number = nextVariationNumber(contract);
 
@@ -208,7 +215,7 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
     setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
 
-  function submit() {
+  async function submit() {
     if (!user) return;
 
     const next: VariationErrors = {};
@@ -220,8 +227,9 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
     else if (type === "time_extension" && dayCount < 1) next.days = "A time extension needs at least one day.";
     if (type === "time_extension" && direction !== "none") next.amount = "A time extension has no cost impact; record a variation order instead.";
     if (type === "variation_order" && direction === "none" && dayCount < 1) next.amount = "A variation order changes the cost, the time or both.";
-    if (dayCount > 0 && selected.length === 0 && !extendsCompletion) next.milestones = "Choose the milestones the extra time applies to, or extend the completion date.";
-    if (direction !== "none" && selected.length === 0) next.milestones = "Choose the milestone that carries the cost change (the first one selected).";
+    // Connected mode: a variation applies to the contract as a whole.
+    if (!PROCUREMENT_FROM_API && dayCount > 0 && selected.length === 0 && !extendsCompletion) next.milestones = "Choose the milestones the extra time applies to, or extend the completion date.";
+    if (!PROCUREMENT_FROM_API && direction !== "none" && selected.length === 0) next.milestones = "Choose the milestone that carries the cost change (the first one selected).";
 
     if (direction === "deductive" && amountOk && selected.length > 0) {
       const target = contract.milestones.find((milestone) => milestone.id === selected[0]);
@@ -237,6 +245,26 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await recordVariation(contract.id, {
+        type,
+        description: title.trim(),
+        amountChange: compareAmounts(signedCost, "0") !== 0 ? signedCost : undefined,
+        daysChange: dayCount > 0 ? dayCount : undefined,
+        authorityReference: `${authorityRef.trim()} (approved ${approvedOn} by ${approvedBy.trim()})`,
+        reason: reason.trim(),
+      });
+
+      if (!outcome.ok) {
+        setErrors({ authority: outcome.error });
+        return;
+      }
+
+      toast.success("Variation recorded", "A new contract version is current; earlier versions are kept unchanged.");
+      onClose();
+      return;
+    }
 
     const at = nowIso();
     const costChanged = compareAmounts(signedCost, "0") !== 0;
@@ -311,7 +339,7 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={FilePlus2} onClick={submit}>
+          <Button icon={FilePlus2} onClick={() => void submit()}>
             Record variation
           </Button>
         </>

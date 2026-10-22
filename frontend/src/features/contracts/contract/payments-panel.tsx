@@ -20,6 +20,8 @@ import { acceptedDeliveriesWithoutPayment, paymentTotals } from "@/mock/modules/
 import type { Contract, Delivery, PaymentEntry, PaymentStatus } from "@/mock/modules/contracts/types";
 import { useSession } from "@/mock/session";
 import { HonestyNote, Subheading, notFuture } from "../shared";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordPayment, updatePaymentStatus } from "@/lib/api/procurement-commands";
 import { changeContract } from "./contract-ops";
 
 function nextStatus(status: PaymentStatus): PaymentStatus | undefined {
@@ -156,7 +158,7 @@ function RecordBillingModal({ contract, delivery, balance, onClose }: { contract
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<{ ref?: string; amount?: string }>({});
 
-  function submit() {
+  async function submit() {
     if (!user) return;
 
     const clean = amount.replaceAll(",", "").trim();
@@ -169,6 +171,25 @@ function RecordBillingModal({ contract, delivery, balance, onClose }: { contract
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      // The backend checks the amount against the current contract terms; BPMS never disburses.
+      const outcome = await recordPayment(contract.id, {
+        deliveryId: delivery.id,
+        reference: billingRef.trim(),
+        amount: fromCentavos(toCentavos(clean)),
+        evidence: note.trim() || "Billing received with the accepted inspection; supporting documents under review.",
+      });
+
+      if (!outcome.ok) {
+        setErrors({ amount: outcome.error });
+        return;
+      }
+
+      toast.success("Billing recorded", `${PAYMENT_HONESTY}.`);
+      onClose();
+      return;
+    }
 
     const at = nowIso();
     const normalised = fromCentavos(toCentavos(clean));
@@ -203,7 +224,7 @@ function RecordBillingModal({ contract, delivery, balance, onClose }: { contract
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={ReceiptText} onClick={submit}>
+          <Button icon={ReceiptText} onClick={() => void submit()}>
             Record billing
           </Button>
         </>
@@ -240,7 +261,7 @@ function UpdatePaymentModal({ contract, payment, onClose }: { contract: Contract
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState<{ dv?: string; ref?: string; date?: string; confirmed?: string }>({});
 
-  function submit() {
+  async function submit() {
     if (!user || !next) return;
 
     const nextErrors: typeof errors = {};
@@ -255,6 +276,21 @@ function UpdatePaymentModal({ contract, payment, onClose }: { contract: Contract
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      // Forward only, each step with Accounting's evidence reference.
+      const evidence = next === "voucher_prepared" ? dvNo.trim() : `${paidRef.trim()} (${paidOn})`;
+      const outcome = await updatePaymentStatus(payment.id, { status: next, evidence, note: note.trim() || undefined });
+
+      if (!outcome.ok) {
+        setErrors({ confirmed: outcome.error });
+        return;
+      }
+
+      toast.success("Payment status updated", `${PAYMENT_HONESTY}.`);
+      onClose();
+      return;
+    }
 
     const at = nowIso();
     const summary = next === "voucher_prepared" ? `Disbursement voucher ${dvNo.trim()} prepared for approval.` : `Paid per Accounting records on ${formatDate(paidOn)} (${paidRef.trim()}).`;
@@ -315,7 +351,7 @@ function UpdatePaymentModal({ contract, payment, onClose }: { contract: Contract
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit}>Update status</Button>
+          <Button onClick={() => void submit()}>Update status</Button>
         </>
       }
     >

@@ -8,7 +8,9 @@ import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { recommendAward } from "@/lib/api/procurement-commands";
 import { compareAmounts, fromCentavos, isValidAmount, toCentavos } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { addNotification, addRecord, newId, nowIso } from "@/mock/actions";
@@ -122,7 +124,122 @@ export function PrepareRecommendationModal({ open, onClose }: { open: boolean; o
     return null;
   }
 
-  return <PrepareRecommendationBody onClose={onClose} />;
+  return PROCUREMENT_FROM_API ? <ConnectedRecommendationBody onClose={onClose} /> : <PrepareRecommendationBody onClose={onClose} />;
+}
+
+interface PostQualRow {
+  id: string;
+  activityId: string;
+  supplierId: string;
+  calculatedAmount: string;
+  status: string;
+}
+
+/**
+ * Connected mode: the award goes to the bidder that passed post-qualification,
+ * at its calculated amount — both come from the records, not from typing. The
+ * BAC Secretariat records the resolution; the activity then moves to the HoPE.
+ */
+function ConnectedRecommendationBody({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
+  const { user } = useSession();
+  const awards = useCollection<Award>("awards");
+  const activities = useCollection<ActivityRow>("procurementActivities");
+  const postQuals = useCollection<PostQualRow>("postQualifications");
+  const candidates = activities.filter(
+    (activity) =>
+      activity.status === "post_qualifying" &&
+      postQuals.some((item) => item.activityId === activity.id && item.status === "passed") &&
+      !awards.some((award) => award.activityId === activity.id && award.status !== "declined") &&
+      (user ? canSeeOffice(user, activity.officeId ?? "") : false),
+  );
+  const [activityId, setActivityId] = useState(candidates[0]?.id ?? "");
+  const [number, setNumber] = useState("");
+  const [date, setDate] = useState("");
+  const [summary, setSummary] = useState("");
+  const [errors, setErrors] = useState<Errors>({});
+  const [saving, setSaving] = useState(false);
+  const activity = candidates.find((item) => item.id === activityId);
+  const passed = postQuals.find((item) => item.activityId === activityId && item.status === "passed");
+  const protest = activityId ? protestBlocker(activityId) : null;
+
+  async function submit() {
+    const next: Errors = {};
+
+    if (!activity || !passed) next.activity = "Choose a procurement whose post-qualification has passed.";
+    if (number.trim().length < 3) next.seq = "Enter the BAC resolution number.";
+    if (!notFuture(date)) next.date = "Enter the resolution date (it cannot be in the future).";
+    if (summary.trim().length < 30) next.recommendation = "State the recommendation as written in the resolution (at least 30 characters).";
+
+    setErrors(next);
+
+    if (Object.keys(next).length > 0 || protest || !activity) return;
+
+    setSaving(true);
+    const outcome = await recommendAward(activity.id, { number: number.trim(), date, summary: summary.trim() });
+    setSaving(false);
+
+    if (!outcome.ok) {
+      toast.error("Recommendation not recorded", outcome.error);
+      return;
+    }
+
+    toast.success("Award recommendation recorded", "It is with the HoPE for the decision.");
+    onClose();
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Prepare award recommendation"
+      description="Records the BAC resolution recommending award to the post-qualified bidder. The HoPE then decides."
+      size="lg"
+      footer={
+        candidates.length > 0 ? (
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button icon={FileCheck2} onClick={() => void submit()} disabled={protest !== null} loading={saving}>
+              Record recommendation
+            </Button>
+          </>
+        ) : (
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        )
+      }
+    >
+      {candidates.length === 0 ? (
+        <EmptyState icon={FileCheck2} title="No procurement is ready for a recommendation" description="A recommendation is prepared after a bidder passes post-qualification." />
+      ) : (
+        <div className="space-y-4">
+          <Field label="Procurement activity" htmlFor="rec-activity" required error={errors.activity}>
+            <Select id="rec-activity" value={activityId} onChange={(event) => setActivityId(event.target.value)} options={candidates.map((item) => ({ value: item.id, label: `${item.referenceNo ?? item.id} — ${item.title ?? ""}` }))} />
+          </Field>
+          {passed ? (
+            <Alert tone="info" title={`${supplierName(passed.supplierId)} — ${formatMoney(passed.calculatedAmount)}`}>
+              Passed post-qualification. The award is recorded on this bidder at its calculated amount.
+            </Alert>
+          ) : null}
+          {protest ? <Alert tone="warning" title="Recommendation blocked">{protest}</Alert> : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="BAC resolution no." htmlFor="rec-seq" required error={errors.seq}>
+              <Input id="rec-seq" value={number} invalid={Boolean(errors.seq)} onChange={(event) => setNumber(event.target.value)} />
+            </Field>
+            <Field label="Resolution date" htmlFor="rec-date" required error={errors.date}>
+              <Input id="rec-date" type="date" value={date} invalid={Boolean(errors.date)} onChange={(event) => setDate(event.target.value)} />
+            </Field>
+          </div>
+          <Field label="Recommendation" htmlFor="rec-text" required error={errors.recommendation}>
+            <Textarea id="rec-text" rows={4} value={summary} invalid={Boolean(errors.recommendation)} onChange={(event) => setSummary(event.target.value)} />
+          </Field>
+        </div>
+      )}
+    </Modal>
+  );
 }
 
 type Errors = Partial<Record<"activity" | "supplier" | "amount" | "seq" | "date" | "postQual" | "recommendation", string>>;

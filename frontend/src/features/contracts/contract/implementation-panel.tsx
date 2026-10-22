@@ -11,6 +11,7 @@ import { Alert, EmptyState, ProgressBar } from "@/components/ui/feedback";
 import { Field, Input, MoneyInput, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { cn } from "@/lib/cn";
 import { compareAmounts, fromCentavos, isValidAmount, sumAmounts, toCentavos } from "@/lib/decimal";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -20,6 +21,7 @@ import { deliveryState, milestoneProgress, milestoneState, milestoneTotal, nextM
 import type { Contract, Milestone } from "@/mock/modules/contracts/types";
 import { useSession } from "@/mock/session";
 import { DELIVERY_STATE, MILESTONE_STATE } from "../shared";
+import { addMilestone } from "@/lib/api/procurement-commands";
 import { changeContract } from "./contract-ops";
 
 /** Accepted milestones recede, late or returned ones are amber, and the next one due carries the accent ring. */
@@ -111,11 +113,11 @@ function MilestoneItem({
         ) : null}
         {editable ? (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="xs" variant="secondary" icon={Pencil} onClick={onEdit}>
+            <Button size="xs" variant="secondary" icon={Pencil} onClick={onEdit} className={PROCUREMENT_FROM_API ? "hidden" : undefined}>
               Edit
             </Button>
             {removable ? (
-              <Button size="xs" variant="danger-outline" icon={Trash2} onClick={onRemove}>
+              <Button size="xs" variant="danger-outline" icon={Trash2} onClick={onRemove} className={PROCUREMENT_FROM_API ? "hidden" : undefined}>
                 Remove
               </Button>
             ) : null}
@@ -135,7 +137,9 @@ export function ImplementationPanel({ contract }: { contract: Contract }) {
   const progress = milestoneProgress(contract);
   const total = milestoneTotal(contract);
   const balanced = compareAmounts(total, contract.amount) === 0;
-  const editable = contract.status === "draft" && can("contract.milestone.manage");
+  // Connected mode: milestones are added once the contract is signed and are not edited or removed afterwards.
+  const editable = PROCUREMENT_FROM_API ? ["signed", "ntp_issued", "implementing", "completed"].includes(contract.status) && can("contract.milestone.manage") : contract.status === "draft" && can("contract.milestone.manage");
+  const amounts = !PROCUREMENT_FROM_API;
   const milestones = [...contract.milestones].sort((a, b) => a.sequence - b.sequence);
   const next = nextMilestone(contract);
   const nextOverdue = next ? milestoneState(contract, next) === "overdue" : false;
@@ -173,16 +177,16 @@ export function ImplementationPanel({ contract }: { contract: Contract }) {
         <div className="grid gap-3 sm:grid-cols-3">
           <KeyFigure label="Milestones accepted" value={`${progress.accepted} of ${progress.total}`} tone={progress.total > 0 && progress.accepted === progress.total ? "success" : "neutral"} />
           <KeyFigure label="Next milestone due" value={next ? formatDate(next.dueDate) : "—"} tone={nextOverdue ? "warning" : "neutral"} />
-          <KeyFigure label="Scheduled value" value={formatMoney(total)} tone={balanced ? "neutral" : "warning"} />
+          {amounts ? <KeyFigure label="Scheduled value" value={formatMoney(total)} tone={balanced ? "neutral" : "warning"} /> : null}
         </div>
         <ProgressBar value={progress.percent} tone={progress.percent === 100 ? "success" : "brand"} label="Deliverables accepted" showValue />
 
-        {!contract.ntp?.receivedAt ? (
+        {!contract.ntp?.receivedAt && amounts ? (
           <Alert variant="provisional" title="Due dates are estimates">
             They are fixed when the supplier&apos;s receipt of the Notice to Proceed is recorded; the contract time counts from that date.
           </Alert>
         ) : null}
-        {!balanced ? (
+        {!balanced && amounts ? (
           <Alert tone="warning" title="The schedule does not add up to the contract amount">
             The milestones total {formatMoney(total)}; the contract amount is {formatMoney(contract.amount)}.{editable ? " Adjust the milestone amounts before submitting for legal review." : ""}
           </Alert>
@@ -227,6 +231,7 @@ export function ImplementationPanel({ contract }: { contract: Contract }) {
 type MilestoneErrors = Partial<Record<"title" | "deliverable" | "dueDate" | "amount" | "responsible", string>>;
 
 function MilestoneModal({ contract, milestone, onClose }: { contract: Contract; milestone: Milestone | null; onClose: () => void }) {
+  const amounts = !PROCUREMENT_FROM_API;
   const toast = useToast();
   const { user } = useSession();
   const [title, setTitle] = useState(milestone?.title ?? "");
@@ -241,7 +246,7 @@ function MilestoneModal({ contract, milestone, onClose }: { contract: Contract; 
   const others = contract.milestones.filter((item) => item.id !== milestone?.id).map((item) => item.amount);
   const projected = isValidAmount(clean) ? sumAmounts([...others, clean]) : null;
 
-  function submit() {
+  async function submit() {
     if (!user) return;
 
     const next: MilestoneErrors = {};
@@ -250,13 +255,28 @@ function MilestoneModal({ contract, milestone, onClose }: { contract: Contract; 
     if (deliverable.trim().length < 10) next.deliverable = "Describe what is delivered or performed (at least 10 characters).";
     if (!dueDate) next.dueDate = "Enter the due date.";
     else if (dueDate < DEMO_TODAY) next.dueDate = "The due date cannot be in the past.";
-    if (!isValidAmount(clean) || toCentavos(clean) <= BigInt(0)) next.amount = "Enter the milestone amount, e.g. 250000.00.";
+    if (!amounts) {
+      // Connected mode records no milestone amounts; payments follow the accepted deliveries.
+    } else if (!isValidAmount(clean) || toCentavos(clean) <= BigInt(0)) next.amount = "Enter the milestone amount, e.g. 250000.00.";
     else if (projected && compareAmounts(projected, contract.amount) > 0) next.amount = `The schedule would exceed the contract amount of ${formatMoney(contract.amount)}.`;
     if (responsible.trim().length < 5) next.responsible = "State who delivers and who accepts.";
 
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await addMilestone(contract.id, { title: title.trim(), deliverable: deliverable.trim(), dueOn: dueDate, responsible: responsible.trim() });
+
+      if (!outcome.ok) {
+        toast.error("Milestone not added", outcome.error);
+        return;
+      }
+
+      toast.success("Milestone added");
+      onClose();
+      return;
+    }
 
     const values = {
       title: title.trim(),
@@ -296,13 +316,13 @@ function MilestoneModal({ contract, milestone, onClose }: { contract: Contract; 
       onClose={onClose}
       size="lg"
       title={milestone ? `Edit milestone ${milestone.sequence}` : "Add milestone"}
-      description={`${contract.number} · contract amount ${formatMoney(contract.amount)}`}
+      description={amounts ? `${contract.number} · contract amount ${formatMoney(contract.amount)}` : contract.number}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit}>{milestone ? "Save milestone" : "Add milestone"}</Button>
+          <Button onClick={() => void submit()}>{milestone ? "Save milestone" : "Add milestone"}</Button>
         </>
       }
     >
@@ -320,7 +340,7 @@ function MilestoneModal({ contract, milestone, onClose }: { contract: Contract; 
           <Field label="Due basis" htmlFor="ms-basis" hint="Optional until the NTP fixes the date, e.g. “Within 60 calendar days of NTP receipt”.">
             <Input id="ms-basis" value={dueBasis} onChange={(event) => setDueBasis(event.target.value)} />
           </Field>
-          <Field label="Amount" htmlFor="ms-amount" required error={errors.amount} hint={projected ? `Schedule total after this change: ${formatMoney(projected)} of ${formatMoney(contract.amount)}` : undefined}>
+          <Field label="Amount" htmlFor="ms-amount" required error={errors.amount} className={amounts ? undefined : "hidden"} hint={projected ? `Schedule total after this change: ${formatMoney(projected)} of ${formatMoney(contract.amount)}` : undefined}>
             <MoneyInput id="ms-amount" value={amount} invalid={Boolean(errors.amount)} onChange={setAmount} />
           </Field>
           <Field label="Responsible" htmlFor="ms-responsible" required error={errors.responsible}>

@@ -4,6 +4,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { BACKEND_ON, BUDGET_API_COLLECTIONS, BUDGET_FROM_API, PLANNING_API_COLLECTIONS, PLANNING_FROM_API, PROCUREMENT_FROM_API } from "@/config/env";
 import { ApiError, apiGet, errorMessage } from "@/lib/api/client";
 import { signOut } from "@/mock/session";
+import { bidderStanding } from "@/mock/modules/bidding/rules";
+import type { EvaluationBidder } from "@/mock/modules/bidding/types";
 import { emptySections } from "@/mock/modules/planning/logic";
 import { OFFICES, USERS } from "@/mock/people";
 import { setMockState } from "@/mock/store";
@@ -354,7 +356,271 @@ function mapProcurementWorkspace(workspace: { collections: Record<string, Row[]>
     };
   });
 
+  mapped.awards = mapList(c.awards, (row) => mapAward(row, c, mapped));
+  mapped.contracts = mapList(c.contracts, (row) => mapContract(row, c, mapped));
+
   return mapped as unknown as Record<string, AnyRecord[]>;
+}
+
+const nameOf = (email: unknown) => (typeof email === "string" ? (USERS.find((user) => user.email === email)?.name ?? email) : undefined);
+
+/**
+ * A backend award → the screens' award record. The bid lines, the post-
+ * qualification summary, the protest standing and the recommendation come
+ * from the activity's other records; nothing here is typed in by hand.
+ */
+function mapAward(row: Row, c: Record<string, Row[]>, mapped: Record<string, Row[]>): Row {
+  const activity = ((c.procurementActivities ?? []) as Row[]).find((item) => item.id === row.activityId);
+  const evaluation = (mapped.bidEvaluations ?? []).find((item) => item.activityId === row.activityId);
+  const postQuals = (mapped.postQualifications ?? []).filter((item) => item.activityId === row.activityId);
+  const passed = postQuals.find((item) => item.submissionId === row.submissionId);
+  const protests = (mapped.bidProtests ?? []).filter((item) => item.activityId === row.activityId);
+  const opening = (mapped.bidOpenings ?? []).find((item) => item.activityId === row.activityId);
+  const contract = ((c.contracts ?? []) as Row[]).find((item) => item.awardId === row.id);
+  const history = (Array.isArray(activity?.history) ? activity.history : []) as Row[];
+  const recommended = [...history].reverse().find((entry) => entry.toStatus === "recommended");
+  const ranking = (evaluation?.ranking ?? []) as Row[];
+  const check = Array.isArray(row.conflictCheck) ? (row.conflictCheck as Row[]) : null;
+  const pending = protests.some((protest) => protest.status !== "resolved");
+  const decided = row.status === "approved" || row.status === "noa_issued";
+
+  return {
+    id: row.id,
+    status: row.status,
+    // An award is identified by the BAC resolution behind it; the NOA has its own number.
+    number: row.resolutionNo ?? activity?.referenceNo ?? row.id,
+    title: activity?.title ?? "",
+    projectKey: row.activityId,
+    activityId: row.activityId,
+    activityRef: activity?.referenceNo ?? "",
+    prNo: Array.isArray(activity?.prNos) ? (activity.prNos as string[])[0] : undefined,
+    officeId: officeIdOf(activity?.officeId),
+    category: activity?.category ?? "",
+    modeLabel: activity?.modeLabel ?? "",
+    fundSource: "",
+    abc: activity?.abc ?? "0.00",
+    amount: row.amount,
+    supplierId: row.supplierId,
+    openingDate: opening?.openedAt ?? "",
+    bids: ((evaluation?.bidders ?? []) as Row[]).map((bidder) => {
+      const rank = ranking.find((entry) => entry.submissionId === bidder.submissionId);
+      const postQual = postQuals.find((item) => item.submissionId === bidder.submissionId);
+      const standing = bidderStanding(bidder as unknown as EvaluationBidder, String(activity?.abc ?? "0"));
+
+      return {
+        supplierId: bidder.supplierId,
+        bidAmount: bidder.amountAsRead,
+        calculatedAmount: (bidder.financial as Row).calculatedAmount ?? bidder.amountAsRead,
+        rank: rank ? rank.rank : null,
+        outcome: bidder.submissionId === row.submissionId ? "recommended" : postQual?.status === "failed" ? "post_qual_failed" : standing === "responsive" ? "responsive" : "non_responsive",
+        note: postQual?.status === "failed" ? postQual.decisionReason : undefined,
+      };
+    }),
+    postQualification: { completedAt: passed?.decidedAt ?? "", summary: passed?.summary ?? "Passed post-qualification.", leadName: nameOf(emailOf(String(passed?.twgLeadId ?? ""))) ?? "" },
+    bacResolutionNo: row.resolutionNo ?? "",
+    bacResolutionDate: row.resolutionDate ?? "",
+    recommendation: row.resolutionSummary ?? "",
+    recommendedAt: recommended?.at ?? row.createdAt ?? "",
+    recommendedByName: recommended?.actorName ?? nameOf(row.recordedBy) ?? "",
+    protest: { status: protests.length === 0 ? "none" : pending ? "pending" : "resolved", summary: protests.map((protest) => protest.referenceNo).join(", ") || undefined },
+    conflictChecks: check
+      ? [
+          {
+            id: `cc-${row.id}`,
+            version: 1,
+            recordedAt: row.conflictCheckedAt ?? "",
+            recordedById: userIdOf(row.conflictCheckedBy),
+            recordedByName: nameOf(row.conflictCheckedBy) ?? "",
+            items: check.map((item) => ({ code: item.item, answer: item.answer, note: item.note ?? undefined })),
+            conclusion: check.some((item) => item.answer === "flagged") ? "conflict_found" : "no_conflict",
+            remarks: "",
+          },
+        ]
+      : [],
+    conflictItems: row.conflictItems ?? [],
+    approvedAt: decided ? (row.decidedAt ?? undefined) : undefined,
+    approvedByName: decided ? nameOf(row.decidedBy) : undefined,
+    declinedAt: row.status === "declined" ? (row.decidedAt ?? undefined) : undefined,
+    declinedByName: row.status === "declined" ? nameOf(row.decidedBy) : undefined,
+    declineReason: row.declineReason ?? undefined,
+    noaNo: row.noaNo ?? undefined,
+    noaIssuedAt: row.noaIssuedAt ?? undefined,
+    noaIssuedByName: nameOf(row.noaIssuedBy),
+    contractId: contract?.id ?? undefined,
+    recordVersion: row.recordVersion,
+    documents: [],
+    history: history.filter((entry) => ["recommend", "approve_award", "decline_award", "issue_noa"].includes(String(entry.actionCode))).map((entry) => ({ ...entry, actorId: userIdOf(entry.actorId) })),
+    createdAt: row.createdAt ?? "",
+    updatedAt: row.noaIssuedAt ?? row.decidedAt ?? row.createdAt ?? "",
+  };
+}
+
+const SIGNATORY_ROLES = new Set(["supplier", "end_user_head", "hope"]);
+
+/**
+ * A backend contract → the screens' contract record: the signature ladder from
+ * the configured order, the implementation records (milestones, deliveries with
+ * their inspection and acceptance, payments, variations as versions), close-out
+ * and the rating. Amounts the backend does not compute (the required
+ * performance security, milestone amounts) are left empty.
+ */
+function mapContract(row: Row, c: Record<string, Row[]>, mapped: Record<string, Row[]>): Row {
+  const activity = ((c.procurementActivities ?? []) as Row[]).find((item) => item.id === row.activityId);
+  const award = (mapped.awards ?? []).find((item) => item.id === row.awardId);
+  const terms = (row.currentTerms ?? {}) as Row;
+  const ladder = Array.isArray(row.signatureLadder) ? (row.signatureLadder as string[]) : [];
+  const signatures = (Array.isArray(row.signatures) ? row.signatures : []) as Row[];
+  const security = (row.performanceSecurity ?? null) as Row | null;
+  const ntp = (row.ntp ?? null) as Row | null;
+  const closeout = (row.closeout ?? null) as Row | null;
+  const rating = (Array.isArray(row.ratings) ? (row.ratings as Row[]) : [])[0];
+  const versions = (Array.isArray(row.versions) ? row.versions : []) as Row[];
+  const signedAt = row.status === "draft" || row.status === "for_signature" ? undefined : ([...signatures].reverse()[0]?.signedAt ?? undefined);
+  const legal = (row.legalReview ?? null) as Row | null;
+
+  return withHistory({
+    id: row.id,
+    status: row.status,
+    number: row.number,
+    title: row.title,
+    projectKey: row.activityId,
+    awardId: row.awardId,
+    noaNo: award?.noaNo ?? row.noaNumber ?? "",
+    activityId: row.activityId,
+    activityRef: activity?.referenceNo ?? row.activityRef ?? "",
+    officeId: officeIdOf(activity?.officeId ?? row.officeId),
+    supplierId: row.supplierId,
+    supplierName: row.supplierName ?? undefined,
+    category: activity?.category ?? "",
+    fundSource: "",
+    abc: activity?.abc ?? row.abc ?? "0.00",
+    originalAmount: row.amount,
+    amount: terms.amount ?? row.amount,
+    contractDays: 0,
+    completionDate: terms.completionDueOn ?? "",
+    deliveryTerms: [row.terms, row.deliveryPeriod].filter(Boolean).join(" · "),
+    warranty: "",
+    endUserHead: { name: "", title: "" },
+    signatures: ladder.map((role, index) => {
+      const signed = signatures.find((entry) => entry.role === role);
+
+      return {
+        order: index + 1,
+        role: SIGNATORY_ROLES.has(role) ? role : "hope",
+        signatoryName: signed?.name ?? "",
+        signatoryTitle: role.replaceAll("_", " "),
+        signedAt: signed?.signedAt ?? undefined,
+        recordedAt: signed?.signedAt ?? undefined,
+        recordedByName: nameOf(signed?.recordedBy),
+        capture: signed?.evidence ? "signed_copy" : "in_system",
+        note: signed?.evidence ?? undefined,
+      };
+    }),
+    signedAt,
+    legalReview: legal ? { clearedAt: legal.at, clearedByName: nameOf(legal.by) ?? "", notes: legal.remarks ?? "" } : undefined,
+    performanceSecurity: security
+      ? [
+          {
+            id: `ps-${row.id}`,
+            form: security.form,
+            issuer: "",
+            referenceNo: security.reference,
+            amount: security.amount,
+            requiredAmount: "",
+            receivedAt: security.receivedAt,
+            validUntil: "",
+            status: security.validatedAt ? "validated" : "received",
+            recordedById: "",
+            recordedByName: "",
+            validatedAt: security.validatedAt ?? undefined,
+            validatedByName: nameOf(security.validatedBy),
+          },
+        ]
+      : [],
+    ntp: ntp ? { number: ntp.number, issuedAt: ntp.issuedAt, issuedByName: nameOf(ntp.issuedBy) ?? "", contractDays: 0 } : null,
+    milestones: mapList(row.milestones, (milestone) => ({
+      id: milestone.id,
+      sequence: milestone.sequence,
+      title: milestone.title,
+      deliverable: milestone.deliverable,
+      dueDate: milestone.dueOn ?? "",
+      amount: "",
+      responsible: milestone.responsible ?? "",
+    })),
+    deliveries: mapList(row.deliveries, (delivery) => {
+      const inspection = [...((delivery.inspections ?? []) as Row[])].reverse()[0];
+      const acceptance = [...((delivery.acceptances ?? []) as Row[])].reverse()[0];
+
+      return {
+        id: delivery.id,
+        milestoneId: delivery.milestoneId ?? "",
+        drNo: delivery.reference,
+        deliveredAt: delivery.deliveredOn ?? "",
+        description: delivery.description,
+        quantity: "",
+        receivedByName: "",
+        recordedByName: nameOf(delivery.recordedBy) ?? "",
+        inspection: inspection
+          ? { iarNo: "", inspectedAt: inspection.inspectedOn ?? "", inspectorName: nameOf(inspection.by) ?? "", result: inspection.result === "passed" ? "conforming" : "deficient", findings: inspection.findings ?? "", backendResult: inspection.result }
+          : null,
+        acceptance: acceptance ? { decision: acceptance.decision, decidedAt: acceptance.at ?? "", decidedByName: nameOf(acceptance.by) ?? "", reason: acceptance.reason ?? undefined } : null,
+      };
+    }),
+    payments: mapList(row.payments, (payment) => {
+      const events = (Array.isArray(payment.events) ? payment.events : []) as Row[];
+
+      return {
+        id: payment.id,
+        deliveryId: payment.deliveryId ?? "",
+        billingRef: payment.reference,
+        amount: payment.amount,
+        status: payment.status,
+        dvNo: events.find((event) => event.status === "voucher_prepared")?.evidence ?? undefined,
+        paidRef: events.find((event) => event.status === "paid_recorded")?.evidence ?? undefined,
+        recordedAt: payment.createdAt ?? events[0]?.at ?? "",
+        recordedByName: nameOf(payment.by) ?? "",
+        updates: events.map((event) => ({ status: event.status, at: event.at, byName: nameOf(event.by) ?? "", note: [event.evidence, event.note].filter(Boolean).join(" — ") || undefined })),
+      };
+    }),
+    versions: [
+      { version: 1, basis: "Original signed contract", amount: row.amount, completionDate: "", effectiveAt: signedAt ?? "", recordedByName: "", current: versions.length === 0 },
+      ...versions.map((version, index) => ({
+        version: version.version,
+        basis: version.reason ?? "",
+        amount: version.amount,
+        completionDate: version.completionDueOn ?? "",
+        effectiveAt: version.at ?? "",
+        recordedByName: nameOf(version.by) ?? "",
+        current: index === versions.length - 1,
+      })),
+    ],
+    variations: mapList(row.variations, (variation) => ({
+      id: variation.id,
+      number: `Version ${variation.version ?? ""}`.trim(),
+      version: variation.version ?? 0,
+      type: variation.type,
+      title: variation.description,
+      reason: variation.reason ?? "",
+      costImpact: variation.amountChange ?? "0.00",
+      timeImpactDays: Number(variation.daysChange ?? 0),
+      milestoneIds: [],
+      extendsCompletion: Number(variation.daysChange ?? 0) > 0,
+      authorityRef: variation.authorityReference ?? "",
+      approvedAt: variation.at ?? "",
+      approvedByName: "",
+      recordedAt: variation.at ?? "",
+      recordedByName: nameOf(variation.by) ?? "",
+    })),
+    completedAt: undefined,
+    closeout: closeout ? { confirmed: [], remarks: [closeout.evidence, closeout.remarks].filter(Boolean).join(" — "), preparedAt: closeout.at ?? "", preparedByName: nameOf(closeout.by) ?? "" } : null,
+    closedAt: closeout?.at ?? undefined,
+    ratingMethod: row.ratingMethod ?? null,
+    rating: rating ? { scores: rating.scores ?? {}, overall: rating.overall, comments: rating.remarks ?? "", ratedAt: rating.at ?? "", ratedById: userIdOf(rating.by), ratedByName: nameOf(rating.by) ?? "" } : null,
+    documents: [],
+    recordVersion: row.recordVersion,
+    createdAt: signedAt ?? "",
+    updatedAt: closeout?.at ?? signedAt ?? "",
+  });
 }
 
 /** A configured post-qualification item's group, from its code prefix (legal., technical., financial.); anything else is verification. */

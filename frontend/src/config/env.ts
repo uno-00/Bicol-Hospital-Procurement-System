@@ -47,6 +47,8 @@ export const PROCUREMENT_API_COLLECTIONS = [
   "bidEvaluations",
   "postQualifications",
   "bidProtests",
+  "awards",
+  "contracts",
 ] as const;
 
 /** True when any phase runs on the backend. */

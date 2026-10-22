@@ -10,6 +10,7 @@ import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addNotification, nowIso } from "@/mock/actions";
@@ -74,14 +75,15 @@ export function NtpPanel({ contract }: { contract: Contract }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {!ntp.receivedAt && contract.status === "ntp_issued" ? (
+              {/* Connected mode: the NTP receipt and the PhilGEPS posting are not recorded on the backend yet. */}
+              {!ntp.receivedAt && contract.status === "ntp_issued" && !PROCUREMENT_FROM_API ? (
                 <Can anyOf={NTP_RECEIPT_PERMISSIONS}>
                   <Button size="sm" icon={MailCheck} onClick={() => setReceiptOpen(true)}>
                     Record supplier&apos;s receipt
                   </Button>
                 </Can>
               ) : null}
-              {!contract.philgepsNotice && contract.status !== "closed" ? (
+              {!contract.philgepsNotice && contract.status !== "closed" && !PROCUREMENT_FROM_API ? (
                 <Can anyOf={POSTING_PERMISSIONS}>
                   <Button size="sm" variant="secondary" icon={Globe} onClick={() => setPostingOpen(true)}>
                     Record PhilGEPS posting
@@ -92,7 +94,7 @@ export function NtpPanel({ contract }: { contract: Contract }) {
             </div>
           </div>
 
-          {!ntp.receivedAt ? (
+          {!ntp.receivedAt && !PROCUREMENT_FROM_API ? (
             <Alert tone="info" title="Supplier's receipt not yet recorded">
               The contract time of {ntp.contractDays} calendar days starts on the date the supplier receives the Notice. Record it from the signed conforme; implementation starts after that.
             </Alert>

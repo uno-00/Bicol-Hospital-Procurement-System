@@ -40,6 +40,24 @@ final class BiddingWorkspaceTest extends ProcurementTestCase
     }
 
     #[Test]
+    public function contract_preparers_see_noa_awards_and_contract_rows_carry_their_own_context(): void
+    {
+        $refs = $this->ntpIssuedContract();
+        $this->activatePolicy('contract.performance_rating', ['criteria' => ['quality', 'timeliness'], 'scale_max' => 5]);
+
+        $awards = $this->as($this->procurementOfficer)->getJson('/api/v1/procurement/workspace')->json('data.collections.awards');
+        $this->assertSame(['noa_issued'], array_values(array_unique(array_column($awards, 'status'))), 'The contract preparer sees awards whose NOA was issued.');
+
+        $accountant = $this->staff('accounting-view@bpms.local', 'Accounting', 'accountant');
+        $contract = collect($this->as($accountant)->getJson('/api/v1/procurement/workspace')->json('data.collections.contracts'))->firstWhere('id', $refs['contract']);
+        $this->assertSame('Sole Bidder Corp.', $contract['supplierName']);
+        $this->assertNotNull($contract['noaNumber']);
+        $this->assertNotNull($contract['officeId']);
+        $this->assertEquals(['criteria' => ['quality', 'timeliness'], 'scaleMax' => 5], $contract['ratingMethod']);
+        $this->assertSame([], $contract['versions']);
+    }
+
+    #[Test]
     public function evaluation_and_post_qualification_rows_carry_specifications_findings_and_configured_lists(): void
     {
         $refs = $this->ntpIssuedContract();

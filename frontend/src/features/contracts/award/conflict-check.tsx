@@ -10,7 +10,9 @@ import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { recordConflictCheck } from "@/lib/api/procurement-commands";
 import { formatDateTime } from "@/lib/format";
 import { addNotification, newId, nowIso, updateRecord } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
@@ -78,13 +80,13 @@ export function ConflictChecksPanel({ award }: { award: Award }) {
               icon={latest.conclusion === "no_conflict" ? ShieldCheck : undefined}
               title={latest.conclusion === "no_conflict" ? "No conflict or ownership issue found" : "Issue found — the award must not proceed until it is resolved"}
             >
-              {latest.remarks}
+              {PROCUREMENT_FROM_API ? latest.items.find((entry) => entry.code === BASIS_ITEM)?.note : latest.remarks}
               <span className="mt-1 block text-xs text-slate-500">
                 Version {latest.version} · recorded by {latest.recordedByName} on {formatDateTime(latest.recordedAt)}
               </span>
             </Alert>
             <ul className="divide-y divide-slate-100">
-              {CONFLICT_CHECKLIST.map((item) => {
+              {(PROCUREMENT_FROM_API ? latest.items.filter((entry) => entry.code !== BASIS_ITEM).map((entry) => ({ code: entry.code, label: entry.code })) : CONFLICT_CHECKLIST).map((item) => {
                 const answer = latest.items.find((entry) => entry.code === item.code);
                 const hidden = RESTRICTED.has(item.code) && !canSeeOwnership;
 
@@ -130,10 +132,27 @@ export function ConflictChecksPanel({ award }: { award: Award }) {
   );
 }
 
+const BASIS_ITEM = "Basis of the conclusion";
+
+/**
+ * The items checked: the list BRHMC configures in connected mode (FR-BID-011), with
+ * one general review item until it is loaded; the sample checklist otherwise.
+ */
+function checkItemsOf(award: Award): Array<{ code: string; label: string }> {
+  if (!PROCUREMENT_FROM_API) {
+    return CONFLICT_CHECKLIST;
+  }
+
+  return award.conflictItems && award.conflictItems.length > 0
+    ? award.conflictItems
+    : [{ code: "general_review", label: "Conflict-of-interest and beneficial-ownership review (check content pending BRHMC, FR-BID-011)" }];
+}
+
 function RecordCheckModal({ award, onClose }: { award: Award; onClose: () => void }) {
+  const items = checkItemsOf(award);
   const toast = useToast();
   const { user } = useSession();
-  const [answers, setAnswers] = useState<Record<string, CheckAnswer>>(() => Object.fromEntries(CONFLICT_CHECKLIST.map((item) => [item.code, "clear" as CheckAnswer])));
+  const [answers, setAnswers] = useState<Record<string, CheckAnswer>>(() => Object.fromEntries(items.map((item) => [item.code, "clear" as CheckAnswer])));
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [remarks, setRemarks] = useState("");
   const [reviewed, setReviewed] = useState(false);
@@ -141,12 +160,12 @@ function RecordCheckModal({ award, onClose }: { award: Award; onClose: () => voi
 
   const flagged = Object.values(answers).includes("flagged");
 
-  function submit() {
+  async function submit() {
     if (!user) return;
 
     const next: Record<string, string> = {};
 
-    for (const item of CONFLICT_CHECKLIST) {
+    for (const item of items) {
       if (answers[item.code] === "flagged" && (notes[item.code] ?? "").trim().length < 5) {
         next[item.code] = "Explain what was flagged.";
       }
@@ -158,6 +177,23 @@ function RecordCheckModal({ award, onClose }: { award: Award; onClose: () => voi
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      // Recorded on the backend, which blocks the award while any item is flagged.
+      const outcome = await recordConflictCheck(award.id, [
+        ...items.map((item) => ({ item: item.label, answer: answers[item.code], note: notes[item.code]?.trim() || undefined })),
+        { item: BASIS_ITEM, answer: "not_applicable", note: remarks.trim() },
+      ]);
+
+      if (!outcome.ok) {
+        toast.error("Check not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Check recorded", flagged ? "The award is blocked until the issue is resolved." : "The HoPE can now decide the award.");
+      onClose();
+      return;
+    }
 
     const version = award.conflictChecks.length + 1;
     const check: ConflictCheck = {
@@ -201,14 +237,14 @@ function RecordCheckModal({ award, onClose }: { award: Award; onClose: () => voi
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit}>Record check</Button>
+          <Button onClick={() => void submit()}>Record check</Button>
         </>
       }
     >
       <div className="space-y-4">
         <PendingValue>Checklist items pending BRHMC validation (D4)</PendingValue>
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-          {CONFLICT_CHECKLIST.map((item) => (
+          {items.map((item) => (
             <li key={item.code} className="p-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <p className="text-sm text-slate-800">{item.label}</p>

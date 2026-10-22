@@ -23,6 +23,8 @@ import { useSession } from "@/mock/session";
 import { IarDocument } from "../letters";
 import { PrintableSheet, PrintButton } from "../print";
 import { DELIVERY_STATE, notFuture } from "../shared";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { decideAcceptance, recordDelivery, recordInspection } from "@/lib/api/procurement-commands";
 import { changeContract, newDocument, withDocument } from "./contract-ops";
 
 /** Milestones that can take a new delivery: nothing accepted and nothing waiting on inspection or a decision. */
@@ -135,17 +137,28 @@ export function DeliveriesPanel({ contract }: { contract: Contract }) {
   const [deciding, setDeciding] = useState<{ delivery: Delivery; decision: Decision } | null>(null);
   const [viewing, setViewing] = useState<Delivery | null>(null);
 
-  const open = contract.status === "implementing";
+  const open = PROCUREMENT_FROM_API ? contract.status === "ntp_issued" || contract.status === "implementing" : contract.status === "implementing";
   const deliveries = [...contract.deliveries].sort((a, b) => b.deliveredAt.localeCompare(a.deliveredAt));
   const states = contract.deliveries.map(deliveryState);
   const count = (state: DeliveryState) => states.filter((item) => item === state).length;
   const usedIars = contracts.flatMap((item) => item.deliveries.map((delivery) => delivery.inspection?.iarNo).filter((value): value is string => Boolean(value)));
 
-  function decide(delivery: Delivery, decision: Decision, reason: string): string | void {
+  async function decide(delivery: Delivery, decision: Decision, reason: string): Promise<string | void> {
     if (!user) return;
 
     if (decision === "accepted" && delivery.inspection?.result !== "conforming") {
       return "Only a deliverable with a conforming inspection can be accepted.";
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await decideAcceptance(delivery.id, decision, decision === "rejected" ? reason : undefined);
+
+      if (!outcome.ok) {
+        return outcome.error;
+      }
+
+      toast.success(decision === "accepted" ? "Delivery accepted" : "Delivery rejected", decision === "accepted" ? "Accounting can record the billing." : "The rejection and its reason stay on file.");
+      return;
     }
 
     const title = milestoneTitleOf(contract, delivery);
@@ -305,7 +318,7 @@ function RecordDeliveryModal({ contract, onClose }: { contract: Contract; onClos
     setDescription(contract.milestones.find((milestone) => milestone.id === id)?.deliverable ?? "");
   }
 
-  function submit() {
+  async function submit() {
     if (!user || !selected) return;
 
     const next: DeliveryErrors = {};
@@ -319,6 +332,25 @@ function RecordDeliveryModal({ contract, onClose }: { contract: Contract; onClos
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      // The backend keeps the receipt, date and description; quantity and receiver are part of the description.
+      const outcome = await recordDelivery(contract.id, {
+        milestoneId,
+        reference: drNo.trim(),
+        deliveredOn: date,
+        description: `${description.trim()} · Quantity: ${quantity.trim()} · Received by ${receivedBy.trim()}`,
+      });
+
+      if (!outcome.ok) {
+        toast.error("Delivery not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Delivery recorded", "It waits for inspection.");
+      onClose();
+      return;
+    }
 
     const delivery: Delivery = {
       id: newId("dl"),
@@ -364,7 +396,7 @@ function RecordDeliveryModal({ contract, onClose }: { contract: Contract; onClos
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button icon={PackagePlus} onClick={submit}>
+            <Button icon={PackagePlus} onClick={() => void submit()}>
               Record delivery
             </Button>
           </>
@@ -440,13 +472,16 @@ function InspectionModal({
   const title = milestoneTitleOf(contract, delivery);
   const deliveredOn = delivery.deliveredAt.slice(0, 10);
 
-  function submit() {
+  async function submit() {
     if (!user) return;
 
     const next: InspectionErrors = {};
     const iar = iarNo.trim().toUpperCase();
 
-    if (!/^IAR-\d{4}-\d{3,5}$/.test(iar)) next.iar = "Use the IAR series, e.g. IAR-2026-0230.";
+    // Connected mode: the IAR number is part of the recorded findings; its series is not configured.
+    if (PROCUREMENT_FROM_API) {
+      if (iar.length < 3) next.iar = "Enter the Inspection and Acceptance Report number.";
+    } else if (!/^IAR-\d{4}-\d{3,5}$/.test(iar)) next.iar = "Use the IAR series, e.g. IAR-2026-0230.";
     else if (usedIars.includes(iar)) next.iar = "This IAR number is already used.";
     if (!notFuture(date) || date < deliveredOn) next.date = `Enter a date from ${formatDate(deliveredOn)} up to today.`;
     if (findings.trim().length < 15) next.findings = "Record what was checked and found (at least 15 characters).";
@@ -454,6 +489,19 @@ function InspectionModal({
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await recordInspection(delivery.id, { result: result === "conforming" ? "passed" : "failed", findings: `${iar}: ${findings.trim()}`, inspectedOn: date });
+
+      if (!outcome.ok) {
+        toast.error("Inspection not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Inspection recorded", result === "conforming" ? "Record the acceptance decision next." : "The deliverable is deficient: reject it with a reason so the supplier replaces it.");
+      onClose();
+      return;
+    }
 
     const inspection: Inspection = { iarNo: iar, inspectedAt: date, inspectorName: user.name, result, findings: findings.trim() };
     const document = newDocument(`${iar} — ${title}.pdf`, "Inspection and Acceptance Report", user);
@@ -484,7 +532,7 @@ function InspectionModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={ClipboardCheck} onClick={submit}>
+          <Button icon={ClipboardCheck} onClick={() => void submit()}>
             Record inspection
           </Button>
         </>

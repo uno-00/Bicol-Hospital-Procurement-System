@@ -14,6 +14,8 @@ import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { compareAmounts } from "@/lib/decimal";
+import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordSignature } from "@/lib/api/procurement-commands";
 import { formatDate, formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import { addNotification, nowIso, updateRecord } from "@/mock/actions";
 import { supplierById, supplierName } from "@/mock/directory";
@@ -106,7 +108,8 @@ export function SignaturesPanel({ contract }: { contract: Contract }) {
   const [recording, setRecording] = useState<SignatureStep | null>(null);
   const next = nextSignatureStep(contract);
   const steps = [...contract.signatures].sort((a, b) => a.order - b.order);
-  const canRecord = canAny(["contract.version.manage", "contract.sign"]);
+  // Connected mode: the backend records every signature under contract.sign.
+  const canRecord = PROCUREMENT_FROM_API ? canAny(["contract.sign"]) : canAny(["contract.version.manage", "contract.sign"]);
   const open = contract.status === "for_signature";
 
   return (
@@ -191,22 +194,39 @@ function RecordSignatureModal({ contract, step, onClose }: { contract: Contract;
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const [errors, setErrors] = useState<{ date?: string; confirmed?: string }>({});
+  // Connected mode: the backend records when the signature is entered and needs the signatory's name.
+  const [name, setName] = useState(step.signatoryName);
+  const [errors, setErrors] = useState<{ date?: string; confirmed?: string; name?: string }>({});
 
   const previous = contract.signatures.find((item) => item.order === step.order - 1);
   const earliest = (previous?.signedAt ?? contract.legalReview?.clearedAt ?? "").slice(0, 10);
 
-  function submit() {
+  async function submit() {
     if (!user) return;
 
     const next: typeof errors = {};
 
-    if (!notFuture(date) || (earliest && date < earliest)) next.date = earliest ? `Enter a date from ${formatDate(earliest)} up to today.` : "Enter the date signed (not in the future).";
+    if (PROCUREMENT_FROM_API) {
+      if (name.trim().length < 3) next.name = "Enter the name of the person who signed.";
+    } else if (!notFuture(date) || (earliest && date < earliest)) next.date = earliest ? `Enter a date from ${formatDate(earliest)} up to today.` : "Enter the date signed (not in the future).";
     if (!confirmed) next.confirmed = "Confirm that the signed copy was received.";
 
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await recordSignature(contract.id, { role: step.role, name: name.trim(), evidence: note.trim() || "Signed copy received and recorded by the Procurement Unit." });
+
+      if (!outcome.ok) {
+        toast.error("Signature not recorded", outcome.error);
+        return;
+      }
+
+      toast.success(`${SIGNATORY_LABEL[step.role]} signature recorded`);
+      onClose();
+      return;
+    }
 
     const label = SIGNATORY_LABEL[step.role];
     const at = nowIso();
@@ -252,15 +272,21 @@ function RecordSignatureModal({ contract, step, onClose }: { contract: Contract;
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit}>Record signature</Button>
+          <Button onClick={() => void submit()}>Record signature</Button>
         </>
       }
     >
       <div className="space-y-4">
         <HonestyNote badge="Not a digital signature">{SIGNATURE_HONESTY}. You are recording that the signatory signed the printed contract.</HonestyNote>
-        <Field label="Date signed" required error={errors.date}>
-          <Input type="date" value={date} invalid={Boolean(errors.date)} onChange={(event) => setDate(event.target.value)} />
-        </Field>
+        {PROCUREMENT_FROM_API ? (
+          <Field label="Signed by" required error={errors.name}>
+            <Input value={name} invalid={Boolean(errors.name)} onChange={(event) => setName(event.target.value)} />
+          </Field>
+        ) : (
+          <Field label="Date signed" required error={errors.date}>
+            <Input type="date" value={date} invalid={Boolean(errors.date)} onChange={(event) => setDate(event.target.value)} />
+          </Field>
+        )}
         <Field label="Note" hint="Optional, e.g. how the signed copy was received.">
           <Textarea rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>

@@ -351,3 +351,169 @@ export function runProtestAction(protest: { id: string }, actionCode: string, re
     await apiPost(`/bidding/protests/${protest.id}/resolve`, { decision, reason: reason ?? "" });
   });
 }
+
+/* ---------------------------------------------------------------- Award */
+
+/**
+ * The BAC's award recommendation: its resolution is recorded on the post-
+ * qualified bidder at the calculated amount, then the activity moves to
+ * "recommended" for the HoPE.
+ */
+export function recommendAward(activityId: string, resolution: { number?: string; date: string; summary: string; bacResolutionId?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/resolution`, {
+      resolution_number: resolution.number || null,
+      bac_resolution_id: resolution.bacResolutionId || null,
+      resolution_date: resolution.date,
+      summary: resolution.summary,
+    });
+    const activity = (getMockState().collections.procurementActivities ?? []).find((record) => record.id === activityId);
+    await apiPost(`/procurement/activities/${activityId}/transitions/recommend`, {}, workflowVersionOf(activity));
+  });
+}
+
+export function recordConflictCheck(awardId: string, items: Array<{ item: string; answer: string; note?: string }>): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/awards/${awardId}/conflict-check`, { items });
+  });
+}
+
+/**
+ * The HoPE's decision and the Notice of Award are activity transitions. The
+ * NOA passes the EPA gate only by a recorded override while EPA is undefined
+ * (decision register item 1), so its reason is sent as the override reason.
+ */
+export function runAwardAction(award: { activityId: string }, actionCode: string, reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    const transition = { approve: "approve_award", decline: "decline_award", issue_noa: "issue_noa" }[actionCode];
+
+    if (!transition) {
+      throw new Error("This action is not available here yet.");
+    }
+
+    const activity = (getMockState().collections.procurementActivities ?? []).find((record) => record.id === award.activityId);
+    const body = actionCode === "issue_noa" ? { override_reason: reason ?? "" } : reason ? { reason } : {};
+    await apiPost(`/procurement/activities/${award.activityId}/transitions/${transition}`, body, workflowVersionOf(activity));
+  });
+}
+
+/* ------------------------------------------------------------- Contract */
+
+/** Creates the contract from the activity's Notice of Award. Returns the contract id. */
+export function createContract(activityId: string, details: { title?: string; terms?: string; deliveryPeriod?: string }): Promise<ProcurementResult<string>> {
+  return run(async () => (await apiPost<{ id: string }>(`/contracts/from-activity/${activityId}`, { ...(details.title ? { title: details.title } : {}), ...(details.terms ? { terms: details.terms } : {}), ...(details.deliveryPeriod ? { delivery_period: details.deliveryPeriod } : {}) })).id);
+}
+
+export function recordLegalReview(contractId: string, remarks: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/legal-review`, { remarks });
+  });
+}
+
+/** One signature in the configured order; the last one locks the contract with its hash. */
+export function recordSignature(contractId: string, signature: { role: string; name: string; evidence?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/signatures`, { signatory_role: signature.role, signatory_name: signature.name, evidence_reference: signature.evidence || null });
+  });
+}
+
+/** The performance security as received; the required amount is not computed (open item 12). */
+export function recordPerformanceSecurity(contractId: string, security: { form: string; amount: string; reference: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/performance-security`, security);
+  });
+}
+
+export function validatePerformanceSecurity(contractId: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/performance-security/validate`, {});
+  });
+}
+
+/**
+ * A status action on the contract. Legal review and the HoPE's signature have
+ * their own endpoints; the NTP is an activity transition (with step-up).
+ */
+export function runContractAction(contract: { id: string; activityId: string }, actionCode: string, reason?: string, signatoryName?: string): Promise<ProcurementResult> {
+  if (actionCode === "clear_legal") {
+    return recordLegalReview(contract.id, reason || "Consistent with the bidding documents, the winning bid and the Notice of Award.");
+  }
+
+  if (actionCode === "sign_hope") {
+    return recordSignature(contract.id, { role: "hope", name: signatoryName ?? "" });
+  }
+
+  if (actionCode === "issue_ntp") {
+    return runActivityTransition(contract.activityId, "issue_ntp");
+  }
+
+  return run(async () => {
+    throw new Error("This action is not available here yet.");
+  });
+}
+
+/* ------------------------------------------------- Contract implementation */
+
+export function addMilestone(contractId: string, milestone: { title: string; deliverable: string; dueOn: string; responsible?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/milestones`, { title: milestone.title, deliverable: milestone.deliverable, due_on: milestone.dueOn, responsible: milestone.responsible || null });
+  });
+}
+
+export function recordDelivery(contractId: string, delivery: { milestoneId?: string; reference: string; deliveredOn: string; description: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/deliveries`, { milestone_id: delivery.milestoneId || null, reference: delivery.reference, delivered_on: delivery.deliveredOn, description: delivery.description });
+  });
+}
+
+export function recordInspection(deliveryId: string, inspection: { result: "passed" | "failed" | "partial"; findings: string; inspectedOn: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/deliveries/${deliveryId}/inspection`, { result: inspection.result, findings: inspection.findings, inspected_on: inspection.inspectedOn });
+  });
+}
+
+export function decideAcceptance(deliveryId: string, decision: "accepted" | "rejected", reason?: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/deliveries/${deliveryId}/acceptance`, { decision, reason: reason || null });
+  });
+}
+
+/** Payment tracking only: BPMS records accounting's evidence and never disburses. */
+export function recordPayment(contractId: string, payment: { deliveryId?: string; reference: string; amount: string; evidence: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/payments`, { delivery_id: payment.deliveryId || null, reference: payment.reference, amount: payment.amount, evidence_reference: payment.evidence });
+  });
+}
+
+export function updatePaymentStatus(paymentId: string, update: { status: string; evidence: string; note?: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/payments/${paymentId}/status`, { status: update.status, evidence_reference: update.evidence, note: update.note || null });
+  });
+}
+
+/** A variation writes a new contract version; the signed contract is never changed. */
+export function recordVariation(contractId: string, variation: { type: string; description: string; amountChange?: string; daysChange?: number; authorityReference: string; reason: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/variations`, {
+      type: variation.type,
+      description: variation.description,
+      amount_change: variation.amountChange || null,
+      days_change: variation.daysChange ?? null,
+      authority_reference: variation.authorityReference,
+      reason: variation.reason,
+    });
+  });
+}
+
+export function closeOutContract(contractId: string, closeout: { evidence: string; remarks: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/closeout`, { evidence_reference: closeout.evidence, remarks: closeout.remarks });
+  });
+}
+
+/** Scores by the configured criteria (policy contract.performance_rating). */
+export function rateSupplier(contractId: string, rating: { scores: Record<string, number>; remarks: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/rating`, rating);
+  });
+}

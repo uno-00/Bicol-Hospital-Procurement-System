@@ -14,7 +14,9 @@ import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { LifecycleStepper } from "@/components/workflow/lifecycle";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { runAwardAction } from "@/lib/api/procurement-commands";
 import { AWARD_PERMISSIONS, BidComparison, NoaPanel, RecommendationPanel, resolutionSeq } from "@/features/contracts/award/award-sections";
 import { ConflictChecksPanel } from "@/features/contracts/award/conflict-check";
 import { NewContractModal } from "@/features/contracts/new-contract-modal";
@@ -202,7 +204,13 @@ function AwardDetail() {
         </div>
 
         <div className="min-w-0 space-y-6">
-          <WorkflowCard workflow={awardWorkflow} record={current} onDone={onDone} title="Decision">
+          <WorkflowCard
+            workflow={awardWorkflow}
+            record={current}
+            onDone={PROCUREMENT_FROM_API ? (toStatus) => (toStatus === "noa_issued" ? setTab("noa") : undefined) : onDone}
+            runner={PROCUREMENT_FROM_API ? (actionCode, reason) => runAwardAction(current, actionCode, reason) : undefined}
+            title="Decision"
+          >
             {current.status === "recommended" ? <GateList title="Award gates" items={gates} /> : null}
           </WorkflowCard>
 

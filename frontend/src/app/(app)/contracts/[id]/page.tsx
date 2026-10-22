@@ -15,7 +15,9 @@ import { DocumentList } from "@/components/workflow/documents";
 import { AuditTrailPanel, HistoryTimeline } from "@/components/workflow/history";
 import { LifecycleStepper } from "@/components/workflow/lifecycle";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { runContractAction } from "@/lib/api/procurement-commands";
 import { AWARD_PERMISSIONS } from "@/features/contracts/award/award-sections";
 import { CloseoutPanel } from "@/features/contracts/contract/closeout-panel";
 import { CONTRACT_DOCUMENT_KINDS, CONTRACT_VIEW_PERMISSIONS, changeContract, newDocument, withDocument } from "@/features/contracts/contract/contract-ops";
@@ -60,6 +62,17 @@ function gatesFor(contract: Contract): { title: string; items: GateItem[] } | nu
 
   switch (contract.status) {
     case "draft":
+      // Connected mode: the Legal Unit records its review on the draft; milestones come after signing.
+      if (PROCUREMENT_FROM_API) {
+        return {
+          title: "Before signature",
+          items: [
+            { label: "Legal review recorded", ok: Boolean(contract.legalReview), hint: "Recorded by the Legal Unit from Next step" },
+            { label: "No unresolved protest or suspension", ok: protestBlocker(contract.activityId) === null },
+          ],
+        };
+      }
+
       return {
         title: "Before legal review",
         items: [
@@ -300,7 +313,7 @@ function ContractDetail() {
               {activeTab === "documents" ? (
                 <DocumentList
                   documents={current.documents}
-                  canUpload={can("document.version.upload") && current.status !== "closed"}
+                  canUpload={!PROCUREMENT_FROM_API && can("document.version.upload") && current.status !== "closed"}
                   kinds={CONTRACT_DOCUMENT_KINDS}
                   onUpload={uploadDocument}
                   emptyText="No documents attached to this contract yet."
@@ -322,7 +335,12 @@ function ContractDetail() {
         </div>
 
         <div className="min-w-0 space-y-6">
-          <WorkflowCard workflow={contractWorkflow} record={current} onDone={onDone}>
+          <WorkflowCard
+            workflow={contractWorkflow}
+            record={current}
+            onDone={PROCUREMENT_FROM_API ? (toStatus) => (toStatus === "ntp_issued" ? setTab("ntp") : undefined) : onDone}
+            runner={PROCUREMENT_FROM_API ? (actionCode, reason) => runContractAction(current, actionCode, reason, sessionUser.name) : undefined}
+          >
             {gates ? <GateList title={gates.title} items={gates.items} /> : null}
           </WorkflowCard>
 

@@ -13,7 +13,9 @@ import { Checkbox, Field, Input, MoneyInput, Select, Textarea } from "@/componen
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { ExpiryBadge } from "@/components/workflow/documents";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { recordPerformanceSecurity, validatePerformanceSecurity } from "@/lib/api/procurement-commands";
 import { cn } from "@/lib/cn";
 import { compareAmounts, fromCentavos, isValidAmount, toCentavos } from "@/lib/decimal";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
@@ -158,12 +160,14 @@ export function SecurityPanel({ contract }: { contract: Contract }) {
                 <Button size="sm" icon={ShieldCheck} onClick={() => setValidating(current)}>
                   Validate with the issuer
                 </Button>
-                <Button size="sm" variant="danger-outline" icon={ShieldX} onClick={() => setRejecting(current)}>
-                  Reject
-                </Button>
+                {PROCUREMENT_FROM_API ? null : (
+                  <Button size="sm" variant="danger-outline" icon={ShieldX} onClick={() => setRejecting(current)}>
+                    Reject
+                  </Button>
+                )}
               </div>
             ) : null}
-            {canManage && current.status === "validated" && contract.status === "completed" ? (
+            {canManage && !PROCUREMENT_FROM_API && current.status === "validated" && contract.status === "completed" ? (
               <Button size="sm" variant="secondary" icon={Undo2} onClick={() => setReleasing(current)}>
                 Release performance security
               </Button>
@@ -195,6 +199,9 @@ export function SecurityPanel({ contract }: { contract: Contract }) {
           </div>
         ) : null}
 
+        {PROCUREMENT_FROM_API ? (
+          <PendingValue>The required amount and acceptable forms are not computed: they are legal values still to be confirmed by BRHMC (open item 12)</PendingValue>
+        ) : (
         <HelpDisclosure title="Acceptable forms and required amounts">
           <div className="space-y-3">
             <p>
@@ -233,6 +240,7 @@ export function SecurityPanel({ contract }: { contract: Contract }) {
             </div>
           </div>
         </HelpDisclosure>
+        )}
       </div>
 
       {recordOpen ? <RecordSecurityModal contract={contract} onClose={() => setRecordOpen(false)} /> : null}
@@ -273,36 +281,52 @@ function RecordSecurityModal({ contract, onClose }: { contract: Contract; onClos
   const [form, setForm] = useState(SECURITY_FORMS[1].code);
   const [issuer, setIssuer] = useState("");
   const [referenceNo, setReferenceNo] = useState("");
-  const [amount, setAmount] = useState(() => requiredSecurity(SECURITY_FORMS[1].code, contract.amount));
+  const [amount, setAmount] = useState(() => (PROCUREMENT_FROM_API ? "" : requiredSecurity(SECURITY_FORMS[1].code, contract.amount)));
   const [receivedAt, setReceivedAt] = useState(DEMO_TODAY);
   const [validUntil, setValidUntil] = useState("");
   const [errors, setErrors] = useState<RecordErrors>({});
 
-  const required = requiredSecurity(form, contract.amount);
+  // Connected mode computes no required amount (open item 12).
+  const required = PROCUREMENT_FROM_API ? null : requiredSecurity(form, contract.amount);
 
   function chooseForm(code: string) {
     setForm(code);
-    setAmount(requiredSecurity(code, contract.amount));
+    if (!PROCUREMENT_FROM_API) setAmount(requiredSecurity(code, contract.amount));
     setErrors((current) => ({ ...current, amount: undefined }));
   }
 
-  function submit() {
+  async function submit() {
     if (!user) return;
 
     const clean = amount.replaceAll(",", "").trim();
     const next: RecordErrors = {};
 
-    if (issuer.trim().length < 3) next.issuer = "Enter the issuing bank or surety company.";
+    if (!PROCUREMENT_FROM_API && issuer.trim().length < 3) next.issuer = "Enter the issuing bank or surety company.";
     if (referenceNo.trim().length < 4) next.reference = "Enter the instrument or reference number.";
     if (!isValidAmount(clean) || toCentavos(clean) <= BigInt(0)) next.amount = "Enter the amount, e.g. 104370.00.";
-    else if (compareAmounts(clean, required) < 0) next.amount = `The amount is below the required ${formatMoney(required)} for this form.`;
-    if (!notFuture(receivedAt)) next.received = "Enter the date received (it cannot be in the future).";
-    if (!validUntil) next.valid = "Enter the validity date of the instrument.";
+    else if (required !== null && compareAmounts(clean, required) < 0) next.amount = `The amount is below the required ${formatMoney(required)} for this form.`;
+    if (!PROCUREMENT_FROM_API && !notFuture(receivedAt)) next.received = "Enter the date received (it cannot be in the future).";
+    if (PROCUREMENT_FROM_API) {
+      // The backend records the form, amount and reference only.
+    } else if (!validUntil) next.valid = "Enter the validity date of the instrument.";
     else if (validUntil < contract.completionDate.slice(0, 10)) next.valid = `It must stay valid at least until the completion date (${formatDate(contract.completionDate)}).`;
 
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await recordPerformanceSecurity(contract.id, { form: securityForm(form)?.label ?? form, amount: fromCentavos(toCentavos(clean)), reference: referenceNo.trim() });
+
+      if (!outcome.ok) {
+        toast.error("Security not recorded", outcome.error);
+        return;
+      }
+
+      toast.success("Performance security recorded", "Validate it with the issuer before the Notice to Proceed.");
+      onClose();
+      return;
+    }
 
     const normalised = fromCentavos(toCentavos(clean));
     const entry: PerformanceSecurity = {
@@ -311,7 +335,7 @@ function RecordSecurityModal({ contract, onClose }: { contract: Contract; onClos
       issuer: issuer.trim(),
       referenceNo: referenceNo.trim(),
       amount: normalised,
-      requiredAmount: required,
+      requiredAmount: required ?? "",
       receivedAt,
       validUntil,
       status: "received",
@@ -343,18 +367,18 @@ function RecordSecurityModal({ contract, onClose }: { contract: Contract; onClos
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={ShieldPlus} onClick={submit}>
+          <Button icon={ShieldPlus} onClick={() => void submit()}>
             Record security
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Form of security" htmlFor="ps-form" required hint={`Required amount for this form: ${formatMoney(required)}`}>
-          <Select id="ps-form" value={form} onChange={(event) => chooseForm(event.target.value)} options={SECURITY_FORMS.map((item) => ({ value: item.code, label: `${item.label} (${item.ratePercent}%)` }))} />
+        <Field label="Form of security" htmlFor="ps-form" required hint={required === null ? undefined : `Required amount for this form: ${formatMoney(required)}`}>
+          <Select id="ps-form" value={form} onChange={(event) => chooseForm(event.target.value)} options={SECURITY_FORMS.map((item) => ({ value: item.code, label: required === null ? item.label : `${item.label} (${item.ratePercent}%)` }))} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Issuer" htmlFor="ps-issuer" required error={errors.issuer}>
+          <Field label="Issuer" htmlFor="ps-issuer" required error={errors.issuer} className={PROCUREMENT_FROM_API ? "hidden" : undefined}>
             <Input id="ps-issuer" value={issuer} invalid={Boolean(errors.issuer)} placeholder="e.g. Eastbay Commercial Bank" onChange={(event) => setIssuer(event.target.value)} />
           </Field>
           <Field label="Reference no." htmlFor="ps-ref" required error={errors.reference}>
@@ -363,14 +387,14 @@ function RecordSecurityModal({ contract, onClose }: { contract: Contract; onClos
           <Field label="Amount" htmlFor="ps-amount" required error={errors.amount}>
             <MoneyInput id="ps-amount" value={amount} invalid={Boolean(errors.amount)} onChange={setAmount} />
           </Field>
-          <Field label="Date received" htmlFor="ps-received" required error={errors.received}>
+          <Field label="Date received" htmlFor="ps-received" required error={errors.received} className={PROCUREMENT_FROM_API ? "hidden" : undefined}>
             <Input id="ps-received" type="date" value={receivedAt} invalid={Boolean(errors.received)} onChange={(event) => setReceivedAt(event.target.value)} />
           </Field>
-          <Field label="Valid until" htmlFor="ps-valid" required error={errors.valid} hint={`Contract completion: ${formatDate(contract.completionDate)}`}>
+          <Field label="Valid until" htmlFor="ps-valid" required error={errors.valid} hint={`Contract completion: ${formatDate(contract.completionDate)}`} className={PROCUREMENT_FROM_API ? "hidden" : undefined}>
             <Input id="ps-valid" type="date" value={validUntil} invalid={Boolean(errors.valid)} onChange={(event) => setValidUntil(event.target.value)} />
           </Field>
         </div>
-        <PendingValue>Rates per form are pending BRHMC validation</PendingValue>
+        <PendingValue>{PROCUREMENT_FROM_API ? "The required amount is not computed (open item 12); the Procurement Unit checks it against the bidding documents" : "Rates per form are pending BRHMC validation"}</PendingValue>
       </div>
     </Modal>
   );
@@ -383,11 +407,12 @@ function ValidateSecurityModal({ contract, security, onClose }: { contract: Cont
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState<{ note?: string; confirmed?: string }>({});
 
-  const enough = compareAmounts(security.amount, security.requiredAmount) >= 0;
-  const covers = coversContract(contract, security);
+  // Connected mode stores no required amount or validity date, so the person validating confirms both.
+  const enough = PROCUREMENT_FROM_API || compareAmounts(security.amount, security.requiredAmount) >= 0;
+  const covers = PROCUREMENT_FROM_API || coversContract(contract, security);
   const blocked = !enough || !covers;
 
-  function submit() {
+  async function submit() {
     if (!user || blocked) return;
 
     const next: typeof errors = {};
@@ -398,6 +423,19 @@ function ValidateSecurityModal({ contract, security, onClose }: { contract: Cont
     setErrors(next);
 
     if (Object.keys(next).length > 0) return;
+
+    if (PROCUREMENT_FROM_API) {
+      const outcome = await validatePerformanceSecurity(contract.id);
+
+      if (!outcome.ok) {
+        toast.error("Security not validated", outcome.error);
+        return;
+      }
+
+      toast.success("Performance security validated", contract.status === "signed" ? "The HoPE can now issue the Notice to Proceed." : undefined);
+      onClose();
+      return;
+    }
 
     const at = nowIso();
 
@@ -440,7 +478,7 @@ function ValidateSecurityModal({ contract, security, onClose }: { contract: Cont
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={ShieldCheck} disabled={blocked} onClick={submit}>
+          <Button icon={ShieldCheck} disabled={blocked} onClick={() => void submit()}>
             Validate
           </Button>
         </>

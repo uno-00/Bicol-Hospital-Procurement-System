@@ -8,7 +8,9 @@ import { EmptyState } from "@/components/ui/feedback";
 import { Field, FileChip, FileDrop, Input, Select, Textarea, type PickedFile } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { createContract } from "@/lib/api/procurement-commands";
 import { formatMoney } from "@/lib/format";
 import { addRecord, newId, nowIso, updateRecord } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
@@ -99,7 +101,7 @@ function NewContractBody({ onClose, presetAwardId }: { onClose: () => void; pres
     setErrors({});
   }
 
-  function submit() {
+  async function submit() {
     if (!user || !award || !award.noaNo) return;
 
     const next: Errors = {};
@@ -107,15 +109,34 @@ function NewContractBody({ onClose, presetAwardId }: { onClose: () => void; pres
     if (!Number.isInteger(dayCount) || dayCount < 1 || dayCount > 1095) next.days = "Enter the contract time in calendar days (1 to 1,095).";
     if (terms.trim().length < 20) next.terms = "Describe the delivery or service terms (at least 20 characters).";
     if (warranty.trim().length < 10) next.warranty = "State the warranty terms (at least 10 characters).";
-    if (rep.trim().length < 3) next.rep = "Enter the supplier's authorised representative.";
-    if (repTitle.trim().length < 3) next.repTitle = "Enter the representative's position.";
-    if (head.trim().length < 3) next.head = "Enter the end-user head who signs the contract.";
-    if (headTitle.trim().length < 3) next.headTitle = "Enter the end-user head's position.";
+    // Connected mode: signatory names are entered as each signature is recorded.
+    if (!PROCUREMENT_FROM_API) {
+      if (rep.trim().length < 3) next.rep = "Enter the supplier's authorised representative.";
+      if (repTitle.trim().length < 3) next.repTitle = "Enter the representative's position.";
+      if (head.trim().length < 3) next.head = "Enter the end-user head who signs the contract.";
+      if (headTitle.trim().length < 3) next.headTitle = "Enter the end-user head's position.";
+    }
     if (milestoneTitle.trim().length < 5) next.milestone = "Name the first deliverable.";
 
     setErrors(next);
 
     if (Object.keys(next).length > 0 || !estimatedCompletion) return;
+
+    if (PROCUREMENT_FROM_API) {
+      // Milestones are added once the contract is signed, so the first deliverable is stated in the terms.
+      const contractTerms = [terms.trim(), `First deliverable: ${milestoneTitle.trim()}`, `Warranty: ${warranty.trim()}`].join("\n\n");
+      const created = await createContract(award.activityId, { terms: contractTerms, deliveryPeriod: `${dayCount} calendar days` });
+
+      if (!created.ok) {
+        toast.error("Contract not created", created.error);
+        return;
+      }
+
+      toast.success("Contract draft created", "The Legal Unit records its review next.");
+      onClose();
+      router.push(routes.contract(created.value));
+      return;
+    }
 
     const at = nowIso();
     const id = number.toLowerCase();
@@ -203,7 +224,7 @@ function NewContractBody({ onClose, presetAwardId }: { onClose: () => void; pres
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button icon={FilePlus2} onClick={submit}>
+            <Button icon={FilePlus2} onClick={() => void submit()}>
               Create contract draft
             </Button>
           </>
@@ -231,7 +252,7 @@ function NewContractBody({ onClose, presetAwardId }: { onClose: () => void; pres
             <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-sm sm:grid-cols-3">
               <p>
                 <span className="block text-xs text-slate-500">Contract no.</span>
-                <span className="font-medium tabular-nums text-slate-900">{number}</span>
+                <span className="font-medium tabular-nums text-slate-900">{PROCUREMENT_FROM_API ? "Assigned when created" : number}</span>
               </p>
               <p>
                 <span className="block text-xs text-slate-500">Supplier</span>
@@ -257,7 +278,7 @@ function NewContractBody({ onClose, presetAwardId }: { onClose: () => void; pres
           <Field label="Warranty" htmlFor="ctr-warranty" required error={errors.warranty}>
             <Textarea id="ctr-warranty" rows={2} value={warranty} invalid={Boolean(errors.warranty)} onChange={(event) => setWarranty(event.target.value)} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={PROCUREMENT_FROM_API ? "hidden" : "grid gap-4 sm:grid-cols-2"}>
             <Field label="Supplier's authorised representative" htmlFor="ctr-rep" required error={errors.rep}>
               <Input id="ctr-rep" value={rep} invalid={Boolean(errors.rep)} onChange={(event) => setRep(event.target.value)} />
             </Field>
@@ -271,9 +292,11 @@ function NewContractBody({ onClose, presetAwardId }: { onClose: () => void; pres
               <Input id="ctr-head-title" value={headTitle} invalid={Boolean(errors.headTitle)} onChange={(event) => setHeadTitle(event.target.value)} />
             </Field>
           </div>
-          <Field label="Contract draft" hint="Optional now — required before the contract can go to legal review.">
-            {file ? <FileChip file={file} onRemove={() => setFile(null)} /> : <FileDrop onPick={setFile} accept=".pdf,.docx" hint="PDF or DOCX up to 10 MB" />}
-          </Field>
+          {PROCUREMENT_FROM_API ? null : (
+            <Field label="Contract draft" hint="Optional now — required before the contract can go to legal review.">
+              {file ? <FileChip file={file} onRemove={() => setFile(null)} /> : <FileDrop onPick={setFile} accept=".pdf,.docx" hint="PDF or DOCX up to 10 MB" />}
+            </Field>
+          )}
         </div>
       )}
     </Modal>

@@ -95,6 +95,8 @@ export type Award = RecordBase & {
   philgepsNotice?: TrackedPosting;
   contractId?: string;
   documents: DocumentRef[];
+  /** Connected mode: the configured conflict-of-interest check items (FR-BID-011), empty until set. */
+  conflictItems?: Array<{ code: string; label: string }>;
 };
 
 // ------------------------------------------------------------- Contracts
@@ -299,4 +301,6 @@ export type Contract = RecordBase & {
   rating: PerformanceRating | null;
   philgepsNotice?: TrackedPosting;
   documents: DocumentRef[];
+  /** Connected mode: the configured rating method (policy contract.performance_rating), null until set. */
+  ratingMethod?: { criteria: string[]; scaleMax: number | null } | null;
 };
