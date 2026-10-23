@@ -14,19 +14,19 @@ If the project's portable tools are in the `.tools` folder, the scripts use them
 ## Set up (once)
 
 1. Pull the latest `main`.
-2. Double-click **`setup-testing.bat`** in the project folder.
+2. Double-click **`setup.bat`** in the `testing` folder.
 
 It installs the packages, creates `bpms_test`, and loads the directory accounts and the test rules. Your own `bpms` database is not touched.
 
-**Reset before each test round:** run `setup-testing.bat` again. It wipes `bpms_test` back to a clean start.
+**Reset before each test round:** run `testing\setup.bat` again. It wipes `bpms_test` back to a clean start.
 
 ## Test
 
-1. Double-click **`start-testing.bat`**. Two windows open (backend and frontend), and the browser opens `http://127.0.0.1:3000` after about 20 seconds. The first page can take a minute to load.
+1. Double-click **`start.bat`** in the `testing` folder. Two windows open (backend and frontend), and the browser opens `http://127.0.0.1:3000` after about 20 seconds. The first page can take a minute to load.
 2. Sign in with one of the accounts below. The password for every account is `password`.
 3. To stop, close the two BPMS windows.
 
-**Supplier codes:** emails are not sent locally. When a supplier registers or asks for a password reset, double-click **`show-codes.bat`** to see the latest codes.
+**Supplier codes:** emails are not sent locally. When a supplier registers or asks for a password reset, double-click **`show-codes.bat`** in the `testing` folder to see the latest codes.
 
 ## Accounts
 
@@ -57,7 +57,7 @@ It installs the packages, creates `bpms_test`, and loads the directory accounts 
 
 ## About the test rules
 
-Some steps wait for rules only BRHMC can give (`docs/QUESTIONS-TO-FINISH.md`). So that they can still be tested, the setup loads stand-ins, shown in the screens as "(test entry)":
+Some steps wait for rules only BRHMC can give (`docs/brhmc/QUESTIONS-TO-FINISH.md`). So that they can still be tested, the setup loads stand-ins, shown in the screens as "(test entry)":
 
 - procurement modes;
 - required supplier documents;
@@ -74,7 +74,7 @@ These are **not BRHMC policy**. They load only into a local test database: the c
 | Problem | What to do |
 |---|---|
 | "Missing: PHP …" (or Composer, Node.js) | Install it, close the window, and run the script again |
-| "Could not create the database" | Start MySQL. If your MySQL root account has a password, run `set BPMS_MYSQL_ROOT_PASSWORD=yourpassword` in a Command Prompt, then run `setup-testing.bat` from that same window |
+| "Could not create the database" | Start MySQL. If your MySQL root account has a password, run `set BPMS_MYSQL_ROOT_PASSWORD=yourpassword` in a Command Prompt, then run `testing\setup.bat` from that same window |
 | A window says the port is in use | Another backend or frontend is already running. Close it, or restart the computer |
-| The screens show sample data | You started the frontend another way. Close it and use `start-testing.bat` |
+| The screens show sample data | You started the frontend another way. Close it and use `testing\start.bat` |
 | A page stays blank on the first load | Wait a minute; the first load compiles the page |

@@ -32,7 +32,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-014 | Document/version foundation | IMPLEMENTED | Artifacts, versions, probe API, approval + supersession |
 | P0-015 | Numbering/reference generation | IMPLEMENTED | `NumberGenerator` with locked sequence counters + probe scheme |
 | P0-016 | Notifications | IMPLEMENTED | Event mappings, in-app centre, queued email, deadline reminders |
-| P0-017 | REST API conventions | PARTIAL | Core `/api/v1` envelope, pagination allowlists, correlation IDs; `php artisan api:openapi` writes `docs/openapi.json` from every route with its permission and guard (`PlatformCompletionTest`). TypeScript type generation not done |
+| P0-017 | REST API conventions | PARTIAL | Core `/api/v1` envelope, pagination allowlists, correlation IDs; `php artisan api:openapi` writes `docs/api/openapi.json` from every route with its permission and guard (`PlatformCompletionTest`). TypeScript type generation not done |
 | P0-018 | Security baseline | IMPLEMENTED | Rate limits, security headers, `SecurityFoundationTest`, `security:verify-secrets` |
 | P0-019 | Automated testing foundation | IMPLEMENTED | 51 PHPUnit tests across P0 feature suites |
 | P0-020 | Module boundary enforcement in CI | NOT_STARTED | |

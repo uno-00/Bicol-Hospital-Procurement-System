@@ -1,6 +1,6 @@
 # Phase 2 — Status and Remaining Work
 
-Updated 2026-10-20. Phase 3 and the full remaining list: `docs/PHASE-3-STATUS.md`. Covers Phase 2, Budget Allocation and Final APP: from recording the fund to a locked Final Consolidated APP. Phase 1 is in `docs/PHASE-1-BACKEND-STATUS.md`.
+Updated 2026-10-20. Phase 3 and the full remaining list: `docs/status/PHASE-3-STATUS.md`. Covers Phase 2, Budget Allocation and Final APP: from recording the fund to a locked Final Consolidated APP. Phase 1 is in `docs/status/PHASE-1-BACKEND-STATUS.md`.
 
 ## Where Phase 2 stands
 

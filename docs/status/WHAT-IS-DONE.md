@@ -1,6 +1,6 @@
 # BPMS — What Is Done
 
-Status as of 2026-10-20. This lists what is built and tested. What remains (BRHMC decisions, frontend connection and go-live work) is in `docs/BACKEND-COMPLETE-STATUS.md`.
+Status as of 2026-10-20. This lists what is built and tested. What remains (BRHMC decisions, frontend connection and go-live work) is in `docs/status/BACKEND-COMPLETE-STATUS.md`.
 
 ## Test results (2026-10-20, backend completion pass)
 
@@ -169,11 +169,11 @@ When switched on, these screens read and write real backend records:
 - **Password re-entry:** the prompt in the screens is checked by the server.
 - **Clock:** the screens use the real date.
 
-Without the switches, every screen runs on the built-in sample data, as before. The administration screens (users, roles, notification delivery log) still use sample data in both modes. What is not backed yet is listed in `docs/BACKEND-COMPLETE-STATUS.md` section 2.
+Without the switches, every screen runs on the built-in sample data, as before. The administration screens (users, roles, notification delivery log) still use sample data in both modes. What is not backed yet is listed in `docs/status/BACKEND-COMPLETE-STATUS.md` section 2.
 
 ## Running it
 
 - Backend on <http://127.0.0.1:8000>.
 - Frontend on <http://127.0.0.1:3000>. Sign in with any directory account; the password is `password`.
 - The running copy uses the `bpms_e2e` database. It holds one procurement taken all the way from Budget Call through contract close-out and rating, made through the real system by the directory's people and three test suppliers. The rule values the open BRHMC decisions need are loaded as clearly labelled test configuration.
-- Run instructions: `docs/BACKEND-COMPLETE-STATUS.md`, and per phase `docs/PHASE-1-BACKEND-STATUS.md`, `docs/PHASE-2-STATUS.md`, `docs/PHASE-3-STATUS.md`.
+- Run instructions: `docs/status/BACKEND-COMPLETE-STATUS.md`, and per phase `docs/status/PHASE-1-BACKEND-STATUS.md`, `docs/status/PHASE-2-STATUS.md`, `docs/status/PHASE-3-STATUS.md`.

@@ -423,7 +423,7 @@ Implementation note (2026-10-20, provisional with the bundles in §15): every ro
 
 ## 15. Provisional role bundles
 
-**These are a starting point derived from `docs/01` §5 and `docs/07` §6. They are not approved.** The real bundles come from BRHMC's approval and delegation matrix — see `docs/QUESTIONS-FOR-BRHMC.md` question C2.
+**These are a starting point derived from `docs/01` §5 and `docs/07` §6. They are not approved.** The real bundles come from BRHMC's approval and delegation matrix — see `docs/brhmc/QUESTIONS-FOR-BRHMC.md` question C2.
 
 | Role | Core capability | Typical scope |
 |---|---|---|

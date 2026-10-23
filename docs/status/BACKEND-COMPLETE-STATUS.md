@@ -1,6 +1,6 @@
 # Backend Completion — Status and Remaining Work
 
-Updated 2026-10-23 (branch `backend-complete`). Earlier notes: `docs/PHASE-1-BACKEND-STATUS.md`, `docs/PHASE-2-STATUS.md`, `docs/PHASE-3-STATUS.md`. This note replaces the remaining-work list in the Phase 3 note.
+Updated 2026-10-23 (branch `backend-complete`). Earlier notes: `docs/status/PHASE-1-BACKEND-STATUS.md`, `docs/status/PHASE-2-STATUS.md`, `docs/status/PHASE-3-STATUS.md`. This note replaces the remaining-work list in the Phase 3 note.
 
 ## Where it stands
 
@@ -17,7 +17,7 @@ The backend now covers every phase in the build order, Phase 0 through Phase 6. 
 | Audit chain on the e2e database | `audit:verify-chain` verified all 191 events |
 | Acceptance criteria FR-ACC-001 to 020 | Each mapped to a test in `REQUIREMENTS_TRACEABILITY.md` |
 | API routes | Every route outside the public list of 11 refuses an anonymous request. A supplier session never reaches a staff route, and a staff session never reaches a supplier route (`RouteSecuritySweepTest`) |
-| OpenAPI | `docs/openapi.json`, 196 paths, generated with `php artisan api:openapi --output=../docs/openapi.json` |
+| OpenAPI | `docs/api/openapi.json`, 196 paths, generated with `php artisan api:openapi --output=../docs/api/openapi.json` |
 
 Every Phase 1 to 6 screen now runs on the backend when the switches are on (section 2, connected 2026-10-23 and tested by clicking through the real screens). The administration screens still use sample data.
 
@@ -119,7 +119,7 @@ These rules are built. Each step is refused, with a clear message, until its val
 | `reports.red_flags` (for example `caf_pending_days`) | Time-based red flags. The factual ones are listed already |
 | `SUPPLIER_REQUIRE_VERIFIED_EMAIL` (environment) | On by default. It can be switched off only by a deliberate setting |
 
-These come on top of the Phase 1–3 policies, which are listed in `docs/PHASE-3-STATUS.md`:
+These come on top of the Phase 1–3 policies, which are listed in `docs/status/PHASE-3-STATUS.md`:
 
 - procurement modes;
 - required supplier documents;
@@ -152,7 +152,7 @@ These come on top of the Phase 1–3 policies, which are listed in `docs/PHASE-3
 
 ## 1. Decisions only BRHMC can make
 
-Every item in `docs/PHASE-3-STATUS.md` section 1 is still open: items 1 to 26, including:
+Every item in `docs/status/PHASE-3-STATUS.md` section 1 is still open: items 1 to 26, including:
 
 - sealed-bid key custody;
 - quorum and video;
@@ -215,7 +215,7 @@ Still open:
 2. **Report screens** show the backend's columns and rows as a table. The charts in the sample-mode report views are not drawn from backend data.
 3. **Audit-trail export:** the sample screens asked for step-up before exporting the audit trail. The backend does not require it. Decide whether it should (docs/07).
 4. **Not yet clicked through in the browser:** MYCA issuance (no multi-year proposal in the test data), contract variations, BAC composition change, closing an activity.
-5. TypeScript types generated from `docs/openapi.json`.
+5. TypeScript types generated from `docs/api/openapi.json`.
 
 ## 3. Backend items still open
 

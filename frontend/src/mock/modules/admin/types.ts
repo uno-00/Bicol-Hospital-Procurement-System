@@ -130,7 +130,7 @@ export interface Policy extends MockRecord {
   title: string;
   category: PolicyCategory;
   description: string;
-  /** Open item in docs/QUESTIONS-FOR-BRHMC.md (A4…) or docs/09 Part 2 (DR-7…). */
+  /** Open item in docs/brhmc/QUESTIONS-FOR-BRHMC.md (A4…) or docs/09 Part 2 (DR-7…). */
   openDecision: string | null;
   ownerOfficeId: string;
   usedBy: string[];

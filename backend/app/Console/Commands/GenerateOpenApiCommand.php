@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Str;
 
 /**
- * Writes docs/openapi.json from the live route table, so the API description
+ * Writes docs/api/openapi.json from the live route table, so the API description
  * cannot drift from the code. Each operation records its guard, the
  * permission its route middleware requires, step-up, module and idempotency.
  * Commands also check permissions inside the services; those are named in
@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  */
 final class GenerateOpenApiCommand extends Command
 {
-    protected $signature = 'api:openapi {--output=../docs/openapi.json : Where to write the document, relative to the backend}';
+    protected $signature = 'api:openapi {--output=../docs/api/openapi.json : Where to write the document, relative to the backend}';
 
     protected $description = 'Generate the OpenAPI description of the BPMS API from the routes.';
 

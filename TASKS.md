@@ -22,7 +22,7 @@ Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked (r
 - [x] Diagrams: procurement status flow (state machine)
 - [x] Diagrams: platform mechanics (transition, gate, audit, documents)
 - [x] `docs/09-decision-register.md` — 9 approved decisions + open items
-- [x] `docs/QUESTIONS-FOR-BRHMC.md` — printable question list
+- [x] `docs/brhmc/QUESTIONS-FOR-BRHMC.md` — printable question list
 - [x] `docs/10-permission-catalog.md` — who can do what
 - [x] Update `AGENTS.md` build order to match approved decision
 - [x] Update `README.md` build order
@@ -38,7 +38,7 @@ Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked (r
 
 ### Review gate 1
 - [ ] Russelle reviews `PLAN.md`
-- [ ] Russelle reviews `docs/QUESTIONS-FOR-BRHMC.md`
+- [ ] Russelle reviews `docs/brhmc/QUESTIONS-FOR-BRHMC.md`
 - [ ] Russelle approves `docs/10-permission-catalog.md`
 - [ ] Question list sent to BRHMC (BAC Secretariat + Budget Officer)
 - [ ] Decide the 16 specification defects in decision register Part 2 items 26–41 (none block P0)
@@ -297,7 +297,7 @@ Backend done and tested (`BacProceedingsTest`, `ContractImplementationTest`, e2e
 - [x] Acceptance criteria FR-ACC-001 to 020 each mapped to a test (`REQUIREMENTS_TRACEABILITY.md`)
 - [x] Route security sweep: every route outside the public list refuses anonymous, supplier-to-staff and staff-to-supplier requests
 - [x] Delete protection on 21 retained tables
-- [x] `docs/openapi.json` generated from the routes
+- [x] `docs/api/openapi.json` generated from the routes
 - [x] Optional `Idempotency-Key` on every command
 - [x] e2e through the frontend: 331 checks across Phases 1 to 6
 - [x] Browser sweep of every screen as seven roles

@@ -24,7 +24,7 @@ export interface OpenDecision {
 
 /**
  * Open items referenced by policies and reference data — questions in
- * docs/QUESTIONS-FOR-BRHMC.md (A1…) and open decisions in docs/09 Part 2 (DR-n).
+ * docs/brhmc/QUESTIONS-FOR-BRHMC.md (A1…) and open decisions in docs/09 Part 2 (DR-n).
  */
 export const OPEN_DECISIONS: Record<string, OpenDecision> = {
   A1: { title: "What “EPA” means and what it blocks", owner: "BAC Secretariat", source: "Questions for BRHMC, A1 (urgent)" },

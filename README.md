@@ -22,30 +22,27 @@ The system is designed around Republic Act No. 12009 and applicable procurement 
 ├── AGENTS.md                      # rules for AI coding agents
 ├── PLAN.md                        # plain-English build plan — start here
 ├── TASKS.md                       # working checklist
+├── REQUIREMENTS_TRACEABILITY.md   # each requirement, its status and its tests
 ├── README.md
-├── REQUIREMENTS_TRACEABILITY.md
-├── docs/
-│   ├── 00-p0-platform-foundation.md
-│   ├── 01-business-requirements.md
-│   ├── 02-process-workflows.md
-│   ├── 03-functional-requirements.md
-│   ├── 04-architecture.md
-│   ├── 05-database-api.md
-│   ├── 06-ui-ux.md
-│   ├── 07-security-audit.md
-│   ├── 08-qa-deployment.md
-│   ├── 09-decision-register.md    # decisions made + open items
-│   ├── 10-permission-catalog.md   # canonical permission strings
-│   ├── QUESTIONS-FOR-BRHMC.md     # what the agency still needs to answer
-│   └── diagrams/                  # flowcharts, swimlanes, state machine
-├── backend/      # Laravel 13
-└── frontend/     # Next.js + TypeScript
+├── backend/                       # Laravel 13
+├── frontend/                      # Next.js + TypeScript
+├── testing/                       # local testing: setup.bat, start.bat, show-codes.bat, guide
+├── scripts/                       # local dev helpers (portable PHP and MySQL, backup rehearsal)
+└── docs/
+    ├── 00-…10-*.md                # the specification (09 decisions, 10 permissions)
+    ├── diagrams/                  # flowcharts, swimlanes, state machine
+    ├── status/                    # what is built and tested, per phase
+    ├── brhmc/                     # questions for BRHMC and their answers
+    ├── reviews/                   # review documents received
+    └── api/openapi.json           # generated with php artisan api:openapi
 ```
 
 ## Where to start
 - **New to the project:** `PLAN.md`
+- **Want to test it on your computer:** `testing/README.md`
 - **Want the process visually:** `docs/diagrams/`
-- **Want current progress:** `TASKS.md`
+- **Want current progress:** `TASKS.md` and `docs/status/BACKEND-COMPLETE-STATUS.md`
+- **Want to know what BRHMC still has to answer:** `docs/brhmc/QUESTIONS-TO-FINISH.md`
 - **Want to know why something was built a certain way:** `docs/09-decision-register.md`
 
 ## Build Strategy

@@ -1,10 +1,11 @@
 @echo off
 setlocal EnableExtensions
-cd /d "%~dp0"
+rem The project folder is one level up from this testing folder.
+cd /d "%~dp0.."
 title BPMS - testing
 
 if not exist "backend\vendor" (
-  echo  Run setup-testing.bat first.
+  echo  Run testing\setup.bat first.
   pause
   exit /b 1
 )
@@ -35,9 +36,9 @@ echo  BPMS is starting in two windows (backend and frontend).
 echo  The browser opens in about 20 seconds; the first page can take a minute to load.
 echo.
 echo  Sign in:   any directory account, password "password"
-echo  Supplier codes (email verification, password reset): double-click show-codes.bat
+echo  Supplier codes (email verification, password reset): double-click testing\show-codes.bat
 echo  To stop:   close the two BPMS windows.
-echo  To reset:  run setup-testing.bat again.
+echo  To reset:  run testing\setup.bat again.
 echo.
 timeout /t 20 /nobreak >nul
 start "" "http://127.0.0.1:3000"

@@ -17,7 +17,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Loads stand-ins for the rules BRHMC has not decided yet (docs/QUESTIONS-TO-FINISH.md),
+ * Loads stand-ins for the rules BRHMC has not decided yet (docs/brhmc/QUESTIONS-TO-FINISH.md),
  * so a local test database can get past the steps those rules block. Every value is
  * labelled as test configuration and is NOT BRHMC policy. The command refuses to run
  * outside a local environment or against a database whose name does not end in

@@ -29,4 +29,4 @@ These are the flowcharts and swimlanes for the procurement lifecycle. They are w
 
 These diagrams show the process structure described in `docs/01` through `docs/08`. They deliberately contain **no statutory day counts, thresholds, or peso amounts**, because those are unvalidated and must come from BRHMC. Where a deadline exists, the diagram says "configured deadline" rather than inventing a number.
 
-See `docs/QUESTIONS-FOR-BRHMC.md` for what still needs answering.
+See `docs/brhmc/QUESTIONS-FOR-BRHMC.md` for what still needs answering.

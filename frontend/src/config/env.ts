@@ -4,7 +4,7 @@ export const API_BASE = "/api/v1";
  * When "api", Phase 1 (Budget Call to DBM package) reads and writes through
  * the Laravel backend instead of the in-browser sample data. Other modules
  * still use the sample data. Set NEXT_PUBLIC_PLANNING_SOURCE=api in
- * .env.local and run the backend (see docs/PHASE-1-BACKEND-STATUS.md).
+ * .env.local and run the backend (see docs/status/PHASE-1-BACKEND-STATUS.md).
  */
 export const PLANNING_FROM_API = process.env.NEXT_PUBLIC_PLANNING_SOURCE === "api";
 

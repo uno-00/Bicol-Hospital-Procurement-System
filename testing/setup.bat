@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions
-cd /d "%~dp0"
+rem The project folder is one level up from this testing folder.
+cd /d "%~dp0.."
 title BPMS - testing setup
 
 echo.
@@ -57,7 +58,7 @@ call npm install --no-fund --no-audit || goto :fail
 cd ..
 
 echo.
-echo  Done. Double-click start-testing.bat to run BPMS.
+echo  Done. Double-click testing\start.bat to run BPMS.
 echo.
 pause
 goto :eof
@@ -70,7 +71,7 @@ exit /b 1
 
 :fail
 echo.
-echo  Setup stopped. Read the message above, fix it, and run setup-testing.bat again.
+echo  Setup stopped. Read the message above, fix it, and run testing\setup.bat again.
 echo.
 pause
 exit /b 1

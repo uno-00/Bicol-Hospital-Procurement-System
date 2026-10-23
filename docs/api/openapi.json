@@ -8459,6 +8459,50 @@
                 }
             }
         },
+        "/api/v1/suppliers/documents/{document}/file": {
+            "get": {
+                "operationId": "supplierDocumentFile_get",
+                "summary": "SupplierController@documentFile",
+                "tags": [
+                    "suppliers"
+                ],
+                "parameters": [
+                    {
+                        "name": "document",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "security": [
+                    {
+                        "staffSession": []
+                    }
+                ],
+                "x-modules": [
+                    "supplier"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success: {\"data\": ...}"
+                    },
+                    "401": {
+                        "description": "Not signed in"
+                    },
+                    "403": {
+                        "description": "Permission, office scope, module or step-up refused"
+                    },
+                    "409": {
+                        "description": "Record version conflict (If-Match)"
+                    },
+                    "422": {
+                        "description": "Validation, gate or business rule refused: {\"error\": {\"code\", \"message\", \"field_errors\"}}"
+                    }
+                }
+            }
+        },
         "/api/v1/suppliers/documents/{document}/validation": {
             "post": {
                 "operationId": "supplierValidateDocument_post",

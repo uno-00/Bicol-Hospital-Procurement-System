@@ -193,4 +193,4 @@ These are internal inconsistencies in `docs/01`–`docs/08`, not BRHMC decisions
 
 **Do not** resolve an open item by picking an answer during implementation. If something is blocked, say so and stop. That rule exists because most of Part 2 concerns legal requirements, and a guess that ends up in a live procurement is a legal problem, not a bug.
 
-`docs/QUESTIONS-FOR-BRHMC.md` restates Part 2 as plain questions grouped by who answers them, for sending to the agency.
+`docs/brhmc/QUESTIONS-FOR-BRHMC.md` restates Part 2 as plain questions grouped by who answers them, for sending to the agency.

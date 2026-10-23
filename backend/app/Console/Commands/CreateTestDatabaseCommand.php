@@ -9,7 +9,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Creates the local test database (for setup-testing.bat) with the MySQL account
+ * Creates the local test database (for testing/setup.bat) with the MySQL account
  * already in backend/.env. Only names ending in "_test" or "_e2e" are accepted, so
  * it never touches a working database.
  */

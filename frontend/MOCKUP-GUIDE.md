@@ -203,4 +203,4 @@ How it works:
 - In connected mode, workflows use the backend's action lists (`API_*_ACTIONS`), so rules that exist only in the sample data do not block real records.
 - The password prompt for high-risk actions is checked by the server.
 
-The bidding, award, contract, supplier and BAC screens still run on sample data only. Status and remaining work: `docs/WHAT-IS-DONE.md` and `docs/PHASE-3-STATUS.md`.
+The bidding, award, contract, supplier and BAC screens still run on sample data only. Status and remaining work: `docs/status/WHAT-IS-DONE.md` and `docs/status/PHASE-3-STATUS.md`.

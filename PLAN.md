@@ -144,7 +144,7 @@ This is how we find out that something in Phase 1 broke while we are working in 
 
 The specifications deliberately avoid inventing legal values, which is correct. That leaves open items only BRHMC can close — the actual peso thresholds, how many days each step gets, which documents are required at which stage, who signs what, and the approval and delegation matrix.
 
-`docs/QUESTIONS-FOR-BRHMC.md` lists these as plain questions grouped by who can answer them. `docs/09-decision-register.md` records what has already been decided.
+`docs/brhmc/QUESTIONS-FOR-BRHMC.md` lists these as plain questions grouped by who can answer them. `docs/09-decision-register.md` records what has already been decided.
 
 **None of the open items block the foundation or Phase 1 structure.** They are built as settings that get filled in. Three must be answered before the phases that depend on them:
 
