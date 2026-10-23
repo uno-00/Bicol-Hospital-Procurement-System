@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BPMS Testing Round</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<style>
+/* Layout: sticky bar with round and progress; tabs for cases, defects and testers; cases sit beside a phase index that becomes a chip row on phones. */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --ink: #17232b;
+  --muted: #586873;
+  --line: #d9e0e4;
+  --accent: #0f766e;
+  --accent-soft: #e3f2f0;
+  --warn: #a15c07;
+  --warn-soft: #fbf1e1;
+  --bad: #b42318;
+  --bad-soft: #fdecea;
+  --focus: #14b8a6;
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11181d; --surface: #182229; --ink: #e4ebef; --muted: #98a8b3; --line: #2b3a43;
+    --accent: #2dd4bf; --accent-soft: #123532; --warn: #f2b45c; --warn-soft: #3a2c15; --bad: #f47b6f; --bad-soft: #3b1d1a; --focus: #5eead4;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11181d; --surface: #182229; --ink: #e4ebef; --muted: #98a8b3; --line: #2b3a43;
+  --accent: #2dd4bf; --accent-soft: #123532; --warn: #f2b45c; --warn-soft: #3a2c15; --bad: #f47b6f; --bad-soft: #3b1d1a; --focus: #5eead4;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+button, select, input, textarea { font: inherit; color: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-block: 10px; }
+.bar h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; margin: 0; }
+.round { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: var(--muted); }
+.round select { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 4px 8px; }
+.tally { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--muted); flex: 1 1 260px; min-width: 0; }
+.tally b { font-weight: 600; color: var(--ink); }
+.tally .pass b { color: var(--accent); }
+.tally .fail b { color: var(--bad); }
+.tally .blocked b { color: var(--warn); }
+.round select.missing { border-color: var(--bad); }
+.save-state { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+.save-state[data-kind="error"] { color: var(--bad); }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-top: 16px; overflow-x: auto; }
+.tabs button { border: 0; background: transparent; padding: 8px 14px; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
+
+.intro { padding-block: 20px 0; }
+.intro p { max-width: 70ch; margin: 0 0 8px; color: var(--muted); }
+details.guide { max-width: 80ch; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; margin-top: 8px; }
+details.guide summary { cursor: pointer; font-weight: 500; }
+details.guide ol { margin: 8px 0 4px; padding-left: 20px; }
+details.guide li { margin-bottom: 4px; }
+.accounts { overflow-x: auto; margin-top: 8px; }
+.accounts table { border-collapse: collapse; font-size: 0.85rem; min-width: 480px; }
+.accounts th, .accounts td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); }
+.accounts td:last-child { font-family: var(--font-mono); font-size: 0.8rem; }
+.notice { max-width: 76ch; border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 4px; margin: 12px 0 0; font-size: 0.92rem; }
+
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-block: 14px 4px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; color: var(--muted); font-size: 0.85rem; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 500; }
+input.search { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 10px; font-size: 0.88rem; min-width: 0; flex: 1 1 200px; max-width: 320px; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+
+.layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 28px; padding-block: 12px 64px; }
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 70px); align-self: start; }
+nav.index ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+nav.index a { display: flex; justify-content: space-between; gap: 8px; text-decoration: none; color: var(--muted); font-size: 0.88rem; padding: 6px 8px; border-radius: 4px; }
+nav.index a:hover { background: var(--surface); color: var(--ink); }
+nav.index .count { font-family: var(--font-mono); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+
+section.phase { margin-bottom: 34px; scroll-margin-top: 80px; }
+section.phase h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.3rem; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); text-wrap: balance; }
+.cards { display: grid; gap: 12px; }
+article.case { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: grid; gap: 8px; }
+article.case[data-status="pass"] { border-left: 3px solid var(--accent); }
+article.case[data-status="fail"] { border-left: 3px solid var(--bad); }
+article.case[data-status="blocked"] { border-left: 3px solid var(--warn); }
+.c-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.c-id { font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent); }
+.c-title { margin: 0; font-size: 1rem; font-weight: 600; flex: 1 1 260px; min-width: 0; text-wrap: balance; }
+.tag { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.c-who { font-size: 0.86rem; color: var(--muted); margin: 0; }
+.signin { background: var(--accent-soft); border-radius: 6px; padding: 8px 12px; display: grid; gap: 4px; font-size: 0.88rem; }
+.signin .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.signin .acct { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.signin .order { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.signin .person { font-weight: 600; }
+.signin code { font-family: var(--font-mono); font-size: 0.82rem; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.copy { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 1px 8px; font-size: 0.78rem; cursor: pointer; color: var(--ink); }
+.c-who b { color: var(--ink); font-weight: 500; }
+.c-steps { margin: 0; padding-left: 20px; max-width: 78ch; }
+.c-steps li { margin-bottom: 2px; }
+.c-steps code, .c-expected code, .c-who code, .signin div code { font-family: var(--font-mono); font-size: 0.84em; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; overflow-wrap: anywhere; }
+.c-expected { margin: 0; max-width: 78ch; font-size: 0.94rem; }
+.c-expected b { font-weight: 600; }
+.c-result { display: grid; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.status button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 3px 12px; font-size: 0.84rem; cursor: pointer; color: var(--muted); }
+.status button[aria-pressed="true"][data-value="pass"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.status button[aria-pressed="true"][data-value="fail"] { background: var(--bad-soft); border-color: var(--bad); color: var(--ink); }
+.status button[aria-pressed="true"][data-value="blocked"] { background: var(--warn-soft); border-color: var(--warn); color: var(--ink); }
+.status button:disabled { cursor: not-allowed; opacity: .6; }
+textarea { width: 100%; min-height: 60px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; line-height: 1.45; }
+textarea:disabled, input:disabled, select:disabled { opacity: .75; cursor: not-allowed; }
+.c-meta { font-size: 0.8rem; color: var(--muted); }
+.link-btn { border: 0; background: none; color: var(--accent); padding: 0; cursor: pointer; font-size: 0.84rem; }
+
+.panel { padding-block: 16px 64px; display: grid; gap: 16px; }
+.form { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: grid; gap: 10px; max-width: 760px; }
+.form h2, .panel > h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; margin: 0; }
+.row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+label.field { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+label.field select, label.field input { border: 1px solid var(--line); background: var(--bg); border-radius: 4px; padding: 6px 8px; color: var(--ink); }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table.list { border-collapse: collapse; width: 100%; font-size: 0.88rem; min-width: 720px; }
+table.list th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.8rem; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--bg); }
+table.list td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.list td.num { font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; }
+table.list select, table.list input { border: 1px solid var(--line); background: var(--bg); border-radius: 4px; padding: 4px 6px; color: var(--ink); width: 100%; min-width: 0; }
+.sev-High { color: var(--bad); font-weight: 600; }
+.sev-Medium { color: var(--warn); font-weight: 600; }
+.empty { color: var(--muted); padding: 16px; }
+.file a { color: var(--accent); overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  nav.index { position: static; overflow-x: auto; }
+  nav.index ol { display: flex; gap: 6px; padding-bottom: 4px; }
+  nav.index a { white-space: nowrap; border: 1px solid var(--line); background: var(--surface); }
+}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <h1>BPMS Testing</h1>
+    <label class="round">Round
+      <select id="round" aria-label="Test round"><option value="r1">1</option><option value="r2">2</option><option value="r3">3</option></select>
+    </label>
+    <label class="round">Tester
+      <select id="tester" aria-label="Who is testing on this computer"><option value="">Choose…</option></select>
+    </label>
+    <div class="tally" id="tally" aria-live="polite"></div>
+    <span class="save-state" id="save-state">Loading results…</span>
+  </div>
+</header>
+
+<div class="wrap intro">
+  <p>The test cases for BPMS Phases 1 to 6, from <b>testing/TESTING-MANUAL.md</b> in the project. Mark each case Pass, Fail or Blocked and add remarks. Everything saves by itself, and everyone with access sees the results. <b>First choose your name under Tester at the top</b>; each computer remembers it.</p>
+  <details class="guide">
+    <summary>Before you start, and how to sign in</summary>
+    <p style="margin:8px 0 4px"><b>How to sign in as someone</b> (every staff password is <code>password</code>):</p>
+    <ol>
+      <li>Go to <b>http://127.0.0.1:3000</b>.</li>
+      <li>Under <b>Sign in with a role account</b>, open <b>Choose an account…</b> and pick the person the case names, e.g. "Joselito Ramos — Budget Officer".</li>
+      <li>Click <b>Sign in as</b> that person.</li>
+      <li>To switch person: click your name at the top right, then <b>Sign out</b>.</li>
+      <li>Suppliers sign in at <b>http://127.0.0.1:3000/portal/login</b> with the email and password you registered. Use a private or incognito window for them.</li>
+    </ol>
+    <p style="margin:8px 0 4px"><b>Before you start</b></p>
+    <ol>
+      <li>Run <b>testing\setup.bat</b> (resets the test database), then <b>testing\start.bat</b>.</li>
+      <li>Every account uses the password <b>password</b>. Sign in with the account each case names.</li>
+      <li>Run the cases in order: each phase builds on the one before it. In a <b>negative</b> case, the refusal is the pass.</li>
+      <li>When asked to confirm your password before acting, type <b>password</b>.</li>
+      <li>Rules BRHMC has not decided are test stand-ins, shown as "(test entry)". Treat them as correct.</li>
+      <li>Supplier email codes: run <b>testing\show-codes.bat</b>.</li>
+      <li>Bid intake closes only after the real deadline. Register and approve the suppliers first (P3-07, P3-08), then set the deadline <b>15 minutes ahead</b> (P3-11).</li>
+      <li>If a case fails, write what you saw and use <b>Log a defect</b>.</li>
+    </ol>
+    <div class="accounts"><table>
+      <thead><tr><th>Short name</th><th>Person</th><th>Role</th><th>Email</th></tr></thead>
+      <tbody id="accounts"></tbody>
+    </table></div>
+  </details>
+  <div class="notice" id="access-notice" hidden></div>
+  <form class="notice" id="code-box" hidden>
+    <p id="code-message" style="margin:0 0 8px"></p>
+    <label>Access code <input id="code-input" autocomplete="off" style="border:1px solid var(--line);border-radius:4px;padding:4px 8px;background:var(--surface)"></label>
+    <button type="submit" class="btn primary">Use code</button>
+  </form>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-cases" aria-selected="true">Test cases</button>
+    <button type="button" role="tab" id="tab-defects" aria-selected="false">Defects <span id="defect-count"></span></button>
+    <button type="button" role="tab" id="tab-testers" aria-selected="false">Testers</button>
+  </div>
+</div>
+
+<div id="view-cases">
+  <div class="wrap tools">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="open" aria-pressed="false">Not run</button>
+      <button type="button" data-filter="fail" aria-pressed="false">Failed</button>
+      <button type="button" data-filter="blocked" aria-pressed="false">Blocked</button>
+      <button type="button" data-filter="negative" aria-pressed="false">Negative</button>
+    </div>
+    <input class="search" id="search" type="search" placeholder="Search cases, people, emails, screens" aria-label="Search cases">
+  </div>
+  <div class="wrap layout">
+    <nav class="index" aria-label="Phases"><ol id="index"></ol></nav>
+    <main id="cases"></main>
+  </div>
+</div>
+
+<div id="view-defects" hidden>
+  <div class="wrap panel">
+    <form class="form" id="defect-form">
+      <h2>Log a defect</h2>
+      <div class="row">
+        <label class="field">Test case<select id="d-case" required></select></label>
+        <label class="field">Severity<select id="d-severity">
+          <option value="High">High: blocks the next step, or shows what it must not</option>
+          <option value="Medium" selected>Medium: wrong result, with a way around</option>
+          <option value="Low">Low: wording or layout</option>
+        </select></label>
+      </div>
+      <label class="field">What happened, and the message on screen (send screenshots in the team chat with the defect number)<textarea id="d-what" required></textarea></label>
+      <div><button type="submit" class="btn primary" id="d-submit">Add defect</button></div>
+    </form>
+    <h2>Defect log</h2>
+    <div class="table-wrap">
+      <table class="list">
+        <thead><tr><th>No.</th><th>Case</th><th>Round</th><th>What happened</th><th>Severity</th><th>Reported by</th><th>Status</th></tr></thead>
+        <tbody id="defects"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="view-testers" hidden>
+  <div class="wrap panel">
+    <h2>Testers</h2>
+    <p style="margin:0;color:var(--muted);max-width:70ch">Fill in each tester's position and the phases they cover. Each result shows the tester chosen at the top of the page on the computer that saved it.</p>
+    <p id="tester-tally" class="c-meta" style="margin:0"></p>
+    <div class="table-wrap">
+      <table class="list">
+        <thead><tr><th>Name</th><th>Position</th><th>Phases assigned</th></tr></thead>
+        <tbody id="testers"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const PHASES = /*PHASES*/[];
+const CASES = /*CASES*/[];
+const ACCOUNTS = [
+  ["Budget", "Joselito Ramos", "Budget Officer", "j.ramos@bpms.local"],
+  ["Planning", "Liza Mercado", "Planning Officer", "l.mercado@bpms.local"],
+  ["Pathology", "Dr. Andrea Villanueva", "End user, Pathology", "a.villanueva@bpms.local"],
+  ["Radiology", "Dr. Joel Morales", "End user, Radiology", "j.morales@bpms.local"],
+  ["Med Head", "Dr. Ramon Castillo", "Division Head, Medical Service", "r.castillo@bpms.local"],
+  ["BAC Sec", "Carmela De Guzman", "BAC Secretariat", "c.deguzman@bpms.local"],
+  ["BAC Chair", "Dr. Eduardo Bautista", "BAC Chairperson", "e.bautista@bpms.local"],
+  ["BAC Vice", "Engr. Patricia Navarro", "BAC Member (Vice-Chairperson)", "p.navarro@bpms.local"],
+  ["TWG", "Mark Anthony Reyes", "TWG Evaluator", "m.reyes@bpms.local"],
+  ["Procurement", "Rhea Salvador", "Procurement Officer", "r.salvador@bpms.local"],
+  ["Legal", "Atty. Benjamin Cruz", "Legal Officer", "b.cruz@bpms.local"],
+  ["HoPE", "Dr. Victoria Lim", "Head of the Procuring Entity", "v.lim@bpms.local"],
+  ["Accountant", "Teresita Aquino", "Accountant", "t.aquino@bpms.local"],
+  ["Inspector", "Rolando Mendoza", "Inspection Officer", "r.mendoza@bpms.local"],
+  ["Auditor", "Gloria Tan", "COA Auditor", "g.tan@bpms.local"],
+  ["Observer", "Nestor Villareal", "Observer", "n.villareal@bpms.local"],
+  ["Admin", "Kevin Dizon", "System Administrator", "k.dizon@bpms.local"],
+];
+const ACCOUNT_BY_EMAIL = Object.fromEntries(ACCOUNTS.map((row) => [row[3], row]));
+
+/** Copies text; when the viewer does not allow copying, selects it instead. */
+function copyText(text, source) {
+  const fallback = () => { const range = document.createRange(); range.selectNodeContents(source); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); };
+  try { navigator.clipboard.writeText(text).then(() => setSaveState("Copied " + text), fallback); } catch { fallback(); }
+}
+
+function signInBox(item) {
+  const box = el("div", { class: "signin" }, el("span", { class: "label", text: "Sign in as" }));
+  if (item.accounts.length === 0) {
+    box.append(rich("div", {}, item.signIn));
+    if (/Supplier/.test(item.signIn)) box.append(el("div", { class: "c-meta", text: "Supplier portal: http://127.0.0.1:3000/portal/login (private window)" }));
+    return box;
+  }
+  item.accounts.forEach((email, index) => {
+    const row = ACCOUNT_BY_EMAIL[email] || ["", email, "", email];
+    const code = el("code", { text: email });
+    const copy = el("button", { type: "button", class: "copy", text: "Copy email" });
+    copy.addEventListener("click", () => copyText(email, code));
+    box.append(el("div", { class: "acct" },
+      item.accounts.length > 1 ? el("span", { class: "order", text: String(index + 1) + "." }) : null,
+      el("span", { class: "person", text: row[1] }),
+      el("span", { class: "c-meta", text: row[2] }),
+      code, copy,
+      el("span", { class: "c-meta", text: "password: password" })));
+  });
+  return box;
+}
+const STATUS_LABEL = { pass: "Pass", fail: "Fail", blocked: "Blocked" };
+const SAVE_DELAY = 1000;
+
+let readOnly = true, storeMode = "loading", accessCode = "", codeRequired = false;
+try { accessCode = localStorage.getItem("bpms-testing-code") || ""; } catch {}
+
+const DEFAULT_TESTERS = { ysa: { name: "Ysa", order: 1 }, russelle: { name: "Russelle", order: 2 }, angelo: { name: "Angelo", order: 3 }, resty: { name: "Sir Resty", order: 4 } };
+const STORE_URL = "/testing-store";
+const LOCAL_KEY = "bpms-testing-local";
+
+function readLocal() {
+  try { return { results: {}, defects: {}, testers: {}, ...JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}") }; } catch { return { results: {}, defects: {}, testers: {} }; }
+}
+
+/**
+ * Results are kept by the BPMS app (route /testing-store, backed by the Redis store connected
+ * in Vercel). Before that store is connected, they stay in this browser.
+ */
+const store = {
+  async load() {
+    try {
+      const response = await fetch(STORE_URL, { cache: "no-store" });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.configured) return { mode: "shared", ...data };
+      }
+    } catch {}
+    return { mode: "local", codeRequired: false, ...readLocal() };
+  },
+  async put(kind, id, value) {
+    if (storeMode !== "shared") {
+      const all = readLocal();
+      all[kind + "s"][id] = value;
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch { throw { code: "local_full" }; }
+      return;
+    }
+    const response = await fetch(STORE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, id, value, code: accessCode }) });
+    if (response.status === 403) throw { code: "forbidden" };
+    if (!response.ok) throw { code: "unavailable" };
+  },
+};
+let round = "r1", filter = "all", query = "";
+let tester = "";
+try { tester = localStorage.getItem("bpms-tester") || ""; } catch {}
+
+/** The name shown for a saved result: the tester picked on that computer, else the account name. */
+async function whoSaved(record) {
+  if (record?.tester) return record.tester;
+  return nameOf(record?.by);
+}
+
+function needCode() {
+  if (storeMode !== "shared" || !codeRequired || accessCode) return false;
+  askForCode("Enter the access code from the team message to save results. This computer remembers it.");
+  setSaveState("Not saved: enter the access code first.", "error");
+  return true;
+}
+
+function needTester() {
+  if (tester) return false;
+  const select = document.getElementById("tester");
+  select.classList.add("missing");
+  select.focus();
+  setSaveState("Choose who is testing first (top of the page).", "error");
+  return true;
+}
+
+function fillTesterPicker() {
+  const select = document.getElementById("tester");
+  const names = [...testers.values()].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map((t) => t.name);
+  if (tester && !names.includes(tester)) names.push(tester);
+  select.replaceChildren(el("option", { value: "", text: "Choose…" }), ...names.map((name) => el("option", { value: name, text: name })));
+  select.value = tester;
+  select.classList.toggle("missing", !tester);
+}
+const results = {};   // "r1-P1-01" -> {status, remarks, by, at}
+const defects = new Map();
+const testers = new Map();
+const cards = {};
+const dirty = new Set();
+const timers = {};
+const chains = {};
+
+const key = (caseId) => round + "-" + caseId;
+const resultOf = (caseId) => results[key(caseId)];
+const statusOf = (caseId) => resultOf(caseId)?.status || "";
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" }) : "");
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (name === "class") node.className = value;
+    else if (name === "text") node.textContent = value;
+    else node.setAttribute(name, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+function setSaveState(text, kind = "") {
+  const node = document.getElementById("save-state");
+  node.textContent = text;
+  node.dataset.kind = kind;
+}
+
+async function nameOf() {
+  return "someone";
+}
+
+/* ---------------------------------------------------------- Test cases */
+
+/** Text from the manual with **bold** (button names) and `code` (addresses) as real elements, never as HTML. */
+function rich(tag, attrs, text) {
+  const node = el(tag, attrs);
+  for (const part of String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+    if (!part) continue;
+    if (part.startsWith("**")) node.append(el("b", { text: part.slice(2, -2) }));
+    else if (part.startsWith("`")) node.append(el("code", { text: part.slice(1, -1) }));
+    else node.append(document.createTextNode(part));
+  }
+  return node;
+}
+
+function steps(text) {
+  const parts = text.split(/\s(?=\d+\. )/).map((part) => part.replace(/^\d+\.\s*/, "").trim()).filter(Boolean);
+  if (parts.length < 2) return rich("p", { class: "c-expected" }, text);
+  return el("ol", { class: "c-steps" }, ...parts.map((part) => rich("li", {}, part)));
+}
+
+function buildCases() {
+  const main = document.getElementById("cases");
+  const index = document.getElementById("index");
+
+  for (const phase of PHASES) {
+    const short = phase.title.replace(/ — .*/, "");
+    index.append(el("li", {}, el("a", { href: "#" + phase.id, title: phase.title }, el("span", { text: short }), el("span", { class: "count", id: "count-" + phase.id }))));
+    const list = el("div", { class: "cards" });
+    main.append(el("section", { class: "phase", id: phase.id }, el("h2", { text: phase.title }), list));
+
+    for (const item of CASES.filter((c) => c.phase === phase.id)) {
+      const top = el("div", { class: "c-top" }, el("span", { class: "c-id", text: item.id }), el("h3", { class: "c-title", text: item.title }));
+      if (item.negative) top.append(el("span", { class: "tag", text: "Negative" }));
+      if (item.note) top.append(el("span", { class: "tag", text: item.note }));
+
+      const who = el("p", { class: "c-who" }, el("b", { text: "Screen: " }), ...rich("span", {}, item.screen).childNodes);
+
+      const buttons = ["pass", "fail", "blocked"].map((value) => {
+        const button = el("button", { type: "button", "data-value": value, "aria-pressed": "false", text: STATUS_LABEL[value] });
+        button.disabled = true;
+        button.addEventListener("click", () => {
+          const next = statusOf(item.id) === value ? "" : value;
+          save(item.id, { status: next });
+        });
+        return button;
+      });
+      const remarks = el("textarea", { id: "remarks-" + item.id, "aria-label": "Remarks for " + item.id, placeholder: "Remarks: what you saw, the message on screen" });
+      remarks.disabled = true;
+      remarks.addEventListener("input", () => { dirty.add(item.id); setSaveState("Typing…"); clearTimeout(timers[item.id]); timers[item.id] = setTimeout(() => save(item.id), SAVE_DELAY); });
+      remarks.addEventListener("blur", () => { if (dirty.has(item.id)) { clearTimeout(timers[item.id]); save(item.id); } });
+      const logDefect = el("button", { type: "button", class: "link-btn", text: "Log a defect" });
+      logDefect.addEventListener("click", () => { showTab("defects"); document.getElementById("d-case").value = item.id; document.getElementById("d-what").focus(); });
+      const meta = el("span", { class: "c-meta" });
+
+      const article = el("article", { class: "case", id: "case-" + item.id, "data-status": "" },
+        top, who, signInBox(item), steps(item.steps),
+        el("p", { class: "c-expected" }, el("b", { text: "Expected: " }), ...rich("span", {}, item.expected).childNodes),
+        el("div", { class: "c-result" }, el("div", { class: "status" }, el("span", { class: "c-meta", text: "Result:" }), ...buttons, logDefect), remarks, meta));
+      list.append(article);
+      cards[item.id] = { article, buttons, remarks, meta };
+    }
+  }
+}
+
+async function paintCase(caseId) {
+  const card = cards[caseId];
+  const result = resultOf(caseId);
+  const status = result?.status || "";
+  card.article.dataset.status = status;
+  for (const button of card.buttons) button.setAttribute("aria-pressed", String(button.dataset.value === status));
+  if (!dirty.has(caseId) && document.activeElement !== card.remarks) card.remarks.value = result?.remarks || "";
+  card.meta.textContent = result?.at ? (STATUS_LABEL[status] ? STATUS_LABEL[status] + " · " : "") + "saved by " + (await whoSaved(result)) + " · " + when(result.at) : "Not run in this round";
+  applyFilter(caseId);
+}
+
+function applyFilter(caseId) {
+  const item = CASES.find((c) => c.id === caseId);
+  const status = statusOf(caseId);
+  const matchesFilter = filter === "all" || (filter === "open" && !status) || (filter === "negative" && item.negative) || filter === status;
+  const text = (item.id + " " + item.title + " " + item.signIn + " " + item.screen + " " + item.steps).toLowerCase();
+  cards[caseId].article.hidden = !(matchesFilter && (!query || text.includes(query)));
+}
+
+function tally() {
+  const counts = { pass: 0, fail: 0, blocked: 0 };
+  for (const item of CASES) if (counts[statusOf(item.id)] !== undefined) counts[statusOf(item.id)]++;
+  const run = counts.pass + counts.fail + counts.blocked;
+  const node = document.getElementById("tally");
+  node.replaceChildren(
+    el("span", {}, el("b", { text: String(run) }), document.createTextNode(" of " + CASES.length + " run")),
+    el("span", { class: "pass" }, el("b", { text: String(counts.pass) }), document.createTextNode(" passed")),
+    el("span", { class: "fail" }, el("b", { text: String(counts.fail) }), document.createTextNode(" failed")),
+    el("span", { class: "blocked" }, el("b", { text: String(counts.blocked) }), document.createTextNode(" blocked")),
+  );
+  for (const phase of PHASES) {
+    const items = CASES.filter((c) => c.phase === phase.id);
+    document.getElementById("count-" + phase.id).textContent = items.filter((c) => statusOf(c.id)).length + "/" + items.length;
+    document.getElementById(phase.id).hidden = items.every((c) => cards[c.id].article.hidden);
+  }
+}
+
+function save(caseId, change = {}) {
+  if (readOnly) return;
+  if (needTester() || needCode()) return;
+  const card = cards[caseId];
+  const remarks = card.remarks.value;
+  const body = { status: resultOf(caseId)?.status || "", remarks, ...change, caseId, round, tester, at: new Date().toISOString() };
+  results[key(caseId)] = body;
+  paintCase(caseId);
+  tally();
+  setSaveState("Saving…");
+  const docKey = key(caseId);
+  chains[docKey] = (chains[docKey] || Promise.resolve()).then(async () => {
+    try {
+      await store.put("result", docKey, body);
+      if (card.remarks.value === remarks) dirty.delete(caseId);
+      setSaveState("All results saved");
+    } catch (error) {
+      handleWriteError(error, () => save(caseId));
+    }
+  });
+}
+
+function handleWriteError(error, retry) {
+  if (error?.code === "forbidden") {
+    accessCode = "";
+    try { localStorage.removeItem("bpms-testing-code"); } catch {}
+    askForCode("The access code is wrong or missing. Enter the code from the team message to save results.");
+    setSaveState("Not saved: the access code was not accepted.", "error");
+    seen.results = "";
+    refresh(false);
+  } else if (error?.code === "unavailable") {
+    setSaveState("Could not save. Retrying…", "error");
+    setTimeout(retry, 3000 + Math.random() * 2000);
+  } else if (error?.code === "local_full") {
+    setSaveState("This browser's storage is full.", "error");
+  } else {
+    setSaveState("Could not save. Check your connection and try again.", "error");
+  }
+}
+
+function askForCode(message) {
+  const box = document.getElementById("code-box");
+  document.getElementById("code-message").textContent = message;
+  box.hidden = false;
+  document.getElementById("code-input").focus();
+}
+
+/* ------------------------------------------------------------ Defects */
+
+function buildDefectForm() {
+  const select = document.getElementById("d-case");
+  for (const item of CASES) select.append(el("option", { value: item.id, text: item.id + " · " + item.title }));
+
+  document.getElementById("defect-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (readOnly) return;
+    if (needTester() || needCode()) return;
+    const what = document.getElementById("d-what").value.trim();
+    if (!what) { document.getElementById("d-what").focus(); return; }
+    const button = document.getElementById("d-submit");
+    button.disabled = true;
+    setSaveState("Saving the defect…");
+    try {
+      const number = Math.max(0, ...[...defects.values()].map((d) => Number(d.no) || 0)) + 1;
+      const id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const defect = { no: number, caseId: select.value, round, what, severity: document.getElementById("d-severity").value, status: "Open", tester, at: new Date().toISOString() };
+      await store.put("defect", id, defect);
+      defects.set(id, defect);
+      paintDefects();
+      document.getElementById("d-what").value = "";
+      setSaveState("Defect " + number + " added");
+    } catch (error) {
+      handleWriteError(error, () => {});
+    } finally {
+      button.disabled = readOnly;
+    }
+  });
+}
+
+async function paintDefects() {
+  const body = document.getElementById("defects");
+  const rows = [...defects.entries()].sort((a, b) => (Number(b[1].no) || 0) - (Number(a[1].no) || 0));
+  document.getElementById("defect-count").textContent = rows.length ? "(" + rows.filter(([, d]) => d.status !== "Closed").length + " open)" : "";
+  if (!rows.length) {
+    body.replaceChildren(el("tr", {}, el("td", { colspan: "7", class: "empty", text: "No defects logged yet. Use \"Log a defect\" on a test case or the form above." })));
+    return;
+  }
+  const built = [];
+  for (const [id, defect] of rows) {
+    const status = el("select", { "aria-label": "Status of defect " + defect.no });
+    for (const value of ["Open", "Fixed — please retest", "Closed"]) status.append(el("option", { value, text: value }));
+    status.value = defect.status;
+    status.disabled = readOnly;
+    status.addEventListener("change", async () => {
+      setSaveState("Saving…");
+      try { const next = { ...defect, status: status.value }; await store.put("defect", id, next); defects.set(id, next); setSaveState("All results saved"); }
+      catch (error) { handleWriteError(error, () => {}); }
+    });
+    const what = el("td", {}, document.createTextNode(defect.what || ""));
+    for (const file of defect.files || []) what.append(el("div", { class: "file" }, el("a", { href: "/_blob/" + file.id, target: "_blank", rel: "noopener", text: file.name || "Screenshot" })));
+    const caseLink = el("a", { href: "#case-" + defect.caseId, text: defect.caseId });
+    caseLink.addEventListener("click", (event) => { event.preventDefault(); showTab("cases"); document.getElementById("case-" + defect.caseId)?.scrollIntoView({ block: "center" }); });
+    built.push(el("tr", {},
+      el("td", { class: "num", text: String(defect.no) }),
+      el("td", { class: "num" }, caseLink),
+      el("td", { class: "num", text: String(defect.round || "").replace("r", "") }),
+      what,
+      el("td", { class: "sev-" + defect.severity, text: defect.severity }),
+      el("td", {}, el("div", { text: await whoSaved(defect) }), el("div", { class: "c-meta", text: when(defect.at) })),
+      el("td", {}, status)));
+  }
+  body.replaceChildren(...built);
+}
+
+/* ------------------------------------------------------------ Testers */
+
+async function paintTesters() {
+  const body = document.getElementById("testers");
+  const rows = [...testers.entries()].sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99));
+  if (!rows.length) {
+    document.getElementById("tester-tally").textContent = "";
+    body.replaceChildren(el("tr", {}, el("td", { colspan: "3", class: "empty", text: "No testers listed yet." })));
+    return;
+  }
+  const counts = {};
+  for (const [docKey, result] of Object.entries(results)) {
+    if (!docKey.startsWith(round + "-") || !result.status) continue;
+    const name = await whoSaved(result);
+    counts[name] = (counts[name] || 0) + 1;
+  }
+  const saved = Object.entries(counts).map(([name, count]) => name + ": " + count).join(", ");
+
+  document.getElementById("tester-tally").textContent = "Results saved in this round: " + (saved || "none yet");
+  body.replaceChildren(...rows.map(([id, tester]) => {
+    const field = (name, placeholder) => {
+      const input = el("input", { "aria-label": name + " of " + tester.name, placeholder });
+      input.value = tester[name] || "";
+      input.disabled = readOnly;
+      let timer;
+      input.addEventListener("input", () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          setSaveState("Saving…");
+          try { const next = { ...testers.get(id), [name]: input.value }; await store.put("tester", id, next); testers.set(id, next); setSaveState("All results saved"); }
+          catch (error) { handleWriteError(error, () => {}); }
+        }, SAVE_DELAY);
+      });
+      return input;
+    };
+    return el("tr", {},
+      el("td", { text: tester.name }),
+      el("td", {}, field("position", "e.g. QA Lead")),
+      el("td", {}, field("phases", "e.g. Phases 1–2")));
+  }));
+}
+
+/* ------------------------------------------------------- Page controls */
+
+function showTab(name) {
+  for (const tab of ["cases", "defects", "testers"]) {
+    document.getElementById("tab-" + tab).setAttribute("aria-selected", String(tab === name));
+    document.getElementById("view-" + tab).hidden = tab !== name;
+  }
+  if (name === "testers") paintTesters();
+}
+
+function repaintAll() {
+  CASES.forEach((item) => paintCase(item.id));
+  tally();
+}
+
+function showNotice(text) {
+  const node = document.getElementById("access-notice");
+  node.textContent = text;
+  node.hidden = false;
+}
+
+function lockReadOnly(text) {
+  readOnly = true;
+  for (const card of Object.values(cards)) { card.remarks.disabled = true; card.buttons.forEach((b) => (b.disabled = true)); }
+  document.getElementById("d-submit").disabled = true;
+  showNotice(text);
+  setSaveState("Read only");
+  paintDefects();
+}
+
+function unlock() {
+  readOnly = false;
+  for (const card of Object.values(cards)) { card.remarks.disabled = false; card.buttons.forEach((b) => (b.disabled = false)); }
+  document.getElementById("d-submit").disabled = false;
+  paintDefects();
+}
+
+document.getElementById("accounts").append(...ACCOUNTS.map(([short, person, role, email]) => el("tr", {}, el("td", { text: short }), el("td", { text: person }), el("td", { text: role }), el("td", { text: email }))));
+for (const tab of ["cases", "defects", "testers"]) document.getElementById("tab-" + tab).addEventListener("click", () => showTab(tab));
+for (const button of document.querySelectorAll("[data-filter]")) {
+  button.addEventListener("click", () => {
+    filter = button.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+    CASES.forEach((item) => applyFilter(item.id));
+    tally();
+  });
+}
+document.getElementById("search").addEventListener("input", (event) => {
+  query = event.target.value.trim().toLowerCase();
+  CASES.forEach((item) => applyFilter(item.id));
+  tally();
+});
+document.getElementById("tester").addEventListener("change", (event) => {
+  tester = event.target.value;
+  try { localStorage.setItem("bpms-tester", tester); } catch {}
+  event.target.classList.toggle("missing", !tester);
+  setSaveState(tester ? "Testing as " + tester : "Choose who is testing");
+});
+document.getElementById("round").addEventListener("change", (event) => {
+  round = event.target.value;
+  dirty.clear();
+  repaintAll();
+});
+
+buildCases();
+buildDefectForm();
+repaintAll();
+paintDefects();
+if (/^#ph[0-9]$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+
+document.getElementById("code-box").addEventListener("submit", (event) => {
+  event.preventDefault();
+  accessCode = document.getElementById("code-input").value.trim();
+  try { localStorage.setItem("bpms-testing-code", accessCode); } catch {}
+  document.getElementById("code-box").hidden = true;
+  setSaveState("Code saved. Mark a result to continue.");
+});
+
+const seen = { results: "", defects: "", testers: "" };
+const POLL_MS = 5000;
+
+/** Reads every result, defect and tester, and repaints only what changed. */
+async function refresh(first) {
+  const data = await store.load();
+  const changed = (name) => { const next = JSON.stringify(data[name] || {}); if (next === seen[name]) return false; seen[name] = next; return true; };
+
+  if (first) {
+    storeMode = data.mode;
+    codeRequired = Boolean(data.codeRequired);
+    unlock();
+    if (storeMode === "local") {
+      showNotice("Results are saved in this browser only: the shared store is not connected to this deployment yet. Ask the team lead before testing, or results from different computers will not meet.");
+    } else if (data.codeRequired && !accessCode) {
+      askForCode("Enter the access code from the team message once. This computer remembers it.");
+    }
+  }
+
+  if (changed("results")) {
+    for (const [key, value] of Object.entries(data.results || {})) {
+      const caseId = key.slice(3);
+      if (!(key.startsWith(round + "-") && dirty.has(caseId))) results[key] = value;
+    }
+    repaintAll();
+  }
+  if (changed("defects")) {
+    defects.clear();
+    for (const [id, value] of Object.entries(data.defects || {})) defects.set(id, value);
+    paintDefects();
+  }
+  if (changed("testers") || first) {
+    testers.clear();
+    const list = Object.keys(data.testers || {}).length ? data.testers : DEFAULT_TESTERS;
+    for (const [id, value] of Object.entries(list)) testers.set(id, value);
+    fillTesterPicker();
+    if (!document.getElementById("view-testers").hidden) paintTesters();
+  }
+  if (first) setSaveState(storeMode === "shared" ? "Results up to date" : "Saving in this browser");
+}
+
+refresh(true).then(() => setInterval(() => { if (!document.hidden) refresh(false); }, POLL_MS));
+</script>
+</body>
+</html>

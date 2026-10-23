@@ -81,3 +81,21 @@ These are **not BRHMC policy**. They load only into a local test database: the c
 | A window says the port is in use | Another backend or frontend is already running. Close it, or restart the computer |
 | The screens show sample data | You started the frontend another way. Close it and use `testing\start.bat` |
 | A page stays blank on the first load | Wait a minute; the first load compiles the page |
+
+## The shared testing page
+
+The test cases are also a web page where testers mark Pass, Fail or Blocked, add remarks and log defects, and everyone sees the same results: **`/testing.html`** on the deployed frontend (for example `https://<your-vercel-app>/testing.html`). Locally it is `http://127.0.0.1:3000/testing.html`.
+
+- Each tester chooses their name under **Tester** at the top once; the browser remembers it.
+- Each test round (1, 2, 3) keeps its own results.
+- Screenshots are not uploaded on the page: send them in the team chat with the defect number.
+
+**One-time Vercel setup, so results are shared:**
+
+1. In the Vercel project for the frontend, open **Storage → Create Database → Upstash for Redis** (the free plan is enough), and connect it to the project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` by itself.
+2. In **Settings → Environment Variables**, add `TESTING_ACCESS_CODE` with a code you choose. Testers enter it once; without it nobody can save. Share it in the team message, not in the repo.
+3. Redeploy.
+
+Until the store is connected, the page still works but keeps results in each browser only, and says so at the top.
+
+**Changing the test cases:** edit `testing/TESTING-MANUAL.md`, then run `node testing/page/build.js`. It rebuilds `frontend/public/testing.html` from the manual. Commit both files.
