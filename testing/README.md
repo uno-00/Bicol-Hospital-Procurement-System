@@ -22,6 +22,9 @@ It installs the packages, creates `bpms_test`, and loads the directory accounts 
 
 ## Test
 
+Follow the test cases in **`TESTING-MANUAL.md`** in this folder: steps per role and screen, the expected result, and where to record Pass or Fail with your name.
+
+
 1. Double-click **`start.bat`** in the `testing` folder. Two windows open (backend and frontend), and the browser opens `http://127.0.0.1:3000` after about 20 seconds. The first page can take a minute to load.
 2. Sign in with one of the accounts below. The password for every account is `password`.
 3. To stop, close the two BPMS windows.

@@ -26,7 +26,7 @@ The system is designed around Republic Act No. 12009 and applicable procurement 
 ├── README.md
 ├── backend/                       # Laravel 13
 ├── frontend/                      # Next.js + TypeScript
-├── testing/                       # local testing: setup.bat, start.bat, show-codes.bat, guide
+├── testing/                       # local testing: setup.bat, start.bat, show-codes.bat, guide, testing manual
 ├── scripts/                       # local dev helpers (portable PHP and MySQL, backup rehearsal)
 └── docs/
     ├── 00-…10-*.md                # the specification (09 decisions, 10 permissions)
