@@ -162,11 +162,14 @@ When switched on, these screens read and write real backend records:
 
 - **Phase 1:** all screens.
 - **Phase 2:** all screens.
-- **Phase 3:** Purchase Requests, CAFs, the ledger, and the procurement activity up to bid intake (mode decision, calendar, postings, bulletins, clarifications, documents).
+- **Phase 3:** all screens, Purchase Request to Notice to Proceed: suppliers, bidding, evaluation, post-qualification, protests, award, contract, BAC and MYCA.
+- **Phase 4:** the supplier portal, on its own supplier sign-in.
+- **Phase 5:** reports and exports, run history, dashboards, search, and the notifications bell.
+- **Phase 6:** BAC meetings, minutes, resolutions and declarations; contract implementation from milestones to close-out and rating.
 - **Password re-entry:** the prompt in the screens is checked by the server.
 - **Clock:** the screens use the real date.
 
-Without the switches, every screen runs on the built-in sample data, as before. The Phase 4 to 6 screens and the remaining Phase 3 screens run on sample data even when connected; their backend is ready.
+Without the switches, every screen runs on the built-in sample data, as before. The administration screens (users, roles, notification delivery log) still use sample data in both modes. What is not backed yet is listed in `docs/BACKEND-COMPLETE-STATUS.md` section 2.
 
 ## Running it
 

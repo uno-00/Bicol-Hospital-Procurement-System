@@ -133,16 +133,16 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 ## P4 — Supplier Portal (formerly M4)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
-| P4-001 | Public opportunity browsing without account | IMPLEMENTED | `GET /public/opportunities[/{activity}]`: public fields only, no bids, amounts or bidder names, clarifications without the asker: `SupplierPortalTest`, e2e Phases 4–6. Portal screen not connected |
+| P4-001 | Public opportunity browsing without account | IMPLEMENTED | `GET /public/opportunities[/{activity}]`: public fields only, no bids, amounts or bidder names, clarifications without the asker: `SupplierPortalTest`, e2e Phases 4–6. Portal and public screens connected and clicked through in headless Chrome (2026-10-23) |
 | P4-002 | Supplier account creation | IMPLEMENTED | Self-registration; email verification by single-use code (hashed, 24 h); submission refused until verified (`suppliers.require_verified_email`); password reset that never reveals whether an account exists (1 h, clears sessions): `SupplierPortalTest`, e2e Phases 3 and 4–6. Email goes through the configured mailer; the production channel is open (decision register Part 2) |
 | P4-003 | BAC Secretariat approval of supplier account | IMPLEMENTED | Registration approve / return / reject with reason, append-only events, supplier notice on each decision: `ProcurementPhase3Test`, `SupplierPortalTest` |
-| P4-004 | Document correction loop | IMPLEMENTED | Return with reason → supplier notice → superseding upload → resubmit: `SupplierPortalTest`. Screen not connected |
+| P4-004 | Document correction loop | IMPLEMENTED | Return with reason → supplier notice → superseding upload → resubmit: `SupplierPortalTest`. Screen connected; return, re-upload and resubmit clicked through (2026-10-23) |
 | P4-005 | Opportunity search and detail | IMPLEMENTED | Public and signed-in listing and detail: `SupplierPortalTest` |
 | P4-006 | Participation records | IMPLEMENTED | Join checks eligibility and the deadline; bidding and portal clarifications require participation (`NOT_PARTICIPATING`): `SupplierPortalTest`, e2e Phase 3 |
-| P4-007 | Bid submission wizard | IN_PROGRESS | Submission, withdrawal and receipt API built and tested (P3-016); the wizard screen is not connected |
+| P4-007 | Bid submission wizard | IMPLEMENTED | Submission, withdrawal and receipt API built and tested (P3-016); the wizard sends the amount, the bid security as stated and the files in one sealed request, clicked through with a receipt and a withdrawal (2026-10-23) |
 | P4-008 | Submission receipt with hash | IMPLEMENTED | 64-character receipt hash on submission: `ProcurementPhase3Test`, e2e Phase 3 |
 | P4-009 | Supplier notices | IMPLEMENTED | Own notices only, mark read; sent on registration decisions, bid opening, failure, cancellation, NOA (winner / not awarded) and bulletins: `SupplierPortalTest`, e2e Phases 4–6 |
-| P4-010 | Supplier dashboard | IN_PROGRESS | Profile, participations, bids and notices APIs exist; the dashboard screen is not connected |
+| P4-010 | Supplier dashboard | IMPLEMENTED | Profile, participations, bids and notices APIs; the dashboard reads them (2026-10-23). The profile now also returns the configured document list and the reasons the supplier cannot bid: `SupplierPortalTest` |
 | P4-011 | Document expiry warnings | IMPLEMENTED | Daily reminder run (07:00 Manila) sends the supplier a notice and the Secretariat a notification before expiry, once per document and date: `PlatformCompletionTest`. Lead times come from the reminder rules; what an expired document does beyond blocking is questions A9 |
 | P4-012 | Blacklist / suspension enforcement | BLOCKED | Suspended and blacklisted suppliers cannot join, bid or be awarded (tested). The procedure itself is unresolved — questions A10 |
 
@@ -160,13 +160,13 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P5-009 | Supplier compliance report | IMPLEMENTED | `supplier_compliance` with expired and expiring documents: `ReportsTest` |
 | P5-010 | Audit trail export for COA | IMPLEMENTED | `audit_trail` with record and action filters, exportable: `ReportsTest`, e2e Phases 4–6 |
 | P5-011 | Red flag report | BLOCKED | `red_flags` lists factual exceptions now (overdue dates, open protests, suspensions, flagged conflict checks, overdue milestones, expired documents). Time-based thresholds come only from policy `reports.red_flags`, unresolved — decision register Part 2 item 12 |
-| P5-012 | Role-based dashboards | IMPLEMENTED | `GET /dashboard` (own queue and counts) and `GET /dashboard/management` (`dashboard.management.view`): `ReportsTest`. Dashboard screens not connected |
+| P5-012 | Role-based dashboards | IMPLEMENTED | `GET /dashboard` (own queue and counts) and `GET /dashboard/management` (`dashboard.management.view`): `ReportsTest`. Dashboard screens connected: counts from the records loaded for the user, management figures from the backend (2026-10-23) |
 
 ## P6 — Related modules (formerly M6)
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
 | P6-001 | BAC administration (remainder) | IMPLEMENTED | Conflict-of-interest declaration per assignment, in the assignee's own name; enforced once policy `bac.coi_declaration_required` is active. Activity suspend / resume with reason (gate `procurement.activity.not_suspended`). Inspector assignments (docs/10 §15): `BacProceedingsTest`, `ContractImplementationTest` |
-| P6-002 | BAC activity and minutes | IMPLEMENTED | Meetings scheduled, attendance, held / cancelled, minutes versioned (a correction needs a reason): `BacProceedingsTest`, e2e Phases 4–6. Screens not connected |
+| P6-002 | BAC activity and minutes | IMPLEMENTED | Meetings scheduled, attendance, held / cancelled, minutes versioned (a correction needs a reason): `BacProceedingsTest`, e2e Phases 4–6. Screens connected and clicked through (2026-10-23) |
 | P6-003 | BAC resolutions | IMPLEMENTED | `bac.resolution` workflow: drafted, submitted, approved by someone else, frozen with a hash; an award resolution can be linked to the award (`BAC_RESOLUTION_INVALID` otherwise): `BacProceedingsTest`, e2e Phases 4–6. Official layout is open item 24 |
 | P6-004 | MYCA request workflow | BLOCKED | Request, endorsement, issuance and validity reminders built (P25-004). Applicability rules unresolved — questions G4 |
 | P6-005 | Contract implementation milestones | IMPLEMENTED | `ContractImplementationTest`, e2e Phases 4–6; overdue milestones reminded and flagged |

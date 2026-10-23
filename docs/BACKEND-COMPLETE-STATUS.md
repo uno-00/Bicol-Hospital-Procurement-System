@@ -1,6 +1,6 @@
 # Backend Completion — Status and Remaining Work
 
-Updated 2026-10-20 (branch `backend-complete`). Earlier notes: `docs/PHASE-1-BACKEND-STATUS.md`, `docs/PHASE-2-STATUS.md`, `docs/PHASE-3-STATUS.md`. This note replaces the remaining-work list in the Phase 3 note.
+Updated 2026-10-23 (branch `backend-complete`). Earlier notes: `docs/PHASE-1-BACKEND-STATUS.md`, `docs/PHASE-2-STATUS.md`, `docs/PHASE-3-STATUS.md`. This note replaces the remaining-work list in the Phase 3 note.
 
 ## Where it stands
 
@@ -8,10 +8,10 @@ The backend now covers every phase in the build order, Phase 0 through Phase 6. 
 
 | Check | Result |
 |---|---|
-| Backend tests, SQLite | 197 passed (one MySQL-only test skipped) |
-| The same tests on MySQL 8 | 197 passed, none skipped |
+| Backend tests, SQLite | 202 passed (one MySQL-only test skipped) |
+| The same tests on MySQL 8 | 203 passed, none skipped |
 | End to end over HTTP through the frontend, as the directory's own people and three test suppliers | 331 checks passed. Phase 1: 55. Phase 2: 34. Phase 3: 153. Phases 4–6: 89 |
-| Every screen opened in headless Chrome as seven roles (HoPE, BAC Secretariat, Budget, COA auditor, Radiology end user, Accountant, Inspector) | 343 page loads (49 screens × 7 roles), no errors |
+| Every screen opened in headless Chrome as seven roles (HoPE, BAC Secretariat, Budget, COA auditor, Radiology end user, Accountant, Inspector), connected mode, 2026-10-23 | 406 page loads (58 pages × 7 roles), no errors. The only flag is the supplier-session check on the public and supplier sign-in pages, which answers 401 when no supplier is signed in, as intended |
 | Frontend typecheck, lint, production build (sample-data and connected modes) | No errors (4 old lint warnings) |
 | Dependency audits | `composer audit` and `npm audit` clean. Next.js 16.3.4 had a critical advisory (remote code execution in `next/og`) and others; upgraded to 16.3.8, with `sharp` 0.35.5 and `source-map-js` 1.2.2 |
 | Audit chain on the e2e database | `audit:verify-chain` verified all 191 events |
@@ -19,7 +19,7 @@ The backend now covers every phase in the build order, Phase 0 through Phase 6. 
 | API routes | Every route outside the public list of 11 refuses an anonymous request. A supplier session never reaches a staff route, and a staff session never reaches a supplier route (`RouteSecuritySweepTest`) |
 | OpenAPI | `docs/openapi.json`, 196 paths, generated with `php artisan api:openapi --output=../docs/openapi.json` |
 
-The screens for Phases 4 to 6, and the Phase 3 bidding, award, contract, supplier and BAC screens, still run on sample data. Their backend is complete and tested. Connecting them is frontend work (section 2).
+Every Phase 1 to 6 screen now runs on the backend when the switches are on (section 2, connected 2026-10-23 and tested by clicking through the real screens). The administration screens still use sample data.
 
 ## What was built in this pass
 
@@ -97,6 +97,17 @@ The screens for Phases 4 to 6, and the Phase 3 bidding, award, contract, supplie
 8. **A PR return did not notify the proponent.** The proponent was not in the recipients; now included.
 9. **TWG evaluators and observers saw other procurements' BAC records.** They saw meetings and resolutions of every procurement, including award recommendations for ones they are not assigned to. Records tied to a procurement now follow that procurement's visibility. General BAC records need `bac.committee.view`.
 
+Found while connecting the screens (2026-10-23):
+
+10. **Staff could not read their own notifications.** Only the platform administrator held `notification.own.view`. Every role now has it, as in the frontend's every-role bundle (provisional with the rest of the role matrix, open item 11).
+11. **Audit times read 8 hours off.** The audit table's `created_at` is filled by MySQL's own clock, which runs in the server's time zone (Manila), while the application reads times as UTC. The audit trail report and the record histories now use `occurred_at`, which the application writes. Changing the database session time zone was tried and rejected: existing rows would shift.
+12. **The supplier profile left out the company details** that registration collects (city, province, category, line of business and others). It now returns them, the configured document list, the reasons the supplier cannot bid and whether the email is verified.
+13. **A procurement officer got a 403 recording contract signatures.** The screen now offers the signature step only with `contract.sign`. Milestones also wait for signing, as the backend requires.
+14. **Frontend:**
+    - the public opportunities page failed to hydrate, because the browser and the server format a compact zero differently;
+    - the posting date showed a day early;
+    - day counts used the UTC date of a timestamp instead of the Manila date.
+
 ## Configuration that stays empty until BRHMC decides
 
 These rules are built. Each step is refused, with a clear message, until its value is loaded as an effective-dated policy:
@@ -172,14 +183,39 @@ This pass adds:
 
 ## 2. Frontend work
 
-1. Connect the remaining screens to the backend. Each needs the Phase 3A treatment: read records, send actions, drop the sample-data rules.
-   - Phase 3: bid opening, evaluation, post-qualification, protests, award, contract, supplier review, BAC and MYCA.
-   - Phase 4: the supplier portal, covering public listing, verification, reset, join, bid wizard, notices and dashboard.
-   - Phase 5: reports, exports, run history, dashboards and search.
-   - Phase 6: meetings, minutes, resolutions, declarations, suspension, milestones, deliveries, inspection, acceptance, variations, payments, close-out and rating.
-2. Notifications bell and audit panel in connected mode.
-3. TypeScript types generated from `docs/openapi.json`.
-4. Review the sample-data rules listed in `docs/PHASE-3-STATUS.md` section 2, item 4.
+**Done 2026-10-23: every Phase 1 to 6 screen reads and writes through the backend** when the three switches are on (`NEXT_PUBLIC_PLANNING_SOURCE`, `NEXT_PUBLIC_BUDGET_SOURCE` with `NEXT_PUBLIC_BUDGET_FY`, `NEXT_PUBLIC_PROCUREMENT_SOURCE`). Without them the screens run on the sample data as before. Slices, each tested by clicking through the real screens in headless Chrome:
+
+1. Supplier registry review and document validation.
+2. Bidding: intake close, opening (attendance, observers, video reference, step-up), evaluation (completeness, eligibility, technical, financial, abstract, ranking), post-qualification, protests.
+3. Award (recommendation, conflict check, HoPE decision, NOA), contract (legal review, signatures, performance security, NTP), and contract implementation (milestones, deliveries, inspection, acceptance, payments, rating, close-out).
+4. BAC and MYCA: committees, members, TWG, assignments, declarations, meetings, attendance, minutes, resolutions, MYCA requests.
+5. Supplier portal on its own supplier session: registration, email verification, password reset, profile, documents, submission, public and portal opportunities, join, sealed bid with files, receipt, withdrawal, clarifications, notices.
+6. Reports (backend runs and exports), run history, dashboards, search, and the notifications bell.
+
+In connected mode the screens show no sample legal values. Where BPMS has no configured value, the screen says so or points to the bidding documents:
+- the bidding documents fee;
+- bid security forms and percentages;
+- the clarification cut-off;
+- each opportunity's eligibility requirements and bid document list.
+
+They use these configured lists and policies (empty until BRHMC loads them):
+- lists `supplier.required_documents`, `bidding.completeness_items`, `bidding.postqual_items` and `award.conflict_check_items`;
+- policies `contract.performance_rating`, `bidding.opening_quorum` and `bidding.opening_video`.
+
+Not backed yet, so hidden or left out in connected mode:
+- beneficial ownership declarations in the supplier portal;
+- supplier acknowledgement of the NOA and NTP;
+- bid security rejection and release;
+- MYCA revision;
+- BAC meeting agenda;
+- file uploads on the BAC, opening, evaluation and contract screens (staff record references instead).
+
+Still open:
+1. **Administration screens** (users, roles, notification delivery log) still run on sample data. They are Phase 0 platform screens, outside the Phase 1 to 6 list.
+2. **Report screens** show the backend's columns and rows as a table. The charts in the sample-mode report views are not drawn from backend data.
+3. **Audit-trail export:** the sample screens asked for step-up before exporting the audit trail. The backend does not require it. Decide whether it should (docs/07).
+4. **Not yet clicked through in the browser:** MYCA issuance (no multi-year proposal in the test data), contract variations, BAC composition change, closing an activity.
+5. TypeScript types generated from `docs/openapi.json`.
 
 ## 3. Backend items still open
 

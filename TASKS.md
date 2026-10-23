@@ -230,13 +230,13 @@ Highest-risk stage. Do not compress it.
 - [x] Notice to Proceed
 - [x] Procurement closure / end-of-activity outcome
 
-- [x] Phase 3A screens connected to the backend *(opt-in: NEXT_PUBLIC_PROCUREMENT_SOURCE=api; bidding, award, contract, supplier and BAC screens not yet)*
+- [x] Phase 3 screens connected to the backend *(opt-in: NEXT_PUBLIC_PROCUREMENT_SOURCE=api; PR to NTP, suppliers, bidding, award, contract, BAC and MYCA, 2026-10-23)*
 
 ---
 
 ## Stage 5 — Phase 4: Supplier Portal (remainder)
 
-Backend done and tested (`SupplierPortalTest`, e2e Phases 3 and 4–6). The portal screens are not connected yet.
+Backend done and tested (`SupplierPortalTest`, e2e Phases 3 and 4–6). Portal screens connected on 2026-10-23 and tested by clicking through them.
 
 - [x] Public opportunity browsing (no account needed)
 - [x] Supplier account creation *(email verification and password reset; production mail channel open)*
@@ -244,18 +244,18 @@ Backend done and tested (`SupplierPortalTest`, e2e Phases 3 and 4–6). The port
 - [x] Document correction loop
 - [x] Opportunity search and detail
 - [x] Participation records *(joining is required before bidding or asking)*
-- [~] Bid submission wizard *(API done; screen not connected)*
+- [x] Bid submission wizard *(amount, bid security as stated, files; sealed by the backend)*
 - [x] Submission receipt with hash
 - [x] Supplier notices
-- [~] Supplier dashboard *(APIs done; screen not connected)*
+- [x] Supplier dashboard
 - [x] Document expiry reminders
-- [ ] Connect the portal screens to the backend
+- [x] Connect the portal screens to the backend *(beneficial ownership not backed yet, hidden in connected mode)*
 
 ---
 
 ## Stage 6 — Phase 5: Reports
 
-Backend done and tested (`ReportsTest`, e2e Phases 4–6). The report screens are not connected yet.
+Backend done and tested (`ReportsTest`, e2e Phases 4–6). Report, dashboard and search screens connected on 2026-10-23.
 
 - [x] Report registry
 - [x] Shared filters
@@ -269,13 +269,13 @@ Backend done and tested (`ReportsTest`, e2e Phases 4–6). The report screens ar
 - [!] Red flag report *(factual exceptions built; time thresholds wait for policy `reports.red_flags`)*
 - [x] Role-based dashboards (API)
 - [x] Search by record number, within permission and scope
-- [ ] Connect the report, dashboard and search screens to the backend
+- [x] Connect the report, dashboard and search screens to the backend *(results shown as tables; sample-mode charts not drawn from backend data)*
 
 ---
 
 ## Stage 7 — Phase 6: Related modules
 
-Backend done and tested (`BacProceedingsTest`, `ContractImplementationTest`, e2e Phases 4–6). Screens not connected yet.
+Backend done and tested (`BacProceedingsTest`, `ContractImplementationTest`, e2e Phases 4–6). Screens connected on 2026-10-23.
 
 - [x] BAC administration (remainder): meetings, attendance, minutes, resolutions, COI declarations, suspend / resume
 - [!] MYCA (remainder) *(validity reminders built; applicability rules, questions G4)*
@@ -287,7 +287,7 @@ Backend done and tested (`BacProceedingsTest`, `ContractImplementationTest`, e2e
 - [!] Supplier performance rating *(built; waits for policy `contract.performance_rating`)*
 - [ ] Transparency portal (only if approved)
 - [ ] Framework agreements (only if approved)
-- [ ] Connect the BAC proceedings and contract implementation screens to the backend
+- [x] Connect the BAC proceedings and contract implementation screens to the backend *(MYCA issuance, variations and composition change not yet clicked through)*
 
 ---
 
