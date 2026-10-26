@@ -5,7 +5,7 @@ The backend is not online yet, so testing runs on your own computer, against a s
 ## What you need installed
 
 - Git
-- PHP 8.3 or newer, with Composer
+- PHP 8.4 or newer, with Composer
 - Node.js 20 or newer
 - MySQL 8, running
 

@@ -16,7 +16,7 @@ echo.
 rem Use the portable PHP and MySQL in .tools when they are there.
 if exist ".tools\php\php.exe" set "PATH=%CD%\.tools\php;%CD%\.tools\mysql\bin;%PATH%"
 
-call :need php "PHP 8.3 or newer (https://windows.php.net/download)" || goto :fail
+call :need php "PHP 8.4 or newer (https://windows.php.net/download)" || goto :fail
 call :need composer "Composer (https://getcomposer.org/download/)" || goto :fail
 call :need node "Node.js 20 or newer (https://nodejs.org)" || goto :fail
 call :need npm "npm (comes with Node.js)" || goto :fail
