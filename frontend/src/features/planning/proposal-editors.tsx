@@ -289,7 +289,8 @@ export function hgdgErrorsOf(draft: HgdgDraft): FieldErrors {
 }
 
 export function marketErrorsOf(draft: MarketDraft, referenceDate: string): FieldErrors {
-  return validateMarketScoping(draft, referenceDate);
+  // The method is worked out from the ticked activities, as it is when saving.
+  return validateMarketScoping({ ...draft, method: marketMethodOf(draft.activities, draft.otherActivity, draft.method ?? "") }, referenceDate);
 }
 
 export function torErrorsOf(draft: TorDraft, projectTitle = ""): FieldErrors {

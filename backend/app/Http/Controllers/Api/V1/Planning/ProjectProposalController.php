@@ -50,6 +50,8 @@ final class ProjectProposalController extends Controller
             'sections' => ['sometimes', 'array'],
         ]);
 
+        $validated = $this->withSectionsAsSent($validated, $request);
+
         if (! isset($validated['office_id']) && isset($validated['office_code'])) {
             $validated['office_id'] = (int) \App\Models\Office::query()->where('code', $validated['office_code'])->value('id');
         }
@@ -111,6 +113,8 @@ final class ProjectProposalController extends Controller
             'year_amounts.*.amount' => ['required_with:year_amounts', 'numeric', 'min:0'],
             'sections' => ['sometimes', 'array'],
         ]);
+
+        $validated = $this->withSectionsAsSent($validated, $request);
 
         $result = $proposals->update(
             proposal: $proposals->find($proposal),
@@ -294,5 +298,27 @@ final class ProjectProposalController extends Controller
                 'permitted_actions' => $permittedActions,
             ],
         ];
+    }
+
+    /**
+     * Planning sections are the proponent's own content, kept as sent. Laravel turns empty strings
+     * into null on the way in; for section text a blank stays blank.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function withSectionsAsSent(array $validated, Request $request): array
+    {
+        if (! array_key_exists('sections', $validated)) {
+            return $validated;
+        }
+
+        $raw = json_decode((string) $request->getContent(), true);
+
+        if (is_array($raw) && is_array($raw['sections'] ?? null)) {
+            $validated['sections'] = $raw['sections'];
+        }
+
+        return $validated;
     }
 }

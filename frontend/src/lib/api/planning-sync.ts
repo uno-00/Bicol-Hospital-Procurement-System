@@ -86,6 +86,23 @@ function withOffice(row: Row, ...fields: string[]): Row {
   return next;
 }
 
+/**
+ * The server stores a blank text field of a planning section as null. The screens expect text, so
+ * nulls go back to "" — except where null has its own meaning: HGDG eligibility not yet answered,
+ * and an element score not yet worked out.
+ */
+function blanksOf(value: unknown, key = ""): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => (item === null ? (key === "scores" ? null : "") : blanksOf(item)));
+  }
+
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Row).map(([field, item]) => [field, item === null ? (field === "eligible" ? null : "") : blanksOf(item, field)]));
+  }
+
+  return value;
+}
+
 function proposal(row: Row): Row {
   const empty = emptySections();
   const sections = (row.sections ?? {}) as Record<string, Row>;
@@ -96,10 +113,10 @@ function proposal(row: Row): Row {
     formDetails: row.formDetails ?? undefined,
     beneficiaries: row.beneficiaries ?? undefined,
     sections: {
-      hgdg: { ...empty.hgdg, ...(sections.hgdg ?? {}) },
-      marketScoping: { ...empty.marketScoping, ...(sections.marketScoping ?? {}) },
-      tor: { ...empty.tor, ...(sections.tor ?? {}) },
-      wfp: { ...empty.wfp, ...(sections.wfp ?? {}) },
+      hgdg: { ...empty.hgdg, ...(blanksOf(sections.hgdg ?? {}) as Row) },
+      marketScoping: { ...empty.marketScoping, ...(blanksOf(sections.marketScoping ?? {}) as Row) },
+      tor: { ...empty.tor, ...(blanksOf(sections.tor ?? {}) as Row) },
+      wfp: { ...empty.wfp, ...(blanksOf(sections.wfp ?? {}) as Row) },
     },
     discussion: mapList(row.discussion, (post) => ({ ...post, authorId: userIdOf(post.authorId) })),
   });

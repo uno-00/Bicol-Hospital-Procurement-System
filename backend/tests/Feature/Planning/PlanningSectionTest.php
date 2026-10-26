@@ -38,6 +38,37 @@ final class PlanningSectionTest extends PlanningTestCase
     }
 
     #[Test]
+    public function blank_section_text_is_kept_blank_not_null(): void
+    {
+        $call = $this->createBudgetCall($this->budgetOfficer);
+        $callId = $call->json('data.id');
+        $this->openBudgetCall($this->budgetOfficer, $callId, $call->json('data.record_version'))->assertOk();
+
+        $create = $this->createProposal($this->proponent, $callId, [
+            'objective' => '',
+            'sections' => [
+                'hgdg' => ['eligible' => null, 'genderIssue' => '', 'remarks' => ['A1' => '']],
+                'tor' => ['title' => '', 'parts' => [['id' => 'tp-1', 'heading' => '', 'content' => '<p>Scope</p>']]],
+            ],
+        ])->assertCreated();
+
+        $sections = collect($create->json('data.planning_sections'))->keyBy('section_type');
+
+        $this->assertNull($create->json('data.objective'));
+        $this->assertNull($sections['hgdg']['content']['eligible']);
+        $this->assertSame('', $sections['hgdg']['content']['genderIssue']);
+        $this->assertSame('', $sections['hgdg']['content']['remarks']['A1']);
+        $this->assertSame('', $sections['tor']['content']['title']);
+        $this->assertSame('', $sections['tor']['content']['parts'][0]['heading']);
+
+        $this->patchJson('/api/v1/planning/proposals/'.$create->json('data.id'), [
+            'sections' => ['hgdg' => ['eligible' => false, 'genderIssue' => '']],
+        ], ['If-Match' => '"'.$create->json('data.record_version').'"'])
+            ->assertOk()
+            ->assertJsonPath('data.planning_sections.0.content.genderIssue', '');
+    }
+
+    #[Test]
     public function proponent_can_update_section_with_section_permission(): void
     {
         $context = $this->createOpenBudgetCallWithCompleteProposal($this->proponent);
