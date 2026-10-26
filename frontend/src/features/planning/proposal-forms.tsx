@@ -285,7 +285,7 @@ export function MarketForm({ proposal, onClose }: FormProps) {
 
 export function TorForm({ proposal, onClose }: FormProps) {
   const { user } = useSession();
-  const [draft, setDraft] = useState(() => torDraftOf(proposal.sections.tor));
+  const [draft, setDraft] = useState(() => torDraftOf(proposal.sections.tor, proposal.title));
   const { errors, report } = useSectionSaver("Terms of Reference", onClose);
 
   function save() {
@@ -293,10 +293,10 @@ export function TorForm({ proposal, onClose }: FormProps) {
       return;
     }
 
-    const section = torFromDraft(draft, { at: nowIso(), by: user.name });
+    const section = torFromDraft(draft, { at: nowIso(), by: user.name }, proposal.title);
 
     saveProposal(proposal, actorOf(user), "Updated Terms of Reference", (current) => ({ sections: { ...current.sections, tor: section } }));
-    report(torErrorsOf(draft));
+    report(torErrorsOf(draft, proposal.title));
   }
 
   return (

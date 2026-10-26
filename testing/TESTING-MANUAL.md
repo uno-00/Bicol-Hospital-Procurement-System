@@ -90,8 +90,8 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P1-04 · Create and submit a project proposal (Pathology)**
 Sign in as: Pathology — Dr. Andrea Villanueva (a.villanueva@bpms.local)
 Screen: Planning → Proposals → New proposal
-Steps: 1. Open Planning → Proposals and start a new proposal in the FY 2027 Budget Call. 2. Project title "Chemistry analyzer"; one item: quantity 1, unit "unit", unit cost 2,500,000.00, expense class Capital Outlay; target year 2027. 3. Fill in the objective and justification (any short text). 4. Complete the sections the form marks as required: market scoping, Terms of Reference and the work plan. 5. Click **Save and submit**.
-Expected: A proposal number is shown. The status is submitted, waiting for the Division Head.
+Steps: 1. Open Planning → Proposals and start a new proposal in the FY 2027 Budget Call. 2. Project title "Chemistry analyzer"; one item: quantity 1, unit "unit", unit cost 2,500,000.00, expense class Capital Outlay; target year 2027. 3. Fill in the objective and justification (any short text). 4. Complete the sections the form marks as required: market scoping, Terms of Reference and the work plan. In the Terms of Reference, the TOR title starts as the project title. Write content under each section, remove one you do not need (for example Warranty), click **Add section** and add "VI. Training of hospital staff" with a line of content, and move it up one place. 5. Click **Save and submit**.
+Expected: A proposal number is shown. The status is submitted, waiting for the Division Head. On the proposal's TOR tab, the title and the sections show in the order you left them, including the one you added.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P1-05 · Create and submit a project proposal (Radiology)**

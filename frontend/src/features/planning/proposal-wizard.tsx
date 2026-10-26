@@ -144,7 +144,7 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
   const sectionErrors: Record<SectionTab, FieldErrors> = {
     hgdg: hgdgErrorsOf(hgdg),
     marketScoping: marketErrorsOf(market, DEMO_TODAY),
-    tor: torErrorsOf(tor),
+    tor: torErrorsOf(tor, details.title),
     wfp: wfpErrorsOf(wfp, fiscalYearAmount),
   };
 
@@ -172,7 +172,7 @@ export function ProposalWizard({ call }: { call: BudgetCall }) {
       sections: {
         hgdg: hgdgFromDraft(hgdg, stamp),
         marketScoping: marketFromDraft(market, stamp),
-        tor: torFromDraft(tor, stamp),
+        tor: torFromDraft(tor, stamp, details.title),
         wfp: wfpFromDraft(wfp, stamp),
       },
       documents: [],

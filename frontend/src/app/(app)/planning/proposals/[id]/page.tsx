@@ -368,7 +368,7 @@ function ProposalContent() {
             <TorForm proposal={proposal} onClose={() => setEditing(null)} />
           ) : (
             <SectionPanel title="Terms of Reference" item={byKey.get("tor")} canEdit={canEdit("tor")} onEdit={() => edit("tor")}>
-              <TorView section={proposal.sections.tor} />
+              <TorView section={proposal.sections.tor} projectTitle={proposal.title} />
             </SectionPanel>
           )
         ) : null}

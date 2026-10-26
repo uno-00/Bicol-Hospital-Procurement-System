@@ -1,13 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { FileText, Paperclip, Plus, Split, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, Paperclip, Plus, Split, Trash2 } from "lucide-react";
 import { AGENCY_NAME, F_CELL, F_HEAD, F_LABEL, formatMonth, rowTotal, targetTotal } from "./official-forms";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { DescriptionList } from "@/components/ui/data-display";
 import { Checkbox, Field, FileChip, FileDrop, Input, MoneyInput, Select, Textarea, type PickedFile, type SelectOption } from "@/components/ui/form";
-import { isRichText, linesToRichText, RichTextEditor, richTextToLines, richTextToPlain } from "@/components/ui/rich-text";
+import { isRichText, RichTextEditor, richTextToLines, richTextToPlain } from "@/components/ui/rich-text";
 import { cn } from "@/lib/cn";
 import { compareAmounts, isValidAmount, percentOf, subtractAmounts, sumAmounts } from "@/lib/decimal";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -45,6 +45,9 @@ import {
   quotationStats,
   validateHgdg,
   validateMarketScoping,
+  newTorPart,
+  torPartsOf,
+  torPartText,
   validateTor,
   validateWfp,
   WFP_PLAN_LEVELS,
@@ -63,6 +66,7 @@ import {
   type Priority,
   type Quarter,
   type QuotationAttachment,
+  type TorPart,
   type TorSection,
   type WfpRow,
   type WfpSection,
@@ -105,14 +109,9 @@ export interface MarketDraft {
 }
 
 export interface TorDraft {
-  /** Formatted text. */
-  scope: string;
-  /** Formatted text — one list item per deliverable. */
-  deliverables: string;
-  timeline: string;
-  /** Formatted text. */
-  specifications: string;
-  warranty: string;
+  title: string;
+  /** The sections in order; content is formatted text. */
+  parts: TorPart[];
 }
 
 export interface WfpDraft {
@@ -150,8 +149,9 @@ export function marketDraftOf(section: MarketScopingSection): MarketDraft {
   };
 }
 
-export function torDraftOf(section: TorSection): TorDraft {
-  return { scope: section.scope, deliverables: linesToRichText(section.deliverables), timeline: section.timeline, specifications: section.specifications, warranty: section.warranty };
+/** An older TOR (five fixed fields) opens as five sections; a new one starts with the usual headings, empty. */
+export function torDraftOf(section: TorSection, projectTitle = ""): TorDraft {
+  return { title: section.title || projectTitle, parts: torPartsOf(section).map((part) => ({ ...part })) };
 }
 
 export function blankWfpRow(fundSource = "", objectOfExpenditure = ""): WfpRow {
@@ -218,14 +218,25 @@ export function marketFromDraft(draft: MarketDraft, stamp: Stamp): MarketScoping
   };
 }
 
-export function torFromDraft(draft: TorDraft, stamp: Stamp): TorSection {
+/**
+ * Saves the title and the sections. The five older fields are filled from the sections whose
+ * headings match, for the plans and official forms that read them.
+ */
+export function torFromDraft(draft: TorDraft, stamp: Stamp, projectTitle = ""): TorSection {
+  const parts = draft.parts
+    .map((part) => ({ ...part, heading: part.heading.trim(), content: part.content.trim() }))
+    .filter((part) => part.heading !== "" || richTextToPlain(part.content) !== "");
+  const section = { parts } as TorSection;
+
   return {
     complete: false,
-    scope: draft.scope.trim(),
-    deliverables: deliverablesOf(draft.deliverables),
-    timeline: draft.timeline.trim(),
-    specifications: draft.specifications.trim(),
-    warranty: draft.warranty.trim(),
+    title: draft.title.trim() || projectTitle.trim(),
+    parts,
+    scope: torPartText(section, /scope/i),
+    deliverables: deliverablesOf(torPartText(section, /deliverable/i)),
+    timeline: richTextToPlain(torPartText(section, /timeline|schedule|delivery period/i)),
+    specifications: torPartText(section, /specification/i),
+    warranty: richTextToPlain(torPartText(section, /warrant/i)),
     updatedAt: stamp.at,
     updatedBy: stamp.by,
   };
@@ -281,8 +292,8 @@ export function marketErrorsOf(draft: MarketDraft, referenceDate: string): Field
   return validateMarketScoping(draft, referenceDate);
 }
 
-export function torErrorsOf(draft: TorDraft): FieldErrors {
-  return validateTor({ ...draft, deliverables: deliverablesOf(draft.deliverables) });
+export function torErrorsOf(draft: TorDraft, projectTitle = ""): FieldErrors {
+  return validateTor({ title: draft.title, parts: draft.parts }, projectTitle);
 }
 
 export function wfpErrorsOf(draft: WfpDraft, fiscalYearAmount: string): FieldErrors {
@@ -1060,28 +1071,80 @@ export function MarketEditor({
  * The official template is not on file yet, so the headings are marked
  * pending validation.
  */
+/**
+ * The Terms of Reference as the proponent builds it: a title, then sections, each with a heading
+ * and its content. Sections can be added, renamed, moved and removed; a new TOR starts with the
+ * usual headings so nobody starts from a blank page.
+ */
 export function TorEditor({ value, onChange, errors = {} }: { value: TorDraft; onChange: (next: TorDraft) => void; errors?: FieldErrors }) {
+  const parts = value.parts;
+
+  function setParts(next: TorPart[]) {
+    onChange({ ...value, parts: next });
+  }
+
+  function update(id: string, patch: Partial<TorPart>) {
+    setParts(parts.map((part) => (part.id === id ? { ...part, ...patch } : part)));
+  }
+
+  function move(index: number, by: number) {
+    const next = [...parts];
+    const [part] = next.splice(index, 1);
+    next.splice(index + by, 0, part);
+    setParts(next);
+  }
+
   return (
     <div className="space-y-5">
+      <Field label="TOR title" htmlFor="tor-title" error={errors.title} hint="Usually the project title; left blank, the project title is used.">
+        <Input id="tor-title" value={value.title} invalid={Boolean(errors.title)} onChange={(event) => onChange({ ...value, title: event.target.value })} />
+      </Field>
+
+      <div className="space-y-3">
+        {errors.parts ? (
+          <p className="text-xs font-medium text-red-600" role="alert">
+            {errors.parts}
+          </p>
+        ) : null}
+        {parts.map((part, index) => (
+          <section key={part.id} className="rounded-lg border border-slate-200 bg-white p-4" aria-label={`Section ${index + 1}`}>
+            <div className="flex flex-wrap items-start gap-2">
+              <Field label={`Section ${index + 1} heading`} htmlFor={`tor-heading-${part.id}`} required error={errors[`heading-${part.id}`]} className="min-w-0 flex-1 basis-64">
+                <Input
+                  id={`tor-heading-${part.id}`}
+                  value={part.heading}
+                  placeholder="e.g. Scope of work, Deliverables, Technical specifications"
+                  invalid={Boolean(errors[`heading-${part.id}`])}
+                  onChange={(event) => update(part.id, { heading: event.target.value })}
+                />
+              </Field>
+              <div className="flex shrink-0 items-center gap-1 pt-6">
+                <IconButton icon={ArrowUp} label={`Move section ${index + 1} up`} size="sm" disabled={index === 0} onClick={() => move(index, -1)} />
+                <IconButton icon={ArrowDown} label={`Move section ${index + 1} down`} size="sm" disabled={index === parts.length - 1} onClick={() => move(index, 1)} />
+                <IconButton icon={Trash2} label={`Remove section ${index + 1}`} size="sm" onClick={() => setParts(parts.filter((item) => item.id !== part.id))} />
+              </div>
+            </div>
+            <Field label="Content" htmlFor={`tor-content-${part.id}`} required error={errors[`content-${part.id}`]} className="mt-3">
+              <RichTextEditor
+                id={`tor-content-${part.id}`}
+                rows={4}
+                value={part.content}
+                invalid={Boolean(errors[`content-${part.id}`])}
+                placeholder="Write this section. Use a list for items such as deliverables."
+                onChange={(next) => update(part.id, { content: next })}
+              />
+            </Field>
+          </section>
+        ))}
+        <Button variant="secondary" icon={Plus} onClick={() => setParts([...parts, newTorPart()])}>
+          Add section
+        </Button>
+      </div>
+
       <p className="inline-flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
         <FileText className="size-3.5" aria-hidden />
-        Section headings follow the official TOR / WFP template <PendingValidation />
+        Keep specifications brand-neutral; attach the full specifications as a document. Official TOR template <PendingValidation />
       </p>
-      <Field label="I. Scope of work or supply" htmlFor="tor-scope" required error={errors.scope}>
-        <RichTextEditor id="tor-scope" rows={4} value={value.scope} invalid={Boolean(errors.scope)} placeholder="Describe what is to be supplied, delivered, installed or performed…" onChange={(next) => onChange({ ...value, scope: next })} />
-      </Field>
-      <Field label="II. Deliverables" htmlFor="tor-deliverables" required error={errors.deliverables} hint="Use a list — one item per deliverable.">
-        <RichTextEditor id="tor-deliverables" rows={4} value={value.deliverables} invalid={Boolean(errors.deliverables)} placeholder="e.g. All items delivered with complete accessories and manuals…" onChange={(next) => onChange({ ...value, deliverables: next })} />
-      </Field>
-      <Field label="III. Delivery or implementation timeline" htmlFor="tor-timeline" required error={errors.timeline}>
-        <Input id="tor-timeline" value={value.timeline} placeholder="e.g. Delivery within 60 calendar days from the Notice to Proceed" invalid={Boolean(errors.timeline)} onChange={(event) => onChange({ ...value, timeline: event.target.value })} />
-      </Field>
-      <Field label="IV. Key technical specifications" htmlFor="tor-specs" required error={errors.specifications} hint="Brand-neutral; the full specifications are attached as a document.">
-        <RichTextEditor id="tor-specs" rows={5} value={value.specifications} invalid={Boolean(errors.specifications)} onChange={(next) => onChange({ ...value, specifications: next })} />
-      </Field>
-      <Field label="V. Warranty" htmlFor="tor-warranty" hint="Optional.">
-        <Input id="tor-warranty" value={value.warranty} placeholder="e.g. At least 1 year parts and labour" onChange={(event) => onChange({ ...value, warranty: event.target.value })} />
-      </Field>
     </div>
   );
 }

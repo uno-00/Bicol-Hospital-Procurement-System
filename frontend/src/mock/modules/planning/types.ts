@@ -127,7 +127,20 @@ export interface MarketScopingSection extends SectionMeta {
   results?: Record<string, MarketScopingResult>;
 }
 
+/** One part of a Terms of Reference: a heading the proponent chooses and its formatted content. */
+export interface TorPart {
+  id: string;
+  heading: string;
+  /** Formatted text. */
+  content: string;
+}
+
 export interface TorSection extends SectionMeta {
+  /** The TOR's own title, usually the project title. */
+  title?: string;
+  /** The parts in order. Older TORs have none and use the five fixed fields below. */
+  parts?: TorPart[];
+  /** Kept in step with the parts whose headings match, for the plans and forms that read them. */
   scope: string;
   deliverables: string[];
   timeline: string;

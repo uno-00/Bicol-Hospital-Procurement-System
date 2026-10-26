@@ -26,6 +26,8 @@ import type {
   RankingCriterion,
   RankingEntry,
   RankingRound,
+  TorPart,
+  TorSection,
   WfpLine,
   YearAmount,
 } from "./types";
@@ -505,23 +507,74 @@ export function quotationStats(quotations: Array<{ amount: string }>): { lowest:
 /* TOR and WFP                                                         */
 /* ------------------------------------------------------------------ */
 
-export function validateTor(section: { scope: string; deliverables: string[]; timeline: string; specifications: string }): FieldErrors {
+/** The headings a new TOR starts with. The proponent can rename, reorder, remove or add to them. */
+export const DEFAULT_TOR_HEADINGS = [
+  "I. Scope of work or supply",
+  "II. Deliverables",
+  "III. Delivery or implementation timeline",
+  "IV. Key technical specifications",
+  "V. Warranty",
+];
+
+let torPartSeq = 0;
+
+export function newTorPart(heading = "", content = ""): TorPart {
+  torPartSeq += 1;
+
+  return { id: `tp-${Date.now().toString(36)}-${torPartSeq}`, heading, content };
+}
+
+const asRichText = (text: string) => (text.trim() === "" || text.trim().startsWith("<") ? text : `<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`);
+
+/** The TOR's parts in order. An older TOR with the five fixed fields reads as five parts. */
+export function torPartsOf(section: Partial<TorSection>): TorPart[] {
+  if (section.parts && section.parts.length > 0) {
+    // The server stores a blank heading or content as null.
+    return section.parts.map((part) => ({ id: part.id, heading: part.heading ?? "", content: part.content ?? "" }));
+  }
+
+  const deliverables = (section.deliverables ?? []).filter((item) => item.trim() !== "");
+  const legacy = [
+    section.scope ?? "",
+    deliverables.length > 0 ? `<ul>${deliverables.map((item) => `<li>${item.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</li>`).join("")}</ul>` : "",
+    asRichText(section.timeline ?? ""),
+    section.specifications ?? "",
+    asRichText(section.warranty ?? ""),
+  ];
+
+  return DEFAULT_TOR_HEADINGS.map((heading, index) => ({ id: `tp-legacy-${index + 1}`, heading, content: legacy[index] }));
+}
+
+/** The content of the first part whose heading matches, as formatted text ("" when there is none). */
+export function torPartText(section: Partial<TorSection>, heading: RegExp): string {
+  return torPartsOf(section).find((part) => heading.test(part.heading) && richTextToPlain(part.content) !== "")?.content ?? "";
+}
+
+/**
+ * A TOR needs a title and at least one part, and every part needs both a heading and content.
+ * Errors are keyed "title", "parts", and "heading-<id>" / "content-<id>" for one part.
+ */
+export function validateTor(section: Partial<TorSection>, fallbackTitle = ""): FieldErrors {
   const errors: FieldErrors = {};
+  const parts = (section.parts?.length === 0 ? [] : torPartsOf(section)).filter((part) => part.heading.trim() !== "" || richTextToPlain(part.content) !== "");
 
-  if (richTextToPlain(section.scope).length < 30) {
-    errors.scope = "Describe the scope of work or supply (at least 30 characters).";
+  // Older TORs have no title of their own; the proposal title stands in.
+  if ((section.title || fallbackTitle).trim().length < 5) {
+    errors.title = "Give the TOR a title (at least 5 characters), usually the project title.";
   }
 
-  if (section.deliverables.filter((item) => item.trim() !== "").length === 0) {
-    errors.deliverables = "List at least one deliverable.";
+  if (parts.length === 0) {
+    errors.parts = "Add at least one section with a heading and its content.";
   }
 
-  if (section.timeline.trim().length < 5) {
-    errors.timeline = "State the delivery or implementation timeline.";
-  }
+  for (const part of parts) {
+    if (part.heading.trim() === "") {
+      errors[`heading-${part.id}`] = "Give this section a heading.";
+    }
 
-  if (richTextToPlain(section.specifications).length < 20) {
-    errors.specifications = "Give the key technical specifications (at least 20 characters).";
+    if (richTextToPlain(part.content) === "") {
+      errors[`content-${part.id}`] = "Write the content of this section, or remove it.";
+    }
   }
 
   return errors;
@@ -797,7 +850,7 @@ export function proposalCompleteness(proposal: Proposal): CompletenessItem[] {
   const { hgdg, marketScoping, tor, wfp } = proposal.sections;
   const hgdgErrors = validateHgdg(hgdg);
   const marketErrors = validateMarketScoping(marketScoping, quotationReferenceDate(proposal));
-  const torErrors = validateTor(tor);
+  const torErrors = validateTor(tor, proposal.title);
   const wfpErrors = validateWfp(wfp, fyAmount(proposal));
   const score = hgdgScore(hgdg.scores);
   const stats = quotationStats(marketScoping.quotations);
@@ -830,8 +883,8 @@ export function proposalCompleteness(proposal: Proposal): CompletenessItem[] {
       key: "tor",
       label: "Terms of Reference",
       complete: Object.keys(torErrors).length === 0,
-      started: richTextToPlain(tor.scope) !== "",
-      hint: Object.keys(torErrors).length === 0 ? `${tor.deliverables.length} deliverable${tor.deliverables.length === 1 ? "" : "s"} · ${tor.timeline}` : firstError(torErrors),
+      started: torPartsOf(tor).some((part) => richTextToPlain(part.content) !== ""),
+      hint: Object.keys(torErrors).length === 0 ? `${torPartsOf(tor).filter((part) => richTextToPlain(part.content) !== "").length} sections` : firstError(torErrors),
     },
     {
       key: "wfp",

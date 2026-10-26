@@ -18,6 +18,7 @@ import {
   fundLabel,
   QUOTATION_VALIDITY_DAYS,
   type CompletenessItem,
+  torPartsOf,
   type CompletenessKey,
 } from "@/mock/modules/planning/logic";
 import type { HgdgSection, MarketScopingSection, Proposal, TorSection, WfpSection, YearAmount } from "@/mock/modules/planning/types";
@@ -207,31 +208,26 @@ export function MarketView({ section, estimate, referenceDate, proposal }: { sec
   );
 }
 
-export function TorView({ section }: { section: TorSection }) {
+export function TorView({ section, projectTitle = "" }: { section: TorSection; projectTitle?: string }) {
+  const parts = torPartsOf(section).filter((part) => part.heading.trim() !== "" || richTextToPlain(part.content) !== "");
+  const title = section.title || projectTitle;
+
   return (
-    <DescriptionList
-      columns={2}
-      items={[
-        { label: "I. Scope", value: section.scope ? <RichText html={section.scope} /> : <Placeholder>Not written yet.</Placeholder>, span: 2 },
-        {
-          label: "II. Deliverables",
-          value:
-            section.deliverables.length === 0 ? (
-              <Placeholder>None listed yet.</Placeholder>
-            ) : (
-              <ul className="list-disc space-y-1 pl-5 text-slate-800">
-                {section.deliverables.map((deliverable) => (
-                  <li key={deliverable}>{deliverable}</li>
-                ))}
-              </ul>
-            ),
-          span: 2,
-        },
-        { label: "III. Timeline", value: section.timeline || "—" },
-        { label: "V. Warranty", value: section.warranty || "—" },
-        { label: "IV. Key specifications", value: section.specifications ? <RichText html={section.specifications} /> : "—", span: 2 },
-      ]}
-    />
+    <div className="space-y-4">
+      {title ? <p className="text-sm font-semibold text-slate-900">{title}</p> : null}
+      {parts.length === 0 ? (
+        <Placeholder>Not written yet.</Placeholder>
+      ) : (
+        <dl className="space-y-4">
+          {parts.map((part) => (
+            <div key={part.id}>
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{part.heading || "Untitled section"}</dt>
+              <dd className="mt-1 text-sm text-slate-800">{richTextToPlain(part.content) ? <RichText html={part.content} /> : <Placeholder>Not written yet.</Placeholder>}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
   );
 }
 
