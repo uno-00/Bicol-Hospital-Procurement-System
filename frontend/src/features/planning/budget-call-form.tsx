@@ -41,8 +41,10 @@ function Body({ onClose, call, defaultFiscalYear }: BudgetCallFormProps) {
   const router = useRouter();
   const toast = useToast();
   const calls = useCollection<BudgetCall>("budgetCalls");
-  const [fiscalYear, setFiscalYear] = useState(String(call?.fiscalYear ?? defaultFiscalYear));
-  const [title, setTitle] = useState(call?.title ?? `Budget Call for FY ${defaultFiscalYear}`);
+  // A new call takes one of the offered years, so the value sent is always the one the list shows.
+  const startYear = call ? call.fiscalYear : YEAR_OPTIONS.some((option) => option.value === String(defaultFiscalYear)) ? defaultFiscalYear : Number(YEAR_OPTIONS[0].value);
+  const [fiscalYear, setFiscalYear] = useState(String(startYear));
+  const [title, setTitle] = useState(call?.title ?? `Budget Call for FY ${startYear}`);
   const [opensOn, setOpensOn] = useState(call?.opensOn ?? "");
   const [closesOn, setClosesOn] = useState(call?.closesOn ?? "");
   const [instructions, setInstructions] = useState(call?.instructionsHtml ?? linesToRichText(call?.instructions ?? []));

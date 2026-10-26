@@ -13,7 +13,7 @@ import { BudgetCallFormModal } from "@/features/planning/budget-call-form";
 import { BUDGET_CALL_VIEW } from "@/features/planning/permissions";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
-import { daysFromToday } from "@/mock/clock";
+import { DEMO_TODAY, daysFromToday } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
 import type { BudgetCall, Proposal } from "@/mock/modules/planning/types";
 import { budgetCallWorkflow } from "@/mock/modules/planning/workflows";
@@ -51,7 +51,8 @@ function BudgetCallsContent() {
   });
   const openCall = calls.find((call) => call.status === "open");
   const openProposals = openCall ? scoped.filter((proposal) => proposal.budgetCallId === openCall.id) : [];
-  const nextYear = Math.max(0, ...calls.map((call) => call.fiscalYear)) + 1;
+  // The year after the latest call; with no calls yet (a fresh database), next calendar year.
+  const nextYear = calls.length > 0 ? Math.max(...calls.map((call) => call.fiscalYear)) + 1 : Number(DEMO_TODAY.slice(0, 4)) + 1;
 
   const columns: Column<Row>[] = [
     {
