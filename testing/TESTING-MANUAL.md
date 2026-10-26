@@ -129,11 +129,11 @@ Steps: 1. Approve "Chemistry analyzer". 2. Approve "Digital radiography upgrade"
 Expected: Both are approved. The history lists submitted, endorsed and approved, each with a name and time.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
-**P1-10 · Office PPMP, and another office's PPMP is refused**
-Sign in as: Pathology — Dr. Andrea Villanueva (a.villanueva@bpms.local)
+**P1-10 · Each office generates only its own PPMP**
+Sign in as: 1) Pathology — Dr. Andrea Villanueva (a.villanueva@bpms.local), then 2) Radiology — Dr. Joel Morales (j.morales@bpms.local)
 Screen: Planning → PPMP
-Steps: 1. Open Planning → PPMP and prepare the office PPMP for Pathology. 2. Try to prepare one for Radiology.
-Expected: Step 1 works and lists "Chemistry analyzer". Step 2 is not offered, or is refused.
+Steps: 1. As Dr. Andrea Villanueva, open Planning → PPMP and click **Generate my office's PPMP**. Look at the window before clicking anything else: its title names Pathology, and there is no way to choose another office. 2. Click **Generate PPMP**. 3. Sign out. As Dr. Joel Morales, open Planning → PPMP and click **Generate my office's PPMP**, then **Generate PPMP**. 4. Still as Dr. Joel Morales, look at the PPMP list.
+Expected: Step 1: the window is for Pathology only, with no office to pick, and lists "Chemistry analyzer" but not "Digital radiography upgrade". Step 2 opens the Pathology PPMP. Step 3: the window is for Radiology and lists only "Digital radiography upgrade". Step 4: Radiology sees its own PPMP but not Pathology's. Mark Fail if either office could pick or see the other office's PPMP.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P1-11 · Division and agency PPMP**

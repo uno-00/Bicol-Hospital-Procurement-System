@@ -33,6 +33,24 @@ final class IndicativePpmpTest extends PlanningTestCase
     }
 
     #[Test]
+    public function a_proponent_generates_only_their_own_office_ppmp(): void
+    {
+        $context = $this->createOpenBudgetCallWithCompleteProposal($this->proponent);
+        $ownOffice = (int) $this->proponent->office_id;
+        $otherOffice = (int) \App\Models\Office::query()->where('id', '!=', $ownOffice)->whereNotNull('parent_id')->value('id');
+
+        $this->actingAs($this->proponent, 'internal');
+
+        $this->postJson('/api/v1/planning/indicative-ppmp', ['budget_call_id' => $context['call_id'], 'office_id' => $otherOffice, 'scope' => 'office'])
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'SCOPE_DENIED');
+
+        $this->postJson('/api/v1/planning/indicative-ppmp', ['budget_call_id' => $context['call_id'], 'office_id' => $ownOffice, 'scope' => 'office'])
+            ->assertCreated()
+            ->assertJsonPath('data.office_id', $ownOffice);
+    }
+
+    #[Test]
     public function consolidate_fails_when_no_approved_proposals_exist(): void
     {
         $context = $this->createOpenBudgetCallWithCompleteProposal($this->proponent);
