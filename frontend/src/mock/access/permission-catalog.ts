@@ -159,6 +159,7 @@ const RAW: Array<[string, string]> = [
   ["planning.ppmp.prepare_own", "Generate the Indicative PPMP of own office"],
   ["planning.ppmp.consolidate", "Consolidate an Indicative PPMP"],
   ["planning.ppmp.revise", "Create a controlled PPMP revision"],
+  ["planning.bp202.view", "View consolidated BP202 and WFP"],
   ["planning.bp202.generate", "Generate consolidated BP202 and WFP"],
   ["planning.app.view", "View APP versions"],
   ["planning.app.generate", "Generate an APP from the approved source set"],

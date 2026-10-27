@@ -1,9 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
 import { BACKEND_ON } from "@/config/env";
 import { refreshPlanning, reportPlanningError, usePlanningBackend, usePlanningSyncStatus } from "@/lib/api/planning-sync";
 import { useNotificationsBackend } from "@/lib/api/notifications-sync";
-import { useSession } from "@/mock/session";
+import { loadServerPermissions, useSession } from "@/mock/session";
 
 /**
  * Keeps the Phase 1 screens loaded from the backend, and says so plainly
@@ -13,6 +14,13 @@ import { useSession } from "@/mock/session";
 export function PlanningBackendSync() {
   const { user } = useSession();
   const status = usePlanningSyncStatus();
+
+  // Refresh what the server allows this account, e.g. after a role change.
+  useEffect(() => {
+    if (user?.id) {
+      void loadServerPermissions(user.id);
+    }
+  }, [user?.id]);
 
   usePlanningBackend(user?.id);
   useNotificationsBackend(user?.id);

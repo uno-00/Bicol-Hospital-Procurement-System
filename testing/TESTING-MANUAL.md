@@ -145,15 +145,15 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 
 **P1-12 · Generate the BP202 / WFP**
 Sign in as: Budget — Joselito Ramos (j.ramos@bpms.local)
-Screen: Planning → Budget Calls → the FY 2027 Budget Call
-Steps: 1. Open the Budget Call. 2. Click **Generate** for the BP202 / WFP.
-Expected: The BP202 / WFP is generated from the approved proposals.
+Screen: Planning → BP202 / WFP
+Steps: 1. Open Planning → BP202 / WFP in the left menu (FY 2027). 2. Click **Generate from** the agency PPMP (or **Generate BP202 and WFP**), and confirm.
+Expected: The BP202 / WFP is generated from the agency PPMP of P1-11, listing the approved projects. **Print BP Form 202** and the WFP tab show the forms.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P1-13 · Rank and select projects**
 Sign in as: HoPE — Dr. Victoria Lim (v.lim@bpms.local)
-Screen: Planning → Ranking
-Steps: 1. Open Planning → Ranking and create the ranking round for the FY 2027 Budget Call. 2. Put "Digital radiography upgrade" as rank 1 and "Chemistry analyzer" as rank 2. 3. Complete the ranking. 4. Record the selection: Digital radiography upgrade **Selected**, Chemistry analyzer **Not selected**. Give a reason for the project left out, e.g. "Not within the FY 2027 ceiling (test)". 5. Click **Record selection**.
+Screen: Planning → Ranking & Selection
+Steps: 1. Open Planning → Ranking & Selection, click **New ranking round**, choose FY 2027, and create it. 2. Put "Digital radiography upgrade" as rank 1 and "Chemistry analyzer" as rank 2. 3. Complete the ranking. 4. Record the selection: Digital radiography upgrade **Selected**, Chemistry analyzer **Not selected**. Give a reason for the project left out, e.g. "Not within the FY 2027 ceiling (test)". 5. Click **Record selection**.
 Expected: The round shows the ranks and the selection, with the reason kept.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 

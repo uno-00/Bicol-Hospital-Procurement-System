@@ -37,6 +37,70 @@ let cachedUserId: string | null | undefined;
 const listeners = new Set<() => void>();
 const sessionCache = new Map<string, SessionUser>();
 
+/*
+ * With the backend on, the server decides what each account may do. Its list (GET /auth/me) replaces
+ * the role bundles below, so a button shows exactly when the server would accept the action. Kept in
+ * local storage so a reload does not flash the wrong buttons before the server answers.
+ */
+const SERVER_PERMISSIONS_KEY = "bpms.session.server-permissions.v1";
+
+let serverGrants: { userId: string; permissions: string[] } | null | undefined;
+let serverGrantsVersion = 0;
+
+function readServerGrants(): { userId: string; permissions: string[] } | null {
+  if (serverGrants === undefined) {
+    try {
+      const stored = window.localStorage.getItem(SERVER_PERMISSIONS_KEY);
+      serverGrants = stored ? (JSON.parse(stored) as { userId: string; permissions: string[] }) : null;
+    } catch {
+      serverGrants = null;
+    }
+  }
+
+  return serverGrants;
+}
+
+function writeServerGrants(grants: { userId: string; permissions: string[] } | null): void {
+  serverGrants = grants;
+  serverGrantsVersion += 1;
+
+  try {
+    if (grants) {
+      window.localStorage.setItem(SERVER_PERMISSIONS_KEY, JSON.stringify(grants));
+    } else {
+      window.localStorage.removeItem(SERVER_PERMISSIONS_KEY);
+    }
+  } catch {
+    // Ignore unavailable storage.
+  }
+
+  listeners.forEach((listener) => listener());
+}
+
+/** Reads the signed-in account's permissions from the server; does nothing when the backend is off. */
+export async function loadServerPermissions(userId: string): Promise<void> {
+  if (!BACKEND_ON) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/auth/me`, { credentials: "include", headers: { Accept: "application/json" } });
+
+    if (!response.ok) {
+      return;
+    }
+
+    const body = (await response.json()) as { data?: { permissions?: unknown } };
+    const permissions = Array.isArray(body.data?.permissions) ? body.data.permissions.filter((code): code is string => typeof code === "string") : null;
+
+    if (permissions) {
+      writeServerGrants({ userId, permissions });
+    }
+  } catch {
+    // Keep what is known; the server still refuses anything not allowed.
+  }
+}
+
 function readCookie(name: string): string | null {
   const prefix = `${name}=`;
 
@@ -132,12 +196,18 @@ export function signOut(): void {
   }
 
   writeUserId(null);
+
+  if (BACKEND_ON) {
+    writeServerGrants(null);
+  }
 }
 
 export function buildSessionUser(userId: string): SessionUser | null {
   // Keyed on the role edits in force: editing a role must change what the
   // people who hold it can do, without them signing in again.
-  const key = `${userId}|${rolesVersion()}`;
+  const grants = BACKEND_ON ? readServerGrants() : null;
+  const fromServer = grants && grants.userId === userId ? grants.permissions : null;
+  const key = `${userId}|${rolesVersion()}|${fromServer ? serverGrantsVersion : "roles"}`;
   const cached = sessionCache.get(key);
 
   if (cached) {
@@ -157,7 +227,7 @@ export function buildSessionUser(userId: string): SessionUser | null {
     office,
     roles,
     primaryRole: roles[0],
-    permissions: Array.from(new Set(roles.flatMap((role) => role.permissions))),
+    permissions: fromServer ?? Array.from(new Set(roles.flatMap((role) => role.permissions))),
     isPlatformAdmin: roles.some((role) => role.isPlatformAdmin),
   };
 
@@ -168,6 +238,7 @@ export function buildSessionUser(userId: string): SessionUser | null {
 
 export function useSession(): SessionValue {
   const userId = useSyncExternalStore(subscribe, readUserId, () => SERVER);
+  const grantsVersion = useSyncExternalStore(subscribe, () => serverGrantsVersion, () => 0);
   // Re-read when a role bundle is edited in Administration.
   const roleEdits = useMockState().collections.roleOverrides;
 
@@ -185,7 +256,8 @@ export function useSession(): SessionValue {
       can: (permission: string) => granted.has(permission),
       canAny: (permissions: string[]) => permissions.length === 0 || permissions.some((permission) => granted.has(permission)),
     };
-  }, [userId, roleEdits]);
+    // Also re-read when the server's permission list arrives.
+  }, [userId, roleEdits, grantsVersion]);
 }
 
 /** Actor context for workflow checks and audit entries. */

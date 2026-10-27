@@ -16,7 +16,7 @@ import { routes } from "@/config/routes";
 import { ApiError, apiPost, errorMessage } from "@/lib/api/client";
 import { roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { officeName, USERS } from "@/mock/people";
-import { signInAs, useSession } from "@/mock/session";
+import { loadServerPermissions, signInAs, useSession } from "@/mock/session";
 import type { DemoUser } from "@/mock/types";
 
 const ACCOUNT_GROUPS: Array<{ title: string; userIds: string[] }> = [
@@ -107,6 +107,9 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
         setError("This account is not set up for this screen yet.");
         return;
       }
+
+      // The buttons follow what the server allows this account.
+      await loadServerPermissions(user.id);
     } else if (!user || user.status !== "active" || password.trim() !== DEMO_PASSWORD) {
       setError("The email address or password is incorrect.");
       return;

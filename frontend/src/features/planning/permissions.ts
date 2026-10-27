@@ -7,7 +7,7 @@ export const PROPOSAL_CREATE = ["planning.proposal.create"];
 
 export const PPMP_VIEW = ["planning.ppmp.view"];
 
-export const BP202_VIEW = ["planning.bp202.generate", "planning.ppmp.consolidate", "planning.dbm_package.prepare", "planning.app.approve"];
+export const BP202_VIEW = ["planning.bp202.view", "planning.bp202.generate", "planning.ppmp.consolidate", "planning.dbm_package.prepare", "planning.app.approve"];
 
 export const RANKING_VIEW = ["planning.ranking.view", "planning.selection.view"];
 
