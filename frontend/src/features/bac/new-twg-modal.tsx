@@ -14,7 +14,7 @@ import { newId, nowIso } from "@/mock/actions";
 import { addRecord } from "@/mock/modules/bac/mutations";
 import { DEMO_TODAY } from "@/mock/clock";
 import { BAC_COMMITTEE_ID, isVotingRole } from "@/mock/modules/bac/labels";
-import type { BacCommittee, CommitteeMember } from "@/mock/modules/bac/types";
+import type { BacCommittee, CommitteeKind, CommitteeMember } from "@/mock/modules/bac/types";
 import { actorOf, useSession } from "@/mock/session";
 import { hasCompositionErrors, MemberEditor, validateComposition, type CompositionErrors } from "./member-editor";
 
@@ -27,11 +27,33 @@ interface FormErrors {
   composition?: CompositionErrors;
 }
 
-function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: () => void }) {
+const TEXT = {
+  bac: {
+    title: "Constitute the Bids and Awards Committee",
+    submit: "Constitute BAC",
+    done: "Bids and Awards Committee constituted",
+    name: "",
+    code: "BAC",
+    mandate: "The procurement activities this BAC conducts and its responsibilities.",
+    members: "Add the Chairperson and the other members.",
+  },
+  twg: {
+    title: "Constitute a Technical Working Group",
+    submit: "Constitute TWG",
+    done: "Technical Working Group constituted",
+    name: "Technical Working Group — ",
+    code: "TWG-",
+    mandate: "The procurements this TWG supports and its tasks.",
+    members: "Add the TWG Head and at least two members.",
+  },
+} as const;
+
+function Body({ kind, committees, onClose }: { kind: CommitteeKind; committees: BacCommittee[]; onClose: () => void }) {
   const { user } = useSession();
   const toast = useToast();
-  const [name, setName] = useState("Technical Working Group — ");
-  const [code, setCode] = useState("TWG-");
+  const text = TEXT[kind];
+  const [name, setName] = useState<string>(text.name);
+  const [code, setCode] = useState<string>(text.code);
   const [mandate, setMandate] = useState("");
   const [officeOrderNo, setOfficeOrderNo] = useState("");
   const [effectiveFrom, setEffectiveFrom] = useState(DEMO_TODAY);
@@ -44,11 +66,12 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
     }
 
     const next: FormErrors = {};
-    const composition = validateComposition("twg", members);
+    const composition = validateComposition(kind, members);
     const trimmedCode = code.trim().toUpperCase();
 
-    if (name.trim().length < 30) next.name = "Enter the full name, e.g. Technical Working Group — IT Equipment.";
-    if (!PROCUREMENT_FROM_API && !/^TWG-[A-Z]{2,4}$/.test(trimmedCode)) next.code = "Use TWG- followed by 2 to 4 letters, e.g. TWG-IT.";
+    if (kind === "bac" && name.trim().length < 10) next.name = "Enter the full name, e.g. BRHMC Bids and Awards Committee.";
+    if (kind === "twg" && name.trim().length < 30) next.name = "Enter the full name, e.g. Technical Working Group — IT Equipment.";
+    if (!PROCUREMENT_FROM_API && kind === "twg" && !/^TWG-[A-Z]{2,4}$/.test(trimmedCode)) next.code = "Use TWG- followed by 2 to 4 letters, e.g. TWG-IT.";
     else if (committees.some((committee) => committee.code === trimmedCode)) next.code = "Another committee already uses this code.";
     if (mandate.trim().length < 20) next.mandate = "Describe what the TWG supports (at least 20 characters).";
     if (PROCUREMENT_FROM_API ? officeOrderNo.trim().length < 3 : !/^\d{4}-\d{3}$/.test(officeOrderNo.trim())) next.officeOrderNo = "Use the format YYYY-NNN, for example 2026-035.";
@@ -67,7 +90,7 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
         return;
       }
 
-      const created = await createCommittee({ kind: "twg", name: name.trim(), basis: `${officeOrderNo.trim()} — ${mandate.trim()}`, effectiveFrom });
+      const created = await createCommittee({ kind, name: name.trim(), basis: `${officeOrderNo.trim()} — ${mandate.trim()}`, effectiveFrom });
 
       if (!created.ok) {
         setErrors({ name: created.error });
@@ -83,23 +106,23 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
         }
       }
 
-      toast.success("Technical Working Group constituted");
+      toast.success(text.done);
       onClose();
       return;
     }
 
     const at = nowIso();
-    const id = newId("twg");
-    const shortName = name.trim().replace(/^Technical Working Group\s*—\s*/i, "TWG ");
+    const id = kind === "bac" ? BAC_COMMITTEE_ID : newId("twg");
+    const shortName = kind === "bac" ? "BAC" : name.trim().replace(/^Technical Working Group\s*—\s*/i, "TWG ");
     const record: BacCommittee = {
       id,
       status: "active",
       code: trimmedCode,
       name: name.trim(),
       shortName,
-      kind: "twg",
+      kind,
       mandate: mandate.trim(),
-      parentCommitteeId: BAC_COMMITTEE_ID,
+      parentCommitteeId: kind === "bac" ? undefined : BAC_COMMITTEE_ID,
       officeId: "off-bac",
       versions: [
         {
@@ -107,8 +130,8 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
           officeOrderNo: officeOrderNo.trim(),
           effectiveFrom,
           effectiveTo: null,
-          members: members.map((member) => ({ ...member, name: member.name.trim(), position: member.position.trim(), voting: isVotingRole(member.role, "twg"), since: effectiveFrom })),
-          reason: "Creation of the Technical Working Group upon recommendation of the BAC.",
+          members: members.map((member) => ({ ...member, name: member.name.trim(), position: member.position.trim(), voting: isVotingRole(member.role, kind), since: effectiveFrom })),
+          reason: kind === "bac" ? "Constitution of the Bids and Awards Committee." : "Creation of the Technical Working Group upon recommendation of the BAC.",
           recordedById: user.id,
           recordedByName: user.name,
           recordedAt: at,
@@ -123,7 +146,7 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
     };
 
     addRecord("bacCommittees", record, actorOf(user), `Constituted ${record.name} (Office Order No. ${officeOrderNo.trim()})`);
-    toast.success("Technical Working Group constituted", `${shortName} is effective ${formatDate(effectiveFrom)}.`);
+    toast.success(text.done, `${shortName} is effective ${formatDate(effectiveFrom)}.`);
     onClose();
   }
 
@@ -132,14 +155,14 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
       open
       onClose={onClose}
       size="xl"
-      title="Constitute a Technical Working Group"
-      description="Records the Office Order creating the TWG and its first composition. Later changes are added as new versions."
+      title={text.title}
+      description={`Records the Office Order creating the ${kind === "bac" ? "BAC" : "TWG"} and its first composition. Later changes are added as new versions.`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => void submit()}>Constitute TWG</Button>
+          <Button onClick={() => void submit()}>{text.submit}</Button>
         </>
       }
     >
@@ -153,7 +176,7 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
           </Field>
         </div>
         <Field label="Mandate" htmlFor="twg-mandate" required error={errors.mandate}>
-          <Textarea id="twg-mandate" rows={2} value={mandate} invalid={Boolean(errors.mandate)} placeholder="The procurements this TWG supports and its tasks." onChange={(event) => setMandate(event.target.value)} />
+          <Textarea id="twg-mandate" rows={2} value={mandate} invalid={Boolean(errors.mandate)} placeholder={text.mandate} onChange={(event) => setMandate(event.target.value)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Office Order No." htmlFor="twg-oo" required error={errors.officeOrderNo}>
@@ -165,15 +188,15 @@ function Body({ committees, onClose }: { committees: BacCommittee[]; onClose: ()
         </div>
         <div>
           <p className="mb-2 text-sm font-medium text-slate-700">Members</p>
-          {members.length === 0 ? <p className="mb-2 text-sm text-slate-500">Add the TWG Head and at least two members.</p> : null}
-          <MemberEditor kind="twg" members={members} onChange={setMembers} since={effectiveFrom} errors={errors.composition} />
+          {members.length === 0 ? <p className="mb-2 text-sm text-slate-500">{text.members}</p> : null}
+          <MemberEditor kind={kind} members={members} onChange={setMembers} since={effectiveFrom} errors={errors.composition} />
         </div>
       </div>
     </Modal>
   );
 }
 
-/** Creates a new TWG committee (bac.committee.manage). */
-export function NewTwgModal({ committees, open, onClose }: { committees: BacCommittee[]; open: boolean; onClose: () => void }) {
-  return open ? <Body committees={committees} onClose={onClose} /> : null;
+/** Creates the BAC or a new TWG committee (bac.committee.manage). */
+export function NewTwgModal({ kind = "twg", committees, open, onClose }: { kind?: CommitteeKind; committees: BacCommittee[]; open: boolean; onClose: () => void }) {
+  return open ? <Body kind={kind} committees={committees} onClose={onClose} /> : null;
 }

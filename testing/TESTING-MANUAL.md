@@ -259,8 +259,8 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-01 · Form the BAC**
 Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
 Screen: BAC → Committees
-Steps: 1. Open BAC → Committees and create the BAC: name "BRHMC Bids and Awards Committee", basis "Office order (test)", effective 2026-01-01. 2. Add Dr. Eduardo Bautista as **chairperson**, effective 2026-01-01. 3. Add Engr. Patricia Navarro as **vice-chairperson**. 4. Try to add Kevin Dizon (System Administrator) as a member (negative).
-Expected: Steps 1 to 3 work. Step 4 is refused: a platform administrator cannot sit on the BAC.
+Steps: 1. Open BAC → Committees and click **Constitute the BAC** (top right, or in the empty Bids and Awards Committee tab). Name "BRHMC Bids and Awards Committee", mandate "Conducts the procurement of BRHMC (test)", Office Order No. "2026-001", effective date 2026-01-01. 2. Under Members, add Dr. Eduardo Bautista as **Chairperson**. 3. Add Engr. Patricia Navarro as **Vice-Chairperson**. 4. Open the member list again and look for Kevin Dizon (System Administrator) (negative). 5. Click **Constitute BAC**.
+Expected: The BAC appears with Dr. Bautista as Chairperson and Engr. Navarro as Vice-Chairperson. In step 4 Kevin Dizon is not offered: a platform administrator cannot sit on the BAC. (**Constitute a TWG** and **Assign TWG** are not part of this case.)
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P3-02 · A PR cannot exceed its plan line (negative)**

@@ -119,6 +119,7 @@ function CommitteesContent() {
   const { byId: activities } = useActivityDirectory();
   const [changingId, setChangingId] = useState<string | null>(null);
   const [newTwg, setNewTwg] = useState(false);
+  const [newBac, setNewBac] = useState(false);
   const [assigning, setAssigning] = useState(false);
 
   const assignmentId = params.get("assignment");
@@ -220,6 +221,11 @@ function CommitteesContent() {
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "BAC & MYCA" }, { label: "Committees & TWG" }]}
         actions={
           <>
+            {!bac && can("bac.committee.manage") ? (
+              <Button variant="secondary" icon={Plus} onClick={() => setNewBac(true)}>
+                Constitute the BAC
+              </Button>
+            ) : null}
             {can("bac.committee.manage") ? (
               <Button variant="secondary" icon={Plus} onClick={() => setNewTwg(true)}>
                 Constitute a TWG
@@ -317,7 +323,18 @@ function CommitteesContent() {
           </div>
         ) : (
           <Card>
-            <EmptyState icon={Users} title="No committee on record" description="The BAC composition appears here once its Office Order is recorded." />
+            <EmptyState
+              icon={Users}
+              title="No committee on record"
+              description="The BAC composition appears here once its Office Order is recorded."
+              action={
+                can("bac.committee.manage") ? (
+                  <Button icon={Plus} onClick={() => setNewBac(true)}>
+                    Constitute the BAC
+                  </Button>
+                ) : undefined
+              }
+            />
           </Card>
         )
       ) : null}
@@ -355,6 +372,7 @@ function CommitteesContent() {
       <TwgAssignmentDrawer assignmentId={assignmentId} onClose={() => router.replace(committeeTabHref("assignments"), { scroll: false })} />
       {changing ? <CompositionChangeModal committee={changing} open onClose={() => setChangingId(null)} /> : null}
       <NewTwgModal committees={committees} open={newTwg} onClose={() => setNewTwg(false)} />
+      <NewTwgModal kind="bac" committees={committees} open={newBac} onClose={() => setNewBac(false)} />
       <TwgAssignModal
         open={assigning}
         onClose={() => setAssigning(false)}
