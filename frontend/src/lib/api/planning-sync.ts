@@ -219,8 +219,9 @@ function mapProcurementWorkspace(workspace: { collections: Record<string, Row[]>
 
       return {
         ...pr,
-        marketStudy: { ...EMPTY_MARKET_STUDY, ...((row.marketStudy as Row | null) ?? {}) },
-        tor: { ...EMPTY_TOR, ...((row.tor as Row | null) ?? {}) },
+        // The server stores blank text as null; the screens expect "".
+        marketStudy: { ...EMPTY_MARKET_STUDY, ...((blanksOf(row.marketStudy) as Row | null) ?? {}) },
+        tor: { ...EMPTY_TOR, ...((blanksOf(row.tor) as Row | null) ?? {}), brandNeutral: (row.tor as Row | null)?.brandNeutral === true },
         documents: row.documents ?? [],
         proposalId: row.proposalId ?? undefined,
         mycaId: row.mycaId ?? undefined,
