@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRHMC Open Questions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+/*STYLE*/
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <h1>BRHMC Open Questions</h1>
+    <div class="progress" aria-live="polite">
+      <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+      <span class="progress-text" id="progress-text">0 of 0 answered</span>
+    </div>
+    <span class="save-state" id="save-state">Loading answers…</span>
+  </div>
+</header>
+
+<div class="wrap intro">
+  <p>The Procurement Management System (BPMS) is built from the Budget Call to contract close-out. Each step below is built too, but waits for a rule only BRHMC can give: a threshold, a list, a period, or who is authorised. Until it is answered, the system stops at that step and says why. It does not guess.</p>
+  <p><strong>Type your answer in the box under each question. It saves by itself</strong>, and everyone who opens this page sees it. Please give the legal source (issuance and section) for every number, period or list. A partial answer with a note is better than waiting; if it depends on something, say what.</p>
+  <p>Where a question asks for a form or a document, <strong>paste a link to it</strong> (for example a Google Drive link) in the answer, or write that it was emailed and to whom.</p>
+  <p>A code such as <strong>First list: A4</strong> means the question was also in the first list we sent. If you already answered it there, write "answered in the first list".</p>
+  <div class="name-row">
+    <label for="name">Your name and office</label>
+    <input id="name" autocomplete="name" placeholder="e.g. Juan Dela Cruz, BAC Secretariat">
+    <span class="hint">Shown next to the answers you save. This computer remembers it.</span>
+  </div>
+  <form class="notice" id="code-box" hidden>
+    <p id="code-message" style="margin:0 0 8px"></p>
+    <label>Access code <input id="code-input" autocomplete="off"></label>
+    <button type="submit" class="btn">Use code</button>
+  </form>
+  <div class="notice" id="access-notice" hidden></div>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" id="f-all" aria-pressed="true">All</button>
+      <button type="button" id="f-open" aria-pressed="false">Not answered</button>
+      <button type="button" id="f-urgent" aria-pressed="false">Urgent</button>
+      <button type="button" id="f-unsure" aria-pressed="false">Not sure yet</button>
+    </div>
+    <button type="button" class="btn" id="copy-all">Copy all answers</button>
+  </div>
+</div>
+
+<div class="wrap layout">
+  <nav class="index" aria-label="Phases"><ol id="index"></ol></nav>
+  <main id="main"></main>
+</div>
+
+<dialog id="copy-dialog" aria-labelledby="copy-title">
+  <h2 id="copy-title" style="margin:0 0 8px;font-size:1rem">All answers</h2>
+  <p style="margin:0 0 8px;color:var(--muted);font-size:.88rem">Copying was not allowed here. Select the text below and copy it.</p>
+  <textarea id="copy-text" readonly></textarea>
+  <div class="row"><button type="button" class="btn" id="copy-close">Close</button></div>
+</dialog>
+
+<script>
+/*QUESTIONS*/
+
+/*
+ * Answers are kept by the BPMS site (route /questions-store, backed by the Redis store connected
+ * in Vercel). The page polls for other people's answers and never overwrites a box being typed in.
+ */
+const STORE_URL = "/questions-store";
+const SAVE_DELAY = 1000;
+const POLL_MS = 5000;
+const answers = {};          // question id -> stored answer
+const cards = {};            // question id -> element references
+const dirty = new Set();     // questions with typing not yet saved
+const saving = {};           // question id -> promise chain of writes
+const timers = {};
+let readOnly = true, filter = "all", loaded = false, codeRequired = false, accessCode = "", myName = "";
+try { accessCode = localStorage.getItem("bpms-questions-code") || ""; myName = localStorage.getItem("bpms-questions-name") || ""; } catch {}
+
+const hasAnswer = (a) => Boolean(a && (a.text || "").trim());
+const stateOf = (qid) => (answers[qid]?.unsure ? "unsure" : hasAnswer(answers[qid]) ? "answered" : "open");
+const when = (iso) => new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child) node.append(child);
+  return node;
+}
+
+function bodyNode(text) {
+  const wrap = el("div", { class: "q-body" });
+  let list = null;
+  for (const line of text.split("\n")) {
+    if (line.startsWith("- ")) {
+      list ??= wrap.appendChild(el("ul"));
+      list.append(el("li", { text: line.slice(2) }));
+    } else {
+      list = null;
+      wrap.append(el("p", { text: line, style: "margin:0 0 4px" }));
+    }
+  }
+  return wrap;
+}
+
+function build() {
+  const main = document.getElementById("main");
+  const index = document.getElementById("index");
+
+  for (const phase of PHASES) {
+    const link = el("a", { href: "#" + phase.id }, el("span", { text: phase.title.replace(/ — .*/, "") }), el("span", { class: "count", id: "count-" + phase.id }));
+    link.title = phase.title;
+    index.append(el("li", { id: "nav-" + phase.id }, link));
+
+    const section = el("section", { class: "phase", id: phase.id });
+    section.append(el("div", { class: "phase-head" }, el("h2", { text: phase.title }), el("span", { class: "who", text: "Who answers: " + phase.who })));
+    const list = el("div", { class: "cards" });
+    section.append(list);
+
+    for (const q of QUESTIONS.filter((item) => item.phase === phase.id)) {
+      const top = el("div", { class: "q-top" }, el("span", { class: "q-num", text: q.id }), el("h3", { class: "q-title", text: q.title }));
+      if (q.urgent) top.append(el("span", { class: "tag urgent", text: "Urgent" }));
+      if (q.ref) top.append(el("span", { class: "tag", text: "First list: " + q.ref }));
+
+      const textarea = el("textarea", { id: "answer-" + q.id, "aria-label": "Answer to " + q.id + " " + q.title, placeholder: q.attach ? "Type the answer, and paste a link to the form or document. It saves by itself." : "Type the answer here. It saves by itself." });
+      textarea.disabled = true;
+      textarea.addEventListener("input", () => { dirty.add(q.id); schedule(q.id); });
+      textarea.addEventListener("blur", () => { if (dirty.has(q.id)) { clearTimeout(timers[q.id]); save(q.id); } });
+
+      const unsure = el("button", { type: "button", class: "chip", "aria-pressed": "false", text: "Not sure yet" });
+      unsure.disabled = true;
+      unsure.addEventListener("click", () => {
+        const next = unsure.getAttribute("aria-pressed") !== "true";
+        unsure.setAttribute("aria-pressed", String(next));
+        save(q.id, { unsure: next });
+      });
+
+      const meta = el("span", { class: "meta" });
+      const foot = el("div", { class: "q-foot" }, unsure);
+      if (q.attach) foot.append(el("span", { class: "hint", text: "Needs a document: paste its link above." }));
+      foot.append(meta);
+
+      const article = el("article", { class: "q", id: "q-" + q.id.replace(".", "-"), "data-state": "open" }, top, bodyNode(q.body));
+      if (q.unlocks) article.append(el("p", { class: "q-unlocks" }, el("b", { text: "Unlocks: " }), document.createTextNode(q.unlocks)));
+      article.append(textarea, foot);
+      list.append(article);
+      cards[q.id] = { article, textarea, unsure, meta };
+    }
+
+    main.append(section);
+  }
+}
+
+function setSaveState(text, kind = "") {
+  const node = document.getElementById("save-state");
+  node.textContent = text;
+  node.dataset.kind = kind;
+}
+
+function schedule(qid) {
+  setSaveState("Typing…");
+  clearTimeout(timers[qid]);
+  timers[qid] = setTimeout(() => save(qid), SAVE_DELAY);
+}
+
+function needName() {
+  if (myName.trim()) return false;
+  setSaveState("Not saved: enter your name and office first.", "error");
+  document.getElementById("name").focus();
+  return true;
+}
+
+function needCode() {
+  if (!codeRequired || accessCode) return false;
+  askForCode("Enter the access code you were given to save answers. This computer remembers it.");
+  setSaveState("Not saved: enter the access code first.", "error");
+  return true;
+}
+
+function save(qid, extra = {}) {
+  if (readOnly || needName() || needCode()) return;
+  const card = cards[qid];
+  const text = card.textarea.value;
+  const body = { text, unsure: answers[qid]?.unsure ?? false, ...extra, by: myName.trim().slice(0, 120), at: new Date().toISOString() };
+  const code = accessCode;
+  answers[qid] = body;
+  paint(qid);
+  setSaveState("Saving…");
+  // One write at a time per question.
+  saving[qid] = (saving[qid] ?? Promise.resolve()).then(async () => {
+    try {
+      const response = await fetch(STORE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: qid, value: body, code }) });
+      if (response.status === 403) {
+        // Only forget the code this save used: a newer one may have been entered meanwhile.
+        if (accessCode === code) {
+          accessCode = "";
+          try { localStorage.removeItem("bpms-questions-code"); } catch {}
+        }
+        dirty.add(qid);
+        askForCode("The access code was not accepted. Enter the code you were given to save answers.");
+        setSaveState("Not saved: the access code was not accepted.", "error");
+        return;
+      }
+      if (!response.ok) throw new Error("save failed");
+      if (card.textarea.value === text) dirty.delete(qid);
+      setSaveState("All answers saved");
+    } catch {
+      setSaveState("Could not save " + qid + ". Check your connection; it retries when you type again.", "error");
+    }
+  });
+  progress();
+}
+
+function paint(qid) {
+  const card = cards[qid];
+  const answer = answers[qid];
+  card.article.dataset.state = stateOf(qid);
+  card.unsure.setAttribute("aria-pressed", String(Boolean(answer?.unsure)));
+
+  // Never overwrite what this person is typing.
+  if (!dirty.has(qid) && document.activeElement !== card.textarea) card.textarea.value = answer?.text ?? "";
+
+  card.meta.textContent = answer?.at ? "Last saved" + (answer.by ? " by " + answer.by : "") + " · " + when(answer.at) : "";
+  applyFilter(qid);
+}
+
+function applyFilter(qid) {
+  const q = QUESTIONS.find((item) => item.id === qid);
+  const state = stateOf(qid);
+  const show = filter === "all" || (filter === "open" && state === "open") || (filter === "urgent" && q.urgent) || (filter === "unsure" && state === "unsure");
+  cards[qid].article.hidden = !show;
+}
+
+function progress() {
+  const done = QUESTIONS.filter((q) => stateOf(q.id) === "answered").length;
+  document.getElementById("meter").style.width = (100 * done / QUESTIONS.length) + "%";
+  document.getElementById("progress-text").textContent = done + " of " + QUESTIONS.length + " answered";
+  for (const phase of PHASES) {
+    const items = QUESTIONS.filter((q) => q.phase === phase.id);
+    const answered = items.filter((q) => stateOf(q.id) === "answered").length;
+    document.getElementById("count-" + phase.id).textContent = answered + "/" + items.length;
+    document.getElementById("nav-" + phase.id).classList.toggle("done", answered === items.length);
+    document.getElementById(phase.id).hidden = items.every((q) => cards[q.id].article.hidden);
+  }
+}
+
+function setFilter(next) {
+  filter = next;
+  for (const [id, value] of [["f-all", "all"], ["f-open", "open"], ["f-urgent", "urgent"], ["f-unsure", "unsure"]]) {
+    document.getElementById(id).setAttribute("aria-pressed", String(value === next));
+  }
+  QUESTIONS.forEach((q) => applyFilter(q.id));
+  progress();
+}
+
+function showNotice(text) {
+  const node = document.getElementById("access-notice");
+  node.textContent = text;
+  node.hidden = false;
+}
+
+function askForCode(message) {
+  const box = document.getElementById("code-box");
+  document.getElementById("code-message").textContent = message;
+  box.hidden = false;
+  document.getElementById("code-input").focus();
+}
+
+function unlock() {
+  readOnly = false;
+  for (const card of Object.values(cards)) {
+    card.textarea.disabled = false;
+    card.unsure.disabled = false;
+  }
+}
+
+function allAnswersText() {
+  const lines = ["BRHMC Open Questions — answers", ""];
+  for (const phase of PHASES) {
+    lines.push(phase.title, "");
+    for (const q of QUESTIONS.filter((item) => item.phase === phase.id)) {
+      const a = answers[q.id];
+      lines.push(q.id + " " + q.title + (a?.unsure ? "  [not sure yet]" : ""));
+      lines.push((a?.text || "").trim() || "(no answer yet)");
+      if (a?.by) lines.push("— " + a.by + ", " + when(a.at));
+      lines.push("");
+    }
+  }
+  return lines.join("\n");
+}
+
+async function load() {
+  try {
+    const response = await fetch(STORE_URL, { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || data.error) throw new Error(data.error || "load failed");
+    if (!data.configured) {
+      setSaveState("Answers unavailable", "error");
+      showNotice("Answers cannot be saved on this site yet: no store is connected. The questions can still be read.");
+      return false;
+    }
+    codeRequired = Boolean(data.codeRequired);
+    for (const qid of Object.keys(cards)) {
+      const incoming = data.answers?.[qid];
+      if (dirty.has(qid)) continue;
+      if (incoming) answers[qid] = incoming; else delete answers[qid];
+      paint(qid);
+    }
+    progress();
+    if (!loaded) {
+      loaded = true;
+      unlock();
+      setSaveState(Object.keys(data.answers || {}).length ? "Answers up to date" : "No answers yet");
+      if (codeRequired && !accessCode) askForCode("Enter the access code you were given to save answers. You can read without it.");
+    }
+    return true;
+  } catch {
+    if (!loaded) setSaveState("Answers could not load. Reload the page.", "error");
+    return false;
+  }
+}
+
+document.getElementById("copy-all").addEventListener("click", () => {
+  const text = allAnswersText();
+  const fallback = () => {
+    const box = document.getElementById("copy-text");
+    box.value = text;
+    document.getElementById("copy-dialog").showModal();
+    box.select();
+  };
+  try {
+    navigator.clipboard.writeText(text).then(() => setSaveState("Answers copied"), fallback);
+  } catch {
+    fallback();
+  }
+});
+document.getElementById("copy-close").addEventListener("click", () => document.getElementById("copy-dialog").close());
+document.getElementById("f-all").addEventListener("click", () => setFilter("all"));
+document.getElementById("f-open").addEventListener("click", () => setFilter("open"));
+document.getElementById("f-urgent").addEventListener("click", () => setFilter("urgent"));
+document.getElementById("f-unsure").addEventListener("click", () => setFilter("unsure"));
+
+const nameInput = document.getElementById("name");
+nameInput.value = myName;
+nameInput.addEventListener("input", () => {
+  myName = nameInput.value;
+  try { localStorage.setItem("bpms-questions-name", myName.trim()); } catch {}
+});
+document.getElementById("code-box").addEventListener("submit", (event) => {
+  event.preventDefault();
+  accessCode = document.getElementById("code-input").value.trim();
+  try { localStorage.setItem("bpms-questions-code", accessCode); } catch {}
+  document.getElementById("code-box").hidden = true;
+  setSaveState("Code saved. Type an answer to save it.");
+  for (const qid of dirty) save(qid);
+});
+
+build();
+progress();
+if (/^#p[0-9a-z]+$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+load().then(() => setInterval(() => { if (!document.hidden) load(); }, POLL_MS));
+</script>
+</body>
+</html>

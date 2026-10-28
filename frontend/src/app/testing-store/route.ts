@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readHash, redis, storeConnection } from "@/lib/shared-store";
 
 /**
  * Storage for the shared testing page (public/testing.html): test results, defects and testers,
@@ -15,52 +16,8 @@ type Kind = keyof typeof HASHES;
 const ID = /^[A-Za-z0-9_.:-]{1,80}$/;
 const MAX_VALUE_BYTES = 20_000;
 
-function connection(): { url: string; token: string } | null {
-  const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
-
-  return url && token ? { url, token } : null;
-}
-
-async function redis<T>(args: string[]): Promise<T> {
-  const conn = connection();
-
-  if (!conn) {
-    throw new Error("No store connected");
-  }
-
-  const response = await fetch(conn.url, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${conn.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(args),
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Store answered ${response.status}`);
-  }
-
-  return ((await response.json()) as { result: T }).result;
-}
-
-/** HGETALL answers a flat [field, value, field, value, …] list. */
-async function readHash(key: string): Promise<Record<string, unknown>> {
-  const flat = (await redis<string[] | null>(["HGETALL", key])) ?? [];
-  const out: Record<string, unknown> = {};
-
-  for (let index = 0; index + 1 < flat.length; index += 2) {
-    try {
-      out[flat[index]] = JSON.parse(flat[index + 1]);
-    } catch {
-      // Skip a value that is not JSON.
-    }
-  }
-
-  return out;
-}
-
 export async function GET() {
-  if (!connection()) {
+  if (!storeConnection()) {
     return NextResponse.json({ configured: false });
   }
 
@@ -74,7 +31,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!connection()) {
+  if (!storeConnection()) {
     return NextResponse.json({ error: "No testing store is connected." }, { status: 503 });
   }
 

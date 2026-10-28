@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRHMC Open Questions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<style>
+/* Layout: a sticky progress bar over a phase index (left) and one column of answer cards; the index becomes a chip row on phones. */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --ink: #17232b;
+  --muted: #586873;
+  --line: #d9e0e4;
+  --accent: #0f766e;
+  --accent-soft: #e3f2f0;
+  --warn: #a15c07;
+  --warn-soft: #fbf1e1;
+  --focus: #14b8a6;
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11181d; --surface: #182229; --ink: #e4ebef; --muted: #98a8b3; --line: #2b3a43;
+    --accent: #2dd4bf; --accent-soft: #123532; --warn: #f2b45c; --warn-soft: #3a2c15; --focus: #5eead4;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11181d; --surface: #182229; --ink: #e4ebef; --muted: #98a8b3; --line: #2b3a43;
+  --accent: #2dd4bf; --accent-soft: #123532; --warn: #f2b45c; --warn-soft: #3a2c15; --focus: #5eead4;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-block: 12px; }
+.bar h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; margin: 0; letter-spacing: -0.01em; }
+.progress { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; min-width: 0; }
+.meter { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s ease; }
+.progress-text { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.save-state { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+.save-state[data-kind="error"] { color: var(--warn); }
+
+.intro { padding-block: 28px 8px; }
+.intro p { max-width: 68ch; margin: 0 0 10px; color: var(--muted); }
+.intro strong { color: var(--ink); font-weight: 600; }
+.notice { max-width: 72ch; border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 4px; margin: 12px 0; font-size: 0.92rem; }
+
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-block: 8px 4px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.85rem; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 500; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+button:focus-visible, textarea:focus-visible, a:focus-visible, 
+.layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; padding-block: 16px 64px; }
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 72px); align-self: start; }
+nav.index ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+nav.index a { display: flex; justify-content: space-between; gap: 8px; text-decoration: none; color: var(--muted); font-size: 0.88rem; padding: 6px 8px; border-radius: 4px; }
+nav.index a:hover { background: var(--surface); color: var(--ink); }
+nav.index .count { font-family: var(--font-mono); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+nav.index .done .count { color: var(--accent); }
+
+section.phase { margin-bottom: 40px; scroll-margin-top: 80px; }
+.phase-head { display: grid; gap: 2px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.phase-head h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.35rem; margin: 0; text-wrap: balance; }
+.phase-head .who { color: var(--muted); font-size: 0.88rem; }
+.cards { display: grid; gap: 14px; }
+
+article.q { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: grid; gap: 10px; scroll-margin-top: 80px; }
+article.q[data-state="answered"] { border-left: 3px solid var(--accent); }
+article.q[data-state="unsure"] { border-left: 3px solid var(--warn); }
+.q-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.q-num { font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent); font-weight: 500; }
+.q-title { font-weight: 600; font-size: 1.02rem; margin: 0; flex: 1 1 280px; min-width: 0; text-wrap: balance; }
+.tag { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.tag.urgent { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+.q-body { margin: 0; max-width: 72ch; }
+.q-body ul { margin: 4px 0 0; padding-left: 20px; }
+.q-unlocks { margin: 0; font-size: 0.88rem; color: var(--muted); max-width: 72ch; }
+.q-unlocks b { font-weight: 500; color: var(--ink); }
+textarea { width: 100%; min-height: 92px; resize: vertical; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; line-height: 1.5; }
+textarea:disabled { opacity: .75; cursor: not-allowed; }
+.q-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 0.85rem; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: transparent; color: var(--muted); font: inherit; font-size: 0.82rem; cursor: pointer; }
+.chip[aria-pressed="true"] { color: var(--ink); border-color: var(--warn); background: var(--warn-soft); }
+.chip:disabled { cursor: not-allowed; opacity: .6; }
+.meta { color: var(--muted); margin-left: auto; font-size: 0.8rem; }
+.meta .live { color: var(--accent); }
+
+dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); max-width: min(720px, calc(100vw - 32px)); width: 100%; padding: 18px; }
+dialog::backdrop { background: rgb(0 0 0 / .35); }
+dialog textarea { min-height: 320px; font-family: var(--font-mono); font-size: 0.82rem; }
+dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  nav.index { position: static; overflow-x: auto; }
+  nav.index ol { display: flex; gap: 6px; padding-bottom: 4px; }
+  nav.index a { white-space: nowrap; border: 1px solid var(--line); background: var(--surface); }
+  .meta { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .meter span { transition: none; } }
+
+.name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 14px 0 6px; }
+.name-row label { font-weight: 600; font-size: 0.9rem; }
+.name-row input, #code-input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; min-width: 0; }
+.name-row input { flex: 1 1 260px; max-width: 420px; }
+.hint { color: var(--muted); font-size: 0.82rem; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <h1>BRHMC Open Questions</h1>
+    <div class="progress" aria-live="polite">
+      <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+      <span class="progress-text" id="progress-text">0 of 0 answered</span>
+    </div>
+    <span class="save-state" id="save-state">Loading answers…</span>
+  </div>
+</header>
+
+<div class="wrap intro">
+  <p>The Procurement Management System (BPMS) is built from the Budget Call to contract close-out. Each step below is built too, but waits for a rule only BRHMC can give: a threshold, a list, a period, or who is authorised. Until it is answered, the system stops at that step and says why. It does not guess.</p>
+  <p><strong>Type your answer in the box under each question. It saves by itself</strong>, and everyone who opens this page sees it. Please give the legal source (issuance and section) for every number, period or list. A partial answer with a note is better than waiting; if it depends on something, say what.</p>
+  <p>Where a question asks for a form or a document, <strong>paste a link to it</strong> (for example a Google Drive link) in the answer, or write that it was emailed and to whom.</p>
+  <p>A code such as <strong>First list: A4</strong> means the question was also in the first list we sent. If you already answered it there, write "answered in the first list".</p>
+  <div class="name-row">
+    <label for="name">Your name and office</label>
+    <input id="name" autocomplete="name" placeholder="e.g. Juan Dela Cruz, BAC Secretariat">
+    <span class="hint">Shown next to the answers you save. This computer remembers it.</span>
+  </div>
+  <form class="notice" id="code-box" hidden>
+    <p id="code-message" style="margin:0 0 8px"></p>
+    <label>Access code <input id="code-input" autocomplete="off"></label>
+    <button type="submit" class="btn">Use code</button>
+  </form>
+  <div class="notice" id="access-notice" hidden></div>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" id="f-all" aria-pressed="true">All</button>
+      <button type="button" id="f-open" aria-pressed="false">Not answered</button>
+      <button type="button" id="f-urgent" aria-pressed="false">Urgent</button>
+      <button type="button" id="f-unsure" aria-pressed="false">Not sure yet</button>
+    </div>
+    <button type="button" class="btn" id="copy-all">Copy all answers</button>
+  </div>
+</div>
+
+<div class="wrap layout">
+  <nav class="index" aria-label="Phases"><ol id="index"></ol></nav>
+  <main id="main"></main>
+</div>
+
+<dialog id="copy-dialog" aria-labelledby="copy-title">
+  <h2 id="copy-title" style="margin:0 0 8px;font-size:1rem">All answers</h2>
+  <p style="margin:0 0 8px;color:var(--muted);font-size:.88rem">Copying was not allowed here. Select the text below and copy it.</p>
+  <textarea id="copy-text" readonly></textarea>
+  <div class="row"><button type="button" class="btn" id="copy-close">Close</button></div>
+</dialog>
+
+<script>
+// The open questions for BRHMC, by phase. Edit here, then run: node docs/brhmc/page/build.js
+const PHASES = [
+  { id: "p1", title: "Phase 1 — Planning and the Indicative APP", who: "Planning Unit and the HoPE" },
+  { id: "p2", title: "Phase 2 — Budget allocation and the Final APP", who: "Budget Officer and Budget Unit" },
+  { id: "pre", title: "Before procurement — suppliers, BAC and MYCA", who: "BAC Secretariat, Legal, Planning" },
+  { id: "p3", title: "Phase 3 — From the Purchase Request to the Notice to Proceed", who: "BAC Secretariat, BAC Chairperson, Legal, HoPE" },
+  { id: "p4", title: "Phase 4 — The supplier portal", who: "BAC Secretariat, the Data Protection Officer, IT" },
+  { id: "p5", title: "Phase 5 — Reports", who: "HoPE, BAC Secretariat, the COA audit team, Records" },
+  { id: "p6", title: "Phase 6 — BAC proceedings and contract implementation", who: "BAC Secretariat, the Inspection and Acceptance unit, Accounting, HoPE" },
+  { id: "x", title: "Across all phases", who: "HoPE, IT, Records" },
+];
+
+const QUESTIONS = [
+  { id: "1.1", phase: "p1", urgent: true, ref: "C1", title: "How are project proposals ranked?", body: "Who prepares and scores the ranking: the HoPE, the Planning Officer, or a committee? The system lets the HoPE do it for now. What criteria are used? Is it a numeric score or an order set by judgement? How is a tie broken? When the HoPE selects projects, may the HoPE depart from the ranking, and must a reason be recorded?", unlocks: "the ranking portal and the HoPE's selection." },
+  { id: "1.2", phase: "p1", urgent: true, ref: "A1", title: "What does \"EPA\" mean?", body: "The term appears as something applied when the Indicative APP is prepared, and again as a condition before a Notice of Award. What is the full term, what does it require, and what should the system refuse to do while it is not met?", unlocks: "the Indicative APP condition and the Notice of Award." },
+  { id: "1.3", phase: "p1", ref: "G5", title: "The DBM submission package", body: "What format does DBM expect for the package (forms, order, layout)? Is it sent by hand, or through a DBM system? The system records only what staff report; it will not say a package reached DBM unless a real connection confirms it.", unlocks: "the official DBM package layout.", attach: true },
+  { id: "1.4", phase: "p1", ref: "A13", title: "Official planning forms", body: "Please attach the current approved layouts for the PPMP, BP 202, WFP and APP (blank or filled samples).", unlocks: "printouts that match the official forms.", attach: true },
+
+  { id: "2.1", phase: "p2", ref: "B5", title: "Supplemental APP", body: "When is a Supplemental APP prepared, who authorises it, and what is its approval route?", unlocks: "the Supplemental APP, which is not available until this is answered." },
+  { id: "2.2", phase: "p2", ref: "B1", title: "The Certificate of Availability of Funds (CAF)", body: "Please attach the current CAF form. How is the CAF number formatted, and does it restart every year? Who may issue or release a CAF? After issuance, may the certified amount change, and if so who decides and how?", unlocks: "the official CAF layout and the CAF release authority.", attach: true },
+  { id: "2.3", phase: "p2", ref: "B2", title: "When an allocation is not enough", body: "If a division needs more than its allocation, what is the approved path (amendment, partial funding, reallocation, other), and who authorises it? The system blocks overspending until it knows the legitimate exception." },
+  { id: "2.4", phase: "p2", ref: "B4", title: "Revising a confirmed allocation", body: "May a confirmed allocation be revised? Under whose authority, and does it need re-approval?" },
+
+  { id: "P.1", phase: "pre", ref: "A9", title: "Supplier registration documents", body: "Which documents must a supplier upload before approval? How long is each valid? If a document expires while a procurement is running, what happens: the supplier is blocked, the Secretariat is warned, or something else?", unlocks: "supplier approval, joining opportunities and bidding. Today the list is empty, so no supplier can be approved.", attach: true },
+  { id: "P.2", phase: "pre", ref: "A10", title: "Suspension and blacklisting", body: "Who may suspend or blacklist a supplier, on what grounds, and how is it lifted? Is a blacklisted supplier blocked automatically?" },
+  { id: "P.3", phase: "pre", ref: "D4", title: "Conflict-of-interest declarations", body: "Must every person assigned to a procurement (TWG member, observer, inspector) declare \"no conflict\" before acting? What must the declaration say? Before an award, what conflict checks are done, by whom, and what is recorded?", unlocks: "the declaration requirement and the pre-award conflict checklist." },
+  { id: "P.4", phase: "pre", ref: "G4", title: "Multi-Year Contractual Authority (MYCA)", body: "When is MYCA required? What information and evidence must the request carry? Who reviews and issues it? How is an issued MYCA amended or revised, and by whom?", unlocks: "MYCA rules, and MYCA revision, which is not available yet." },
+
+  { id: "3.1", phase: "p3", urgent: true, ref: "A2", title: "Who unlocks the sealed bids?", body: "Sealed bids are encrypted until the opening.\n- Option 1: the system holds the key and two authorised officers must act together to open.\n- Option 2: the key is split among BAC members and a minimum number must be present.\nWhich does BRHMC want? For option 2, how many hold a part and how many must be present?", unlocks: "sealed bid custody for live procurements." },
+  { id: "3.2", phase: "p3", urgent: true, ref: "A4", title: "Procurement modes", body: "Which modes does BRHMC use, and what decides which one applies (amount thresholds, nature of the item, other)? Please give the amounts and their issuance. The system only recommends; an authorised person decides.", unlocks: "the mode list and the recommendation. Today the list is empty." },
+  { id: "3.3", phase: "p3", urgent: true, title: "How are bids evaluated and ranked?", body: "What is the evaluation method for each mode? How are bids compared and ranked, and how is a tie broken?", unlocks: "the ranking of evaluated bids." },
+  { id: "3.4", phase: "p3", ref: "A3", title: "The bid opening", body: "How many BAC members make a quorum? Is a video recording of the opening required (the system refuses to proceed without it), or only attached when available? Who may observe, and what is recorded about them?" },
+  { id: "3.5", phase: "p3", ref: "A5", title: "Required documents at each stage", body: "For the Purchase Request, posting, bid submission, the completeness check at opening, evaluation, post-qualification, award, contract and Notice to Proceed: which documents are mandatory and which are conditional? An existing checklist is the easiest answer.", unlocks: "the completeness and post-qualification checklists, which are empty today.", attach: true },
+  { id: "3.6", phase: "p3", ref: "A6", title: "Deadlines and day counts", body: "Which steps have a period set by law or policy, and how long is each? Calendar days or working days? Which days are non-working for BRHMC, and where does that calendar come from?" },
+  { id: "3.7", phase: "p3", title: "Bidding documents fee and bid security", body: "- What is the fee for the bidding documents (by ABC bracket, or another basis)? Where is it paid and who records the receipt?\n- Which forms of bid security are accepted, and what amount or percentage of the ABC applies to each?\n- When is a bid security returned or released, and when is it rejected or forfeited? Who decides, and what is recorded?", unlocks: "the fee and security amounts shown to suppliers, and the release and rejection of bid security, which are not available yet." },
+  { id: "3.8", phase: "p3", title: "Changing a submitted bid", body: "Before the deadline, may a supplier change a bid it already submitted, or only withdraw it and submit a new one? Withdraw-and-resubmit works today." },
+  { id: "3.9", phase: "p3", ref: "A11", title: "Bid bulletins", body: "How is a \"material\" change decided, and by how much does it extend the deadline? How are bulletins numbered?" },
+  { id: "3.10", phase: "p3", ref: "A7", title: "When a procurement fails", body: "If no bids arrive, every bidder is disqualified, or the last qualified bidder fails post-qualification: what happens next, what is recorded, and who authorises the next step?" },
+  { id: "3.11", phase: "p3", ref: "A8", title: "Protests and motions for reconsideration", body: "Which steps stop while a protest is pending, and for how long? Who resolves it, and what restarts the process? Should the system refuse to continue, or warn and let an authorised person continue?" },
+  { id: "3.12", phase: "p3", ref: "D1, D2", title: "Signatures", body: "Is an approval inside the system accepted as a signature, or is a digital certificate or wet signature required? What is the signing order for a contract, and who signs and witnesses?", unlocks: "the contract signature sequence." },
+  { id: "3.13", phase: "p3", title: "Notice of Award and Notice to Proceed receipt", body: "Must the winning supplier acknowledge receipt of the Notice of Award and of the Notice to Proceed? How is receipt recorded (signed copy, date stamp, through the supplier portal), and does any period run from it?", unlocks: "supplier acknowledgement, which is not available yet." },
+  { id: "3.14", phase: "p3", ref: "A12", title: "PhilGEPS", body: "Is posting to PhilGEPS done by hand? Today staff record the reference number and the date, and the system describes it that way. Should it connect to PhilGEPS directly instead?" },
+  { id: "3.15", phase: "p3", ref: "A13", title: "Official procurement forms", body: "Please attach the current layouts for the Notice of Award, the contract and the Notice to Proceed.", attach: true },
+
+  { id: "4.1", phase: "p4", title: "Last day for clarification questions", body: "How many days before the bid deadline do supplier questions close?" },
+  { id: "4.2", phase: "p4", title: "What each opportunity tells suppliers", body: "Are the eligibility requirements and the list of documents to submit with a bid the same for every procurement of a mode, or set for each procurement? Who sets them? Today the portal points suppliers to the bidding documents." },
+  { id: "4.3", phase: "p4", ref: "D4, F3", title: "Beneficial ownership", body: "Must suppliers declare their beneficial owners? Which details (name, nationality, share, control, relationship to BRHMC staff, other)? Who may see the declaration?", unlocks: "the beneficial ownership form, which is hidden today." },
+  { id: "4.4", phase: "p4", ref: "F3, F4", title: "Privacy notice and public fields", body: "Please provide the privacy notice approved by the Data Protection Officer for supplier registration. Which fields of an opportunity may the public see?", attach: true },
+  { id: "4.5", phase: "p4", title: "Emails to suppliers", body: "Which address sends verification codes, password resets and notices to suppliers, through which mail service, and how long are sent messages kept?" },
+
+  { id: "5.1", phase: "p5", title: "Red flags", body: "Which delays should be reported as exceptions, and after how many days? For example: a CAF prepared but not issued, a scheduled date passed, a milestone overdue.", unlocks: "time-based red flags. The factual ones (protests, suspensions, expired documents) already show." },
+  { id: "5.2", phase: "p5", ref: "F2", title: "Exporting the audit trail", body: "Who may export the audit trail? Should the person confirm their password again before an export? How long must the audit trail be kept and available to COA?" },
+  { id: "5.3", phase: "p5", ref: "A13", title: "Report layouts", body: "Are there official formats for any of these reports: procurement pipeline, APP variance, budget utilisation, supplier compliance, audit trail, red flags? Until then, every export is marked \"official layout pending validation\".", attach: true },
+
+  { id: "6.1", phase: "p6", title: "Inspection and acceptance", body: "Who inspects deliveries, and who accepts them? Is there an Inspection and Acceptance Committee? May the same person both inspect and accept?" },
+  { id: "6.2", phase: "p6", ref: "B6", title: "Payment evidence", body: "For each payment status (in process, voucher prepared, paid), which accounting reference is recorded? Is there a finance system to connect to? Without one, payments are labelled \"recorded from accounting evidence\", never \"disbursed\"." },
+  { id: "6.3", phase: "p6", title: "Supplier performance rating", body: "How is a supplier's performance rated after a contract: the criteria, the scale, and who rates?", unlocks: "supplier ratings." },
+  { id: "6.4", phase: "p6", title: "BAC meeting agenda", body: "Is there a required agenda format or contents for BAC meetings? Who prepares and approves it?", unlocks: "agendas, which are not available yet.", attach: true },
+  { id: "6.5", phase: "p6", title: "Reminder lead times", body: "Working defaults are set today: documents 30 and 7 days before expiry, MYCA 30 days, calendar dates 3 and 1 days, milestones 7 and 1 days. Should any change, or be switched off?" },
+  { id: "6.6", phase: "p6", ref: "C6", title: "Optional modules", body: "Are the public transparency portal and framework agreements needed at launch, later, or not at all?" },
+
+  { id: "X.1", phase: "x", ref: "C2", title: "Approval and delegation matrix", body: "Who approves each record, in what order, and what authority is delegated? An existing matrix is the best answer.", attach: true },
+  { id: "X.2", phase: "x", ref: "C3", title: "Incompatible duties", body: "Which actions must never be done by the same person on the same procurement?" },
+  { id: "X.3", phase: "x", ref: "C4", title: "Organisation and visibility", body: "The current list of divisions and units and how they report, and who may see across offices.", attach: true },
+  { id: "X.4", phase: "x", ref: "E2, E3", title: "Staff sign-in", body: "Should staff sign in with an existing agency login, or with BPMS accounts? Is a second factor required, and which kind? How do staff reset a forgotten password?" },
+  { id: "X.5", phase: "x", ref: "E1, E4, F1", title: "Hosting, backups and records", body: "Where will BPMS run? How often are backups taken and how long are they kept? How much data loss, and how long a stoppage, is acceptable? How long must procurement records be kept, and what happens at the end of the period?" },
+  { id: "X.6", phase: "x", ref: "E8", title: "Security testing", body: "Who performs the penetration test, and how much notice do they need?" },
+];
+
+/*
+ * Answers are kept by the BPMS site (route /questions-store, backed by the Redis store connected
+ * in Vercel). The page polls for other people's answers and never overwrites a box being typed in.
+ */
+const STORE_URL = "/questions-store";
+const SAVE_DELAY = 1000;
+const POLL_MS = 5000;
+const answers = {};          // question id -> stored answer
+const cards = {};            // question id -> element references
+const dirty = new Set();     // questions with typing not yet saved
+const saving = {};           // question id -> promise chain of writes
+const timers = {};
+let readOnly = true, filter = "all", loaded = false, codeRequired = false, accessCode = "", myName = "";
+try { accessCode = localStorage.getItem("bpms-questions-code") || ""; myName = localStorage.getItem("bpms-questions-name") || ""; } catch {}
+
+const hasAnswer = (a) => Boolean(a && (a.text || "").trim());
+const stateOf = (qid) => (answers[qid]?.unsure ? "unsure" : hasAnswer(answers[qid]) ? "answered" : "open");
+const when = (iso) => new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child) node.append(child);
+  return node;
+}
+
+function bodyNode(text) {
+  const wrap = el("div", { class: "q-body" });
+  let list = null;
+  for (const line of text.split("\n")) {
+    if (line.startsWith("- ")) {
+      list ??= wrap.appendChild(el("ul"));
+      list.append(el("li", { text: line.slice(2) }));
+    } else {
+      list = null;
+      wrap.append(el("p", { text: line, style: "margin:0 0 4px" }));
+    }
+  }
+  return wrap;
+}
+
+function build() {
+  const main = document.getElementById("main");
+  const index = document.getElementById("index");
+
+  for (const phase of PHASES) {
+    const link = el("a", { href: "#" + phase.id }, el("span", { text: phase.title.replace(/ — .*/, "") }), el("span", { class: "count", id: "count-" + phase.id }));
+    link.title = phase.title;
+    index.append(el("li", { id: "nav-" + phase.id }, link));
+
+    const section = el("section", { class: "phase", id: phase.id });
+    section.append(el("div", { class: "phase-head" }, el("h2", { text: phase.title }), el("span", { class: "who", text: "Who answers: " + phase.who })));
+    const list = el("div", { class: "cards" });
+    section.append(list);
+
+    for (const q of QUESTIONS.filter((item) => item.phase === phase.id)) {
+      const top = el("div", { class: "q-top" }, el("span", { class: "q-num", text: q.id }), el("h3", { class: "q-title", text: q.title }));
+      if (q.urgent) top.append(el("span", { class: "tag urgent", text: "Urgent" }));
+      if (q.ref) top.append(el("span", { class: "tag", text: "First list: " + q.ref }));
+
+      const textarea = el("textarea", { id: "answer-" + q.id, "aria-label": "Answer to " + q.id + " " + q.title, placeholder: q.attach ? "Type the answer, and paste a link to the form or document. It saves by itself." : "Type the answer here. It saves by itself." });
+      textarea.disabled = true;
+      textarea.addEventListener("input", () => { dirty.add(q.id); schedule(q.id); });
+      textarea.addEventListener("blur", () => { if (dirty.has(q.id)) { clearTimeout(timers[q.id]); save(q.id); } });
+
+      const unsure = el("button", { type: "button", class: "chip", "aria-pressed": "false", text: "Not sure yet" });
+      unsure.disabled = true;
+      unsure.addEventListener("click", () => {
+        const next = unsure.getAttribute("aria-pressed") !== "true";
+        unsure.setAttribute("aria-pressed", String(next));
+        save(q.id, { unsure: next });
+      });
+
+      const meta = el("span", { class: "meta" });
+      const foot = el("div", { class: "q-foot" }, unsure);
+      if (q.attach) foot.append(el("span", { class: "hint", text: "Needs a document: paste its link above." }));
+      foot.append(meta);
+
+      const article = el("article", { class: "q", id: "q-" + q.id.replace(".", "-"), "data-state": "open" }, top, bodyNode(q.body));
+      if (q.unlocks) article.append(el("p", { class: "q-unlocks" }, el("b", { text: "Unlocks: " }), document.createTextNode(q.unlocks)));
+      article.append(textarea, foot);
+      list.append(article);
+      cards[q.id] = { article, textarea, unsure, meta };
+    }
+
+    main.append(section);
+  }
+}
+
+function setSaveState(text, kind = "") {
+  const node = document.getElementById("save-state");
+  node.textContent = text;
+  node.dataset.kind = kind;
+}
+
+function schedule(qid) {
+  setSaveState("Typing…");
+  clearTimeout(timers[qid]);
+  timers[qid] = setTimeout(() => save(qid), SAVE_DELAY);
+}
+
+function needName() {
+  if (myName.trim()) return false;
+  setSaveState("Not saved: enter your name and office first.", "error");
+  document.getElementById("name").focus();
+  return true;
+}
+
+function needCode() {
+  if (!codeRequired || accessCode) return false;
+  askForCode("Enter the access code you were given to save answers. This computer remembers it.");
+  setSaveState("Not saved: enter the access code first.", "error");
+  return true;
+}
+
+function save(qid, extra = {}) {
+  if (readOnly || needName() || needCode()) return;
+  const card = cards[qid];
+  const text = card.textarea.value;
+  const body = { text, unsure: answers[qid]?.unsure ?? false, ...extra, by: myName.trim().slice(0, 120), at: new Date().toISOString() };
+  const code = accessCode;
+  answers[qid] = body;
+  paint(qid);
+  setSaveState("Saving…");
+  // One write at a time per question.
+  saving[qid] = (saving[qid] ?? Promise.resolve()).then(async () => {
+    try {
+      const response = await fetch(STORE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: qid, value: body, code }) });
+      if (response.status === 403) {
+        // Only forget the code this save used: a newer one may have been entered meanwhile.
+        if (accessCode === code) {
+          accessCode = "";
+          try { localStorage.removeItem("bpms-questions-code"); } catch {}
+        }
+        dirty.add(qid);
+        askForCode("The access code was not accepted. Enter the code you were given to save answers.");
+        setSaveState("Not saved: the access code was not accepted.", "error");
+        return;
+      }
+      if (!response.ok) throw new Error("save failed");
+      if (card.textarea.value === text) dirty.delete(qid);
+      setSaveState("All answers saved");
+    } catch {
+      setSaveState("Could not save " + qid + ". Check your connection; it retries when you type again.", "error");
+    }
+  });
+  progress();
+}
+
+function paint(qid) {
+  const card = cards[qid];
+  const answer = answers[qid];
+  card.article.dataset.state = stateOf(qid);
+  card.unsure.setAttribute("aria-pressed", String(Boolean(answer?.unsure)));
+
+  // Never overwrite what this person is typing.
+  if (!dirty.has(qid) && document.activeElement !== card.textarea) card.textarea.value = answer?.text ?? "";
+
+  card.meta.textContent = answer?.at ? "Last saved" + (answer.by ? " by " + answer.by : "") + " · " + when(answer.at) : "";
+  applyFilter(qid);
+}
+
+function applyFilter(qid) {
+  const q = QUESTIONS.find((item) => item.id === qid);
+  const state = stateOf(qid);
+  const show = filter === "all" || (filter === "open" && state === "open") || (filter === "urgent" && q.urgent) || (filter === "unsure" && state === "unsure");
+  cards[qid].article.hidden = !show;
+}
+
+function progress() {
+  const done = QUESTIONS.filter((q) => stateOf(q.id) === "answered").length;
+  document.getElementById("meter").style.width = (100 * done / QUESTIONS.length) + "%";
+  document.getElementById("progress-text").textContent = done + " of " + QUESTIONS.length + " answered";
+  for (const phase of PHASES) {
+    const items = QUESTIONS.filter((q) => q.phase === phase.id);
+    const answered = items.filter((q) => stateOf(q.id) === "answered").length;
+    document.getElementById("count-" + phase.id).textContent = answered + "/" + items.length;
+    document.getElementById("nav-" + phase.id).classList.toggle("done", answered === items.length);
+    document.getElementById(phase.id).hidden = items.every((q) => cards[q.id].article.hidden);
+  }
+}
+
+function setFilter(next) {
+  filter = next;
+  for (const [id, value] of [["f-all", "all"], ["f-open", "open"], ["f-urgent", "urgent"], ["f-unsure", "unsure"]]) {
+    document.getElementById(id).setAttribute("aria-pressed", String(value === next));
+  }
+  QUESTIONS.forEach((q) => applyFilter(q.id));
+  progress();
+}
+
+function showNotice(text) {
+  const node = document.getElementById("access-notice");
+  node.textContent = text;
+  node.hidden = false;
+}
+
+function askForCode(message) {
+  const box = document.getElementById("code-box");
+  document.getElementById("code-message").textContent = message;
+  box.hidden = false;
+  document.getElementById("code-input").focus();
+}
+
+function unlock() {
+  readOnly = false;
+  for (const card of Object.values(cards)) {
+    card.textarea.disabled = false;
+    card.unsure.disabled = false;
+  }
+}
+
+function allAnswersText() {
+  const lines = ["BRHMC Open Questions — answers", ""];
+  for (const phase of PHASES) {
+    lines.push(phase.title, "");
+    for (const q of QUESTIONS.filter((item) => item.phase === phase.id)) {
+      const a = answers[q.id];
+      lines.push(q.id + " " + q.title + (a?.unsure ? "  [not sure yet]" : ""));
+      lines.push((a?.text || "").trim() || "(no answer yet)");
+      if (a?.by) lines.push("— " + a.by + ", " + when(a.at));
+      lines.push("");
+    }
+  }
+  return lines.join("\n");
+}
+
+async function load() {
+  try {
+    const response = await fetch(STORE_URL, { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || data.error) throw new Error(data.error || "load failed");
+    if (!data.configured) {
+      setSaveState("Answers unavailable", "error");
+      showNotice("Answers cannot be saved on this site yet: no store is connected. The questions can still be read.");
+      return false;
+    }
+    codeRequired = Boolean(data.codeRequired);
+    for (const qid of Object.keys(cards)) {
+      const incoming = data.answers?.[qid];
+      if (dirty.has(qid)) continue;
+      if (incoming) answers[qid] = incoming; else delete answers[qid];
+      paint(qid);
+    }
+    progress();
+    if (!loaded) {
+      loaded = true;
+      unlock();
+      setSaveState(Object.keys(data.answers || {}).length ? "Answers up to date" : "No answers yet");
+      if (codeRequired && !accessCode) askForCode("Enter the access code you were given to save answers. You can read without it.");
+    }
+    return true;
+  } catch {
+    if (!loaded) setSaveState("Answers could not load. Reload the page.", "error");
+    return false;
+  }
+}
+
+document.getElementById("copy-all").addEventListener("click", () => {
+  const text = allAnswersText();
+  const fallback = () => {
+    const box = document.getElementById("copy-text");
+    box.value = text;
+    document.getElementById("copy-dialog").showModal();
+    box.select();
+  };
+  try {
+    navigator.clipboard.writeText(text).then(() => setSaveState("Answers copied"), fallback);
+  } catch {
+    fallback();
+  }
+});
+document.getElementById("copy-close").addEventListener("click", () => document.getElementById("copy-dialog").close());
+document.getElementById("f-all").addEventListener("click", () => setFilter("all"));
+document.getElementById("f-open").addEventListener("click", () => setFilter("open"));
+document.getElementById("f-urgent").addEventListener("click", () => setFilter("urgent"));
+document.getElementById("f-unsure").addEventListener("click", () => setFilter("unsure"));
+
+const nameInput = document.getElementById("name");
+nameInput.value = myName;
+nameInput.addEventListener("input", () => {
+  myName = nameInput.value;
+  try { localStorage.setItem("bpms-questions-name", myName.trim()); } catch {}
+});
+document.getElementById("code-box").addEventListener("submit", (event) => {
+  event.preventDefault();
+  accessCode = document.getElementById("code-input").value.trim();
+  try { localStorage.setItem("bpms-questions-code", accessCode); } catch {}
+  document.getElementById("code-box").hidden = true;
+  setSaveState("Code saved. Type an answer to save it.");
+  for (const qid of dirty) save(qid);
+});
+
+build();
+progress();
+if (/^#p[0-9a-z]+$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+load().then(() => setInterval(() => { if (!document.hidden) load(); }, POLL_MS));
+</script>
+</body>
+</html>

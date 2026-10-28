@@ -27,7 +27,7 @@ Questions are grouped by phase, in the order a procurement moves through the sys
 *Who answers: Planning Unit and the HoPE*
 
 **1.1 URGENT — How are project proposals ranked? (C1)**
-What criteria are used? Is it a numeric score or an order set by judgement? How is a tie broken? When the HoPE selects projects, may the HoPE depart from the ranking, and must a reason be recorded?
+Who prepares and scores the ranking: the HoPE, the Planning Officer, or a committee? The system lets the HoPE do it for now. What criteria are used? Is it a numeric score or an order set by judgement? How is a tie broken? When the HoPE selects projects, may the HoPE depart from the ranking, and must a reason be recorded?
 
 *Unlocks:* the ranking portal and the HoPE's selection.
 
