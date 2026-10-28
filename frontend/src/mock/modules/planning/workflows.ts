@@ -410,6 +410,7 @@ const API_APP_ACTIONS: WorkflowActionDef<IndicativeApp>[] = [
     forbidSameActorAs: ["submit"],
     requiresReason: true,
     reasonLabel: "Confirm the Early Procurement Activity (EPA) check",
+    overridesGate: true,
     confirmMessage: "Approval needs a recorded confirmation of the EPA check until BRHMC defines the rule under RA 12009.",
     successMessage: "Indicative APP approved.",
   },

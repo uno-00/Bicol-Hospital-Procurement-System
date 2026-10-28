@@ -154,6 +154,7 @@ export const awardWorkflow = defineWorkflow<Award>({
         : "A numbered Notice of Award is generated for the winning bidder. Sending it to the supplier is done by staff and recorded separately.",
       requiresReason: PROCUREMENT_FROM_API,
       reasonLabel: PROCUREMENT_FROM_API ? "EPA confirmation (recorded as the override reason)" : undefined,
+      overridesGate: PROCUREMENT_FROM_API,
       successMessage: "Notice of Award issued.",
       guard: (record) => protestBlocker(record.activityId, record.protest.status) ?? supplierBlocker(record.supplierId),
       patch: (_record, context) => ({ noaNo: nextNoaNumber(), noaIssuedAt: context.at, noaIssuedByName: context.actorName }),

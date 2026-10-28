@@ -38,6 +38,8 @@ export interface WorkflowActionDef<R extends MockRecord = MockRecord> {
   successMessage?: string;
   /** Segregation of duties: refuse if this actor performed any of these action codes on the record. */
   forbidSameActorAs?: string[];
+  /** True when the server records the reason as a gate override, which asks for step-up like workflow.gate.override. */
+  overridesGate?: boolean;
   /** True when only an agency-wide user may take the action on this record, e.g. consolidating the agency-wide PPMP. */
   agencyWideOnly?: (record: R) => boolean;
   /** A business gate. Return a message to block the action, or null to allow it. */
@@ -149,7 +151,7 @@ export function evaluateActions<R extends MockRecord>(
         permitted: reasons.length === 0,
         reasons,
         blockedBy,
-        stepUp: STEP_UP_PERMISSIONS.has(action.permission),
+        stepUp: STEP_UP_PERMISSIONS.has(action.permission) || (action.overridesGate === true && STEP_UP_PERMISSIONS.has("workflow.gate.override")),
       };
     });
 }
