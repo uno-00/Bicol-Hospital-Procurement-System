@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { BACKEND_ON, BUDGET_API_COLLECTIONS, BUDGET_FROM_API, PLANNING_API_COLLECTIONS, PLANNING_FROM_API, PROCUREMENT_FROM_API } from "@/config/env";
-import { mapCommittees, mapMeetings, mapMyca, mapResolutions, mapTwgAssignments } from "@/lib/api/bac-sync";
+import { mapActivityAssignments, mapCommittees, mapMeetings, mapMyca, mapResolutions, mapTwgAssignments } from "@/lib/api/bac-sync";
 import { ApiError, apiGet, errorMessage } from "@/lib/api/client";
 import { signOut } from "@/mock/session";
 import { bidderStanding } from "@/mock/modules/bidding/rules";
@@ -379,6 +379,7 @@ function mapProcurementWorkspace(workspace: { collections: Record<string, Row[]>
   mapped.contracts = mapList(c.contracts, (row) => mapContract(row, c, mapped));
   mapped.bacCommittees = mapCommittees(c.bacCommittees, new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()));
   mapped.twgAssignments = mapTwgAssignments(c.twgAssignments, (c.procurementActivities ?? []) as Row[]);
+  mapped.activityAssignments = mapActivityAssignments(c.twgAssignments);
   mapped.bacMeetings = mapMeetings(c.bacMeetings);
   mapped.bacResolutions = mapResolutions(c.bacResolutions);
   mapped.mycaRequests = mapMyca(c.mycaRequests, officeIdOf);

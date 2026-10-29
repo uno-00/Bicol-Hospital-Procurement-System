@@ -23,6 +23,7 @@ import { CloseoutPanel } from "@/features/contracts/contract/closeout-panel";
 import { CONTRACT_DOCUMENT_KINDS, CONTRACT_VIEW_PERMISSIONS, changeContract, newDocument, withDocument } from "@/features/contracts/contract/contract-ops";
 import { DeliveriesPanel } from "@/features/contracts/contract/deliveries-panel";
 import { ImplementationPanel } from "@/features/contracts/contract/implementation-panel";
+import { InspectorsCard } from "@/features/contracts/contract/inspectors-card";
 import { NtpPanel } from "@/features/contracts/contract/ntp-panel";
 import { ContractOverview, SignaturesPanel } from "@/features/contracts/contract/overview-signatures";
 import { PaymentsPanel } from "@/features/contracts/contract/payments-panel";
@@ -343,6 +344,8 @@ function ContractDetail() {
           >
             {gates ? <GateList title={gates.title} items={gates.items} /> : null}
           </WorkflowCard>
+
+          {PROCUREMENT_FROM_API ? <InspectorsCard activityId={current.activityId} /> : null}
 
           <Card title="Linked records">
             <ul className="divide-y divide-slate-100">

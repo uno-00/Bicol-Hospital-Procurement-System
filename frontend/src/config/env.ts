@@ -51,6 +51,7 @@ export const PROCUREMENT_API_COLLECTIONS = [
   "contracts",
   "bacCommittees",
   "twgAssignments",
+  "activityAssignments",
   "bacMeetings",
   "bacResolutions",
   "mycaRequests",

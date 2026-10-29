@@ -87,6 +87,33 @@ export function mapCommittees(rows: unknown, today: string): Row[] {
 }
 
 /**
+ * Inspectors and observers assigned to a procurement. They are not TWG, so
+ * they are kept as one row per person, released ones included.
+ */
+export function mapActivityAssignments(rows: unknown): Row[] {
+  return list(rows)
+    .filter((row) => row.role === "inspector" || row.role === "observer")
+    .map((row) => ({
+      id: String(row.id),
+      status: row.releasedAt ? "released" : "active",
+      activityId: String(row.activityId),
+      role: row.role,
+      userId: userIdOf(row.userId),
+      email: row.userId,
+      name: row.name ?? nameOf(row.userId) ?? "",
+      assignedAt: row.assignedAt ?? "",
+      assignedByName: nameOf(row.assignedBy) ?? "",
+      releasedAt: row.releasedAt ?? undefined,
+      releaseReason: row.releaseReason ?? undefined,
+      officeId: null,
+      history: [],
+      documents: [],
+      createdAt: row.assignedAt ?? "",
+      updatedAt: row.releasedAt ?? row.assignedAt ?? "",
+    }));
+}
+
+/**
  * TWG teams: the backend assigns one person at a time; the screens show the
  * team assigned to each procurement. Observers and inspectors are not TWG.
  */
