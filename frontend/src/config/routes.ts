@@ -24,6 +24,7 @@ export const routes = {
   rankingRound: (id: string) => `/planning/ranking/${id}`,
   indicativeApp: "/planning/app",
   indicativeAppDetail: (id: string) => `/planning/app/${id}`,
+  indicativeAppPrint: (id: string) => `/planning/app/${id}/print`,
   dbmPackages: "/planning/dbm-packages",
 
   funds: "/budget/funds",
@@ -34,6 +35,7 @@ export const routes = {
   finalPpmpDetail: (id: string) => `/budget/final-ppmp/${id}`,
   finalApp: "/budget/final-app",
   finalAppDetail: (id: string) => `/budget/final-app/${id}`,
+  finalAppPrint: (id: string) => `/budget/final-app/${id}/print`,
   cafs: "/budget/cafs",
   caf: (id: string) => `/budget/cafs/${id}`,
   cafPrint: (id: string) => `/budget/cafs/${id}/print`,

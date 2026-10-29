@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, BookCheck, Lock } from "lucide-react";
+import { ArrowLeft, BookCheck, Lock, Printer } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -193,6 +193,13 @@ function AppDetail() {
         title={`${app.title} — version ${app.version}`}
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "Final APP", href: routes.finalApp }, { label: app.number }]}
         badges={<WorkflowStatusBadge workflow={finalAppWorkflow} status={app.status} size="md" />}
+        actions={
+          app.items.length > 0 ? (
+            <LinkButton href={routes.finalAppPrint(app.id)} variant="secondary" icon={Printer}>
+              Print APP form
+            </LinkButton>
+          ) : undefined
+        }
         meta={
           <>
             <MetaItem>

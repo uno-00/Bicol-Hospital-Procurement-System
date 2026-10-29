@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { BookOpenCheck, FilePlus2, GitBranch } from "lucide-react";
+import { BookOpenCheck, FilePlus2, GitBranch, Printer } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Money, RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
@@ -186,6 +186,13 @@ function AppContent() {
         title={app.title}
         breadcrumbs={[{ label: "Planning" }, { label: "Indicative APP", href: routes.indicativeApp }, { label: appLabel(app) }]}
         badges={<WorkflowStatusBadge workflow={appWorkflow} status={app.status} size="md" />}
+        actions={
+          app.items.length > 0 ? (
+            <LinkButton href={routes.indicativeAppPrint(app.id)} variant="secondary" icon={Printer}>
+              Print APP form
+            </LinkButton>
+          ) : undefined
+        }
         meta={
           <>
             <MetaItem>
