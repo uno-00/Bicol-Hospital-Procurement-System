@@ -56,7 +56,8 @@ function hasDraft(contract: Contract): boolean {
 }
 
 /** The business gates in front of the next decision, shown above the actions. */
-function gatesFor(contract: Contract): { title: string; items: GateItem[] } | null {
+/** inspectorAssigned is null for people who are not served the BAC assignments. */
+function gatesFor(contract: Contract, inspectorAssigned: boolean | null): { title: string; items: GateItem[] } | null {
   const scheduleOk = compareAmounts(milestoneTotal(contract), contract.amount) === 0;
   const security = currentSecurity(contract);
   const securityHint = security ? `${security.referenceNo} · ${SECURITY_STATUS[security.status].label}` : "Not yet posted by the supplier";
@@ -109,6 +110,16 @@ function gatesFor(contract: Contract): { title: string; items: GateItem[] } | nu
         ],
       };
     case "ntp_issued":
+      if (PROCUREMENT_FROM_API) {
+        return {
+          title: "Before the first delivery",
+          items: [
+            { label: "At least one milestone", ok: contract.milestones.length > 0, hint: "Milestones tab" },
+            ...(inspectorAssigned === null ? [] : [{ label: "Inspector assigned", ok: inspectorAssigned, hint: "Inspectors card" }]),
+          ],
+        };
+      }
+
       return {
         title: "Before implementation starts",
         items: [
@@ -196,6 +207,7 @@ function ContractDetail() {
   const contract = useRecord<Contract>("contracts", id);
   const awards = useCollection<Award>("awards");
   const activities = useCollection<ActivityRow>("procurementActivities");
+  const assignments = useCollection<{ activityId: string; role: string; status: string }>("activityAssignments");
   const [tab, setTab] = useState<string | null>(null);
 
   if (!user) {
@@ -228,7 +240,7 @@ function ContractDetail() {
   const spine = current.projectKey ? SPINE_BY_KEY.get(current.projectKey) : undefined;
   const requested = tab ?? searchParams.get("tab") ?? "overview";
   const activeTab = TAB_IDS.includes(requested) ? requested : "overview";
-  const gates = gatesFor(current);
+  const gates = gatesFor(current, !can("bac.activity.view") ? null : assignments.some((item) => item.activityId === current.activityId && item.role === "inspector" && item.status === "active"));
 
   function onDone(toStatus: string) {
     const actor = actorOf(sessionUser);

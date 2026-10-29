@@ -206,7 +206,14 @@ export const contractWorkflow = defineWorkflow<Contract>({
     legal_review: { label: "Legal review", tone: "info", description: "The Legal Unit is reviewing the contract before it goes to signature." },
     for_signature: { label: "For signature", tone: "info", description: "Cleared by Legal. Signatures are recorded in the configured order; the HoPE's signature completes the ladder." },
     signed: { label: "Signed — NTP pending", tone: "info", description: "All signatures recorded. The HoPE issues the Notice to Proceed once the performance security is validated." },
-    ntp_issued: { label: "NTP issued", tone: "info", description: "Notice to Proceed issued. Implementation starts once the supplier's receipt of the NTP is recorded." },
+    ntp_issued: {
+      label: "NTP issued",
+      tone: "info",
+      // The connected system has no NTP receipt step yet (BRHMC question 3.13); the first delivery starts implementation.
+      description: PROCUREMENT_FROM_API
+        ? "Notice to Proceed issued. Add the milestones and assign the inspector; implementation starts when the first delivery is recorded."
+        : "Notice to Proceed issued. Implementation starts once the supplier's receipt of the NTP is recorded.",
+    },
     implementing: { label: "Implementing", tone: "info", description: "Deliveries, inspections, acceptance decisions and payment status are recorded against the milestones." },
     completed: { label: "Completed", tone: "success", description: "Every deliverable accepted. Close-out evidence and the supplier rating are being completed." },
     closed: { label: "Closed", tone: "neutral", terminal: true, description: "Contract closed out. The record is read-only and kept for audit." },

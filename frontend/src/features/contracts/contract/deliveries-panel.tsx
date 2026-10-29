@@ -235,7 +235,13 @@ export function DeliveriesPanel({ contract }: { contract: Contract }) {
           <KeyFigure label="Rejected" value={count("rejected")} tone={count("rejected") > 0 ? "danger" : "neutral"} />
         </div>
 
-        {BEFORE_IMPLEMENTATION.has(contract.status) ? (
+        {PROCUREMENT_FROM_API ? (
+          !open && BEFORE_IMPLEMENTATION.has(contract.status) ? (
+            <Alert tone="info" title="Deliveries open when the Notice to Proceed is issued">
+              The first delivery recorded after the Notice to Proceed starts implementation.
+            </Alert>
+          ) : null
+        ) : BEFORE_IMPLEMENTATION.has(contract.status) ? (
           <Alert tone="info" title="Deliveries open when implementation starts">
             Implementation starts after the supplier&apos;s receipt of the Notice to Proceed is recorded.
           </Alert>
