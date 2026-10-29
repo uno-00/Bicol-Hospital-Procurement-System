@@ -551,8 +551,8 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P6-03 · Milestones and inspector assignment**
 Sign in as: 1) Procurement — Rhea Salvador (r.salvador@bpms.local), 2) Radiology — Dr. Joel Morales (j.morales@bpms.local), 3) Inspector — Rolando Mendoza (r.mendoza@bpms.local), 4) BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
 Screen: Contracts → the contract
-Steps: 1. As Rhea Salvador, add a milestone "Delivery of the radiography system", due in 30 days. 2. As Dr. Joel Morales, try to add a milestone (negative). 3. As Rolando Mendoza, try to record a delivery (negative: not assigned yet). 4. As Carmela De Guzman, open the contract, click **Assign** on the Inspectors card, choose Rolando Mendoza and click **Assign inspector**. 5. As Rolando Mendoza, open the contract.
-Expected: Steps 2 and 3 are refused. After step 4, the inspector sees the contract but not the bids.
+Steps: 1. As Rhea Salvador, add a milestone "Delivery of the radiography system", due in 30 days. 2. As Dr. Joel Morales, try to add a milestone (negative). 3. As Rolando Mendoza, try to record a delivery (negative: not assigned yet). 4. As Carmela De Guzman, open the contract, click **Assign** on the Inspectors card, choose Rolando Mendoza and click **Assign inspector**. 5. Sign out. As Rolando Mendoza, click **Contracts** in the left menu, then click the radiography contract in the list.
+Expected: Steps 2 and 3 are refused. After step 4, the radiography contract appears in Rolando Mendoza's Contracts list and opens; he cannot see the bids.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P6-04 · Delivery, inspection, acceptance**
