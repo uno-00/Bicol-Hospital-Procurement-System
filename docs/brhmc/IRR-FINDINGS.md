@@ -62,7 +62,7 @@ What this means for BPMS:
 | 3.4 | Bid opening | IRR answers | Sec. 58. Sec. 38: **video recording is mandatory** for Competitive Bidding of Goods above ₱10M (works above ₱20M, consulting above ₱5M), covering pre-procurement, pre-bid, opening and BAC meetings; the conference may not start without it; livestream of preliminary examination and opening; keep recordings 5 years. |
 | 3.5 | Required documents | IRR answers | Sec. 54.2–54.4 (envelopes), 63.2 (post-qualification), 66.5 (after NOA). |
 | 3.6 | Deadlines | IRR answers | See the table in part 3. |
-| 3.7 | Bid docs fee, bid security | IRR answers (one table to verify) | Sec. 47.4: fee per GPPB guidelines, paid on bid submission; documents downloadable from the website and PhilGEPS. Sec. 56.1: bid security for competitive modes; missing security disqualifies. 56.3: at least 3 acceptable forms incl. Bid Securing Declaration. **The 56.2 percentage table came out jumbled in the text extraction; read it on the printed page before loading it.** |
+| 3.7 | Bid docs fee, bid security | IRR answers (one table to verify) | Sec. 47.4: fee per GPPB guidelines, paid on bid submission; documents downloadable from the website and PhilGEPS. Sec. 56.1: bid security for competitive modes; missing security disqualifies. 56.3: at least 3 acceptable forms incl. Bid Securing Declaration. 56.2: cash 2% of the ABC; bank draft, guarantee or letter of credit 5%; surety bond 5% (see part 5). |
 | 3.8 | Changing a bid | IRR answers | Sec. 55.1: modify only before the deadline; the original is not retrieved; the new one is marked "modification". 55.2: withdraw by letter before the deadline; a withdrawn bidder may not bid again for that contract. |
 | 3.9 | Bid bulletins | IRR answers | Sec. 51.5: clarification requests in writing at least 10 days before the deadline; Bid Bulletin signed by the BAC Chairperson at least 7 days before; posted on PhilGEPS, premises and website. Sec. 51.4: amendments by Supplemental Bid Bulletin at least 7 days before. |
 | 3.10 | Failed procurement | IRR answers | Sec. 64.1: no bids, all ineligible, no responsive bid, or winner refuses. 64.2–64.3: End-User review, revise, re-bid with re-publication. 64.5: after a second failure, negotiated procurement. Sec. 65: single responsive bid may be awarded. |
@@ -124,6 +124,16 @@ What this means for BPMS:
 | Opening video: not required before opening | Required before the conference starts, for Goods above ₱10M under Competitive Bidding (38.1, 38.3). |
 | "EPA" gate on Indicative APP approval | No basis; see part 1. |
 
-## 5. Not yet read
+## 5. Latest rules checked (29 October 2026)
+
+- GPPB published "RA 12009 and its IRR, 1st Edition, as of 30 March 2026" (gppb.gov.ph/wp-content/uploads/2026/05/IRR-of-RA-12009-1st-Edition.pdf). The IRR text in it matches the copy used above on every point checked. It adds the GPPB resolutions issued since.
+- The IRR was approved by GPPB Resolution No. 02-2025 (4 February 2025, published 10 February 2025).
+- **Bid security (Sec. 56.2), read from the 2026 edition:** cash or cashier's/manager's check 2% of the ABC; bank draft, guarantee or irrevocable letter of credit 5%; surety bond 5%. A Bid Securing Declaration is also accepted.
+- **Standard forms are GPPB's, and mandatory** (Sec. 6.2; GPPB Resolution No. 03-2025, 14 May 2025, published 23 June 2025). Published at gppb.gov.ph/ngpa-standard-forms: Indicative/Final/Updated APP (xlsx), PPMP (xlsx), Market Scoping (docx), Bid Form, Bid Securing Declaration, Contract Form, Omnibus Sworn Statement, Performance Securing Declaration, Price Schedules. Resolution 03-2025 also lists Abstract of Bids, Notice of Award, Supplemental Bid Bulletin, Suspension Order, Blacklisting Order and an Early Procurement Activity Compliance Form, among others.
+- **The GPPB APP form** has a per-project column "To be covered by an Early Procurement Activity? (Yes/No)", a total for EPA projects, and signatures: prepared by the BAC Secretariat, recommended by the BAC Chairperson for the BAC, approved by the HoPE.
+- **Transition:** RA 12009 Sec. 113 gives agencies three years from the approval of the standard forms to comply fully (GPPB Resolution No. 05-2025, Circular No. 01-2025).
+- Other 2025–2026 resolutions: beneficial ownership registry through PhilGEPS (11-2025), procurement mode decision tree (12-2025), documentary requirements for specific modes (10-2026, an appendix to the IRR), framework agreements (12-2026), tied bids (08-2026).
+
+## 6. Not yet read
 
 Sections 9, 13–25, 27–33, 35–37, 40, 43–46, 52–53, 61 (detail), 62, 68–80, 87–116. Sec. 68 (performance security), 71 (contract implementation, inspection, payment) and 90 (warranty) matter for Phase 3 and 6 and are next.
