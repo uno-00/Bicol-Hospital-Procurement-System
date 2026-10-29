@@ -572,7 +572,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P6-06 · Payment tracking**
 Sign in as: Accountant — Teresita Aquino (t.aquino@bpms.local)
 Screen: Contracts → the contract → Payments
-Steps: 1. Try to record a payment of 5,000,000.00, above the contract (negative). 2. Record a payment of 4,700,000.00 with an evidence reference, e.g. "DV-TEST-001". 3. Move it to **voucher prepared**, then **paid (recorded)**, each with an evidence reference. 4. Try to move it back (negative).
+Steps: 1. Try to record a payment of 5,000,000.00, above the contract (negative). 2. Record a payment of 4,700,000.00 with an evidence reference, e.g. "DV-TEST-001". 3. Click **Update to “Voucher prepared”**, then **Update to “Paid per Accounting records”**, each with an evidence reference. 4. Try to move it back (negative).
 Expected: Steps 1 and 4 are refused. The screen says the payment is recorded from accounting evidence; BPMS never claims to have paid.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
