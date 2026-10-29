@@ -579,7 +579,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P6-07 · Close-out and rating**
 Sign in as: 1) Admin — Kevin Dizon (k.dizon@bpms.local), 2) Procurement — Rhea Salvador (r.salvador@bpms.local), 3) Radiology — Dr. Joel Morales (j.morales@bpms.local)
 Screen: Contracts → the contract
-Steps: 1. As Kevin Dizon, try to close out the contract (negative). 2. As Rhea Salvador, click **Record close-out** with an evidence reference. 3. As Dr. Joel Morales, rate the supplier: quality, timeliness and compliance, each from 1 to 5.
+Steps: 1. As Kevin Dizon, try to close out the contract (negative). 2. As Rhea Salvador, click **Record close-out** with an evidence reference. 3. As Dr. Joel Morales, open the contract, go to the **Close-out & rating** tab, and under Supplier performance rating score quality, timeliness and compliance, each from 1 to 5, add a comment and click **Record rating**.
 Expected: The administrator is refused. The contract is closed out, and the rating is saved and averaged.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 

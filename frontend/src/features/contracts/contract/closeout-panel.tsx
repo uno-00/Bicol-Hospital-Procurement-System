@@ -339,7 +339,9 @@ export function CloseoutPanel({ contract, onDone }: { contract: Contract; onDone
   const { user, can } = useSession();
   const autoChecks = closeoutAutoChecks(contract);
   const before = contract.status !== "completed" && contract.status !== "closed";
-  const canRate = contract.status === "completed" && !contract.rating && can("contract.performance.rate") && user !== null && canSeeOffice(user, contract.officeId);
+  // The connected backend also accepts the rating after close-out.
+  const ratable = contract.status === "completed" || (PROCUREMENT_FROM_API && contract.status === "closed");
+  const canRate = ratable && !contract.rating && can("contract.performance.rate") && user !== null && canSeeOffice(user, contract.officeId);
   const canPrepare = contract.status === "completed" && can("contract.closeout.record");
 
   return (
