@@ -24,8 +24,8 @@ import { PROCUREMENT_FROM_API } from "@/config/env";
 import { recordVariation } from "@/lib/api/procurement-commands";
 import { changeContract, newDocument, withDocument } from "./contract-ops";
 
-/** Variations are recorded from signature until completion. */
-const OPEN_STATES = new Set(["signed", "ntp_issued", "implementing"]);
+/** Variations are recorded from signature until completion; the connected backend also accepts them on a completed contract, until close-out. */
+const OPEN_STATES = new Set(PROCUREMENT_FROM_API ? ["signed", "ntp_issued", "implementing", "completed"] : ["signed", "ntp_issued", "implementing"]);
 
 /** "+₱12,000.00", "−₱5,000.00" or "₱0.00". */
 function signedMoney(amount: string): string {
@@ -172,7 +172,7 @@ export function VariationsPanel({ contract }: { contract: Contract }) {
         </ul>
       )}
 
-      {mayRecord && !canRecord ? <p className="text-xs text-slate-500">Variations can be recorded from signature until completion.</p> : null}
+      {mayRecord && !canRecord ? <p className="text-xs text-slate-500">{PROCUREMENT_FROM_API ? "Variations can be recorded from signature until close-out." : "Variations can be recorded from signature until completion."}</p> : null}
 
       {open ? <RecordVariationModal contract={contract} onClose={() => setOpen(false)} /> : null}
     </div>

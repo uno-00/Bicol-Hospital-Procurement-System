@@ -565,7 +565,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P6-05 · Contract variation**
 Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
 Screen: Contracts → the contract → Variations
-Steps: 1. Record a time extension of 15 days with the authority reference "HoPE approval (test)".
+Steps: 1. On the Variations tab, click **Record variation**. Type: Time extension, 15 days, authority reference "HoPE approval (test)", and the other required fields. Click **Record variation** in the window to save it.
 Expected: A new contract version is created; the signed version is unchanged and still visible.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
