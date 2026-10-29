@@ -5,6 +5,8 @@ import { openActivity as openProcurementActivity, uploadPrDocument } from "@/lib
 import { Suspense, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, FileSearch } from "lucide-react";
+import { PrintableSheet, PrintButton } from "@/features/contracts/print";
+import { PurchaseRequestForm } from "@/features/procurement/pr-form";
 import { AccessDenied, FullPageLoader, RequirePermission } from "@/components/access/guards";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -29,7 +31,7 @@ import { newId, nowIso } from "@/mock/actions";
 import { useCollection, useRecord } from "@/mock/hooks";
 import type { ProcurementActivity, PurchaseRequest } from "@/mock/modules/procurement/types";
 import { prWorkflow } from "@/mock/modules/procurement/workflows";
-import { canSeeOffice, officeName } from "@/mock/people";
+import { canSeeOffice, officeName, USERS } from "@/mock/people";
 import { documentRef } from "@/mock/seed-helpers";
 import { actorOf, useSession } from "@/mock/session";
 import type { ActivityStage } from "@/mock/spine";
@@ -131,6 +133,7 @@ function PurchaseRequestContent() {
     { id: "details", label: "Details & items", count: pr.lineItems.length },
     { id: "market", label: "Market study", count: pr.marketStudy.quotations.length },
     { id: "tor", label: "TOR" },
+    { id: "form", label: "PR form" },
     { id: "documents", label: "Documents", count: pr.documents.length },
     { id: "history", label: "History" },
   ];
@@ -179,6 +182,18 @@ function PurchaseRequestContent() {
           <PrMarketSection pr={pr} canEdit={editable && (can("procurement.pr.update") || can("procurement.market_study.manage"))} canSeeSuppliers={can("supplier.record.view")} />
         ) : null}
         {tab === "tor" ? <PrTorSection pr={pr} canEdit={editable && (can("procurement.pr.update") || can("procurement.tor.manage"))} /> : null}
+        {tab === "form" ? (
+          <>
+            <Card title="Purchase Request form" description="The request as a printed form, for signature on paper." actions={<PrintButton label="Print PR" />} />
+            <PrintableSheet watermark={pr.status === "draft" ? "Draft" : undefined}>
+              <PurchaseRequestForm
+                pr={pr}
+                requesterTitle={USERS.find((person) => person.id === pr.requestedById || person.email === pr.requestedById || person.name === pr.requestedByName)?.title}
+                approverTitle={USERS.find((person) => person.name === pr.approvedByName)?.title}
+              />
+            </PrintableSheet>
+          </>
+        ) : null}
         {tab === "documents" ? (
           <Card title="Documents" description="An approved version is never overwritten.">
             <DocumentList

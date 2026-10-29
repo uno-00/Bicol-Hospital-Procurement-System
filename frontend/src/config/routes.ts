@@ -33,6 +33,7 @@ export const routes = {
   ledger: "/budget/ledger",
   finalPpmp: "/budget/final-ppmp",
   finalPpmpDetail: (id: string) => `/budget/final-ppmp/${id}`,
+  finalPpmpPrint: (id: string) => `/budget/final-ppmp/${id}/print`,
   finalApp: "/budget/final-app",
   finalAppDetail: (id: string) => `/budget/final-app/${id}`,
   finalAppPrint: (id: string) => `/budget/final-app/${id}/print`,

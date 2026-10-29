@@ -50,15 +50,19 @@ function Signatory({ caption, name, position, unitLabel, date }: { caption: stri
   );
 }
 
+/** A line of the form. A Final PPMP line carries its decided mode instead of the indicative one. */
+export type PpmpPrintLine = PpmpLine & { modeLabel?: string };
+
 interface RowProps {
-  line: PpmpLine;
+  line: PpmpPrintLine;
   proposal?: Proposal;
   fiscalYear: number;
-  ppmp: IndicativePpmp;
+  ppmp: Pick<IndicativePpmp, "revisionReason" | "version">;
 }
 
 function Row({ line, proposal, fiscalYear, ppmp }: RowProps) {
-  const mode = indicativeModeFor(line.amount, proposal?.spineKey);
+  const indicative = indicativeModeFor(line.amount, proposal?.spineKey);
+  const mode = line.modeLabel ? { label: line.modeLabel, code: /competitive bidding/i.test(line.modeLabel) ? "competitive_bidding" : "other" } : indicative;
   const schedule = scheduleFor(fiscalYear, line.schedule);
   const items = proposal ? proposal.lineItems.filter((item) => (item.expenseClass ?? proposal.expenseClass) === line.expenseClass) : [];
   const multiYear = proposal && proposal.yearAmounts.length > 1;
@@ -131,8 +135,11 @@ export function PpmpPrintForm({
   preparedBy,
   preparedPosition,
   preparedOn,
+  final = false,
 }: {
-  ppmp: IndicativePpmp;
+  ppmp: Pick<IndicativePpmp, "scope" | "officeId" | "divisionId" | "fiscalYear" | "version" | "totalAmount" | "revisionReason"> & { lines: PpmpPrintLine[] };
+  /** Ticks the Final box instead of Indicative. */
+  final?: boolean;
   proposals: Map<string, Proposal>;
   preparedBy: string;
   preparedPosition: string;
@@ -151,10 +158,10 @@ export function PpmpPrintForm({
       </h1>
       <p className="mt-1 flex items-center justify-center gap-8 text-xs font-bold uppercase">
         <span className="inline-flex items-center gap-2">
-          {planBox(true)} Indicative
+          {planBox(!final)} Indicative
         </span>
         <span className="inline-flex items-center gap-2">
-          {planBox(false)} Final
+          {planBox(final)} Final
         </span>
       </p>
 

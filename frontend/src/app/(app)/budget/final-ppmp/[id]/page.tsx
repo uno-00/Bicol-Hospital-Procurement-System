@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Pencil, Printer, Trash2 } from "lucide-react";
 import { AccessDenied, RequirePermission } from "@/components/access/guards";
 import { Badge } from "@/components/ui/badge";
 import { IconButton, LinkButton } from "@/components/ui/button";
@@ -277,6 +277,13 @@ function PpmpDetail() {
         title={ppmp.title}
         breadcrumbs={[{ label: "Dashboard", href: routes.dashboard }, { label: "Budget" }, { label: "Final PPMP / WFP", href: routes.finalPpmp }, { label: ppmp.number }]}
         badges={<WorkflowStatusBadge workflow={finalPpmpWorkflow} status={ppmp.status} size="md" />}
+        actions={
+          ppmp.items.length > 0 ? (
+            <LinkButton href={routes.finalPpmpPrint(ppmp.id)} variant="secondary" icon={Printer}>
+              Print PPMP form
+            </LinkButton>
+          ) : undefined
+        }
         meta={
           <>
             <MetaItem>

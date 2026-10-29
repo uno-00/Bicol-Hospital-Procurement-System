@@ -25,6 +25,8 @@ import type { Award, Contract, SignatureStep } from "@/mock/modules/contracts/ty
 import { officeName } from "@/mock/people";
 import { actorOf, useSession } from "@/mock/session";
 import { AWARD_PERMISSIONS } from "../award/award-sections";
+import { ContractDocument } from "../contract-document";
+import { PrintableSheet, PrintButton } from "../print";
 import { HonestyNote, PendingValue, notFuture } from "../shared";
 
 export function ContractOverview({ contract, award }: { contract: Contract; award?: Award }) {
@@ -113,78 +115,83 @@ export function SignaturesPanel({ contract }: { contract: Contract }) {
   const open = contract.status === "for_signature";
 
   return (
-    <Card title="Signatures" description="Recorded in the configured order; the HoPE's signature completes the ladder.">
-      <div className="space-y-5">
-        <HonestyNote badge="Not a digital signature">Each rung records who approved and when; the printed contract carries the wet signatures.</HonestyNote>
+    <div className="space-y-4">
+      <Card title="Signatures" description="Recorded in the configured order; the HoPE's signature completes the ladder." actions={<PrintButton label="Print contract" />}>
+        <div className="space-y-5">
+          <HonestyNote badge="Not a digital signature">Each rung records who approved and when; the printed contract carries the wet signatures.</HonestyNote>
 
-        {contract.status === "draft" || contract.status === "legal_review" ? (
-          <Alert tone="info" title="Signatures open after legal review">
-            The Legal Unit clears the contract first; signatures are then recorded in the order below.
-          </Alert>
-        ) : null}
+          {contract.status === "draft" || contract.status === "legal_review" ? (
+            <Alert tone="info" title="Signatures open after legal review">
+              The Legal Unit clears the contract first; signatures are then recorded in the order below.
+            </Alert>
+          ) : null}
 
-        <ol className="divide-y divide-slate-100">
-          {steps.map((step) => {
-            const signed = Boolean(step.signedAt);
-            const isNext = open && next?.order === step.order;
-            const guide = SIGNING_ORDER.find((item) => item.role === step.role);
+          <ol className="divide-y divide-slate-100">
+            {steps.map((step) => {
+              const signed = Boolean(step.signedAt);
+              const isNext = open && next?.order === step.order;
+              const guide = SIGNING_ORDER.find((item) => item.role === step.role);
 
-            return (
-              <li key={step.order} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-                <span
-                  className={cn(
-                    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-                    signed ? "bg-slate-100 text-slate-500" : isNext ? "bg-white text-brand-700 ring-2 ring-brand-600" : "bg-white text-slate-500 ring-1 ring-slate-300",
-                  )}
-                >
-                  {signed ? <Check className="size-4" aria-hidden /> : step.order}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs text-slate-500">{SIGNATORY_LABEL[step.role]}</p>
-                      <p className="font-medium text-slate-900">{step.signatoryName}</p>
-                      <p className="text-xs text-slate-500">{step.signatoryTitle}</p>
+              return (
+                <li key={step.order} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                  <span
+                    className={cn(
+                      "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+                      signed ? "bg-slate-100 text-slate-500" : isNext ? "bg-white text-brand-700 ring-2 ring-brand-600" : "bg-white text-slate-500 ring-1 ring-slate-300",
+                    )}
+                  >
+                    {signed ? <Check className="size-4" aria-hidden /> : step.order}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs text-slate-500">{SIGNATORY_LABEL[step.role]}</p>
+                        <p className="font-medium text-slate-900">{step.signatoryName}</p>
+                        <p className="text-xs text-slate-500">{step.signatoryTitle}</p>
+                      </div>
+                      {signed ? (
+                        <StatusBadge label={`Signed ${formatDate(step.signedAt)}`} tone="success" />
+                      ) : isNext ? (
+                        <StatusBadge label="Next to sign" tone="info" />
+                      ) : (
+                        <StatusBadge label={open ? "Waiting for the previous signature" : "Not yet open"} tone="neutral" />
+                      )}
                     </div>
                     {signed ? (
-                      <StatusBadge label={`Signed ${formatDate(step.signedAt)}`} tone="success" />
-                    ) : isNext ? (
-                      <StatusBadge label="Next to sign" tone="info" />
-                    ) : (
-                      <StatusBadge label={open ? "Waiting for the previous signature" : "Not yet open"} tone="neutral" />
-                    )}
+                      <p className="mt-2 text-xs text-slate-600">
+                        {step.capture === "in_system" ? `Recorded in the system by ${step.recordedByName}` : `Signed on the printed contract; recorded by ${step.recordedByName}`}
+                        {step.recordedAt ? ` on ${formatDateTime(step.recordedAt)}` : ""}.
+                      </p>
+                    ) : guide ? (
+                      <p className="mt-2 text-xs text-slate-500">{guide.hint}</p>
+                    ) : null}
+                    {signed && step.note ? <p className="mt-1 text-xs text-slate-500">{step.note}</p> : null}
+                    {isNext && step.role !== "hope" && canRecord ? (
+                      <Button className="mt-3" size="sm" icon={PenLine} onClick={() => setRecording(step)}>
+                        Record signature
+                      </Button>
+                    ) : null}
+                    {isNext && step.role === "hope" ? <p className="mt-2 text-xs text-slate-600">The HoPE signs from Next step, which completes the ladder.</p> : null}
                   </div>
-                  {signed ? (
-                    <p className="mt-2 text-xs text-slate-600">
-                      {step.capture === "in_system" ? `Recorded in the system by ${step.recordedByName}` : `Signed on the printed contract; recorded by ${step.recordedByName}`}
-                      {step.recordedAt ? ` on ${formatDateTime(step.recordedAt)}` : ""}.
-                    </p>
-                  ) : guide ? (
-                    <p className="mt-2 text-xs text-slate-500">{guide.hint}</p>
-                  ) : null}
-                  {signed && step.note ? <p className="mt-1 text-xs text-slate-500">{step.note}</p> : null}
-                  {isNext && step.role !== "hope" && canRecord ? (
-                    <Button className="mt-3" size="sm" icon={PenLine} onClick={() => setRecording(step)}>
-                      Record signature
-                    </Button>
-                  ) : null}
-                  {isNext && step.role === "hope" ? <p className="mt-2 text-xs text-slate-600">The HoPE signs from Next step, which completes the ladder.</p> : null}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                </li>
+              );
+            })}
+          </ol>
 
-        <HelpDisclosure title="About the signing order">
-          <div className="space-y-2">
-            <PendingValue>Signing order “{SIGNING_ORDER.map((step) => step.label).join(" → ")}” — pending BRHMC validation (D2)</PendingValue>
-            <p>{SIGNATURE_HONESTY}. Electronic signatures are pending BRHMC confirmation (D1).</p>
-          </div>
-        </HelpDisclosure>
-      </div>
+          <HelpDisclosure title="About the signing order">
+            <div className="space-y-2">
+              <PendingValue>Signing order “{SIGNING_ORDER.map((step) => step.label).join(" → ")}” — pending BRHMC validation (D2)</PendingValue>
+              <p>{SIGNATURE_HONESTY}. Electronic signatures are pending BRHMC confirmation (D1).</p>
+            </div>
+          </HelpDisclosure>
+        </div>
 
-      {recording ? <RecordSignatureModal contract={contract} step={recording} onClose={() => setRecording(null)} /> : null}
-    </Card>
+        {recording ? <RecordSignatureModal contract={contract} step={recording} onClose={() => setRecording(null)} /> : null}
+      </Card>
+      <PrintableSheet watermark={contract.signedAt ? undefined : "Draft"}>
+        <ContractDocument contract={contract} />
+      </PrintableSheet>
+    </div>
   );
 }
 
