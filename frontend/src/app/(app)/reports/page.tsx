@@ -12,9 +12,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { routes } from "@/config/routes";
 import { rerunHref, scopeLabel } from "@/features/reports/scope";
 import { useReportRunsBackend } from "@/lib/api/reports-sync";
-import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { permissionLabel } from "@/mock/access/permission-catalog";
 import { DEMO_TODAY } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
 import { REPORT_CATEGORIES, REPORT_DEFINITIONS, type ReportDefinition } from "@/mock/modules/reports/definitions";
@@ -24,9 +22,9 @@ import { useSession } from "@/mock/session";
 import { stateMeta } from "@/mock/workflow";
 
 /** The whole card opens the report: the "Open report" link stretches over it. */
-function ReportCard({ definition, allowed, lastRun }: { definition: ReportDefinition; allowed: boolean; lastRun?: ReportRun }) {
+function ReportCard({ definition, lastRun }: { definition: ReportDefinition; lastRun?: ReportRun }) {
   return (
-    <div className={cn("relative flex h-full flex-col rounded-lg border border-slate-200 bg-white p-5", allowed && "lift hover:border-slate-300")}>
+    <div className="lift relative flex h-full flex-col rounded-lg border border-slate-200 bg-white p-5 hover:border-slate-300">
       <div className="flex-1">
         <h3 className="text-sm font-semibold text-slate-900">{definition.title}</h3>
         <p className="mt-1.5 text-sm text-slate-600">{definition.description}</p>
@@ -36,20 +34,10 @@ function ReportCard({ definition, allowed, lastRun }: { definition: ReportDefini
         </p>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        {allowed ? (
-          <>
-            <span className="text-xs text-slate-500">{lastRun ? `You last ran it ${formatRelative(lastRun.runAt)}` : "You have not run this report yet"}</span>
-            <TextLink href={routes.report(definition.slug)} arrow className="after:absolute after:inset-0 after:rounded-lg">
-              Open report
-            </TextLink>
-          </>
-        ) : (
-          <span className="flex items-start gap-1.5 text-xs text-slate-500">
-            <Lock className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
-            Not available to your role — requires “{permissionLabel(definition.runPermissions[0])}”
-            {definition.runPermissions.length > 1 ? ` or “${permissionLabel(definition.runPermissions[1])}”` : ""}.
-          </span>
-        )}
+        <span className="text-xs text-slate-500">{lastRun ? `You last ran it ${formatRelative(lastRun.runAt)}` : "You have not run this report yet"}</span>
+        <TextLink href={routes.report(definition.slug)} arrow className="after:absolute after:inset-0 after:rounded-lg">
+          Open report
+        </TextLink>
       </div>
     </div>
   );
@@ -78,7 +66,7 @@ function CatalogueContent() {
         meta={
           <>
             <MetaItem>
-              {available.length} of {REPORT_DEFINITIONS.length} reports available to you
+              {available.length} report{available.length === 1 ? "" : "s"} available to you
             </MetaItem>
             <MetaItem>Scope: {scopeLabel(user)}</MetaItem>
             <MetaItem>{exportsLabel === "View only" ? "View only — no exports" : `Exports: ${exportsLabel}`}</MetaItem>
@@ -95,8 +83,18 @@ function CatalogueContent() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
+          {available.length === 0 ? (
+            <Card>
+              <EmptyState icon={Lock} title="No reports for your role" description="Your role does not run any of the registered reports." />
+            </Card>
+          ) : null}
           {REPORT_CATEGORIES.map((category) => {
-            const definitions = REPORT_DEFINITIONS.filter((definition) => definition.category === category.id);
+            // A role sees only the reports it may run; the others are not listed at all.
+            const definitions = available.filter((definition) => definition.category === category.id);
+
+            if (definitions.length === 0) {
+              return null;
+            }
 
             return (
               <section key={category.id} className="space-y-3">
@@ -106,7 +104,6 @@ function CatalogueContent() {
                     <ReportCard
                       key={definition.slug}
                       definition={definition}
-                      allowed={canAny(definition.runPermissions)}
                       lastRun={myRuns.find((run) => run.reportSlug === definition.slug)}
                     />
                   ))}

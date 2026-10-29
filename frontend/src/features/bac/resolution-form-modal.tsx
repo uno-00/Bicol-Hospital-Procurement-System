@@ -59,7 +59,11 @@ function Body({ resolution, onClose, onSaved }: { resolution?: BacResolution; on
   const [errors, setErrors] = useState<FormErrors>({});
 
   const activity = byId.get(activityId);
-  const needsSupplier = type === "recommend_award" || type === "postqual_result";
+  // Connected mode stores the resolution text; the award takes its bidder and amount from post-qualification.
+  const structured = !PROCUREMENT_FROM_API;
+  const needsSupplier = structured && (type === "recommend_award" || type === "postqual_result");
+  const asksAmount = structured && type === "recommend_award";
+  const asksMode = structured && type === "recommend_mode";
   const bidders = activity && activity.bidderIds.length > 0 ? SUPPLIERS.filter((supplier) => activity.bidderIds.includes(supplier.id)) : SUPPLIERS.filter((supplier) => supplier.status === "approved");
 
   function applyTemplate() {
@@ -77,17 +81,15 @@ function Body({ resolution, onClose, onSaved }: { resolution?: BacResolution; on
 
     const next: FormErrors = {};
     const clean = amount.replaceAll(",", "").trim();
-    // Connected mode stores the resolution text; the award takes its bidder and amount from post-qualification.
-    const structured = !PROCUREMENT_FROM_API;
 
     if (title.trim().length < 20) next.title = "Enter the full title of the resolution.";
     if (type !== "other" && !activity) next.activityId = "Link the procurement activity this resolution decides on.";
-    if (structured && needsSupplier && !supplierId) next.supplierId = "Choose the bidder.";
-    if (structured && type === "recommend_award") {
+    if (needsSupplier && !supplierId) next.supplierId = "Choose the bidder.";
+    if (asksAmount) {
       if (!isValidAmount(clean) || compareAmounts(clean, "0") <= 0) next.amount = "Enter the contract amount, e.g. 912500.00.";
       else if (activity && compareAmounts(clean, activity.abc) > 0) next.amount = `The amount exceeds the ABC of ${formatMoney(activity.abc)}.`;
     }
-    if (structured && type === "recommend_mode" && !modeLabel) next.modeLabel = "Choose the recommended mode.";
+    if (asksMode && !modeLabel) next.modeLabel = "Choose the recommended mode.";
     if (!resolvedOn) next.resolvedOn = "Enter the date of the resolution.";
     if (lines(whereas).length === 0) next.whereas = "Add at least one WHEREAS clause (one per line).";
     if (lines(resolved).length === 0) next.resolved = "Add at least one RESOLVED clause (one per line).";
@@ -207,17 +209,20 @@ function Body({ resolution, onClose, onSaved }: { resolution?: BacResolution; on
               <Select id="res-supplier" value={supplierId} placeholder="Choose the bidder…" invalid={Boolean(errors.supplierId)} options={bidders.map((supplier) => ({ value: supplier.id, label: supplier.name }))} onChange={(event) => setSupplierId(event.target.value)} />
             </Field>
           ) : null}
-          {type === "recommend_award" ? (
+          {asksAmount ? (
             <Field label="Contract amount" htmlFor="res-amount" required error={errors.amount} hint={activity ? `ABC: ${formatMoney(activity.abc)}` : undefined}>
               <MoneyInput id="res-amount" value={amount} invalid={Boolean(errors.amount)} onChange={setAmount} placeholder="0.00" />
             </Field>
           ) : null}
-          {type === "recommend_mode" ? (
+          {asksMode ? (
             <Field label="Recommended mode" htmlFor="res-mode" required error={errors.modeLabel}>
               <Select id="res-mode" value={modeLabel} options={PROCUREMENT_MODES.map((value) => ({ value, label: value }))} onChange={(event) => setModeLabel(event.target.value)} />
             </Field>
           ) : null}
         </div>
+        {!structured && (type === "recommend_award" || type === "postqual_result") ? (
+          <p className="text-sm text-slate-600">The bidder and the contract amount are taken from the post-qualification of this activity when the award is recorded. Name them in the clauses below.</p>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-4 py-3">
           <p className="text-sm text-slate-600">Start from the standard clauses for this type and activity, then edit them.</p>
           <Button size="sm" variant="secondary" icon={Wand2} onClick={applyTemplate}>

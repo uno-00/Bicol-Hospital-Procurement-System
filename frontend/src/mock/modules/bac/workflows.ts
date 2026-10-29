@@ -195,6 +195,8 @@ export function resolutionCompleteness(record: BacResolution): string | null {
   if (!hasText(record.whereas)) return "Add at least one WHEREAS clause.";
   if (!hasText(record.resolved)) return "Add at least one RESOLVED clause.";
   if (record.type !== "other" && !record.activityId) return "Link the resolution to its procurement activity.";
+  // The connected system keeps the resolution text only. The award takes its bidder and amount from post-qualification.
+  if (PROCUREMENT_FROM_API) return null;
   if (record.type === "recommend_award" && (!record.supplierId || !record.amount)) return "Name the recommended bidder and the contract amount.";
   if (record.type === "postqual_result" && !record.supplierId) return "Name the bidder the post-qualification result refers to.";
   if (record.type === "recommend_mode" && !record.modeLabel) return "State the recommended mode of procurement.";
