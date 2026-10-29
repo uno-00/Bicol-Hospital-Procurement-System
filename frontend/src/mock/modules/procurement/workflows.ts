@@ -162,6 +162,15 @@ export const API_ACTIVITY_ACTIONS: WorkflowActionDef<ProcurementActivity>[] = [
     successMessage: "Bid intake is open.",
   },
   {
+    code: "close",
+    label: "Close activity",
+    from: ["ntp_issued"],
+    to: "closed",
+    permission: "procurement.activity.close",
+    confirmMessage: "The procurement activity is closed. Its records and full history are kept.",
+    successMessage: "Procurement activity closed.",
+  },
+  {
     code: "cancel",
     label: "Cancel activity",
     from: ["caf_issued", "method_pending", "method_approved", "preparation", "posted", "receiving", "opened", "evaluating", "post_qualifying", "recommended"],

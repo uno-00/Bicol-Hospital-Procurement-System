@@ -586,7 +586,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P6-08 · Close the procurement activity**
 Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
 Screen: Procurement → Activities → the activity
-Steps: 1. Close the activity.
+Steps: 1. Open Procurement → Activities and click the radiography activity. 2. In the Next step card, click **Close activity** and confirm.
 Expected: The activity shows closed, with its full history.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
