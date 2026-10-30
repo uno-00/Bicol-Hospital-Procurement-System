@@ -1,0 +1,152 @@
+# BPMS Testing Manual — Batch 2: forms and items to confirm
+
+Bicol Regional Hospital and Medical Center — Procurement Management System
+Run after Batch 1 (Phases 1 to 6), on the same test database `bpms_test`.
+
+## Before you start
+
+1. **Do not run `testing\setup.bat`.** It resets `bpms_test` and deletes the records from Batch 1. The forms in Part 1 print those records. Start BPMS with `testing\start.bat` only.
+2. **How to print.** Click the print button the case names. In the print window, choose **Save as PDF** as the printer and save the file. Send the PDF in the team chat with the case number (e.g. "B2-04").
+3. **What to check on every form.** The layout, the field names and the numbers match the record on screen. Nothing is cut off at the page edge. Signature lines are empty: signatures are applied on paper.
+4. **Part 2 is done with BRHMC.** Show the screen to the BRHMC person who decides the rule. Tick **Pass** if they accept it as it is, **Fail** if they want a change (write the change in Remarks), **Blocked** if there is no answer yet.
+
+Sign in the same way as in Batch 1. Every staff account uses the password **`password`**.
+
+---
+
+## Part 1 — Printed forms
+
+**B2-01 · Project Proposal**
+Sign in as: Pathology — Dr. Andrea Villanueva (a.villanueva@bpms.local)
+Screen: Planning → Proposals → the Pathology proposal from P1-04
+Steps: 1. Open the proposal. 2. Click **Print**. 3. Save as PDF.
+Expected: The proposal prints with its number, office, items and amounts as on screen.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-02 · Indicative PPMP form**
+Sign in as: Pathology — Dr. Andrea Villanueva (a.villanueva@bpms.local)
+Screen: Planning → PPMP → the Pathology PPMP from P1-10
+Steps: 1. Open the PPMP. 2. Click **Print PPMP form**. 3. Save as PDF.
+Expected: The GPPB PPMP form prints with the Indicative box ticked, every line, the mode of procurement and the total of the PPMP.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-03 · BP Form 202 and Work and Financial Plan**
+Sign in as: Budget — Joselito Ramos (j.ramos@bpms.local)
+Screen: Planning → BP202 / WFP
+Steps: 1. On a project tab, click **Print BP Form 202** and save as PDF. 2. Open the WFP tab, click **Print WFP form** and save as PDF.
+Expected: One BP Form 202 profile prints per project. The WFP prints in the Annex C layout. Amounts match the screen.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-04 · Indicative APP form**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Planning → Indicative APP → the FY 2027 APP
+Steps: 1. Open the APP. 2. Click **Print APP form**. 3. Save as PDF.
+Expected: The GPPB APP form prints with columns 1 to 12, every project, and the total. Columns not recorded in BPMS (e.g. schedule dates) are blank, not filled with made-up values. The signature blocks read Prepared by (BAC Secretariat), Recommended by (BAC Chairperson) and Approved by (HoPE).
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-05 · Final PPMP form**
+Sign in as: Budget — Joselito Ramos (j.ramos@bpms.local)
+Screen: Budget → Final PPMP → the Final PPMP from P2-05
+Steps: 1. Open the Final PPMP. 2. Click **Print PPMP form**. 3. Save as PDF.
+Expected: The same GPPB PPMP form as B2-02, with the **Final** box ticked and the final amounts.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-06 · Final APP form**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Budget → Final APP → the Final APP from P2-07
+Steps: 1. Open the Final APP. 2. Click **Print APP form**. 3. Save as PDF.
+Expected: The GPPB APP form prints as the Final APP, with the approved projects and total. If the APP was revised, it prints as the updated version.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-07 · Certificate of Availability of Funds**
+Sign in as: Budget — Joselito Ramos (j.ramos@bpms.local)
+Screen: Budget → CAFs → the CAF from P3-06
+Steps: 1. Open the CAF. 2. Click **Print certificate**. 3. Save as PDF.
+Expected: The certificate prints with its CAF number, the PR, the amount and the fund. The page notes that the layout is pending BRHMC approval.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-08 · Purchase Request form**
+Sign in as: Radiology — Dr. Joel Morales (j.morales@bpms.local)
+Screen: Procurement → Purchase Requests → the PR from P3-03
+Steps: 1. Open the PR and go to the **PR form** tab. 2. Click **Print PR**. 3. Save as PDF.
+Expected: The PR prints with the PR number, office, item lines, unit cost, total and purpose, and the Requested by and Approved by blocks with the names from the record. The page notes that GPPB has no standard PR form and the layout is pending BRHMC approval.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-09 · Bid Abstract**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Bidding → Evaluations → the radiography activity → Bid Abstract
+Steps: 1. Open the **Bid Abstract** tab. 2. Click **Print**. 3. Save as PDF.
+Expected: The abstract prints with every bidder, the bid amounts read at the opening and the results, as on screen.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-10 · Notice of Award**
+Sign in as: HoPE — Dr. Victoria Lim (v.lim@bpms.local)
+Screen: Award → the award from P3-23
+Steps: 1. Open the award. 2. Click **Print NOA**. 3. Save as PDF.
+Expected: The Notice of Award prints with the supplier, the contract amount and the project, addressed to the winning bidder.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-11 · Contract**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → the radiography contract → Signatures
+Steps: 1. Open the **Signatures** tab. 2. Click **Print contract**. 3. Save as PDF.
+Expected: The contract prints in the GPPB Contract Form wording, filled with the supplier, the price in words and figures, and the NOA number. Witness and notary blocks are blank. A contract not yet signed by everyone prints with a "Draft" mark.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-12 · Notice to Proceed**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → the radiography contract → Notice to Proceed
+Steps: 1. Open the **Notice to Proceed** tab. 2. Click **Print NTP**. 3. Save as PDF.
+Expected: The Notice to Proceed prints with the supplier, the contract number and the date.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-13 · Inspection and Acceptance Report**
+Sign in as: Inspector — Rolando Mendoza (r.mendoza@bpms.local)
+Screen: Contracts → the radiography contract → Deliveries & inspection
+Steps: 1. Open the **Deliveries & inspection** tab. 2. On the delivery from P6-04, click **View IAR**. 3. Click **Print IAR**. 4. Save as PDF.
+Expected: The IAR prints with the IAR number, the delivery receipt number, the items and the inspection result.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+## Part 2 — Items BRHMC must confirm
+
+**B2-14 · Form layouts BPMS made itself**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: the PDFs from B2-07 (CAF), B2-08 (PR), B2-09 (Bid Abstract) and B2-13 (IAR)
+Steps: 1. Show the four PDFs to BRHMC. 2. Ask whether each layout can be used as it is, or which BRHMC form it must follow instead. 3. If BRHMC has its own form, ask for a blank copy and send it in the team chat.
+Expected: BRHMC accepts each layout, or gives its own form. Write the answer for each of the four in Remarks.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-15 · Who signs each form**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: the PDFs from Part 1
+Steps: 1. For each PDF, read the names and positions in the signature blocks to BRHMC. 2. Ask whether those are the right signatories, in the right order.
+Expected: BRHMC confirms the signatories, or names the right ones. The IRR does not say who signs internally, so only BRHMC can answer. Write any change in Remarks with the form name.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-16 · Electronic approval or wet signature**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → the radiography contract → Signatures
+Steps: 1. Show BRHMC the Signatures tab: BPMS records who approved and when, and the printed contract carries the wet signatures. 2. Ask whether a recorded approval in BPMS is enough, or whether every document still needs a wet signature.
+Expected: BRHMC chooses one. Write the answer in Remarks.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-17 · Test entries that differ from the IRR**
+Sign in as: BAC Chair — Dr. Eduardo Bautista (e.bautista@bpms.local)
+Screen: Procurement → Activities → the activity (mode); Bidding → Openings → the activity (quorum, video)
+Steps: 1. Show BRHMC the mode "Shopping (test entry)": Sec. 26.1 of the IRR has no Shopping mode. 2. Show the opening quorum of 2 members: Sec. 42.2 requires a majority of the whole BAC, with the Chair or Vice-Chair present. 3. Show that video is not required before the opening: Sec. 38 requires it for Competitive Bidding of Goods above ₱10,000,000. 4. Ask BRHMC to confirm that BPMS should follow the IRR for all three.
+Expected: BRHMC confirms the IRR values, so the test entries can be replaced. Write any exception in Remarks.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-18 · Early Procurement Activities**
+Sign in as: HoPE — Dr. Victoria Lim (v.lim@bpms.local)
+Screen: Planning → Indicative APP → the FY 2027 APP
+Steps: 1. Show BRHMC that approving the Indicative APP asks to confirm the Early Procurement Activities. 2. Explain the IRR (Sec. 12): procurement may start once the Indicative APP is approved, but the award waits for the funds and the HoPE-approved Final APP. 3. Ask whether BRHMC wants BPMS to check this at the Notice of Award instead of at the Indicative APP approval, and to mark each APP item as early procurement Yes or No.
+Expected: BRHMC answers both questions. Write the answers in Remarks.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-19 · Values still shown as pending**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → the radiography contract
+Steps: 1. Show BRHMC each note that says "pending BRHMC validation": the signing order (Signatures tab), the performance security forms and period (Performance security tab), the variation limit (Variations tab), the close-out checklist and the rating criteria (Close-out & rating tab). 2. For each, ask for the value BRHMC uses and where it comes from (memo, office order, or law).
+Expected: BRHMC gives each value with its source. Write them in Remarks, one per line.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________

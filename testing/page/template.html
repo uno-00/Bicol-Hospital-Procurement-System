@@ -170,7 +170,7 @@ table.list select, table.list input { border: 1px solid var(--line); background:
 </header>
 
 <div class="wrap intro">
-  <p>The test cases for BPMS Phases 1 to 6, from <b>testing/TESTING-MANUAL.md</b> in the project. Mark each case Pass, Fail or Blocked and add remarks. Everything saves by itself, and everyone with access sees the results. <b>First choose your name under Tester at the top</b>; each computer remembers it.</p>
+  <p>Batch 1 holds the test cases for BPMS Phases 1 to 6 (<b>testing/TESTING-MANUAL.md</b>). Batch 2 holds the printed forms and the items BRHMC must confirm (<b>testing/TESTING-MANUAL-BATCH2.md</b>). Mark each case Pass, Fail or Blocked and add remarks. Everything saves by itself, and everyone with access sees the results. <b>First choose your name under Tester at the top</b>; each computer remembers it.</p>
   <details class="guide">
     <summary>Before you start, and how to sign in</summary>
     <p style="margin:8px 0 4px"><b>How to sign in as someone</b> (every staff password is <code>password</code>):</p>
@@ -204,13 +204,21 @@ table.list select, table.list input { border: 1px solid var(--line); background:
     <button type="submit" class="btn primary">Use code</button>
   </form>
   <div class="tabs" role="tablist">
-    <button type="button" role="tab" id="tab-cases" aria-selected="true">Test cases</button>
+    <button type="button" role="tab" id="tab-cases" aria-selected="true">Batch 1 · Phases 1–6</button>
+    <button type="button" role="tab" id="tab-batch2" aria-selected="false">Batch 2 · Forms and confirmations</button>
     <button type="button" role="tab" id="tab-defects" aria-selected="false">Defects <span id="defect-count"></span></button>
     <button type="button" role="tab" id="tab-testers" aria-selected="false">Testers</button>
   </div>
 </div>
 
 <div id="view-cases">
+  <div class="wrap">
+    <div class="notice" id="batch2-note" hidden>
+      Run Batch 2 after Batch 1, on the same database. <b>Do not run testing\setup.bat</b>: it deletes the Batch 1 records the forms print. Start BPMS with <b>testing\start.bat</b> only.
+      To print, click the button the case names and choose <b>Save as PDF</b>; send the PDF in the team chat with the case number.
+      Part 2 is done with BRHMC: <b>Pass</b> if they accept it as it is, <b>Fail</b> if they want a change (write it in Remarks), <b>Blocked</b> if there is no answer yet.
+    </div>
+  </div>
   <div class="wrap tools">
     <div class="seg" role="group" aria-label="Show">
       <button type="button" data-filter="all" aria-pressed="true">All</button>
@@ -358,7 +366,8 @@ const store = {
     if (!response.ok) throw { code: "unavailable" };
   },
 };
-let round = "r1", filter = "all", query = "";
+let round = "r1", filter = "all", query = "", batch = 1;
+const inBatch = (item) => item.batch === batch;
 let tester = "";
 try { tester = localStorage.getItem("bpms-tester") || ""; } catch {}
 
@@ -452,7 +461,7 @@ function buildCases() {
 
   for (const phase of PHASES) {
     const short = phase.title.replace(/ — .*/, "");
-    index.append(el("li", {}, el("a", { href: "#" + phase.id, title: phase.title }, el("span", { text: short }), el("span", { class: "count", id: "count-" + phase.id }))));
+    index.append(el("li", { id: "nav-" + phase.id }, el("a", { href: "#" + phase.id, title: phase.title }, el("span", { text: short }), el("span", { class: "count", id: "count-" + phase.id }))));
     const list = el("div", { class: "cards" });
     main.append(el("section", { class: "phase", id: phase.id }, el("h2", { text: phase.title }), list));
 
@@ -506,22 +515,24 @@ function applyFilter(caseId) {
   const status = statusOf(caseId);
   const matchesFilter = filter === "all" || (filter === "open" && !status) || (filter === "negative" && item.negative) || filter === status;
   const text = (item.id + " " + item.title + " " + item.signIn + " " + item.screen + " " + item.steps).toLowerCase();
-  cards[caseId].article.hidden = !(matchesFilter && (!query || text.includes(query)));
+  cards[caseId].article.hidden = !(inBatch(item) && matchesFilter && (!query || text.includes(query)));
 }
 
 function tally() {
   const counts = { pass: 0, fail: 0, blocked: 0 };
-  for (const item of CASES) if (counts[statusOf(item.id)] !== undefined) counts[statusOf(item.id)]++;
+  const shown = CASES.filter(inBatch);
+  for (const item of shown) if (counts[statusOf(item.id)] !== undefined) counts[statusOf(item.id)]++;
   const run = counts.pass + counts.fail + counts.blocked;
   const node = document.getElementById("tally");
   node.replaceChildren(
-    el("span", {}, el("b", { text: String(run) }), document.createTextNode(" of " + CASES.length + " run")),
+    el("span", {}, el("b", { text: String(run) }), document.createTextNode(" of " + shown.length + " run in Batch " + batch)),
     el("span", { class: "pass" }, el("b", { text: String(counts.pass) }), document.createTextNode(" passed")),
     el("span", { class: "fail" }, el("b", { text: String(counts.fail) }), document.createTextNode(" failed")),
     el("span", { class: "blocked" }, el("b", { text: String(counts.blocked) }), document.createTextNode(" blocked")),
   );
   for (const phase of PHASES) {
     const items = CASES.filter((c) => c.phase === phase.id);
+    document.getElementById("nav-" + phase.id).hidden = phase.batch !== batch;
     document.getElementById("count-" + phase.id).textContent = items.filter((c) => statusOf(c.id)).length + "/" + items.length;
     document.getElementById(phase.id).hidden = items.every((c) => cards[c.id].article.hidden);
   }
@@ -628,7 +639,7 @@ async function paintDefects() {
     const what = el("td", {}, document.createTextNode(defect.what || ""));
     for (const file of defect.files || []) what.append(el("div", { class: "file" }, el("a", { href: "/_blob/" + file.id, target: "_blank", rel: "noopener", text: file.name || "Screenshot" })));
     const caseLink = el("a", { href: "#case-" + defect.caseId, text: defect.caseId });
-    caseLink.addEventListener("click", (event) => { event.preventDefault(); showTab("cases"); document.getElementById("case-" + defect.caseId)?.scrollIntoView({ block: "center" }); });
+    caseLink.addEventListener("click", (event) => { event.preventDefault(); showTab(CASES.find((c) => c.id === defect.caseId)?.batch === 2 ? "batch2" : "cases"); document.getElementById("case-" + defect.caseId)?.scrollIntoView({ block: "center" }); });
     built.push(el("tr", {},
       el("td", { class: "num", text: String(defect.no) }),
       el("td", { class: "num" }, caseLink),
@@ -685,10 +696,15 @@ async function paintTesters() {
 
 /* ------------------------------------------------------- Page controls */
 
+/** Both batch tabs show the case view; the batch decides which cases it lists. */
 function showTab(name) {
-  for (const tab of ["cases", "defects", "testers"]) {
-    document.getElementById("tab-" + tab).setAttribute("aria-selected", String(tab === name));
-    document.getElementById("view-" + tab).hidden = tab !== name;
+  for (const tab of ["cases", "batch2", "defects", "testers"]) document.getElementById("tab-" + tab).setAttribute("aria-selected", String(tab === name));
+  for (const view of ["cases", "defects", "testers"]) document.getElementById("view-" + view).hidden = view !== (name === "batch2" ? "cases" : name);
+  if (name === "cases" || name === "batch2") {
+    batch = name === "batch2" ? 2 : 1;
+    document.getElementById("batch2-note").hidden = batch !== 2;
+    CASES.forEach((item) => applyFilter(item.id));
+    tally();
   }
   if (name === "testers") paintTesters();
 }
@@ -721,7 +737,7 @@ function unlock() {
 }
 
 document.getElementById("accounts").append(...ACCOUNTS.map(([short, person, role, email]) => el("tr", {}, el("td", { text: short }), el("td", { text: person }), el("td", { text: role }), el("td", { text: email }))));
-for (const tab of ["cases", "defects", "testers"]) document.getElementById("tab-" + tab).addEventListener("click", () => showTab(tab));
+for (const tab of ["cases", "batch2", "defects", "testers"]) document.getElementById("tab-" + tab).addEventListener("click", () => showTab(tab));
 for (const button of document.querySelectorAll("[data-filter]")) {
   button.addEventListener("click", () => {
     filter = button.dataset.filter;
@@ -751,7 +767,8 @@ buildCases();
 buildDefectForm();
 repaintAll();
 paintDefects();
-if (/^#ph[0-9]$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+if (/^#b2p[0-9]$/.test(location.hash)) showTab("batch2");
+if (/^#(ph|b2p)[0-9]$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
 document.getElementById("code-box").addEventListener("submit", (event) => {
   event.preventDefault();
