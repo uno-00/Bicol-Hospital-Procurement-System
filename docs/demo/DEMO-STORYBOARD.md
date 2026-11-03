@@ -18,6 +18,14 @@ Before recording:
 - Use a private window for the supplier portal.
 - Every staff password is `password`.
 
+## Narration
+
+Talk while clicking, one or two sentences per clip (the "Say" column). Say why a step matters, not which button you press; the video already shows that. Name the role when you switch accounts ("Now as the BAC Chairperson…"). Stay quiet during waits so they can be cut.
+
+**Opening (about 15 seconds, on the sign-in page):** "This is the BRHMC Procurement Management System. We'll follow one project, a digital radiography upgrade, from the Budget Call to the closed contract, showing who does each step."
+
+**Closing (about 10 seconds, after clip 19):** "Every step links back to the plan and budget it came from, and every action is recorded. Values marked test entry are placeholders until BRHMC confirms them."
+
 ## Clips
 
 Each clip is 20 to 40 seconds. "Case" is the Batch 1 test case where the clip is recorded.
