@@ -17,7 +17,7 @@ Covers Phases 1 to 6, run on your own computer against the test database `bpms_t
 1. **Reset and start.** Double-click `testing\setup.bat` (this resets `bpms_test`), then `testing\start.bat`. The browser opens BPMS. See `testing\README.md` if something fails.
 2. **Run the cases in order.** Each phase builds on the one before it. Phase 3 needs the Final APP from Phase 2, which needs the Indicative APP from Phase 1.
 3. **Negative cases** (marked "negative") check that the system *refuses* something. There, the refusal is the pass.
-4. **Test entries.** Rules BRHMC has not decided yet are loaded as stand-ins and show "(test entry)", such as "Competitive Bidding (test entry)". Treat them as correct.
+4. **Test entries.** Rules BRHMC has not decided yet are loaded as stand-ins and show "(test entry)", such as "Business permit (test entry)". Treat them as correct. Rules the IRR fixes (the modes, the BAC quorum, the opening video, Early Procurement) are loaded from the IRR.
 5. **The bid deadline is real.** Bid intake can only be closed after the bid deadline passes. That is why the suppliers are registered first (P3-07, P3-08) and the deadline is set 15 minutes ahead (P3-11).
 
 ### How to sign in as someone
@@ -174,7 +174,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P1-16 · Budget review, approval and lock**
 Sign in as: 1) Budget — Joselito Ramos (j.ramos@bpms.local), 2) HoPE — Dr. Victoria Lim (v.lim@bpms.local), 3) BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
 Screen: Planning → Indicative APP → the FY 2027 APP
-Steps: 1. As Joselito Ramos, click **Mark as reviewed**. 2. Sign out. As Dr. Victoria Lim, approve the APP. If asked for a reason or about the EPA condition, type "EPA checked (test)", then confirm your password (`password`). 3. Sign out. As Carmela De Guzman, lock the APP.
+Steps: 1. As Joselito Ramos, click **Mark as reviewed**. 2. Sign out. As Dr. Victoria Lim, approve the APP. If asked, confirm your password (`password`). 3. Sign out. As Carmela De Guzman, lock the APP.
 Expected: The APP is approved, then locked.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -322,8 +322,8 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-10 · The mode is decided by a person**
 Sign in as: BAC Chair — Dr. Eduardo Bautista (e.bautista@bpms.local)
 Screen: Procurement → Activities → the activity
-Steps: 1. Open the activity and look at the mode recommendation. 2. Record the mode decision: choose **Competitive Bidding (test entry)**, justification "Amount and nature of the item (test)". 3. Click **Approve procurement mode**.
-Expected: The system does not pick a mode by itself. Only modes from the configured list can be chosen.
+Steps: 1. Open the activity and look at the mode recommendation. 2. Record the mode decision: choose **Competitive Bidding**, justification "Amount and nature of the item (test)". 3. Click **Approve procurement mode**.
+Expected: The system does not pick a mode by itself. Only the modes of the IRR (Sec. 26.1) can be chosen; there is no "Shopping".
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P3-11 · Calendar of Activities and posting**
@@ -379,7 +379,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 Sign in as: 1) BAC Sec — Carmela De Guzman (c.deguzman@bpms.local), 2) BAC Chair — Dr. Eduardo Bautista (e.bautista@bpms.local)
 Screen: Bidding → Openings → the activity
 Steps: 1. As Carmela De Guzman, in attendance mark **Dr. Eduardo Bautista** as present. 2. Sign out. As Dr. Eduardo Bautista, click **Open bids** (negative: not enough people present yet). 3. Sign out. As Carmela De Guzman, mark **Engr. Patricia Navarro** present and record the observer **Nestor Villareal**. 4. Sign out. As Dr. Eduardo Bautista, click **Open bids** and confirm your password.
-Expected: Step 2 is refused for lack of quorum (2 members and 1 observer, test entry). After step 4 the bids are open and the amounts are readable.
+Expected: Step 2 is refused for lack of quorum: a majority of the BAC, with the Chairperson or Vice-Chairperson present (IRR Sec. 42.2). The observer is not required. After step 4 the bids are open and the amounts are readable.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P3-19 · Evaluation**
@@ -413,8 +413,8 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-23 · Notice of Award**
 Sign in as: HoPE — Dr. Victoria Lim (v.lim@bpms.local)
 Screen: Award → the award
-Steps: 1. Click **Issue Notice of Award**. 2. When asked about the EPA condition, type "EPA checked (test)" as the reason and confirm.
-Expected: The NOA is issued with a number. Without the reason it is refused.
+Steps: 1. Click **Issue Notice of Award** and confirm.
+Expected: The NOA is issued with a number. No EPA reason is asked: the system checks that the CAF is issued and the Final APP is approved (IRR Sec. 12.4).
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P3-24 · Contract, signatures, security and NTP**

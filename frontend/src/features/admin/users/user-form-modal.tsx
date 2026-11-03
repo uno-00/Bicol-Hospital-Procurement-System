@@ -10,6 +10,7 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
+import { assignAccountRole, createAccount, IDENTITY_FROM_API, updateAccount } from "@/lib/api/admin-sync";
 import { formatDate } from "@/lib/format";
 import { allRoles, roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { newId, nowIso, recordAudit } from "@/mock/actions";
@@ -121,6 +122,8 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
   const [form, setForm] = useState<FormState>(() => initialState(account));
   const [errors, setErrors] = useState<Errors>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** The one-time password of an account just created on the server, shown once. */
+  const [issued, setIssued] = useState<{ email: string; name: string; password: string } | null>(null);
 
   if (!user) {
     return null;
@@ -136,8 +139,34 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
     setErrors((current) => ({ ...current, [key]: undefined }));
   }
 
+  /** Connected mode: the server creates the account (and assigns the role), and returns a one-time password. */
+  async function createOnServer(): Promise<string | void> {
+    const email = form.email.trim();
+    const name = form.name.trim();
+    const created = await createAccount({ name, email, officeId: form.officeId, scope: canAssignScope ? form.scope : "own_office", number: form.number.trim(), position: form.position.trim(), phone: form.phone.trim() });
+
+    if (!created.ok) return created.error;
+
+    if (role) {
+      const assigned = await assignAccountRole(created.value.email, role.code, form.effectiveFrom, null, form.basis.trim());
+
+      if (!assigned.ok) {
+        toast.error("Account created, role not assigned", assigned.error);
+      }
+    }
+
+    setIssued({ email: created.value.email, name, password: created.value.temporaryPassword });
+  }
+
   function create() {
     if (!user) return;
+
+    if (IDENTITY_FROM_API) {
+      void createOnServer().then((error) => {
+        if (error) toast.error("Account not created", error);
+      });
+      return;
+    }
 
     const at = nowIso();
     const id = newId("u");
@@ -225,8 +254,37 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
     router.push(routes.adminUser(id));
   }
 
+  async function saveEditOnServer(current: UserAccount): Promise<void> {
+    if (form.email.trim() !== current.email) {
+      setErrors((errors) => ({ ...errors, email: "The email of an existing account cannot be changed. Create a new account instead." }));
+      return;
+    }
+
+    const outcome = await updateAccount(current, {
+      name: form.name.trim(),
+      position: form.position.trim(),
+      phone: form.phone.trim(),
+      number: form.number.trim(),
+      ...(form.officeId !== current.officeId ? { officeId: form.officeId } : {}),
+      ...(canAssignScope && form.scope !== current.scope ? { scope: form.scope, officeId: form.officeId } : {}),
+    });
+
+    if (!outcome.ok) {
+      toast.error("Account not updated", outcome.error);
+      return;
+    }
+
+    toast.success("Account updated", "The changes are recorded in the audit trail.");
+    onClose();
+  }
+
   function saveEdit() {
     if (!account) return;
+
+    if (IDENTITY_FROM_API) {
+      void saveEditOnServer(account);
+      return;
+    }
 
     const changes: string[] = [];
     const patch: Partial<UserAccount> = {};
@@ -294,6 +352,36 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
     }
   }
 
+  if (issued) {
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title="Account created"
+        description="Give the person this one-time password in person or through a channel only they can read. It is shown only now; BPMS keeps only a protected copy."
+        footer={
+          <Button
+            onClick={() => {
+              onClose();
+              router.push(routes.adminUser(issued.email));
+            }}
+          >
+            Done
+          </Button>
+        }
+      >
+        <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+          <dt className="text-slate-500">Name</dt>
+          <dd className="font-medium text-slate-800">{issued.name}</dd>
+          <dt className="text-slate-500">Sign-in email</dt>
+          <dd className="text-slate-800">{issued.email}</dd>
+          <dt className="text-slate-500">Password</dt>
+          <dd className="font-mono text-base tracking-wide text-slate-900">{issued.password}</dd>
+        </dl>
+      </Modal>
+    );
+  }
+
   return (
     <>
       <Modal
@@ -303,7 +391,9 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
         title={mode === "create" ? "New user account" : `Edit ${account?.name ?? "account"}`}
         description={
           mode === "create"
-            ? "The person receives an invitation and sets their password at first sign-in. Roles are permission bundles; office scope is stored per person."
+            ? IDENTITY_FROM_API
+              ? "BPMS creates the account with a one-time password to hand to the person. Roles are permission bundles; office scope is stored per person."
+              : "The person receives an invitation and sets their password at first sign-in. Roles are permission bundles; office scope is stored per person."
             : "Changes are recorded in the account history and the audit trail."
         }
         footer={
@@ -409,9 +499,7 @@ function UserFormBody({ onClose, mode, account }: UserFormModalProps) {
             <span className="font-medium text-slate-800">{role?.name}</span> from {formatDate(form.effectiveFrom)}.
           </p>
         }
-        onConfirm={() => {
-          create();
-        }}
+        onConfirm={() => (IDENTITY_FROM_API ? createOnServer() : create())}
       />
     </>
   );

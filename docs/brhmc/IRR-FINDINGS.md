@@ -115,6 +115,8 @@ What this means for BPMS:
 
 ## 4. Test stand-ins that contradict the IRR
 
+**Update 3 November 2026:** all four are replaced by the IRR values (`php artisan bpms:load-irr-rules`); see docs/STATUS.md.
+
 `php artisan bpms:load-test-rules` loads labelled stand-ins. These conflict with the IRR and should be replaced with the IRR values, cited:
 
 | Stand-in | IRR |

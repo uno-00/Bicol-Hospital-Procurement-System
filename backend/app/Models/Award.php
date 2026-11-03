@@ -19,7 +19,7 @@ class Award extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'resolution_date' => 'date:Y-m-d', 'conflict_check' => 'array', 'conflict_checked_at' => 'datetime', 'decided_at' => 'datetime', 'noa_issued_at' => 'datetime', 'record_version' => 'integer'];
+        return ['amount' => 'decimal:2', 'resolution_date' => 'date:Y-m-d', 'conflict_check' => 'array', 'conflict_checked_at' => 'datetime', 'decided_at' => 'datetime', 'noa_issued_at' => 'datetime', 'noa_received_on' => 'date:Y-m-d', 'noa_receipt_recorded_at' => 'datetime', 'philgeps_notice_recorded_at' => 'datetime', 'record_version' => 'integer'];
     }
 
     public function submission(): BelongsTo

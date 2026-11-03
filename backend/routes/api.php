@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Procurement\SupplierPortalController;
 use App\Http\Controllers\Api\V1\CommandProbeController;
 use App\Http\Controllers\Api\V1\Identity\AuthorizationProbeController;
 use App\Http\Controllers\Api\V1\Identity\InternalAuthController;
+use App\Http\Controllers\Api\V1\Identity\UserAdministrationController;
 use App\Http\Controllers\Api\V1\Identity\ModuleController;
 use App\Http\Controllers\Api\V1\Identity\SupplierAuthController;
 use App\Http\Controllers\Api\V1\PlatformController;
@@ -67,6 +68,24 @@ Route::prefix('v1')
         Route::middleware(['auth:internal', 'guard.internal', 'idempotent'])->group(function (): void {
             Route::get('/admin/modules', [ModuleController::class, 'index'])
                 ->middleware('authorize:admin.module.view,admin');
+
+            Route::get('/admin/identity/workspace', [UserAdministrationController::class, 'workspace'])
+                ->middleware(['authorize:identity.user.view,identity', 'module.enabled:identity']);
+
+            Route::post('/admin/users', [UserAdministrationController::class, 'store'])
+                ->middleware(['authorize:identity.user.create,identity', 'module.enabled:identity']);
+
+            Route::patch('/admin/users/{user}', [UserAdministrationController::class, 'update'])
+                ->middleware(['authorize:identity.user.update,identity', 'module.enabled:identity']);
+
+            Route::post('/admin/users/{user}/status', [UserAdministrationController::class, 'status'])
+                ->middleware(['authorize:identity.user.view,identity', 'module.enabled:identity']);
+
+            Route::post('/admin/users/{user}/roles', [UserAdministrationController::class, 'assignRole'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.role.assign,identity', 'stepup:identity.role.assign', 'module.enabled:identity']);
+
+            Route::post('/admin/users/{user}/roles/{assignment}/end', [UserAdministrationController::class, 'endRole'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.role.assign,identity', 'stepup:identity.role.assign', 'module.enabled:identity']);
 
             Route::get('/users', [UserController::class, 'index'])
                 ->middleware(['authorize:identity.user.view,identity', 'module.enabled:identity']);
@@ -402,6 +421,8 @@ Route::prefix('v1')
                 Route::post('/protests/{protest}/resolve', [BiddingController::class, 'resolveProtest']);
                 Route::post('/activities/{activity}/resolution', [BiddingController::class, 'resolution']);
                 Route::post('/awards/{award}/conflict-check', [BiddingController::class, 'conflictCheck']);
+                Route::post('/awards/{award}/noa-receipt', [BiddingController::class, 'noaReceipt']);
+                Route::post('/awards/{award}/philgeps-notice', [BiddingController::class, 'awardPosting']);
             });
 
             Route::prefix('contracts')->middleware(['module.enabled:contract'])->group(function (): void {
@@ -411,6 +432,8 @@ Route::prefix('v1')
                 Route::post('/{contract}/signatures', [BiddingController::class, 'sign']);
                 Route::post('/{contract}/performance-security', [BiddingController::class, 'security']);
                 Route::post('/{contract}/performance-security/validate', [BiddingController::class, 'validateSecurity']);
+                Route::post('/{contract}/ntp-receipt', [BiddingController::class, 'ntpReceipt']);
+                Route::post('/{contract}/philgeps-notice', [BiddingController::class, 'contractPosting']);
             });
 
             Route::prefix('suppliers')->middleware(['module.enabled:supplier'])->group(function (): void {

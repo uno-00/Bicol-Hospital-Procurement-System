@@ -18,7 +18,9 @@ final class PermissionResolver
     {
         $today = $this->clock->now()->format('Y-m-d');
 
+        // An ended assignment stops granting at once, even on the day it ends.
         $roleIds = $user->userRoles()
+            ->whereNull('ended_at')
             ->where('effective_from', '<=', $today)
             ->where(function ($query) use ($today): void {
                 $query->whereNull('effective_to')->orWhere('effective_to', '>=', $today);
@@ -46,6 +48,7 @@ final class PermissionResolver
         $today = $this->clock->now()->format('Y-m-d');
 
         return $user->userRoles()
+            ->whereNull('ended_at')
             ->where('effective_from', '<=', $today)
             ->where(function ($query) use ($today): void {
                 $query->whereNull('effective_to')->orWhere('effective_to', '>=', $today);

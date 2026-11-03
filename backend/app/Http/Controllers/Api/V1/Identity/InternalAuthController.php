@@ -97,6 +97,7 @@ final class InternalAuthController extends Controller
     private function sessionPayload(User $user, ?PermissionResolver $permissionResolver = null): array
     {
         $permissions = $permissionResolver?->permissionsFor($user)->pluck('code')->values()->all() ?? [];
+        $today = now('UTC')->format('Y-m-d');
 
         return [
             'guard' => 'internal',
@@ -106,6 +107,13 @@ final class InternalAuthController extends Controller
                 'email' => $user->email,
                 'office_id' => $user->office_id,
                 'auth_status' => $user->auth_status?->value,
+                // What the screens need to show an account that is not in their built-in directory.
+                'office_code' => $user->office?->code,
+                'position' => $user->position,
+                'scope' => app(\App\Application\Identity\UserAdministrationService::class)->scopeOf($user),
+                'role_codes' => $user->userRoles()->whereNull('ended_at')->whereDate('effective_from', '<=', $today)
+                    ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today))
+                    ->with('role:id,code')->get()->pluck('role.code')->filter()->values()->all(),
             ],
             'permissions' => $permissions,
         ];

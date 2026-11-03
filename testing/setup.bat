@@ -48,7 +48,8 @@ echo [3/5] Tables, directory accounts and roles (this takes a minute)
 php artisan migrate:fresh --seed --force || goto :fail
 
 echo.
-echo [4/5] Test rules (stand-ins until BRHMC answers, labelled "test entry")
+echo [4/5] Rules: the IRR of RA 12009, then stand-ins until BRHMC answers (labelled "test entry")
+php artisan bpms:load-irr-rules --actor=l.mercado@bpms.local || goto :fail
 php artisan bpms:load-test-rules || goto :fail
 
 echo.

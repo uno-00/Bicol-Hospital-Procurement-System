@@ -37,6 +37,9 @@ final class BidOpeningService
 
     public const VIDEO_POLICY = 'bidding.opening_video';
 
+    /** The quorum `basis` rule value that applies IRR Sec. 42.2. */
+    public const QUORUM_MAJORITY = 'majority_of_composition';
+
     public function __construct(
         private readonly AuthorizationPipeline $authorization,
         private readonly ProcurementActivityService $activities,
@@ -156,12 +159,27 @@ final class BidOpeningService
 
         $rules = $this->policies->rules($policy);
         $opening = BidOpening::query()->where('procurement_activity_id', $activity->id)->first();
-        $present = $opening === null ? 0 : BidOpeningAttendance::query()->where('bid_opening_id', $opening->id)->where('present', true)->get()
-            ->filter(fn (BidOpeningAttendance $row): bool => $this->bac->isActiveBacMember((int) $row->user_id))->count();
+        $seated = $this->bac->activeBacMembers();
+        $roles = array_column($seated, 'member_role', 'user_id');
+        $presentIds = $opening === null ? [] : BidOpeningAttendance::query()->where('bid_opening_id', $opening->id)->where('present', true)->pluck('user_id')
+            ->map(static fn ($id): int => (int) $id)->filter(static fn (int $id): bool => isset($roles[$id]))->values()->all();
+        $present = count($presentIds);
         $observers = $opening === null ? 0 : BidOpeningObserver::query()->where('bid_opening_id', $opening->id)->count();
         $problems = [];
 
-        if (! isset($rules['min_members_present'])) {
+        if (($rules['basis'] ?? null) === self::QUORUM_MAJORITY) {
+            // IRR Sec. 42.2: a majority of the total BAC composition, with the Chairperson or Vice-Chairperson present.
+            $required = intdiv(count($seated), 2) + 1;
+
+            if ($present < $required) {
+                $problems[] = sprintf('%d of the %d BAC members present; a quorum is a majority of the BAC, %d (IRR Sec. 42.2).', $present, count($seated), $required);
+            }
+
+            if (filter_var($rules['require_presiding'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                && array_filter($presentIds, static fn (int $id): bool => in_array($roles[$id], ['chairperson', 'vice_chairperson'], true)) === []) {
+                $problems[] = 'The Chairperson or the Vice-Chairperson must be present (IRR Sec. 42.2).';
+            }
+        } elseif (! isset($rules['min_members_present'])) {
             $problems[] = 'The configured quorum rule does not state the members required.';
         } elseif ($present < (int) $rules['min_members_present']) {
             $problems[] = sprintf('%d BAC member(s) present; the configured quorum is %d.', $present, (int) $rules['min_members_present']);
@@ -177,18 +195,66 @@ final class BidOpeningService
     /** @return list<string> */
     public function videoProblems(ProcurementActivity $activity): array
     {
-        $policy = $this->policies->activeVersion(self::VIDEO_POLICY);
+        $required = $this->videoRequired($activity);
 
-        if ($policy === null) {
+        if ($required === null) {
             return ['Whether the bid-opening video is a blocking requirement is not decided yet (decision register, open item 6).'];
         }
 
-        $required = filter_var($this->policies->rules($policy)['required_before_opening'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $reference = BidOpening::query()->where('procurement_activity_id', $activity->id)->value('video_reference');
 
         return $required && ($reference === null || $reference === '')
             ? ['The configured rule requires the opening video reference before the bids are opened.']
             : [];
+    }
+
+    /** Whether the opening of this activity needs the video reference; null while the rule is not configured. */
+    public function videoRequired(ProcurementActivity $activity): ?bool
+    {
+        $policy = $this->policies->activeVersion(self::VIDEO_POLICY);
+
+        if ($policy === null) {
+            return null;
+        }
+
+        $rules = $this->policies->rules($policy);
+
+        return isset($rules['mandatory_above'])
+            ? $this->videoMandatory($activity, (array) $rules['mandatory_above'], (array) ($rules['modes'] ?? []))
+            : filter_var($rules['required_before_opening'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /** The members present needed for the quorum under the configured rule, or null when it does not say. */
+    public function quorumRequired(): ?int
+    {
+        $policy = $this->policies->activeVersion(self::QUORUM_POLICY);
+        $rules = $policy === null ? [] : $this->policies->rules($policy);
+
+        if (($rules['basis'] ?? null) === self::QUORUM_MAJORITY) {
+            return intdiv(count($this->bac->activeBacMembers()), 2) + 1;
+        }
+
+        return isset($rules['min_members_present']) ? (int) $rules['min_members_present'] : null;
+    }
+
+    /**
+     * IRR Sec. 38.3: video recording is mandatory for the listed modes when the ABC is above the
+     * amount set for the kind of procurement. The kind follows the plan category, as the PPMP form
+     * does: "infrastructure" is Infrastructure, "consult" is Consulting Services, the rest is Goods.
+     *
+     * @param  array<string, mixed>  $thresholds
+     * @param  list<string>  $modes
+     */
+    private function videoMandatory(ProcurementActivity $activity, array $thresholds, array $modes): bool
+    {
+        if ($modes !== [] && ! in_array((string) $activity->mode_code, $modes, true)) {
+            return false;
+        }
+
+        $category = (string) $activity->category;
+        $kind = preg_match('/infrastructure/i', $category) ? 'infrastructure' : (preg_match('/consult/i', $category) ? 'consulting' : 'goods');
+
+        return isset($thresholds[$kind]) && bccomp(ProcurementRecords::money($activity->abc), ProcurementRecords::money($thresholds[$kind]), 2) > 0;
     }
 
     /** Runs inside the open_bids transition. */

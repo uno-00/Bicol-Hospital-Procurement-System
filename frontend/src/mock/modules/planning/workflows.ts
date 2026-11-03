@@ -408,10 +408,7 @@ const API_APP_ACTIONS: WorkflowActionDef<IndicativeApp>[] = [
     to: "approved",
     permission: "planning.app.approve",
     forbidSameActorAs: ["submit"],
-    requiresReason: true,
-    reasonLabel: "Confirm the Early Procurement Activity (EPA) check",
-    overridesGate: true,
-    confirmMessage: "Approval needs a recorded confirmation of the EPA check until BRHMC defines the rule under RA 12009.",
+    confirmMessage: "Approving the Indicative APP allows Early Procurement Activities to start (IRR of RA 12009, Sec. 12.2). The award waits for the funds and the approved Final APP.",
     successMessage: "Indicative APP approved.",
   },
   {

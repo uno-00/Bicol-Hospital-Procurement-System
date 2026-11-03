@@ -21,6 +21,7 @@ class UserRole extends Model
         return [
             'effective_from' => 'date',
             'effective_to' => 'date',
+            'ended_at' => 'datetime',
         ];
     }
 

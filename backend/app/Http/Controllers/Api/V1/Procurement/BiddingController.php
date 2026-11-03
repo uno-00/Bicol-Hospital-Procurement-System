@@ -9,6 +9,7 @@ use App\Application\Bidding\BidOpeningService;
 use App\Application\Bidding\BidSubmissionService;
 use App\Application\Bidding\EvaluationService;
 use App\Application\Contract\ContractService;
+use App\Application\Contract\NoticeRecordsService;
 use App\Application\Procurement\ProcurementActivityService;
 use App\Application\Workflow\WorkflowTransitionPipeline;
 use App\Http\Controllers\Api\V1\Concerns\RunsTransitions;
@@ -193,6 +194,38 @@ final class BiddingController extends Controller
         $record = $contracts->update($contracts->find($contract), $validated, $this->user($request), $request->header('If-Match'), $this->requestId($request));
 
         return ApiResponse::data(['id' => $record->id, 'record_version' => $record->record_version]);
+    }
+
+    public function noaReceipt(string $award, Request $request, NoticeRecordsService $notices): JsonResponse
+    {
+        $validated = $request->validate(['received_by' => ['required', 'string', 'max:255'], 'received_on' => ['required', 'date_format:Y-m-d']]);
+        $row = $notices->recordNoaReceipt(Award::query()->findOrFail($award), $validated['received_by'], $validated['received_on'], $this->user($request), $this->requestId($request));
+
+        return ApiResponse::data(['id' => $row->id]);
+    }
+
+    public function awardPosting(string $award, Request $request, NoticeRecordsService $notices): JsonResponse
+    {
+        $validated = $request->validate(['reference' => ['required', 'string', 'max:128']]);
+        $row = $notices->recordAwardPosting(Award::query()->findOrFail($award), $validated['reference'], $this->user($request), $this->requestId($request));
+
+        return ApiResponse::data(['id' => $row->id]);
+    }
+
+    public function ntpReceipt(string $contract, Request $request, ContractService $contracts, NoticeRecordsService $notices): JsonResponse
+    {
+        $validated = $request->validate(['received_by' => ['required', 'string', 'max:255'], 'received_on' => ['required', 'date_format:Y-m-d']]);
+        $row = $notices->recordNtpReceipt($contracts->find($contract), $validated['received_by'], $validated['received_on'], $this->user($request), $this->requestId($request));
+
+        return ApiResponse::data(['id' => $row->id]);
+    }
+
+    public function contractPosting(string $contract, Request $request, ContractService $contracts, NoticeRecordsService $notices): JsonResponse
+    {
+        $validated = $request->validate(['reference' => ['required', 'string', 'max:128']]);
+        $row = $notices->recordContractPosting($contracts->find($contract), $validated['reference'], $this->user($request), $this->requestId($request));
+
+        return ApiResponse::data(['id' => $row->id]);
     }
 
     public function legalReview(string $contract, Request $request, ContractService $contracts): JsonResponse

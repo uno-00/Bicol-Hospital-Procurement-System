@@ -17,6 +17,7 @@ import { DEMO_TODAY } from "@/mock/clock";
 import type { RoleAssignment, UserAccount } from "@/mock/modules/admin/types";
 import { actorOf, useSession } from "@/mock/session";
 import { heldRoleCodes, isIsoDate, platformConflict, type PlatformConflict } from "../lib";
+import { assignAccountRole, IDENTITY_FROM_API } from "@/lib/api/admin-sync";
 import { updateAdminRecord } from "../store";
 
 interface AssignForm {
@@ -118,12 +119,22 @@ function AssignRoleBody({ account, onClose }: { account: UserAccount; onClose: (
     return Object.keys(found).length === 0;
   }
 
-  function assign(): string | void {
+  async function assign(): Promise<string | void> {
     if (!user || !role) return "Choose a role.";
 
     // Re-check at the moment of acting — the server does the same.
     if (platformConflict([...heldRoleCodes(account), role.code])) {
       return "Refused: this combination would give a platform administrator procurement authority.";
+    }
+
+    if (IDENTITY_FROM_API) {
+      const outcome = await assignAccountRole(account.email, role.code, form.effectiveFrom, form.effectiveTo || null, form.basis.trim());
+
+      if (!outcome.ok) return outcome.error;
+
+      toast.success("Role assigned", `${role.name} is recorded for ${account.name}.`);
+      onClose();
+      return;
     }
 
     const at = nowIso();

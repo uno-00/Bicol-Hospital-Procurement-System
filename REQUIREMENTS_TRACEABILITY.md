@@ -23,7 +23,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-005 | Redis foundation | NOT_STARTED | Deferred with Docker Compose (TASKS P0.0) |
 | P0-006 | Private object storage foundation | PARTIAL | `documents`/`documents_quarantine` disks; S3 disk config present |
 | P0-007 | Authentication | IMPLEMENTED | Internal + supplier guards; `IdentityFoundationTest` |
-| P0-008 | Users, roles, permissions | PARTIAL | Schema + seeders + tests; permission catalog approval pending |
+| P0-008 | Users, roles, permissions | PARTIAL | Account administration API (create, details, scope, lock/disable, assign/end role with basis, step-up, self-change refused, admin/procurement roles kept apart), connected Users screens; `UserAdministrationTest`. Pending: permission catalog approval, role bundle editing, office management, password reset for staff, roles and offices beyond the built-in directory |
 | P0-009 | Office/organizational scope | IMPLEMENTED | `OfficeScopeChecker` + scope probe tests |
 | P0-010 | Workflow engine | IMPLEMENTED | Versioned definitions, instances, probe workflow, permitted actions |
 | P0-011 | Auditable workflow transitions | IMPLEMENTED | Transactional pipeline writes transition history + audit event |
@@ -231,3 +231,12 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | FR-ACC-018 One audit event per transition | `AcceptanceCriteriaTest::acc_018` |
 | FR-ACC-019 Auditor exports the audit trail | `ReportsTest` (export produced; `report.run` audit event and `report_runs` row per run), e2e Phases 4–6 |
 | FR-ACC-020 Disabled module | `AcceptanceCriteriaTest::acc_020` |
+
+## Rules taken from the IRR of RA No. 12009 (2026-11-03)
+| ID | Requirement | Status | Evidence / Test |
+|---|---|---|---|
+| IRR-26 | Modes of procurement, Sec. 26.1 | IMPLEMENTED | `bpms:load-irr-rules` loads the 11 modes with their source; stand-ins end; `IrrRulesTest` |
+| IRR-42 | BAC quorum at bid opening, Sec. 42.2 (and 43.2 on observers) | IMPLEMENTED | Majority of the seated BAC with the Chair or Vice-Chair present; `IrrRulesTest` |
+| IRR-38 | Opening video, Sec. 38.3 | IMPLEMENTED | Required for Competitive Bidding above 10M (Goods), 20M (Infrastructure), 5M (Consulting); `IrrRulesTest` |
+| IRR-12 | Early Procurement Activities, Sec. 12.2 and 12.4 | PARTIAL | No EPA condition at Indicative APP approval; NOA checks the issued CAF and the locked Final APP; `IrrRulesTest`. Procurement before the Final APP (true EPA) is not supported: a PR needs the locked Final APP |
+| P3-NOT | Supplier receipt of NOA/NTP and PhilGEPS references, recorded by staff | IMPLEMENTED | `NoticeRecordsService`; `NoticeRecordsTest` |

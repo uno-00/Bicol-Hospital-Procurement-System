@@ -392,7 +392,7 @@ export function runAwardAction(award: { activityId: string }, actionCode: string
     }
 
     const activity = (getMockState().collections.procurementActivities ?? []).find((record) => record.id === award.activityId);
-    const body = actionCode === "issue_noa" ? { override_reason: reason ?? "" } : reason ? { reason } : {};
+    const body = reason ? { reason } : {};
     await apiPost(`/procurement/activities/${award.activityId}/transitions/${transition}`, body, workflowVersionOf(activity));
   });
 }
@@ -658,5 +658,35 @@ export function stageMycaIssuance(requestId: string, issuance: { reference: stri
       valid_to: issuance.validTo,
       evidence: issuance.evidence,
     });
+  });
+}
+
+/* ------------------------------------------------------- Notice records */
+
+/** The supplier's receipt of the Notice of Award (the signed conforme), recorded once by staff. */
+export function recordNoaReceipt(awardId: string, receivedBy: string, receivedOn: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/awards/${awardId}/noa-receipt`, { received_by: receivedBy, received_on: receivedOn });
+  });
+}
+
+/** The PhilGEPS reference staff obtained after posting the award notice. BPMS does not post. */
+export function recordAwardPosting(awardId: string, reference: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/awards/${awardId}/philgeps-notice`, { reference });
+  });
+}
+
+/** The supplier's receipt of the Notice to Proceed, recorded once by staff. */
+export function recordNtpReceipt(contractId: string, receivedBy: string, receivedOn: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/ntp-receipt`, { received_by: receivedBy, received_on: receivedOn });
+  });
+}
+
+/** The PhilGEPS reference staff obtained after posting the contract notice. */
+export function recordContractPosting(contractId: string, reference: string): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/contracts/${contractId}/philgeps-notice`, { reference });
   });
 }

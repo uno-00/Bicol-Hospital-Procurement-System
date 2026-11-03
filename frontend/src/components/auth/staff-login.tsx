@@ -16,7 +16,7 @@ import { routes } from "@/config/routes";
 import { ApiError, apiPost, errorMessage } from "@/lib/api/client";
 import { roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { officeName, USERS } from "@/mock/people";
-import { loadServerPermissions, signInAs, useSession } from "@/mock/session";
+import { loadServerAccount, loadServerPermissions, signInAs, useSession } from "@/mock/session";
 import type { DemoUser } from "@/mock/types";
 
 const ACCOUNT_GROUPS: Array<{ title: string; userIds: string[] }> = [
@@ -92,7 +92,7 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
       return;
     }
 
-    const user = findUser(email);
+    let user: { id: string; status?: string } | undefined = findUser(email);
 
     if (BACKEND_ON) {
       // The backend checks the password and starts the server session.
@@ -104,8 +104,15 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
       }
 
       if (!user) {
-        setError("This account is not set up for this screen yet.");
-        return;
+        // An account an administrator created on the server: its profile comes from the server.
+        const serverId = await loadServerAccount();
+
+        if (!serverId) {
+          setError("This account has no office or role the screens recognise yet. Ask the system administrator.");
+          return;
+        }
+
+        user = { id: serverId };
       }
 
       // The buttons follow what the server allows this account.

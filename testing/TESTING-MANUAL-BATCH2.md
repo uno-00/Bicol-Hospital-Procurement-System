@@ -130,18 +130,18 @@ Steps: 1. Show BRHMC the Signatures tab: BPMS records who approved and when, and
 Expected: BRHMC chooses one. Write the answer in Remarks.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
-**B2-17 · Test entries that differ from the IRR**
+**B2-17 · Rules now taken from the IRR**
 Sign in as: BAC Chair — Dr. Eduardo Bautista (e.bautista@bpms.local)
 Screen: Procurement → Activities → the activity (mode); Bidding → Openings → the activity (quorum, video)
-Steps: 1. Show BRHMC the mode "Shopping (test entry)": Sec. 26.1 of the IRR has no Shopping mode. 2. Show the opening quorum of 2 members: Sec. 42.2 requires a majority of the whole BAC, with the Chair or Vice-Chair present. 3. Show that video is not required before the opening: Sec. 38 requires it for Competitive Bidding of Goods above ₱10,000,000. 4. Ask BRHMC to confirm that BPMS should follow the IRR for all three.
-Expected: BRHMC confirms the IRR values, so the test entries can be replaced. Write any exception in Remarks.
+Steps: 1. Show BRHMC the list of modes: the 11 modes of IRR Sec. 26.1, with no "Shopping". 2. Show the opening quorum: a majority of the whole BAC, with the Chair or Vice-Chair present (Sec. 42.2); observers are invited but their absence does not stop the opening (Sec. 43.2). 3. Show that the opening video is required for Competitive Bidding of Goods above ₱10,000,000 (Sec. 38.3). 4. Ask BRHMC to confirm BPMS follows the IRR on all three.
+Expected: BRHMC confirms, or names an exception (e.g. a stricter internal rule). Write any exception in Remarks.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **B2-18 · Early Procurement Activities**
 Sign in as: HoPE — Dr. Victoria Lim (v.lim@bpms.local)
-Screen: Planning → Indicative APP → the FY 2027 APP
-Steps: 1. Show BRHMC that approving the Indicative APP asks to confirm the Early Procurement Activities. 2. Explain the IRR (Sec. 12): procurement may start once the Indicative APP is approved, but the award waits for the funds and the HoPE-approved Final APP. 3. Ask whether BRHMC wants BPMS to check this at the Notice of Award instead of at the Indicative APP approval, and to mark each APP item as early procurement Yes or No.
-Expected: BRHMC answers both questions. Write the answers in Remarks.
+Screen: Planning → Indicative APP; Award → an award
+Steps: 1. Show BRHMC that approving the Indicative APP no longer asks for an EPA confirmation: under IRR Sec. 12.2, approval is what lets procurement start. 2. Show that the Notice of Award checks that the CAF is issued and the Final APP is approved (Sec. 12.4). 3. Tell BRHMC that BPMS still needs the Final APP before a Purchase Request, so bidding before the budget is final (true early procurement) is not supported yet. Ask whether BRHMC does early procurement and needs it.
+Expected: BRHMC confirms the checks, and says whether early procurement before the final budget is needed. Write the answer in Remarks.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **B2-19 · Values still shown as pending**
@@ -149,4 +149,43 @@ Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
 Screen: Contracts → the radiography contract
 Steps: 1. Show BRHMC each note that says "pending BRHMC validation": the signing order (Signatures tab), the performance security forms and period (Performance security tab), the variation limit (Variations tab), the close-out checklist and the rating criteria (Close-out & rating tab). 2. For each, ask for the value BRHMC uses and where it comes from (memo, office order, or law).
 Expected: BRHMC gives each value with its source. Write them in Remarks, one per line.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+## Part 3 — New since Batch 1
+
+Before Part 3: pull the latest version, close both BPMS windows, double-click `testing\update.bat` (it keeps your Batch 1 records), then `testing\start.bat`.
+
+**B2-20 · Create a staff account with a role**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Users
+Steps: 1. Click **New user**. Name "Test Budget Assistant", position "Administrative Assistant (test)", email test.budget@bpms.local, an office from the list, scope Own office. 2. Choose the role **Budget Officer**, basis "Office Order 2026-TEST", and click **Create account**; confirm your password. 3. Copy the one-time password shown. 4. Sign out. On the sign-in page, type test.budget@bpms.local and the one-time password, and click **Sign in**.
+Expected: The account is created and a one-time password is shown once. The new person signs in and sees the Budget screens.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-21 · Nobody changes their own account (negative)**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Users → Kevin Dizon
+Steps: 1. Open your own account. 2. Look for **Lock account**, **Disable account** or **Assign role**.
+Expected: Lock and Disable are not offered and **Assign role** is greyed out: another administrator must change your account.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-22 · End a role, then disable the account**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Users → Test Budget Assistant
+Steps: 1. On the Roles & permissions tab, click **End** on Budget Officer, give the reason "Test: role no longer needed" and confirm your password. 2. Click **Disable account**, reason "Test: account no longer needed". 3. Sign out and try to sign in as test.budget@bpms.local (negative).
+Expected: The ended role stays listed with who ended it and why. The disabled account cannot sign in.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-23 · Record the supplier's receipt of the Notice of Award**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Award → the radiography award
+Steps: 1. Click **Record supplier's receipt**. Received by "Juan Dela Cruz, Owner (test)", date today. Click **Record receipt**. 2. Click **Record PhilGEPS posting**, reference "PG-TEST-AWARD-01", and click **Record reference**. 3. Try to record the receipt again (negative).
+Expected: Both are recorded with your name and the time. The screen says BPMS did not post to PhilGEPS. A second receipt is refused.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-24 · Record the supplier's receipt of the Notice to Proceed**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → the radiography contract → Notice to Proceed
+Steps: 1. If the contract is still at "NTP issued", click **Record supplier's receipt**, received by "Juan Dela Cruz, Owner (test)", date today. 2. Click **Record PhilGEPS posting**, reference "PG-TEST-CONTRACT-01".
+Expected: Both are recorded. If the contract has moved past "NTP issued", step 1 is not offered; record the PhilGEPS reference only.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________

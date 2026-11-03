@@ -12,6 +12,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
+import { recordContractPosting, recordNtpReceipt } from "@/lib/api/procurement-commands";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addNotification, nowIso } from "@/mock/actions";
 import type { Contract } from "@/mock/modules/contracts/types";
@@ -75,15 +76,14 @@ export function NtpPanel({ contract }: { contract: Contract }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {/* Connected mode: the NTP receipt and the PhilGEPS posting are not recorded on the backend yet. */}
-              {!ntp.receivedAt && contract.status === "ntp_issued" && !PROCUREMENT_FROM_API ? (
+              {!ntp.receivedAt && contract.status === "ntp_issued" ? (
                 <Can anyOf={NTP_RECEIPT_PERMISSIONS}>
                   <Button size="sm" icon={MailCheck} onClick={() => setReceiptOpen(true)}>
                     Record supplier&apos;s receipt
                   </Button>
                 </Can>
               ) : null}
-              {!contract.philgepsNotice && contract.status !== "closed" && !PROCUREMENT_FROM_API ? (
+              {!contract.philgepsNotice && contract.status !== "closed" ? (
                 <Can anyOf={POSTING_PERMISSIONS}>
                   <Button size="sm" variant="secondary" icon={Globe} onClick={() => setPostingOpen(true)}>
                     Record PhilGEPS posting
@@ -156,6 +156,19 @@ function NtpReceiptModal({ contract, onClose }: { contract: Contract; onClose: (
 
     if (Object.keys(next).length > 0) return;
 
+    if (PROCUREMENT_FROM_API) {
+      void recordNtpReceipt(contract.id, receivedBy.trim(), date).then((outcome) => {
+        if (!outcome.ok) {
+          setErrors({ date: outcome.error });
+          return;
+        }
+
+        toast.success("Receipt recorded", "The supplier's receipt of the Notice to Proceed is on record.");
+        onClose();
+      });
+      return;
+    }
+
     const completion = addDays(date, contract.contractDays - 1);
     const shift = daysBetween(contract.completionDate, completion);
     const who = receivedBy.trim();
@@ -210,7 +223,7 @@ function NtpReceiptModal({ contract, onClose }: { contract: Contract; onClose: (
         <Field label="Received by (name and position)" htmlFor="ntp-by" required error={errors.by}>
           <Input id="ntp-by" value={receivedBy} invalid={Boolean(errors.by)} placeholder="e.g. Engr. Victor Balmadrid, Service Director" onChange={(event) => setReceivedBy(event.target.value)} />
         </Field>
-        <Field label="Date received" htmlFor="ntp-date" required error={errors.date} hint={`${contract.contractDays} calendar days are counted from this date.`}>
+        <Field label="Date received" htmlFor="ntp-date" required error={errors.date} hint={PROCUREMENT_FROM_API ? undefined : `${contract.contractDays} calendar days are counted from this date.`}>
           <Input id="ntp-date" type="date" value={date} invalid={Boolean(errors.date)} onChange={(event) => setDate(event.target.value)} />
         </Field>
       </div>
@@ -233,6 +246,19 @@ function ContractPostingModal({ contract, onClose }: { contract: Contract; onClo
     }
 
     const value = reference.trim();
+
+    if (PROCUREMENT_FROM_API) {
+      void recordContractPosting(contract.id, value).then((outcome) => {
+        if (!outcome.ok) {
+          setError(outcome.error);
+          return;
+        }
+
+        toast.success("Posting reference recorded", "Recorded by staff — the system did not post anything to PhilGEPS.");
+        onClose();
+      });
+      return;
+    }
 
     changeContract(
       contract,

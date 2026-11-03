@@ -30,7 +30,7 @@ Talk while you click, like you are showing a friend. Keep it to one or two sente
 | 3 | P1-09 | Joselito Ramos (Budget Officer) | Approve the proposal, then open its **History** tab | "The proposal is approved. The history shows who did what and when." |
 | 4 | P1-12 | Joselito Ramos (Budget Officer) | Generate the BP202 / WFP, click **Print BP Form 202** | "All approved requests are combined into the hospital's budget forms automatically, ready to print." |
 | 5 | P1-13 | Dr. Victoria Lim (HoPE) | Rank the projects and choose which ones go ahead | "The head of the hospital decides which projects go first. If a project is left out, the reason is saved." |
-| 6 | P1-16 | Dr. Victoria Lim (HoPE) | Approve the Indicative APP and type the password | "She approves the yearly procurement plan. Important approvals ask for the password again, so no one can do it by accident." |
+| 6 | P1-16 | Dr. Victoria Lim (HoPE) | Approve the Indicative APP | "She approves the yearly procurement plan. From here, the hospital may start preparing the procurement, as the law allows." |
 | 7 | P2-07 | Carmela De Guzman (BAC Secretariat) | Open the Final APP, click **Print APP form** | "Once the money is assigned, the final plan is approved. It prints in the government's official format." |
 | 8 | P3-03 | Dr. Joel Morales (Radiology) | Make the Purchase Request and click **Submit PR** | "Now Radiology asks to actually buy it. The request can't be more than what was planned." |
 | 9 | P3-06 | Joselito Ramos (Budget Officer) | Issue the CAF, then open **Budget → Ledger** | "The Budget Officer confirms the money is available. The ledger shows the money is now set aside for this purchase." |

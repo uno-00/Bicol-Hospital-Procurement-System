@@ -43,10 +43,13 @@ export function WorkflowActions<R extends MockRecord>({
   showBlocked = true,
   size = "md",
   emptyText = NO_ACTION_TEXT,
+  runAction,
 }: {
   workflow: WorkflowDef<R>;
   record: R;
   onDone?: (toStatus: string) => void;
+  /** Sends the action to the backend instead of the in-browser store; returns a refusal message, if any. */
+  runAction?: (actionCode: string, reason: string) => Promise<string | void>;
   /** List actions waiting on a gate or segregation of duties. */
   showBlocked?: boolean;
   size?: "sm" | "md";
@@ -116,8 +119,20 @@ export function WorkflowActions<R extends MockRecord>({
         requireReason={pending?.action.requiresReason}
         reasonLabel={pending?.action.reasonLabel}
         stepUp={pending?.stepUp}
-        onConfirm={({ reason }) => {
+        onConfirm={async ({ reason }) => {
           if (!pending) {
+            return;
+          }
+
+          if (runAction) {
+            const refusal = await runAction(pending.action.code, reason);
+
+            if (refusal) {
+              return refusal;
+            }
+
+            toast.success(pending.action.successMessage ?? pending.action.label);
+            onDone?.(pending.action.to);
             return;
           }
 
@@ -145,11 +160,14 @@ export function WorkflowPanel<R extends MockRecord>({
   title = "Next step",
   onDone,
   children,
+  runAction,
 }: {
   workflow: WorkflowDef<R>;
   record: R;
   title?: string;
   onDone?: (toStatus: string) => void;
+  /** See WorkflowActions. */
+  runAction?: (actionCode: string, reason: string) => Promise<string | void>;
   /** Extra content between the status description and the actions (e.g. a readiness check). */
   children?: ReactNode;
 }) {
@@ -160,7 +178,7 @@ export function WorkflowPanel<R extends MockRecord>({
       <div className="space-y-4">
         {meta.description ? <p className="text-sm text-slate-600">{meta.description}</p> : null}
         {children}
-        <WorkflowActions workflow={workflow} record={record} onDone={onDone} />
+        <WorkflowActions workflow={workflow} record={record} onDone={onDone} runAction={runAction} />
       </div>
     </Card>
   );

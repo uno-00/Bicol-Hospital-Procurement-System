@@ -14,6 +14,7 @@ import { Modal } from "@/components/ui/modal";
 import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
 import { PROCUREMENT_FROM_API } from "@/config/env";
+import { recordAwardPosting, recordNoaReceipt } from "@/lib/api/procurement-commands";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { compareAmounts, percentOf, subtractAmounts } from "@/lib/decimal";
@@ -222,15 +223,14 @@ export function NoaPanel({ award }: { award: Award }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {/* Connected mode: the receipt and the PhilGEPS notice are not recorded on the backend yet. */}
-              {!award.noaReceivedAt && !PROCUREMENT_FROM_API ? (
+              {!award.noaReceivedAt ? (
                 <Can anyOf={["award.resolution.record", "award.noa.issue"]}>
                   <Button size="sm" variant="secondary" icon={MailCheck} onClick={() => setReceiptOpen(true)}>
                     Record supplier&apos;s receipt
                   </Button>
                 </Can>
               ) : null}
-              {!award.philgepsNotice && !PROCUREMENT_FROM_API ? (
+              {!award.philgepsNotice ? (
                 <Can anyOf={["award.resolution.record"]}>
                   <Button size="sm" variant="secondary" icon={Globe} onClick={() => setPostingOpen(true)}>
                     Record PhilGEPS posting
@@ -285,6 +285,19 @@ function ReceiptModal({ award, onClose }: { award: Award; onClose: () => void })
 
     if (Object.keys(next).length > 0) return;
 
+    if (PROCUREMENT_FROM_API) {
+      void recordNoaReceipt(award.id, receivedBy.trim(), date).then((outcome) => {
+        if (!outcome.ok) {
+          setErrors({ date: outcome.error });
+          return;
+        }
+
+        toast.success("Receipt recorded", "The supplier's receipt of the Notice of Award is on record.");
+        onClose();
+      });
+      return;
+    }
+
     updateRecord<Award>("awards", award.id, { noaReceivedAt: date, noaReceivedBy: receivedBy.trim() }, actorOf(user), `Recorded receipt of ${award.noaNo}`, {
       historyAction: "Recorded supplier's receipt of the Notice of Award",
     });
@@ -330,6 +343,19 @@ function PostingModal({ award, onClose }: { award: Award; onClose: () => void })
 
     if (reference.trim().length < 6) {
       setError("Enter the posting reference shown on PhilGEPS.");
+      return;
+    }
+
+    if (PROCUREMENT_FROM_API) {
+      void recordAwardPosting(award.id, reference.trim()).then((outcome) => {
+        if (!outcome.ok) {
+          setError(outcome.error);
+          return;
+        }
+
+        toast.success("Posting reference recorded", "Recorded by staff — the system did not post anything to PhilGEPS.");
+        onClose();
+      });
       return;
     }
 

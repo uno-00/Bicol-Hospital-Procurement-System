@@ -18,6 +18,7 @@ import { HistoryTimeline } from "@/components/workflow/history";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowPanel, WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
+import { changeAccountStatus, endAccountRole, IDENTITY_FROM_API, useIdentityBackend } from "@/lib/api/admin-sync";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatLabel, formatRelative } from "@/lib/format";
 import { ADMIN_FORBIDDEN_PERMISSIONS, permissionLabel } from "@/mock/access/permission-catalog";
@@ -79,6 +80,7 @@ function NotFound() {
 export function UserDetail({ id }: { id: string }) {
   const toast = useToast();
   const { user, can } = useSession();
+  useIdentityBackend();
   const account = useRecord<UserAccount>("userAccounts", id);
   const state = useMockState();
   const [tab, setTab] = useState("overview");
@@ -143,10 +145,19 @@ export function UserDetail({ id }: { id: string }) {
     toast.success("Invitation re-sent", "The email is queued — follow it in the notification log.");
   }
 
-  function endAssignment(reason: string): string | void {
+  async function endAssignment(reason: string): Promise<string | void> {
     if (!user || !account || !ending) return;
 
     if (isSelf) return "You cannot change your own roles.";
+
+    if (IDENTITY_FROM_API) {
+      const outcome = await endAccountRole(account, ending.id, reason);
+
+      if (!outcome.ok) return outcome.error;
+
+      toast.success("Role assignment ended", `${roleByCode(ending.roleCode)?.name ?? ending.roleCode} no longer applies to ${account.name}.`);
+      return;
+    }
 
     const role = roleByCode(ending.roleCode);
     const at = nowIso();
@@ -182,8 +193,20 @@ export function UserDetail({ id }: { id: string }) {
       <p className="text-sm text-slate-500">You cannot lock, disable or change the roles of your own account. Another administrator must do it.</p>
     </Card>
   ) : (
-    <WorkflowPanel workflow={userAccountWorkflow} record={account}>
-      {account.status === "invited" && can("identity.user.update") ? (
+    <WorkflowPanel
+      workflow={userAccountWorkflow}
+      record={account}
+      runAction={
+        IDENTITY_FROM_API
+          ? async (code, reason) => {
+              const outcome = await changeAccountStatus(account, code as "lock" | "unlock" | "disable" | "reactivate", reason);
+
+              return outcome.ok ? undefined : outcome.error;
+            }
+          : undefined
+      }
+    >
+      {account.status === "invited" && can("identity.user.update") && !IDENTITY_FROM_API ? (
         <div className="space-y-3">
           <p className="text-sm text-slate-600">
             Invitation sent {formatDateTime(account.invitedAt)} to {account.email}.

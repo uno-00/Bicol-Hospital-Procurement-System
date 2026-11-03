@@ -9,7 +9,7 @@ function UserDetailContent() {
   const { id } = useParams<{ id: string }>();
 
   // Keyed by id so tabs and dialogs reset when moving between accounts.
-  return <UserDetail key={id} id={id} />;
+  return <UserDetail key={id} id={decodeURIComponent(id)} />;
 }
 
 export default function AdminUserPage() {

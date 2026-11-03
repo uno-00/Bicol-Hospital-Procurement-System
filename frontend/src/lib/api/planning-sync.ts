@@ -471,6 +471,9 @@ function mapAward(row: Row, c: Record<string, Row[]>, mapped: Record<string, Row
     noaNo: row.noaNo ?? undefined,
     noaIssuedAt: row.noaIssuedAt ?? undefined,
     noaIssuedByName: nameOf(row.noaIssuedBy),
+    noaReceivedAt: row.noaReceivedAt ?? undefined,
+    noaReceivedBy: row.noaReceivedBy ?? undefined,
+    philgepsNotice: row.philgepsNotice ?? undefined,
     contractId: contract?.id ?? undefined,
     recordVersion: row.recordVersion,
     documents: [],
@@ -562,7 +565,10 @@ function mapContract(row: Row, c: Record<string, Row[]>, mapped: Record<string, 
           },
         ]
       : [],
-    ntp: ntp ? { number: ntp.number, issuedAt: ntp.issuedAt, issuedByName: nameOf(ntp.issuedBy) ?? "", contractDays: 0 } : null,
+    ntp: ntp
+      ? { number: ntp.number, issuedAt: ntp.issuedAt, issuedByName: nameOf(ntp.issuedBy) ?? "", contractDays: 0, receivedAt: ntp.receivedAt ?? undefined, receivedBy: ntp.receivedBy ?? undefined, receiptRecordedByName: ntp.receiptRecordedByName ?? undefined }
+      : null,
+    philgepsNotice: row.philgepsNotice ?? undefined,
     milestones: mapList(row.milestones, (milestone) => ({
       id: milestone.id,
       sequence: milestone.sequence,

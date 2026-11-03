@@ -316,12 +316,10 @@ final class ProcurementWorkspaceQuery
         $rows = [];
 
         $openingService = app(\App\Application\Bidding\BidOpeningService::class);
-        $videoPolicy = app(\App\Application\Planning\PlanningPolicyReader::class)->activeVersion('bidding.opening_video');
-        $videoRequired = $videoPolicy === null ? null : (bool) (app(\App\Application\Planning\PlanningPolicyReader::class)->rules($videoPolicy)['required_before_opening'] ?? false);
         $quorumPolicy = app(\App\Application\Planning\PlanningPolicyReader::class)->activeVersion('bidding.opening_quorum');
         $quorumRules = $quorumPolicy === null ? null : app(\App\Application\Planning\PlanningPolicyReader::class)->rules($quorumPolicy);
         // null while BRHMC has not configured the quorum and observer rule (open item 7).
-        $quorum = $quorumRules === null ? null : ['members' => isset($quorumRules['min_members_present']) ? (int) $quorumRules['min_members_present'] : null, 'observers' => isset($quorumRules['min_observers']) ? (int) $quorumRules['min_observers'] : null];
+        $quorum = $quorumRules === null ? null : ['members' => $openingService->quorumRequired(), 'observers' => isset($quorumRules['min_observers']) ? (int) $quorumRules['min_observers'] : null];
         $roster = array_map(fn (array $m): array => ['memberId' => $this->format->email($m['user_id']), 'name' => $this->format->name($m['user_id']), 'role' => $m['member_role']], app(\App\Application\BAC\BacService::class)->activeBacMembers());
 
         foreach ($activities as $a) {
@@ -354,7 +352,7 @@ final class ProcurementWorkspaceQuery
                 'attendance' => $opening === null ? [] : $opening->attendance()->get()->map(fn ($r): array => ['memberId' => $this->format->email($r->user_id), 'present' => (bool) $r->present, 'note' => $r->note])->all(),
                 'observers' => $opening === null ? [] : $opening->observers()->get()->map(fn ($o): array => ['id' => (string) $o->id, 'name' => $o->name, 'organization' => $o->organization, 'kind' => $o->kind, 'signedInAt' => $this->format->iso($o->signed_in_at), 'recordedBy' => $this->format->email($o->recorded_by)])->all(),
                 // required is null while BRHMC has not configured the video rule (open item 6).
-                'video' => ['required' => $videoRequired, 'reference' => $opening?->video_reference],
+                'video' => ['required' => $openingService->videoRequired($a), 'reference' => $opening?->video_reference],
                 'receivedCount' => $opening?->received_count,
                 'intakeClosedAt' => $this->format->iso($opening?->intake_closed_at),
                 'openedAt' => $this->format->iso($opening?->opened_at),
@@ -455,7 +453,8 @@ final class ProcurementWorkspaceQuery
             'amount' => (string) $a->amount, 'resolutionNo' => $a->resolution_number, 'resolutionDate' => $a->resolution_date, 'resolutionSummary' => $a->resolution_summary,
             'recordedBy' => $this->format->email($a->recorded_by), 'conflictCheck' => $a->conflict_check, 'conflictCheckedBy' => $this->format->email($a->conflict_checked_by),
             'decidedBy' => $this->format->email($a->decided_by), 'decidedAt' => $this->format->iso($a->decided_at), 'declineReason' => $a->decline_reason,
-            'noaNo' => $a->noa_number, 'noaIssuedAt' => $this->format->iso($a->noa_issued_at), 'noaIssuedBy' => $this->format->email($a->noa_issued_by), 'recordVersion' => (int) $a->record_version,
+            'noaNo' => $a->noa_number, 'noaIssuedAt' => $this->format->iso($a->noa_issued_at), 'noaIssuedBy' => $this->format->email($a->noa_issued_by), 'noaReceivedAt' => $a->noa_received_on?->format('Y-m-d'), 'noaReceivedBy' => $a->noa_received_by,
+            'philgepsNotice' => $a->philgeps_notice_reference === null ? null : ['reference' => $a->philgeps_notice_reference, 'recordedAt' => $this->format->iso($a->philgeps_notice_recorded_at), 'recordedByName' => $this->format->name($a->philgeps_notice_recorded_by)], 'recordVersion' => (int) $a->record_version,
             'conflictCheckedAt' => $this->format->iso($a->conflict_checked_at), 'bacResolutionId' => $a->bac_resolution_id, 'createdAt' => $this->format->iso($a->created_at),
             // The check content is reference data BRHMC validates (FR-BID-011); empty until configured.
             'conflictItems' => array_map(static fn ($item): array => ['code' => $item->code, 'label' => $item->label], app(\App\Application\Policy\ReferenceListResolver::class)->effectiveItems('award.conflict_check_items', now())),
@@ -479,7 +478,8 @@ final class ProcurementWorkspaceQuery
             'legalReview' => $c->legal_reviewed_at === null ? null : ['remarks' => $c->legal_review_remarks, 'by' => $this->format->email($c->legal_reviewed_by), 'at' => $this->format->iso($c->legal_reviewed_at)],
             'performanceSecurity' => $c->security_received_at === null ? null : ['form' => $c->security_form, 'amount' => (string) $c->security_amount, 'reference' => $c->security_reference, 'receivedAt' => $this->format->iso($c->security_received_at), 'validatedBy' => $this->format->email($c->security_validated_by), 'validatedAt' => $this->format->iso($c->security_validated_at)],
             'contentHash' => $c->content_hash,
-            'ntp' => $c->ntp_number === null ? null : ['number' => $c->ntp_number, 'issuedAt' => $this->format->iso($c->ntp_issued_at), 'issuedBy' => $this->format->email($c->ntp_issued_by), 'effectiveOn' => $c->ntp_effective_on],
+            'ntp' => $c->ntp_number === null ? null : ['number' => $c->ntp_number, 'issuedAt' => $this->format->iso($c->ntp_issued_at), 'issuedBy' => $this->format->email($c->ntp_issued_by), 'effectiveOn' => $c->ntp_effective_on, 'receivedAt' => $c->ntp_received_on?->format('Y-m-d'), 'receivedBy' => $c->ntp_received_by, 'receiptRecordedByName' => $this->format->name($c->ntp_receipt_recorded_by)],
+            'philgepsNotice' => $c->philgeps_notice_reference === null ? null : ['reference' => $c->philgeps_notice_reference, 'recordedAt' => $this->format->iso($c->philgeps_notice_recorded_at), 'recordedByName' => $this->format->name($c->philgeps_notice_recorded_by)],
             ...$this->implementation($c),
             'recordVersion' => (int) $c->record_version,
             'history' => $this->format->history('contract', $c->id),

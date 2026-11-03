@@ -20,7 +20,7 @@ class Contract extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'signature_ladder' => 'array', 'legal_reviewed_at' => 'datetime', 'security_amount' => 'decimal:2', 'security_received_at' => 'datetime', 'security_validated_at' => 'datetime', 'ntp_issued_at' => 'datetime', 'ntp_effective_on' => 'date:Y-m-d', 'completion_due_on' => 'date:Y-m-d', 'record_version' => 'integer'];
+        return ['amount' => 'decimal:2', 'signature_ladder' => 'array', 'legal_reviewed_at' => 'datetime', 'security_amount' => 'decimal:2', 'security_received_at' => 'datetime', 'security_validated_at' => 'datetime', 'ntp_issued_at' => 'datetime', 'ntp_received_on' => 'date:Y-m-d', 'ntp_receipt_recorded_at' => 'datetime', 'philgeps_notice_recorded_at' => 'datetime', 'ntp_effective_on' => 'date:Y-m-d', 'completion_due_on' => 'date:Y-m-d', 'record_version' => 'integer'];
     }
 
     public function award(): BelongsTo

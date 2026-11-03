@@ -47,6 +47,7 @@ final class NotificationRecipientResolver
 
             $userIds = UserRole::query()
                 ->whereHas('role', fn ($query) => $query->where('code', $roleCode))
+                ->whereNull('ended_at')
                 ->where('effective_from', '<=', $today)
                 ->where(function ($query) use ($today): void {
                     $query->whereNull('effective_to')

@@ -149,12 +149,7 @@ export const awardWorkflow = defineWorkflow<Award>({
       to: "noa_issued",
       permission: "award.noa.issue",
       confirmTitle: "Issue the Notice of Award?",
-      confirmMessage: PROCUREMENT_FROM_API
-        ? "A numbered Notice of Award is generated for the winning bidder. The EPA check is not defined yet (decision register item 1), so the Notice passes it only by your recorded confirmation. Sending it to the supplier is done by staff."
-        : "A numbered Notice of Award is generated for the winning bidder. Sending it to the supplier is done by staff and recorded separately.",
-      requiresReason: PROCUREMENT_FROM_API,
-      reasonLabel: PROCUREMENT_FROM_API ? "EPA confirmation (recorded as the override reason)" : undefined,
-      overridesGate: PROCUREMENT_FROM_API,
+      confirmMessage: "A numbered Notice of Award is generated for the winning bidder. The system checks that the funds are in effect and the Final APP is approved (IRR of RA 12009, Sec. 12.4). Sending it to the supplier is done by staff and recorded separately.",
       successMessage: "Notice of Award issued.",
       guard: (record) => protestBlocker(record.activityId, record.protest.status) ?? supplierBlocker(record.supplierId),
       patch: (_record, context) => ({ noaNo: nextNoaNumber(), noaIssuedAt: context.at, noaIssuedByName: context.actorName }),

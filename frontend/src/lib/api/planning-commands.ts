@@ -145,8 +145,7 @@ export function runPlanningAction(collection: string, record: { id: string }, ac
       case "indicativeApps":
         await apiPost(
           `/planning/indicative-app/${record.id}/transitions/${actionCode === "return_review" ? "return" : actionCode}`,
-          // HoPE approval passes the EPA check by a recorded confirmation (decision register, open item 1).
-          actionCode === "approve" && reason ? { reason, override_reason: reason } : body,
+          body,
           workflowVersionOf(record),
         );
         break;

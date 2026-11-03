@@ -14,6 +14,7 @@ import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { allRoles, roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
+import { changeAccountStatus, IDENTITY_FROM_API, useIdentityBackend } from "@/lib/api/admin-sync";
 import { runTransition } from "@/mock/actions";
 import { useCollection } from "@/mock/hooks";
 import type { UserAccount } from "@/mock/modules/admin/types";
@@ -33,6 +34,7 @@ function roleNames(codes: string[]): string {
 export function UsersList() {
   const toast = useToast();
   const { user, can } = useSession();
+  useIdentityBackend();
   const accounts = useCollection<UserAccount>("userAccounts");
   const [createOpen, setCreateOpen] = useState(false);
   const [disabling, setDisabling] = useState<UserAccount | null>(null);
@@ -52,8 +54,17 @@ export function UsersList() {
   const sessionUser = user;
   const canDisable = can("identity.user.disable");
 
-  function confirmDisable(reason: string): string | void {
+  async function confirmDisable(reason: string): Promise<string | void> {
     if (!disabling) return;
+
+    if (IDENTITY_FROM_API) {
+      const outcome = await changeAccountStatus(disabling, "disable", reason);
+
+      if (!outcome.ok) return outcome.error;
+
+      toast.success("Account disabled", `${disabling.name} can no longer sign in. Their records and history are kept.`);
+      return;
+    }
 
     const result = runTransition(userAccountWorkflow, disabling.id, "disable", actorOf(sessionUser), reason);
 

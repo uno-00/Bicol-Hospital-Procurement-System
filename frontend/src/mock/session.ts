@@ -4,9 +4,9 @@ import { useMemo, useSyncExternalStore } from "react";
 import { API_BASE, BACKEND_ON } from "@/config/env";
 import { roleByCode, rolesVersion, type RoleDef } from "@/mock/access/roles";
 import { useMockState } from "@/mock/hooks";
-import { officeById, USERS_BY_ID } from "@/mock/people";
+import { OFFICES, officeById, USERS_BY_ID } from "@/mock/people";
 import { SESSION_COOKIE_NAME, SESSION_STORAGE_KEY } from "@/mock/session-constants";
-import type { DemoUser, Office } from "@/mock/types";
+import type { DemoUser, Office, ScopeType } from "@/mock/types";
 
 /**
  * Prototype staff sign-in. Picks one of the fictional demo accounts; there is
@@ -43,6 +43,86 @@ const sessionCache = new Map<string, SessionUser>();
  * local storage so a reload does not flash the wrong buttons before the server answers.
  */
 const SERVER_PERMISSIONS_KEY = "bpms.session.server-permissions.v1";
+
+/*
+ * An account created by an administrator on the server is not in the built-in directory. With the
+ * backend on, its profile from GET /auth/me (office, position, roles, scope) stands in, keyed by email.
+ */
+const SERVER_ACCOUNT_KEY = "bpms.session.server-account.v1";
+
+let serverAccount: DemoUser | null | undefined;
+
+function readServerAccount(): DemoUser | null {
+  if (serverAccount === undefined) {
+    try {
+      const stored = window.localStorage.getItem(SERVER_ACCOUNT_KEY);
+      serverAccount = stored ? (JSON.parse(stored) as DemoUser) : null;
+    } catch {
+      serverAccount = null;
+    }
+  }
+
+  return serverAccount;
+}
+
+function writeServerAccount(account: DemoUser | null): void {
+  serverAccount = account;
+
+  try {
+    if (account) {
+      window.localStorage.setItem(SERVER_ACCOUNT_KEY, JSON.stringify(account));
+    } else {
+      window.localStorage.removeItem(SERVER_ACCOUNT_KEY);
+    }
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
+/**
+ * Builds the signed-in account from the server's profile when it is not in the built-in directory.
+ * Returns its id (the email), or null when the server does not know it or its office is not listed.
+ */
+export async function loadServerAccount(): Promise<string | null> {
+  if (!BACKEND_ON) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/auth/me`, { credentials: "include", headers: { Accept: "application/json" } });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const body = (await response.json()) as { data?: { user?: Record<string, unknown> } };
+    const profile = body.data?.user;
+    const office = OFFICES.find((candidate) => candidate.code === profile?.office_code);
+
+    if (!profile || typeof profile.email !== "string" || !office) {
+      return null;
+    }
+
+    const roleCodes = (Array.isArray(profile.role_codes) ? (profile.role_codes as string[]) : []).map((code) => (code === "platform_administrator" ? "system_admin" : code));
+    writeServerAccount({
+      id: profile.email,
+      name: String(profile.name ?? profile.email),
+      email: profile.email,
+      title: String(profile.position ?? ""),
+      officeId: office.id,
+      roleCodes,
+      scope: (profile.scope as ScopeType) ?? "own_office",
+      phone: "",
+      employeeNo: "",
+      status: "active",
+      lastSignInAt: new Date().toISOString(),
+    });
+
+    return profile.email;
+  } catch {
+    return null;
+  }
+}
 
 let serverGrants: { userId: string; permissions: string[] } | null | undefined;
 let serverGrantsVersion = 0;
@@ -199,6 +279,7 @@ export function signOut(): void {
 
   if (BACKEND_ON) {
     writeServerGrants(null);
+    writeServerAccount(null);
   }
 }
 
@@ -214,7 +295,8 @@ export function buildSessionUser(userId: string): SessionUser | null {
     return cached;
   }
 
-  const user = USERS_BY_ID.get(userId);
+  const stored = BACKEND_ON ? readServerAccount() : null;
+  const user = USERS_BY_ID.get(userId) ?? (stored && stored.id === userId ? stored : undefined);
   const office = officeById(user?.officeId);
 
   if (!user || !office || user.status !== "active") {

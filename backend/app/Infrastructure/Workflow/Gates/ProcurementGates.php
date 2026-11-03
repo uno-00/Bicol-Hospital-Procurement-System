@@ -96,7 +96,7 @@ final class ProcurementGates
                 fn (GateContext $c): array => $awards()->conflictProblems($activity($c))),
             new ProblemListGate('award.supplier_eligible', 'procurement_activity', 'The supplier is eligible (not suspended or blacklisted).',
                 fn (GateContext $c): array => $awards()->supplierProblems($activity($c))),
-            new AwardEpaGate($this->app->make(PlanningPolicyReader::class)),
+            new AwardEpaGate($this->app->make(PlanningPolicyReader::class), fn (): CafService => $this->app->make(CafService::class), $prs),
 
             // Contract (FR-CON-002, FR-CON-003)
             new ProblemListGate('contract.signed', 'procurement_activity', 'Every required signature is recorded.',

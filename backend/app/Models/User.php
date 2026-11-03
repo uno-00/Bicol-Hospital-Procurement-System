@@ -25,6 +25,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'auth_status' => AuthStatus::class,
+            'status_changed_at' => 'datetime',
         ];
     }
 

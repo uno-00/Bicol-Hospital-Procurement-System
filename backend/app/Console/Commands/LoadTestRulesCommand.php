@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Loads stand-ins for the rules BRHMC has not decided yet (docs/brhmc/QUESTIONS-TO-FINISH.md),
+ * after bpms:load-irr-rules has loaded the rules the IRR fixes (modes, quorum, video, EPA),
  * so a local test database can get past the steps those rules block. Every value is
  * labelled as test configuration and is NOT BRHMC policy. The command refuses to run
  * outside a local environment or against a database whose name does not end in
@@ -51,14 +52,10 @@ final class LoadTestRulesCommand extends Command
 
         DB::transaction(function () use ($activator): void {
             $this->policy($activator, 'planning.ranking_method', []);
-            $this->policy($activator, 'planning.epa', []);
-            $this->policy($activator, 'bidding.opening_quorum', ['min_members_present' => 2, 'min_observers' => 1]);
-            $this->policy($activator, 'bidding.opening_video', ['required_before_opening' => false]);
             $this->policy($activator, 'bidding.evaluation_method', ['description' => self::SOURCE]);
             $this->policy($activator, 'contract.signature_ladder', ['steps' => ['supplier', 'hope']]);
             $this->policy($activator, 'contract.performance_rating', ['criteria' => ['quality', 'timeliness', 'compliance'], 'scale_max' => 5]);
 
-            $this->list('procurement.modes', ['competitive_bidding' => 'Competitive Bidding (test entry)', 'shopping' => 'Shopping (test entry)']);
             $this->list('supplier.required_documents', ['business_permit' => 'Business permit (test entry)', 'tax_clearance' => 'Tax clearance (test entry)']);
             $this->list('bidding.completeness_items', ['bid_form' => 'Signed bid form (test entry)', 'bid_security' => 'Bid security (test entry)']);
             $this->list('bidding.postqual_items', ['documents_verified' => 'Eligibility documents verified (test entry)', 'site_visit' => 'Site or office visit (test entry)']);
