@@ -197,6 +197,20 @@ final class BiddingController extends Controller
         return ApiResponse::data(['id' => $record->id, 'record_version' => $record->record_version]);
     }
 
+    public function observerInvitation(string $activity, Request $request, ProcurementActivityService $activities, BidOpeningService $openings): JsonResponse
+    {
+        $validated = $request->validate([
+            'kind' => ['required', 'in:'.implode(',', BidOpeningService::INVITATION_KINDS)],
+            'name' => ['required', 'string', 'max:255'],
+            'organization' => ['required', 'string', 'max:255'],
+            'invited_on' => ['required', 'date_format:Y-m-d'],
+            'reference' => ['required', 'string', 'max:128'],
+        ]);
+        $row = $openings->inviteObserver($activities->find($activity), $validated['kind'], $validated['name'], $validated['organization'], $validated['invited_on'], $validated['reference'], $this->user($request), $this->requestId($request));
+
+        return ApiResponse::data(['id' => (string) $row->id], status: 201);
+    }
+
     public function noaReceipt(string $award, Request $request, NoticeRecordsService $notices): JsonResponse
     {
         $validated = $request->validate(['received_by' => ['required', 'string', 'max:255'], 'received_on' => ['required', 'date_format:Y-m-d']]);

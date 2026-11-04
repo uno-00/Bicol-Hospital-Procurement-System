@@ -117,4 +117,27 @@ final class UserAdministrationTest extends TestCase
         $this->getJson('/api/v1/admin/identity/workspace')->assertForbidden();
         $this->postJson('/api/v1/admin/users', ['name' => 'X', 'email' => 'x@bpms.local', 'office_code' => 'PLANNING', 'scope' => 'own_office'])->assertForbidden();
     }
+
+    public function test_a_one_time_password_must_be_changed_before_anything_else(): void
+    {
+        $user = $this->createAccount();
+        $this->assertTrue($user->fresh()->must_change_password);
+
+        $user->forceFill(['password' => Hash::make('one-time-password-1')])->save();
+        $this->actingAs($user->fresh(), 'internal');
+        $this->getJson('/api/v1/notifications')->assertForbidden()->assertJsonPath('error.code', 'PASSWORD_CHANGE_REQUIRED');
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.user.must_change_password', true);
+        $this->postJson('/api/v1/auth/password', ['current_password' => 'wrong', 'new_password' => 'a-new-long-password'])->assertUnprocessable()->assertJsonPath('error.code', 'PASSWORD_INCORRECT');
+        $this->postJson('/api/v1/auth/password', ['current_password' => 'one-time-password-1', 'new_password' => 'short'])->assertUnprocessable()->assertJsonPath('error.code', 'PASSWORD_WEAK');
+        $this->postJson('/api/v1/auth/password', ['current_password' => 'one-time-password-1', 'new_password' => 'a-new-long-password'])->assertOk();
+        $this->assertFalse($user->fresh()->must_change_password);
+        $this->assertTrue(Hash::check('a-new-long-password', $user->fresh()->password));
+
+        $this->actingAs($this->admin, 'internal');
+        $reset = $this->postJson("/api/v1/admin/users/{$user->id}/password-reset")->assertOk()->json('data.temporary_password');
+        $this->assertTrue(Hash::check($reset, $user->fresh()->password));
+        $this->assertTrue($user->fresh()->must_change_password);
+        $this->postJson("/api/v1/admin/users/{$this->admin->id}/password-reset")->assertForbidden();
+        $this->assertTrue(AuditEvent::query()->where('action', 'identity.user.password_reset')->exists());
+    }
 }

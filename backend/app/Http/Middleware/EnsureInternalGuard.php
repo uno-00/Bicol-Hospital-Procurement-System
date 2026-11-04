@@ -25,6 +25,11 @@ final class EnsureInternalGuard
             throw new ForbiddenApiException('ACCOUNT_INACTIVE', 'This account is not active.');
         }
 
+        // A one-time password from an administrator is replaced before anything else is done.
+        if ($user instanceof User && $user->must_change_password && ! $request->is('api/v1/auth/*')) {
+            throw new ForbiddenApiException('PASSWORD_CHANGE_REQUIRED', 'Change your one-time password first.');
+        }
+
         return $next($request);
     }
 }

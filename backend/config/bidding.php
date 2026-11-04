@@ -14,4 +14,11 @@ return [
     'sealed_disk' => env('BID_SEALED_DISK', 'sealed_bids'),
 
     'max_file_bytes' => (int) env('BID_MAX_FILE_BYTES', 20 * 1024 * 1024),
+
+    /*
+     * The IRR periods of the Calendar of Activities (posting, pre-bid conference, maximum bid period,
+     * working days). "enforce" blocks posting until they are met. "warn" only shows them, for a local
+     * test computer where a whole procurement is run in an afternoon; refused outside local and testing.
+     */
+    'irr_deadlines' => env('BPMS_IRR_DEADLINES', 'enforce'),
 ];

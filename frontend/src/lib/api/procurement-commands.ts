@@ -258,6 +258,13 @@ export function recordObserver(activityId: string, observer: { name: string; org
   });
 }
 
+/** IRR Sec. 43: a written invitation to the COA or an observer, recorded from the letter. */
+export function recordObserverInvitation(activityId: string, invitation: { kind: string; name: string; organization: string; invitedOn: string; reference: string }): Promise<ProcurementResult> {
+  return run(async () => {
+    await apiPost(`/bidding/activities/${activityId}/observer-invitations`, { kind: invitation.kind, name: invitation.name, organization: invitation.organization, invited_on: invitation.invitedOn, reference: invitation.reference });
+  });
+}
+
 export function recordVideoReference(activityId: string, reference: string): Promise<ProcurementResult> {
   return run(async () => {
     await apiPost(`/bidding/activities/${activityId}/video`, { reference });

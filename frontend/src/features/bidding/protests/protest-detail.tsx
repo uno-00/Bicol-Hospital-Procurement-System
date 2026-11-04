@@ -10,7 +10,7 @@ import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { PROCUREMENT_FROM_API } from "@/config/env";
 import { runProtestAction } from "@/lib/api/procurement-commands";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
 import type { BidProtest } from "@/mock/modules/bidding/types";
@@ -74,6 +74,7 @@ export function ProtestDetail({ protest }: { protest: BidProtest }) {
           { label: "Filed by", value: supplierName(protest.supplierId) },
           { label: "Filed", value: formatDateTime(protest.filedAt), hint: `Received by ${protest.receivedBy}` },
           ...(protest.notifiedOn ? [{ label: "Bidder notified of the decision", value: formatDate(protest.notifiedOn) }] : []),
+          ...(protest.protestFee ? [{ label: "Protest fee", value: formatMoney(protest.protestFee), hint: "Non-refundable, IRR Sec. 83.2" }] : []),
           ...(protest.decisionDueOn ? [{ label: "Decision due", value: formatDate(protest.decisionDueOn), hint: protest.kind === "protest" ? "HoPE, IRR Sec. 84.1" : "BAC, IRR Sec. 83.1" }] : []),
           { label: "Contested decision", value: protest.contestedDecision, span: 2 },
         ]}

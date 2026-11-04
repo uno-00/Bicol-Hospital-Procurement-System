@@ -769,6 +769,20 @@ const FILE_TYPES = new Set(["pdf", "docx", "xlsx", "jpg", "png"]);
  * eligibility are separate on the server; the screens show one status, so an
  * approved supplier that is suspended or blacklisted shows that instead.
  */
+/** IRR Sec. 82 owners from the server, in the screens' shape. */
+export function mapOwners(list: unknown): Row[] {
+  return mapList(list, (owner) => ({
+    id: String(owner.name ?? ""),
+    name: owner.name ?? "",
+    nationality: owner.nationality ?? "",
+    ownershipPercent: String(owner.ownership_percent ?? ""),
+    control: owner.control ?? "",
+    position: owner.position ?? "",
+    tinMasked: owner.tin_masked ?? "",
+    relationshipToBrhmc: owner.relationship_to_brhmc ?? "",
+  }));
+}
+
 export function mapSupplier(row: Row): Row {
   const registration = String(row.status);
   const eligibility = String(row.eligibilityStatus);
@@ -813,7 +827,8 @@ export function mapSupplier(row: Row): Row {
     blacklistUntil: eligibility === "blacklisted" ? row.eligibilityUntil ?? undefined : undefined,
     profileVersion: row.recordVersion,
     inDirectory: false,
-    beneficialOwners: [],
+    beneficialOwners: mapOwners(row.beneficialOwners),
+    beneficialOwnershipDeclaredAt: row.beneficialOwnershipDeclaredAt ?? undefined,
     documents: mapList(row.documents, (document) => {
       const extension = String(document.fileName ?? "").split(".").pop()?.toLowerCase() ?? "";
 

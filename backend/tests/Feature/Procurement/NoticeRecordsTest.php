@@ -33,6 +33,8 @@ final class NoticeRecordsTest extends ProcurementTestCase
         $this->as($this->procurementOfficer)->postJson("{$contract}/philgeps-notice", ['reference' => 'PG-CTR-2027-0001'])->assertOk();
 
         $this->assertSame('Juan Dela Cruz, Owner', Award::query()->findOrFail($flow['award'])->noa_received_by);
+        // The contract time runs from the receipt of the NTP.
+        $this->assertSame($today, Contract::query()->findOrFail($flow['contract'])->ntp_effective_on?->format('Y-m-d'));
         $this->assertSame('PG-CTR-2027-0001', Contract::query()->findOrFail($flow['contract'])->philgeps_notice_reference);
         foreach (['noa.receipt.recorded', 'award.philgeps_notice.recorded', 'ntp.receipt.recorded', 'contract.philgeps_notice.recorded'] as $action) {
             $this->assertTrue(AuditEvent::query()->where('action', $action)->exists(), $action);

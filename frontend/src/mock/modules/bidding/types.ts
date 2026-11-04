@@ -66,7 +66,21 @@ export interface OpeningSupersession {
   reason: string;
 }
 
+/** A written invitation to an observer (IRR Sec. 43), connected mode. */
+export interface ObserverInvitation {
+  id: string;
+  kind: "coa" | "private_sector" | "cso";
+  name: string;
+  organization: string;
+  invitedOn: string;
+  reference: string;
+  recordedBy: string;
+}
+
 export interface BidOpening extends MockRecord {
+  /** Connected mode: the written invitations (IRR Sec. 43) and what is still missing. */
+  invitations?: ObserverInvitation[];
+  invitationProblems?: string[];
   status: OpeningStatus;
   activityId: string;
   activityRef: string;
@@ -262,6 +276,8 @@ export interface BidProtest extends MockRecord {
   notifiedOn?: string | null;
   /** Connected mode: when the BAC (Sec. 83.1) or the HoPE (Sec. 84.1) must decide. */
   decisionDueOn?: string | null;
+  /** Connected mode: the IRR Sec. 83.2 protest fee, for a protest to the HoPE. */
+  protestFee?: string | null;
   documents: DocumentRef[];
 }
 

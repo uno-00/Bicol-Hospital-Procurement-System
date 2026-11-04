@@ -78,6 +78,12 @@ Route::prefix('v1')
             Route::patch('/admin/users/{user}', [UserAdministrationController::class, 'update'])
                 ->middleware(['authorize:identity.user.update,identity', 'module.enabled:identity']);
 
+            Route::post('/admin/users/{user}/password-reset', [UserAdministrationController::class, 'resetPassword'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.user.update,identity', 'module.enabled:identity']);
+
+            Route::post('/auth/password', [UserAdministrationController::class, 'changeOwnPassword'])
+                ->middleware(['throttle:auth']);
+
             Route::post('/admin/users/{user}/status', [UserAdministrationController::class, 'status'])
                 ->middleware(['authorize:identity.user.view,identity', 'module.enabled:identity']);
 
@@ -408,6 +414,7 @@ Route::prefix('v1')
                 Route::post('/activities/{activity}/close-intake', [BiddingController::class, 'closeIntake']);
                 Route::post('/activities/{activity}/attendance', [BiddingController::class, 'attendance']);
                 Route::post('/activities/{activity}/observers', [BiddingController::class, 'observer']);
+                Route::post('/activities/{activity}/observer-invitations', [BiddingController::class, 'observerInvitation']);
                 Route::post('/activities/{activity}/video', [BiddingController::class, 'video']);
                 Route::post('/activities/{activity}/opening-record', [BiddingController::class, 'supersedeOpeningRecord']);
                 Route::get('/submissions/{submission}', [BiddingController::class, 'contents'])->middleware('throttle:sensitive');
@@ -512,6 +519,7 @@ Route::prefix('v1')
         Route::prefix('supplier')->middleware(['auth:supplier', 'guard.supplier', 'module.enabled:supplier', 'idempotent'])->group(function (): void {
             Route::get('/profile', [SupplierPortalController::class, 'profile']);
             Route::patch('/profile', [SupplierPortalController::class, 'updateProfile']);
+            Route::post('/beneficial-ownership', [SupplierPortalController::class, 'declareBeneficialOwners']);
             Route::post('/documents', [SupplierPortalController::class, 'document']);
             Route::post('/registration/submit', [SupplierPortalController::class, 'submit']);
             Route::post('/opportunities/{activity}/bids', [SupplierPortalController::class, 'submitBid'])->middleware(['throttle:sensitive', 'module.enabled:bidding']);

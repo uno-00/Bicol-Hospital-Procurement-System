@@ -11,8 +11,10 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { PROCUREMENT_FROM_API } from "@/config/env";
-import { recordObserver } from "@/lib/api/procurement-commands";
-import { formatDateTime } from "@/lib/format";
+import { recordObserver, recordObserverInvitation } from "@/lib/api/procurement-commands";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { Alert } from "@/components/ui/feedback";
+import { DEMO_TODAY } from "@/mock/clock";
 import { newId, nowIso } from "@/mock/actions";
 import { OBSERVER_ACCOUNTS, OBSERVER_KIND_LABELS } from "@/mock/modules/bidding/constants";
 import type { BidOpening, ObserverKind, OpeningObserver } from "@/mock/modules/bidding/types";
@@ -149,13 +151,116 @@ function ObserverForm({ opening, onClose }: { opening: BidOpening; onClose: () =
   );
 }
 
+const INVITATION_KINDS = [
+  { value: "coa", label: "COA representative" },
+  { value: "private_sector", label: "Private group of the sector (Sec. 43.1.1)" },
+  { value: "cso", label: "CSO or people's organization (Sec. 43.1.2)" },
+];
+
+/** Connected mode: the written invitations IRR Sec. 43 requires, at least 5 calendar days before the opening. */
+function InvitationsCard({ opening, editable }: { opening: BidOpening; editable: boolean }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState("coa");
+  const [name, setName] = useState("");
+  const [organization, setOrganization] = useState("");
+  const [invitedOn, setInvitedOn] = useState("");
+  const [reference, setReference] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    if (name.trim().length < 3 || organization.trim().length < 2 || !invitedOn || reference.trim().length < 3) {
+      setError("Fill in the name, organization, invitation date and letter reference.");
+      return;
+    }
+
+    const outcome = await recordObserverInvitation(opening.activityId, { kind, name: name.trim(), organization: organization.trim(), invitedOn, reference: reference.trim() });
+
+    if (!outcome.ok) {
+      setError(outcome.error);
+      return;
+    }
+
+    toast.success("Invitation recorded", "Kept with the letter reference; it cannot be edited.");
+    setOpen(false);
+  }
+
+  return (
+    <Card
+      title="Observer invitations"
+      description="IRR Sec. 43: the COA and at least two observers — one from a private group of the sector, one from a CSO or people's organization — invited in writing at least 5 calendar days before. Their absence does not stop the opening; missing invitations do."
+      actions={
+        editable ? (
+          <Button size="sm" variant="secondary" icon={UserPlus} onClick={() => setOpen(true)}>
+            Record invitation
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="space-y-3">
+        {(opening.invitationProblems?.length ?? 0) > 0 ? <Alert tone="warning" title="Invitations still missing">{opening.invitationProblems!.join(" ")}</Alert> : null}
+        {(opening.invitations ?? []).length === 0 ? (
+          <p className="text-sm text-slate-500">No invitations recorded yet.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {opening.invitations!.map((invitation) => (
+              <li key={invitation.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <span className="font-medium text-slate-900">{invitation.name}</span>
+                <span className="text-slate-500">{invitation.organization}</span>
+                <Badge tone="neutral">{INVITATION_KINDS.find((item) => item.value === invitation.kind)?.label ?? invitation.kind}</Badge>
+                <span className="w-full text-xs text-slate-500">
+                  Invited {formatDate(invitation.invitedOn)} · {invitation.reference} · recorded by {invitation.recordedBy}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Record an observer invitation"
+        description="Record the written invitation as sent. It is kept as evidence and cannot be edited."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => void submit()}>Record invitation</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Field label="Observer" htmlFor="inv-kind" required>
+            <Select id="inv-kind" value={kind} onChange={(event) => setKind(event.target.value)} options={INVITATION_KINDS} />
+          </Field>
+          <Field label="Name" htmlFor="inv-name" required>
+            <Input id="inv-name" value={name} onChange={(event) => setName(event.target.value)} />
+          </Field>
+          <Field label="Organization" htmlFor="inv-org" required>
+            <Input id="inv-org" value={organization} onChange={(event) => setOrganization(event.target.value)} />
+          </Field>
+          <Field label="Date invited" htmlFor="inv-date" required>
+            <Input id="inv-date" type="date" max={DEMO_TODAY} value={invitedOn} onChange={(event) => setInvitedOn(event.target.value)} />
+          </Field>
+          <Field label="Invitation letter reference" htmlFor="inv-ref" required error={error ?? undefined}>
+            <Input id="inv-ref" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="e.g. BAC-INV-2027-014" />
+          </Field>
+        </div>
+      </Modal>
+    </Card>
+  );
+}
+
 export function ObserversPanel({ opening, editable }: { opening: BidOpening; editable: boolean }) {
   const [adding, setAdding] = useState(false);
 
   return (
+    <div className="space-y-4">
+    {PROCUREMENT_FROM_API ? <InvitationsCard opening={opening} editable={editable} /> : null}
     <Card
       title="Observers"
-      description="Their absence does not block the opening. Observer requirements are pending BRHMC confirmation."
+      description={PROCUREMENT_FROM_API ? "Observers who attended, recorded as they sign in at the venue." : "Their absence does not block the opening. Observer requirements are pending BRHMC confirmation."}
       padded={false}
       actions={
         editable ? (
@@ -186,5 +291,6 @@ export function ObserversPanel({ opening, editable }: { opening: BidOpening; edi
       )}
       {adding ? <ObserverForm opening={opening} onClose={() => setAdding(false)} /> : null}
     </Card>
+    </div>
   );
 }

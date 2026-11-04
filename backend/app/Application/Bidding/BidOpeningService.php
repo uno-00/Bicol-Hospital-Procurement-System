@@ -15,6 +15,7 @@ use App\Models\BidOpeningAttendance;
 use App\Models\BidOpeningObserver;
 use App\Models\BidOpeningRecord;
 use App\Models\BidSubmission;
+use App\Models\ObserverInvitation;
 use App\Models\ProcurementActivity;
 use App\Models\User;
 use App\Support\Api\Exceptions\BusinessValidationException;
@@ -130,6 +131,58 @@ final class BidOpeningService
 
             return $row;
         });
+    }
+
+    /** The kinds of observer IRR Sec. 43.1 requires: the COA, a private group of the sector (43.1.1), a CSO or PO (43.1.2). */
+    public const INVITATION_KINDS = ['coa', 'private_sector', 'cso'];
+
+    public function inviteObserver(ProcurementActivity $activity, string $kind, string $name, string $organization, string $invitedOn, string $reference, User $actor, ?string $requestId): ObserverInvitation
+    {
+        $this->authorization->authorize($actor, 'bidding.opening.prepare', $activity->office_id, 'bidding');
+
+        if (! in_array($kind, self::INVITATION_KINDS, true)) {
+            throw new BusinessValidationException('INVITATION_KIND_UNKNOWN', 'Use coa, private_sector or cso.', ['kind' => self::INVITATION_KINDS]);
+        }
+
+        if ($invitedOn > CarbonImmutable::instance($this->clock->now())->setTimezone('Asia/Manila')->format('Y-m-d')) {
+            throw new BusinessValidationException('INVITATION_DATE_INVALID', 'The invitation date cannot be in the future.', ['invited_on' => ['On or before today.']]);
+        }
+
+        return DB::transaction(function () use ($activity, $kind, $name, $organization, $invitedOn, $reference, $actor, $requestId): ObserverInvitation {
+            $row = ObserverInvitation::query()->create(['procurement_activity_id' => $activity->id, 'kind' => $kind, 'name' => trim($name), 'organization' => trim($organization), 'invited_on' => $invitedOn, 'reference' => trim($reference), 'recorded_by' => $actor->id]);
+            $this->records->audit($actor, 'bidding.observer.invited', 'procurement_activity', $activity->id, $activity->office_id, null, ['kind' => $kind, 'name' => trim($name), 'organization' => trim($organization), 'invited_on' => $invitedOn, 'reference' => trim($reference)], null, $requestId);
+
+            return $row;
+        });
+    }
+
+    /**
+     * IRR Sec. 43.1 and 43.2 for the bid opening of Competitive Bidding: the COA, a private group and a CSO
+     * or PO invited in writing at least 5 calendar days before. Absent observers do not stop the opening
+     * (Sec. 43.2); missing invitations do. Empty while the quorum rule of the IRR is not loaded.
+     *
+     * @return list<string>
+     */
+    public function invitationProblems(ProcurementActivity $activity): array
+    {
+        $policy = $this->policies->activeVersion(self::QUORUM_POLICY);
+
+        if ($policy === null || ($this->policies->rules($policy)['basis'] ?? null) !== self::QUORUM_MAJORITY || $activity->mode_code !== 'competitive_bidding') {
+            return [];
+        }
+
+        $opening = $this->activities->eventAt($activity, 'opening');
+
+        if ($opening === null) {
+            return [];
+        }
+
+        $latest = $opening->setTimezone('Asia/Manila')->startOfDay()->subDays(5)->format('Y-m-d');
+        $timely = ObserverInvitation::query()->where('procurement_activity_id', $activity->id)->whereDate('invited_on', '<=', $latest)->pluck('kind')->unique()->all();
+        $labels = ['coa' => 'the COA', 'private_sector' => 'an observer from a private group of the sector', 'cso' => 'an observer from a CSO or PO'];
+        $missing = array_values(array_diff(self::INVITATION_KINDS, $timely));
+
+        return $missing === [] ? [] : [sprintf('Invite %s in writing at least 5 calendar days before the opening (IRR Sec. 43.1, 43.2).', implode(', ', array_map(static fn (string $kind): string => $labels[$kind], $missing)))];
     }
 
     public function recordVideo(ProcurementActivity $activity, string $reference, User $actor, ?string $requestId): BidOpening

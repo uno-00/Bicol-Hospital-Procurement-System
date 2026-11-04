@@ -15,6 +15,7 @@ import { Menu, type MenuItem } from "@/components/ui/menu";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { newId, nowIso } from "@/mock/actions";
+import { formatMoney } from "@/lib/format";
 import { DEMO_TODAY } from "@/mock/clock";
 import { EVENT_TYPE_ORDER, EVENT_TYPES, addDays, buildStandardCalendar, isTimed, keyDatesFrom, manilaTimestamp } from "@/mock/modules/procurement/timeline";
 import type { CalendarEvent, CalendarEventType, ProcurementActivity } from "@/mock/modules/procurement/types";
@@ -352,6 +353,27 @@ export function CalendarTab({ activity, canManage }: { activity: ProcurementActi
       }
       padded={false}
     >
+      {PROCUREMENT_FROM_API && (activity.irrCalendarChecks?.length ?? 0) > 0 ? (
+        <div className="border-b border-slate-100 p-4">
+          <Alert tone={activity.irrDeadlinesEnforced ? "danger" : "warning"} title={activity.irrDeadlinesEnforced ? "The calendar does not meet the IRR yet — posting is blocked" : "The calendar does not meet the IRR (shown only on this test computer)"}>
+            <ul className="list-disc space-y-1 pl-4">
+              {activity.irrCalendarChecks!.map((check) => (
+                <li key={check}>{check}</li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
+      ) : null}
+
+      {PROCUREMENT_FROM_API && activity.bidSecurityMinimums ? (
+        <div className="border-b border-slate-100 px-4 py-3 text-xs text-slate-600">
+          Minimum bid security (IRR Sec. 56.2), from the ABC: cash or manager&apos;s check {formatMoney(activity.bidSecurityMinimums.cash?.required ?? "0")} (
+          {activity.bidSecurityMinimums.cash?.rate}%); bank draft, guarantee or letter of credit {formatMoney(activity.bidSecurityMinimums.bank?.required ?? "0")} (
+          {activity.bidSecurityMinimums.bank?.rate}%); surety bond {formatMoney(activity.bidSecurityMinimums.surety?.required ?? "0")} ({activity.bidSecurityMinimums.surety?.rate}%). A Bid
+          Securing Declaration is also accepted.
+        </div>
+      ) : null}
+
       {overdue.length > 0 && editable ? (
         <div className="border-b border-slate-100 p-4">
           <Alert tone="warning" title={`${overdue.length} scheduled event${overdue.length === 1 ? " is" : "s are"} past the planned date`}>

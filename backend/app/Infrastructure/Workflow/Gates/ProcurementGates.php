@@ -77,7 +77,7 @@ final class ProcurementGates
             new ProblemListGate('bidding.intake_closed', 'procurement_activity', 'Bid intake is closed.',
                 fn (GateContext $c): array => BidOpening::query()->where('procurement_activity_id', $c->instance->entity_id)->whereNotNull('intake_closed_at')->exists() ? [] : ['Close bid intake after the deadline first.']),
             new ProblemListGate('bidding.opening.quorum', 'procurement_activity', 'Quorum and observers satisfy the configured rule.',
-                fn (GateContext $c): array => $openings()->quorumProblems($activity($c))),
+                fn (GateContext $c): array => [...$openings()->quorumProblems($activity($c)), ...($activities()->irrDeadlinesEnforced() ? $openings()->invitationProblems($activity($c)) : [])]),
             new ProblemListGate('bidding.opening.video', 'procurement_activity', 'The opening video rule is satisfied.',
                 fn (GateContext $c): array => $openings()->videoProblems($activity($c))),
             new ProblemListGate('bidding.ranking.ready', 'procurement_activity', 'The abstract and ranking are current.',

@@ -14,7 +14,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
 import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
-import { updatePortalProfile } from "@/lib/api/portal-sync";
+import { declarePortalBeneficialOwners, updatePortalProfile } from "@/lib/api/portal-sync";
 import { RequirePortalPermission, usePortal, type PortalActor } from "@/features/suppliers/portal";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addNotification, newId, nowIso, updateRecord } from "@/mock/actions";
@@ -398,7 +398,18 @@ function BeneficialOwnersEditor({ profile, actor }: { profile: SupplierProfile; 
         title="Submit the beneficial ownership declaration?"
         message="The declaration replaces the one on file. The earlier declaration is kept in the record's history. False declarations are grounds for disqualification."
         confirmLabel="Submit declaration"
-        onConfirm={() => {
+        onConfirm={async () => {
+          if (PROCUREMENT_FROM_API) {
+            const outcome = await declarePortalBeneficialOwners(owners);
+
+            if (!outcome.ok) {
+              return outcome.error;
+            }
+
+            toast.success("Declaration submitted", "BRHMC Legal staff can review it for conflict-of-interest checks.");
+            return;
+          }
+
           updateRecord<SupplierProfile>(
             "suppliers",
             profile.id,
@@ -434,8 +445,7 @@ function ProfileContent() {
       <PageHeader title="Company profile" description="The BAC Secretariat and bid notices use these details, so keep them current." />
       <LegalIdentityCard profile={portal.profile} />
       <CompanyDetailsForm key={`details-${portal.profile.profileVersion}`} profile={portal.profile} actor={portal.actor} />
-      {/* Beneficial ownership declarations are not kept by the backend yet. */}
-      {PROCUREMENT_FROM_API ? null : <BeneficialOwnersEditor key={`owners-${portal.profile.beneficialOwnershipDeclaredAt ?? "none"}`} profile={portal.profile} actor={portal.actor} />}
+      <BeneficialOwnersEditor key={`owners-${portal.profile.beneficialOwnershipDeclaredAt ?? "none"}`} profile={portal.profile} actor={portal.actor} />
     </div>
   );
 }

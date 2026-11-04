@@ -111,10 +111,27 @@ final class NoticeRecordsService
                 "{$notice}_receipt_recorded_at" => $this->clock->now(),
                 'record_version' => (int) $locked->record_version + 1,
             ])->save();
-            $this->records->audit($actor, "{$notice}.receipt.recorded", $this->entityType($locked), (string) $locked->getKey(), $this->officeOf($locked->procurement_activity_id), null, ['received_on' => $receivedOn, 'received_by' => trim($receivedBy)], null, $requestId);
+            $timing = $locked instanceof Contract ? $this->startContractTime($locked, $receivedOn) : [];
+            $this->records->audit($actor, "{$notice}.receipt.recorded", $this->entityType($locked), (string) $locked->getKey(), $this->officeOf($locked->procurement_activity_id), null, ['received_on' => $receivedOn, 'received_by' => trim($receivedBy), ...$timing], null, $requestId);
 
             return $locked;
         });
+    }
+
+    /**
+     * The contract time runs from the supplier's receipt of the Notice to Proceed: the effectivity
+     * becomes the receipt date, and when the delivery period states a number of days ("90 calendar
+     * days"), the completion date is counted from it. A period in other words leaves the date unset.
+     *
+     * @return array<string, string|null> what was set, for the audit record
+     */
+    private function startContractTime(Contract $contract, string $receivedOn): array
+    {
+        $days = preg_match('/(\d+)\s*(?:calendar\s+)?days?/i', (string) $contract->delivery_period, $match) === 1 ? (int) $match[1] : null;
+        $due = $days === null ? null : \Carbon\CarbonImmutable::parse($receivedOn)->addDays($days)->toDateString();
+        $contract->forceFill(['ntp_effective_on' => $receivedOn, ...($due === null ? [] : ['completion_due_on' => $due])])->save();
+
+        return ['contract_time_starts_on' => $receivedOn, 'completion_due_on' => $due];
     }
 
     private function posting(Award|Contract $record, string $what, string $reference, User $actor, ?string $requestId): Award|Contract

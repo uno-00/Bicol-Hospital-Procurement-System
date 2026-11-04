@@ -217,6 +217,12 @@ export type ModeDecision = {
 };
 
 export type ProcurementActivity = RecordBase & {
+  /** Connected mode: the Calendar of Activities against the IRR (Sec. 50.3, 51, 54.5, 67.3). */
+  irrCalendarChecks?: string[];
+  /** Connected mode: whether those checks block posting (off on a local test computer). */
+  irrDeadlinesEnforced?: boolean;
+  /** Connected mode: the IRR Sec. 56.2 minimum bid security per form, from the ABC. */
+  bidSecurityMinimums?: Record<string, { rate: string; required: string }> | null;
   status: ActivityStage;
   referenceNo: string;
   title: string;

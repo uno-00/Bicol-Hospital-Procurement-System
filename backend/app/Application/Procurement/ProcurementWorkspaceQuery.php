@@ -72,7 +72,7 @@ final class ProcurementWorkspaceQuery
                 // Whoever prepares contracts sees the awards whose Notice of Award was issued, which the contract is created from.
                 'awards' => $can('award.decision.view') ? $this->awards($activityIds) : ($can('contract.record.create') ? array_values(array_filter($this->awards($activityIds), static fn (array $award): bool => $award['status'] === 'noa_issued')) : []),
                 'contracts' => $can('contract.record.view') ? $this->contracts($contractActivityIds) : [],
-                'suppliers' => $can('supplier.record.view') ? $this->suppliers($can('supplier.document.view')) : [],
+                'suppliers' => $can('supplier.record.view') ? $this->suppliers($can('supplier.document.view'), $can('supplier.beneficial_ownership.view')) : [],
                 'supplierParticipations' => $can('supplier.participation.view') ? $this->participations($activityIds) : [],
                 // Legal reference data (questions A9): empty until BRHMC loads the required-document list.
                 'supplierRequirements' => array_map(static fn ($item): array => ['code' => $item->code, 'label' => $item->label], app(\App\Application\Policy\ReferenceListResolver::class)->effectiveItems(\App\Application\Supplier\SupplierService::REQUIRED_DOCUMENTS_LIST, now())),
@@ -245,6 +245,11 @@ final class ProcurementWorkspaceQuery
             'modeLabel' => $a->mode_label,
             'fiscalYear' => (int) $a->fiscal_year,
             'category' => $a->category,
+            // The Calendar of Activities against the IRR (Sec. 50.3, 51, 54.5, 67.3), and whether it blocks posting.
+            'irrCalendarChecks' => app(ProcurementActivityService::class)->irrCalendarChecks($a),
+            'irrDeadlinesEnforced' => app(ProcurementActivityService::class)->irrDeadlinesEnforced(),
+            // IRR Sec. 56.2: the minimum bid security per form, from the ABC.
+            'bidSecurityMinimums' => $this->bidSecurityMinimums((string) $a->abc),
             'cafId' => $a->caf_id,
             'cafNo' => $caf?->business_number,
             'mycaId' => $pr?->myca_request_id,
@@ -338,6 +343,10 @@ final class ProcurementWorkspaceQuery
                 'activityState' => $state,
                 'roster' => $roster,
                 'quorum' => $quorum,
+                // IRR Sec. 43: written invitations, and what is still missing before the opening.
+                'invitations' => \App\Models\ObserverInvitation::query()->where('procurement_activity_id', $a->id)->orderBy('invited_on')->get()
+                    ->map(fn ($i): array => ['id' => (string) $i->id, 'kind' => $i->kind, 'name' => $i->name, 'organization' => $i->organization, 'invitedOn' => $i->invited_on?->format('Y-m-d'), 'reference' => $i->reference, 'recordedBy' => $this->format->name($i->recorded_by)])->all(),
+                'invitationProblems' => $openingService->invitationProblems($a),
                 'gateProblems' => in_array($state, ['posted', 'receiving'], true) ? [...$openingService->quorumProblems($a), ...$openingService->videoProblems($a)] : [],
                 'supersessions' => $opening === null ? [] : BidOpeningRecord::query()->where('bid_opening_id', $opening->id)->where('version', '>', 1)->orderBy('version')->get()->map(fn ($r): array => ['id' => (string) $r->id, 'version' => (int) $r->version, 'at' => $this->format->iso($r->recorded_at), 'by' => $this->format->name($r->recorded_by), 'reason' => $r->reason])->all(),
                 'activityId' => $a->id,
@@ -441,6 +450,8 @@ final class ProcurementWorkspaceQuery
             'id' => $p->id, 'referenceNo' => $p->business_number, 'kind' => $p->kind, 'status' => $p->status, 'activityId' => $p->procurement_activity_id,
             'supplierId' => $p->supplier_id === null ? null : (string) $p->supplier_id, 'contestedDecision' => $p->contested_decision, 'grounds' => $p->grounds,
             'notifiedOn' => $p->notified_on?->format('Y-m-d'), 'decisionDueOn' => app(\App\Application\Bidding\AwardService::class)->decisionDueOn($p),
+            // IRR Sec. 83.2: paid with a protest to the HoPE, not with a request for reconsideration.
+            'protestFee' => $p->kind === 'protest' ? $this->protestFee((string) ProcurementActivity::query()->whereKey($p->procurement_activity_id)->value('abc')) : null,
             'filedAt' => $this->format->iso($p->filed_at), 'receivedBy' => $this->format->email($p->received_by), 'decision' => $p->decision, 'decisionReason' => $p->decision_reason,
             'resolvedAt' => $this->format->iso($p->resolved_at), 'resolvedBy' => $this->format->email($p->resolved_by),
         ])->all();
@@ -487,6 +498,48 @@ final class ProcurementWorkspaceQuery
             'recordVersion' => (int) $c->record_version,
             'history' => $this->format->history('contract', $c->id),
         ])->all();
+    }
+
+    /** IRR Sec. 56.2 minimum bid security per form, from the ABC; null while the rule is not loaded. @return array<string, array{rate: string, required: string}>|null */
+    private function bidSecurityMinimums(string $abc): ?array
+    {
+        $reader = app(\App\Application\Planning\PlanningPolicyReader::class);
+        $policy = $reader->activeVersion('bidding.bid_security');
+
+        if ($policy === null) {
+            return null;
+        }
+
+        $minimums = [];
+
+        foreach ((array) ($reader->rules($policy)['rates'] ?? []) as $form => $rate) {
+            $exact = bcdiv(bcmul(ProcurementRecords::money($abc), (string) $rate, 4), '100', 4);
+            $required = bcadd($exact, '0', 2);
+            $minimums[$form] = ['rate' => (string) $rate, 'required' => bccomp($required, $exact, 4) < 0 ? bcadd($required, '0.01', 2) : $required];
+        }
+
+        return $minimums;
+    }
+
+    /** IRR Sec. 83.2: the protest fee for an ABC; null while the schedule is not loaded. */
+    private function protestFee(string $abc): ?string
+    {
+        $reader = app(\App\Application\Planning\PlanningPolicyReader::class);
+        $policy = $reader->activeVersion('bidding.protest_fee');
+
+        if ($policy === null) {
+            return null;
+        }
+
+        $abc = ProcurementRecords::money($abc);
+
+        foreach ((array) ($reader->rules($policy)['schedule'] ?? []) as $band) {
+            if ($band['up_to'] === null || bccomp($abc, (string) $band['up_to'], 2) <= 0) {
+                return isset($band['amount']) ? ProcurementRecords::money($band['amount']) : bcdiv(bcmul($abc, (string) $band['percent'], 4), '100', 2);
+            }
+        }
+
+        return null;
     }
 
     /** @return array<string, array{rate: string, required: string}>|null */
@@ -559,9 +612,9 @@ final class ProcurementWorkspaceQuery
     }
 
     /** @return list<array<string, mixed>> */
-    private function suppliers(bool $withDocuments): array
+    private function suppliers(bool $withDocuments, bool $withOwners = false): array
     {
-        return Supplier::query()->orderBy('legal_name')->get()->map(function (Supplier $s) use ($withDocuments): array {
+        return Supplier::query()->orderBy('legal_name')->get()->map(function (Supplier $s) use ($withDocuments, $withOwners): array {
             $versions = [];
             $documents = $withDocuments ? $s->documents()->orderBy('created_at')->get()->map(function ($d) use (&$versions): array {
                 $versions[$d->document_type] = ($versions[$d->document_type] ?? 0) + 1;
@@ -592,6 +645,9 @@ final class ProcurementWorkspaceQuery
                 'createdAt' => $this->format->iso($s->created_at), 'updatedAt' => $this->format->iso($s->updated_at),
                 'history' => $this->format->history('supplier', (string) $s->id),
                 'documents' => $documents,
+                // IRR Sec. 82, restricted to supplier.beneficial_ownership.view.
+                'beneficialOwners' => $withOwners ? (\App\Models\BeneficialOwnershipDeclaration::latestFor((int) $s->id)?->owners ?? []) : [],
+                'beneficialOwnershipDeclaredAt' => $withOwners ? $this->format->iso(\App\Models\BeneficialOwnershipDeclaration::latestFor((int) $s->id)?->declared_at) : null,
                 'statusEvents' => $events->map(fn ($e): array => ['kind' => $e->kind, 'from' => $e->from_status, 'to' => $e->to_status, 'reason' => $e->reason, 'reference' => $e->reference, 'at' => $this->format->iso($e->occurred_at)])->all(),
                 'ratings' => \App\Models\ContractRating::query()->where('supplier_id', $s->id)->orderBy('rated_at')->get()->map(function ($r): array {
                     $contract = Contract::query()->find($r->contract_id);

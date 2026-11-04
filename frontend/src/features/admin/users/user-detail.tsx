@@ -18,7 +18,7 @@ import { HistoryTimeline } from "@/components/workflow/history";
 import { RecordLayout } from "@/components/workflow/record-layout";
 import { WorkflowPanel, WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
-import { changeAccountStatus, endAccountRole, IDENTITY_FROM_API, useIdentityBackend } from "@/lib/api/admin-sync";
+import { changeAccountStatus, endAccountRole, IDENTITY_FROM_API, resetAccountPassword, useIdentityBackend } from "@/lib/api/admin-sync";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatLabel, formatRelative } from "@/lib/format";
 import { ADMIN_FORBIDDEN_PERMISSIONS, permissionLabel } from "@/mock/access/permission-catalog";
@@ -81,6 +81,7 @@ export function UserDetail({ id }: { id: string }) {
   const toast = useToast();
   const { user, can } = useSession();
   useIdentityBackend();
+  const [issuedPassword, setIssuedPassword] = useState<string | null>(null);
   const account = useRecord<UserAccount>("userAccounts", id);
   const state = useMockState();
   const [tab, setTab] = useState("overview");
@@ -206,6 +207,31 @@ export function UserDetail({ id }: { id: string }) {
           : undefined
       }
     >
+      {IDENTITY_FROM_API && account.status === "active" && can("identity.user.update") ? (
+        <div className="space-y-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={async () => {
+              const outcome = await resetAccountPassword(account);
+
+              if (!outcome.ok) {
+                toast.error("Password not reset", outcome.error);
+                return;
+              }
+
+              setIssuedPassword(outcome.value);
+            }}
+          >
+            Issue a one-time password
+          </Button>
+          {issuedPassword ? (
+            <p className="rounded-md border border-slate-200 bg-slate-50 p-2 text-sm">
+              One-time password, shown once: <span className="font-mono text-base tracking-wide text-slate-900">{issuedPassword}</span>. {account.name} must change it at the next sign-in.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {account.status === "invited" && can("identity.user.update") && !IDENTITY_FROM_API ? (
         <div className="space-y-3">
           <p className="text-sm text-slate-600">

@@ -68,6 +68,22 @@ final class UserAdministrationController extends Controller
         return ApiResponse::data(['id' => $changed->email, 'status' => $changed->auth_status?->value, 'record_version' => (int) $changed->record_version]);
     }
 
+    public function resetPassword(Request $request, User $user): JsonResponse
+    {
+        $password = $this->users->resetPassword($user, $this->actor($request), $this->requestId($request));
+
+        return ApiResponse::data(['id' => $user->email, 'temporary_password' => $password]);
+    }
+
+    /** The signed-in person changes their own password. */
+    public function changeOwnPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['current_password' => ['required', 'string'], 'new_password' => ['required', 'string', 'max:255']]);
+        $this->users->changeOwnPassword($this->actor($request), $validated['current_password'], $validated['new_password'], $this->requestId($request));
+
+        return ApiResponse::data(['changed' => true]);
+    }
+
     public function assignRole(Request $request, User $user): JsonResponse
     {
         $validated = $request->validate([

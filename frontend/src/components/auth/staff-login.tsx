@@ -13,7 +13,7 @@ import { Avatar } from "@/components/ui/data-display";
 import { Field, Input } from "@/components/ui/form";
 import { BACKEND_ON } from "@/config/env";
 import { routes } from "@/config/routes";
-import { ApiError, apiPost, errorMessage } from "@/lib/api/client";
+import { ApiError, apiGet, apiPost, errorMessage } from "@/lib/api/client";
 import { roleByCode, SCOPE_LABELS } from "@/mock/access/roles";
 import { officeName, USERS } from "@/mock/people";
 import { loadServerAccount, loadServerPermissions, signInAs, useSession } from "@/mock/session";
@@ -117,6 +117,16 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
 
       // The buttons follow what the server allows this account.
       await loadServerPermissions(user.id);
+
+      // A one-time password from an administrator is changed before anything else.
+      const me = await apiGet<{ user?: { must_change_password?: boolean } }>("/auth/me").catch(() => null);
+
+      if (me?.user?.must_change_password) {
+        setError(null);
+        signInAs(user.id);
+        window.location.assign(routes.accountPassword);
+        return;
+      }
     } else if (!user || user.status !== "active" || password.trim() !== DEMO_PASSWORD) {
       setError("The email address or password is incorrect.");
       return;

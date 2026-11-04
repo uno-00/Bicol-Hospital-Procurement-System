@@ -8,6 +8,7 @@ export const routes = {
   dashboard: "/dashboard",
   workQueue: "/work-queue",
   notifications: "/notifications",
+  accountPassword: "/account/password",
   search: (query: string) => `/search?q=${encodeURIComponent(query)}`,
 
   budgetCalls: "/planning/budget-calls",

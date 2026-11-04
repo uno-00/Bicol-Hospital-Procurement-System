@@ -57,6 +57,7 @@ final class ProcurementActivityService
         private readonly ReferenceListResolver $referenceLists,
         private readonly PlanningPolicyReader $policies,
         private readonly Clock $clock,
+        private readonly \App\Application\Policy\WorkingDayCalculator $workingDays,
     ) {}
 
     /** @param  array{title?: string, description?: string, delivery_period?: string}  $details */
@@ -277,6 +278,94 @@ final class ProcurementActivityService
 
         if ($deadline !== null && $deadline->lessThanOrEqualTo(CarbonImmutable::instance($this->clock->now()))) {
             $problems[] = 'The bid submission deadline has already passed.';
+        }
+
+        return $this->irrDeadlinesEnforced() ? [...$problems, ...$this->irrCalendarChecks($activity)] : $problems;
+    }
+
+    /** Whether the IRR calendar checks block posting ("enforce") or are only shown ("warn", local and testing only). */
+    public function irrDeadlinesEnforced(): bool
+    {
+        return config('bidding.irr_deadlines') !== 'warn' || ! app()->environment(['local', 'testing']);
+    }
+
+    /**
+     * The Calendar of Activities against the IRR, once `procurement.calendar_periods` is loaded:
+     * the posting period (Sec. 50.3), the pre-bid conference (Sec. 51.1, 51.2), the maximum period from
+     * the last day of posting to the deadline (Sec. 54.5), and a deadline or opening on a working day
+     * (Sec. 67.3). Dates are counted in calendar days, in Manila time.
+     *
+     * @return list<string>
+     */
+    public function irrCalendarChecks(ProcurementActivity $activity): array
+    {
+        $policy = $this->policies->activeVersion('procurement.calendar_periods');
+        $deadline = $this->eventAt($activity, 'deadline');
+
+        if ($policy === null || $deadline === null) {
+            return [];
+        }
+
+        $rules = $this->policies->rules($policy);
+        $zone = 'Asia/Manila';
+        $deadlineDay = $deadline->setTimezone($zone)->startOfDay();
+        $abc = ProcurementRecords::money($activity->abc);
+        $mode = (string) $activity->mode_code;
+        $kind = ProcurementRecords::kindOf($activity->category);
+        $problems = [];
+
+        $posted = ProcurementPosting::query()->where('procurement_activity_id', $activity->id)->orderBy('posted_on')->value('posted_on')
+            ?? $this->eventAt($activity, 'posting')?->setTimezone($zone)->format('Y-m-d')
+            ?? CarbonImmutable::instance($this->clock->now())->setTimezone($zone)->format('Y-m-d');
+        $postedDay = CarbonImmutable::parse((string) $posted, $zone)->startOfDay();
+
+        // Sec. 50.3.1 (Competitive Bidding, 7 days) and 50.3.2 (3 days: Limited Source Bidding, Small Value Procurement above 200,000).
+        $postingDays = match (true) {
+            $mode === 'competitive_bidding' => (int) ($rules['posting_days_competitive'] ?? 7),
+            $mode === 'limited_source_bidding' => (int) ($rules['posting_days_short'] ?? 3),
+            $mode === 'small_value_procurement' && bccomp($abc, (string) ($rules['svp_posting_above'] ?? '200000'), 2) > 0 => (int) ($rules['posting_days_short'] ?? 3),
+            default => 0,
+        };
+
+        if ($postingDays > 0 && $postedDay->diffInDays($deadlineDay, false) < $postingDays) {
+            $problems[] = sprintf('The opportunity must be posted at least %d calendar days before the bid deadline (IRR Sec. 50.3).', $postingDays);
+        }
+
+        // Sec. 54.5: maximum period from the last day of posting to the deadline.
+        $maximum = match ($kind) {
+            'infrastructure' => bccomp($abc, '50000000', 2) > 0 ? (int) ($rules['max_bid_days_infrastructure_above_50m'] ?? 65) : (int) ($rules['max_bid_days_infrastructure'] ?? 50),
+            'consulting' => (int) ($rules['max_bid_days_consulting'] ?? 75),
+            default => (int) ($rules['max_bid_days_goods'] ?? 45),
+        };
+
+        if ($postingDays > 0 && $postedDay->addDays($postingDays)->diffInDays($deadlineDay, false) > $maximum) {
+            $problems[] = sprintf('The bid deadline is more than %d calendar days after the last day of posting (IRR Sec. 54.5).', $maximum);
+        }
+
+        // Sec. 51.1 and 51.2: a pre-bid conference for an ABC of 3,000,000 or more, at least 12 days before the deadline and at least 7 days after posting.
+        if ($mode === 'competitive_bidding' && bccomp($abc, (string) ($rules['prebid_from_abc'] ?? '3000000'), 2) >= 0) {
+            $prebid = $this->eventAt($activity, 'prebid')?->setTimezone($zone)->startOfDay();
+
+            if ($prebid === null) {
+                $problems[] = 'An ABC of 3,000,000 or more needs a pre-bid conference in the Calendar of Activities (IRR Sec. 51.1).';
+            } else {
+                if ($prebid->diffInDays($deadlineDay, false) < (int) ($rules['prebid_days_before_deadline'] ?? 12)) {
+                    $problems[] = 'The pre-bid conference must be at least 12 calendar days before the bid deadline (IRR Sec. 51.2).';
+                }
+
+                if ($postedDay->diffInDays($prebid, false) < (int) ($rules['prebid_days_after_posting'] ?? 7)) {
+                    $problems[] = 'The pre-bid conference must be at least 7 calendar days after posting (IRR Sec. 51.2).';
+                }
+            }
+        }
+
+        // Sec. 67.3: a deadline on a non-working day moves to the next working day; the calendar must name a working day.
+        foreach (['deadline' => 'bid deadline', 'opening' => 'bid opening'] as $type => $label) {
+            $at = $this->eventAt($activity, $type);
+
+            if ($at !== null && ! $this->workingDays->isWorkingDay('brhmc.default', $at->setTimezone($zone))) {
+                $problems[] = sprintf('The %s falls on a non-working day; move it to the next working day (IRR Sec. 67.3).', $label);
+            }
         }
 
         return $problems;

@@ -240,3 +240,13 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | IRR-38 | Opening video, Sec. 38.3 | IMPLEMENTED | Required for Competitive Bidding above 10M (Goods), 20M (Infrastructure), 5M (Consulting); `IrrRulesTest` |
 | IRR-12 | Early Procurement Activities, Sec. 12.2 and 12.4 | PARTIAL | No EPA condition at Indicative APP approval; NOA checks the issued CAF and the locked Final APP; `IrrRulesTest`. Procurement before the Final APP (true EPA) is not supported: a PR needs the locked Final APP |
 | P3-NOT | Supplier receipt of NOA/NTP and PhilGEPS references, recorded by staff | IMPLEMENTED | `NoticeRecordsService`; `NoticeRecordsTest` |
+| IRR-68 | Performance security minimums, Sec. 68.4 | IMPLEMENTED | Refused below the minimum per form and kind; minimums shown on the contract; `IrrRulesTest` |
+| IRR-71 | Variation limits, Sec. 71.1.1 and 71.2.1 | IMPLEMENTED | 10%, up to 20% with the HoPE's approval, Goods and Infrastructure; `IrrRulesTest` |
+| IRR-83 | Protest filing and decision periods, Sec. 83.1, 83.2, 84.1 | IMPLEMENTED | Late filings refused; a protest needs a denied reconsideration; due dates shown; `IrrRulesTest` |
+| IRR-54 | Bid, post-qualification, conflict-of-interest and supplier document checklists, Sec. 54.2, 54.4, 63.2, 63.3, 81.1, 82, 20 | IMPLEMENTED | Loaded as reference lists with their sections; `IrrRulesTest` |
+| IRR-43 | Observer invitations, Sec. 43 | IMPLEMENTED | Append-only invitations; the opening gate checks the COA, private group and CSO invited 5 days ahead; `IrrRulesTest` |
+| IRR-50 | Calendar periods, Sec. 50.3, 51.1, 51.2, 54.5, 67.3 | IMPLEMENTED | Checked before posting; enforced unless BPMS_IRR_DEADLINES=warn on a local test computer; `IrrRulesTest` |
+| IRR-56 | Bid security minimums, Sec. 56.2; protest fee, Sec. 83.2 | IMPLEMENTED | Computed from the ABC and shown; `IrrRulesTest` |
+| IRR-82 | Beneficial ownership declarations, Sec. 82 | IMPLEMENTED | Append-only, shown to supplier.beneficial_ownership.view; `BeneficialOwnershipTest` |
+| P0-STAFF-PW | Staff password change and one-time passwords | IMPLEMENTED | Forced change enforced on the server; `UserAdministrationTest` |
+| FORM-ITB | Invitation to Bid, PBD Section I | IMPLEMENTED | Printed from the activity; not browser-tested |

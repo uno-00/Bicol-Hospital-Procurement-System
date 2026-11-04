@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Bell, CheckCheck, ListTodo, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
+import { Bell, CheckCheck, KeyRound, ListTodo, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/data-display";
 import { Menu } from "@/components/ui/menu";
 import { TONE_DOT } from "@/components/ui/tone";
 import { visibleNav, type NavItem } from "@/config/nav";
+import { BACKEND_ON } from "@/config/env";
 import { routes, safeInternalPath } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { formatRelative } from "@/lib/format";
@@ -262,6 +263,7 @@ function UserMenu() {
       items={[
         { label: "My work queue", icon: ListTodo, href: routes.workQueue },
         { label: "Notifications", icon: Bell, href: routes.notifications },
+        ...(BACKEND_ON ? [{ label: "Change password", icon: KeyRound, href: routes.accountPassword }] : []),
         {
           label: "Sign out",
           icon: LogOut,

@@ -19,6 +19,8 @@ set "AUDIT_DB_DATABASE=bpms_test"
 set "STEP_UP_PROVIDER=password_reconfirm"
 set "BID_KEY_CUSTODY=local_test"
 set "MAIL_MAILER=log"
+rem IRR deadline checks are shown, not enforced: testers run a whole procurement in an afternoon.
+set "BPMS_IRR_DEADLINES=warn"
 set "PHP_CLI_SERVER_WORKERS=4"
 
 rem Frontend connected to that backend (instead of the sample data).

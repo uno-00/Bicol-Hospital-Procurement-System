@@ -25,6 +25,9 @@ import { ModeDecisionTab } from "@/features/procurement/activity-mode";
 import { ActivityLinkedRecords, OverviewTab } from "@/features/procurement/activity-overview";
 import { ActivityStatusCard } from "@/features/procurement/activity-panel";
 import { PostingsTab } from "@/features/procurement/activity-postings";
+import { ItbDocument } from "@/features/procurement/itb-document";
+import { PrintableSheet, PrintButton } from "@/features/contracts/print";
+import { userWithRole } from "@/features/planning/official-forms";
 import { ACTIVITY_VIEW_PERMISSIONS } from "@/features/procurement/permissions";
 import type { CafLite } from "@/features/procurement/pr-logic";
 import { patchActivity } from "@/features/procurement/store-ops";
@@ -93,6 +96,7 @@ function ActivityContent() {
     ...(seesMode ? [{ id: "mode", label: "Mode decision" }] : []),
     { id: "calendar", label: "Calendar of Activities", count: activity.calendar.length },
     { id: "postings", label: "Postings & bulletins", count: activity.postings.length + activity.bulletins.length },
+    ...(modeDecided ? [{ id: "itb", label: "Invitation to Bid" }] : []),
     { id: "clarifications", label: "Clarifications", count: pendingQuestions > 0 ? pendingQuestions : undefined },
     { id: "documents", label: "Documents", count: activity.documents.length },
     { id: "history", label: "History" },
@@ -130,6 +134,14 @@ function ActivityContent() {
         {activeTab === "calendar" ? <CalendarTab activity={activity} canManage={can("procurement.calendar.manage")} /> : null}
         {activeTab === "postings" ? (
           <PostingsTab activity={activity} canPublish={can("procurement.posting.publish")} canIssue={can("procurement.bulletin.issue")} canExtend={can("procurement.bulletin.extend_deadline")} />
+        ) : null}
+        {activeTab === "itb" && modeDecided ? (
+          <div className="space-y-4">
+            <Card title="Invitation to Bid" description="In the wording of the Philippine Bidding Documents for Goods, Section I, filled from this activity and its Calendar of Activities. Blanks are completed by hand." actions={<PrintButton label="Print ITB" />} />
+            <PrintableSheet>
+              <ItbDocument activity={activity} fundSource={linkedPrs[0]?.fundSource} contactName={userWithRole("bac_secretariat")?.name} />
+            </PrintableSheet>
+          </div>
         ) : null}
         {activeTab === "clarifications" ? <ClarificationsTab activity={activity} canRespond={can("procurement.clarification.respond")} /> : null}
         {activeTab === "documents" ? (

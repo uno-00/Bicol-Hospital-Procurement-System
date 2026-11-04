@@ -26,6 +26,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'auth_status' => AuthStatus::class,
             'status_changed_at' => 'datetime',
+            'must_change_password' => 'boolean',
         ];
     }
 

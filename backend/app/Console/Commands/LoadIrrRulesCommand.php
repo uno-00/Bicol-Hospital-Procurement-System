@@ -130,6 +130,34 @@ final class LoadIrrRulesCommand extends Command
                 'protest_filing_days' => 7,
                 'protest_decision_days' => 7,
             ]);
+            // Sec. 50.3, 51.1, 51.2 and 54.5, in calendar days; amounts in pesos.
+            $this->policy($versions, $audit, $actor, $from, 'procurement.calendar_periods', 'Sec. 50.3, 51.1, 51.2, 54.5 and 67.3', [
+                'posting_days_competitive' => 7,
+                'posting_days_short' => 3,
+                'svp_posting_above' => '200000.00',
+                'prebid_from_abc' => '3000000.00',
+                'prebid_days_before_deadline' => 12,
+                'prebid_days_after_posting' => 7,
+                'max_bid_days_goods' => 45,
+                'max_bid_days_infrastructure' => 50,
+                'max_bid_days_infrastructure_above_50m' => 65,
+                'max_bid_days_consulting' => 75,
+            ]);
+            // Sec. 56.2: the minimum bid security, as a percentage of the ABC; a Bid Securing Declaration is also allowed.
+            $this->policy($versions, $audit, $actor, $from, 'bidding.bid_security', 'Sec. 56.2', [
+                'rates' => ['cash' => '2', 'bank' => '5', 'surety' => '5'],
+            ]);
+            // Sec. 83.2: the non-refundable protest fee by ABC range (upper bound in pesos; a percentage or a fixed amount).
+            $this->policy($versions, $audit, $actor, $from, 'bidding.protest_fee', 'Sec. 83.2', [
+                'schedule' => [
+                    ['up_to' => '50000000.00', 'percent' => '0.75'],
+                    ['up_to' => '100000000.00', 'amount' => '500000.00'],
+                    ['up_to' => '500000000.00', 'percent' => '0.5'],
+                    ['up_to' => '1000000000.00', 'amount' => '2500000.00'],
+                    ['up_to' => '2000000000.00', 'percent' => '0.25'],
+                    ['up_to' => null, 'amount' => '5000000.00'],
+                ],
+            ]);
             $this->list($audit, $actor, $from, 'procurement.modes', 'Modes of procurement', 'Sec. 26.1', self::MODES);
 
             foreach (self::LISTS as $code => [$name, $section, $items]) {

@@ -73,6 +73,7 @@ final class UserAdministrationService
                 'phone' => $data['phone'] ?? null,
                 'created_by' => $actor->id,
                 'status_changed_at' => $this->clock->now(),
+                'must_change_password' => true,
             ])->save();
             $this->setScope($user, $data['scope'], $office);
             $this->record($actor, 'identity.user.created', $user, null, $this->snapshot($user), null, $requestId);
@@ -138,6 +139,38 @@ final class UserAdministrationService
             $this->record($actor, 'identity.user.'.$action, $locked, $before, ['auth_status' => $rule['to']->value], trim($reason), $requestId);
 
             return $locked;
+        });
+    }
+
+    /** Issues a new one-time password, returned once; the person must change it at the next sign-in. */
+    public function resetPassword(User $user, User $actor, ?string $requestId): string
+    {
+        $this->authorization->authorize($actor, 'identity.user.update', $user->office_id, 'identity');
+        $this->refuseSelf($user, $actor, 'reset the password of');
+        $password = Str::password(16, symbols: false);
+
+        DB::transaction(function () use ($user, $password, $actor, $requestId): void {
+            $user->forceFill(['password' => Hash::make($password), 'must_change_password' => true, 'record_version' => (int) $user->record_version + 1])->save();
+            $this->record($actor, 'identity.user.password_reset', $user, null, ['must_change_password' => true], null, $requestId);
+        });
+
+        return $password;
+    }
+
+    /** The person's own change: the current password, then a new one of at least 12 characters. */
+    public function changeOwnPassword(User $user, string $current, string $new, ?string $requestId): void
+    {
+        if (! Hash::check($current, $user->password)) {
+            throw new BusinessValidationException('PASSWORD_INCORRECT', 'The current password is incorrect.', ['current_password' => ['Incorrect.']]);
+        }
+
+        if (mb_strlen($new) < 12 || $new === $current) {
+            throw new BusinessValidationException('PASSWORD_WEAK', 'Choose a new password of at least 12 characters, different from the current one.', ['new_password' => ['At least 12 characters, not the current one.']]);
+        }
+
+        DB::transaction(function () use ($user, $new, $requestId): void {
+            $user->forceFill(['password' => Hash::make($new), 'must_change_password' => false, 'record_version' => (int) $user->record_version + 1])->save();
+            $this->record($user, 'identity.user.password_changed', $user, null, ['must_change_password' => false], null, $requestId);
         });
     }
 

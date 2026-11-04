@@ -179,6 +179,11 @@ export function changeAccountStatus(account: UserAccount, action: "lock" | "unlo
   });
 }
 
+/** A new one-time password for the account, shown once; the person must change it at the next sign-in. */
+export function resetAccountPassword(account: UserAccount): Promise<IdentityResult<string>> {
+  return run(async () => (await apiPost<{ temporary_password: string }>(`/admin/users/${await idOf(account.email)}/password-reset`)).temporary_password);
+}
+
 /** Step-up is confirmed by the dialog before this is called. */
 export function assignAccountRole(email: string, roleCode: string, effectiveFrom: string, effectiveTo: string | null, basis: string): Promise<IdentityResult> {
   return run(async () => {

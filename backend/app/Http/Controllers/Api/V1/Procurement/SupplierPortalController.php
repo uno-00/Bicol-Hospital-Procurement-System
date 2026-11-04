@@ -154,7 +154,46 @@ final class SupplierPortalController extends Controller
             'bidding_problems' => $suppliers->biddingProblems($supplier),
             'email_verified' => $this->account($request)->email_verified_at !== null,
             'documents' => $supplier->documents->map(static fn ($d): array => $d->only(['id', 'document_type', 'reference_no', 'issued_on', 'valid_until', 'validation', 'scan_result', 'supersedes_id', 'original_filename', 'created_at']))->all(),
+            // IRR Sec. 82: the declaration on file.
+            'beneficial_owners' => \App\Models\BeneficialOwnershipDeclaration::latestFor((int) $supplier->id)?->owners ?? [],
+            'beneficial_ownership_declared_at' => \App\Models\BeneficialOwnershipDeclaration::latestFor((int) $supplier->id)?->declared_at?->toIso8601String(),
         ]);
+    }
+
+    /** IRR Sec. 82: the supplier declares every natural person who owns or controls it; a new declaration replaces the one on file. */
+    public function declareBeneficialOwners(Request $request, \App\Application\Procurement\ProcurementRecords $records): JsonResponse
+    {
+        $validated = $request->validate([
+            'owners' => ['required', 'array', 'min:1', 'max:50'],
+            'owners.*.name' => ['required', 'string', 'max:255'],
+            'owners.*.nationality' => ['required', 'string', 'max:64'],
+            'owners.*.ownership_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'owners.*.control' => ['required', 'string', 'max:64'],
+            'owners.*.position' => ['nullable', 'string', 'max:255'],
+            'owners.*.tin_masked' => ['nullable', 'string', 'max:32'],
+            'owners.*.relationship_to_brhmc' => ['nullable', 'string', 'max:500'],
+        ]);
+        $total = array_sum(array_map(static fn (array $owner): float => (float) $owner['ownership_percent'], $validated['owners']));
+
+        if ($total > 100.0) {
+            throw new \App\Support\Api\Exceptions\BusinessValidationException('OWNERSHIP_OVER_100', 'The ownership shares add up to more than 100%.', ['owners' => ['Check the percentages.']]);
+        }
+
+        $account = $this->account($request);
+        $owners = array_map(static fn (array $owner): array => [
+            'name' => trim($owner['name']), 'nationality' => trim($owner['nationality']), 'ownership_percent' => (string) $owner['ownership_percent'], 'control' => $owner['control'],
+            'position' => $owner['position'] ?? null, 'tin_masked' => $owner['tin_masked'] ?? null, 'relationship_to_brhmc' => $owner['relationship_to_brhmc'] ?? null,
+        ], $validated['owners']);
+
+        $row = \Illuminate\Support\Facades\DB::transaction(function () use ($account, $owners, $records, $request): \App\Models\BeneficialOwnershipDeclaration {
+            $row = \App\Models\BeneficialOwnershipDeclaration::query()->create(['supplier_id' => $account->supplier_id, 'owners' => $owners, 'declared_by' => $account->id, 'declared_at' => now()]);
+            // The names stay in the declaration; the audit record notes the filing only.
+            $records->audit($account, 'supplier.beneficial_ownership.declared', 'supplier', (string) $account->supplier_id, null, null, ['declaration_id' => $row->id, 'owners' => count($owners)], null, $request->attributes->get(AssignRequestId::ATTRIBUTE));
+
+            return $row;
+        });
+
+        return ApiResponse::data(['id' => (string) $row->id, 'declared_at' => $row->declared_at?->toIso8601String()], status: 201);
     }
 
     public function updateProfile(Request $request, SupplierService $suppliers): JsonResponse

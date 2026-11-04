@@ -107,6 +107,7 @@ final class InternalAuthController extends Controller
                 'email' => $user->email,
                 'office_id' => $user->office_id,
                 'auth_status' => $user->auth_status?->value,
+                'must_change_password' => (bool) $user->must_change_password,
                 // What the screens need to show an account that is not in their built-in directory.
                 'office_code' => $user->office?->code,
                 'position' => $user->position,

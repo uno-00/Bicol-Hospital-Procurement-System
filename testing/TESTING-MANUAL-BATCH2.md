@@ -210,3 +210,38 @@ Screen: Bidding → Protests → New filing
 Steps: 1. Record a motion for reconsideration from a bidder of an activity under evaluation, with the date the bidder received the decision 5 days ago (negative). 2. Record it again with today's date. 3. Record a **protest** from the same bidder before the motion is resolved (negative). 4. Open the motion and check its decision due date.
 Expected: Step 1 is refused as late (3 days). Step 2 is recorded with a decision due 7 days from today. Step 3 is refused: a protest needs a denied request for reconsideration first.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-28 · IRR deadline checks on the Calendar of Activities**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Procurement → Activities → an activity in preparation → Calendar of Activities
+Steps: 1. Set the bid deadline only 2 days after today. 2. Look at the top of the Calendar of Activities. 3. Set it on a Saturday.
+Expected: A warning lists the IRR rules not met: posting at least 7 days before the deadline (Sec. 50.3), and a deadline on a non-working day (Sec. 67.3). On this test computer it is a warning; on the real server, posting is blocked until fixed. The minimum bid security per form (Sec. 56.2) is shown.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-29 · Observer invitations (IRR Sec. 43)**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Bidding → Openings → an activity receiving bids → Observers
+Steps: 1. Under Observer invitations, click **Record invitation**: COA representative, a name, an organization, a date 6 days ago, letter reference "BAC-INV-TEST-01". 2. Read the warning. 3. Try a date in the future (negative).
+Expected: The invitation is kept. The warning names the private-group and CSO observers still to invite 5 days before the opening. A future date is refused.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-30 · Staff password: one-time password and change**
+Sign in as: 1) Admin — Kevin Dizon (k.dizon@bpms.local), 2) the account from B2-20 (or any staff account other than your own)
+Screen: Administration → Users → the account
+Steps: 1. As Kevin Dizon, open the account and click **Issue a one-time password**; copy it. 2. Sign out and sign in with that account and the one-time password. 3. On **Change password**, enter the one-time password and a new one of 12 or more characters. 4. Sign out and sign in with the new password.
+Expected: After step 2 the screen goes straight to Change password; nothing else works until it is changed. Step 4 signs in normally. (Afterwards, sign in to that account with its new password from now on.)
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-31 · Supplier beneficial ownership (IRR Sec. 82)**
+Sign in as: 1) Supplier A at `/portal/login` (private window), 2) Legal — Atty. Benjamin Cruz (b.cruz@bpms.local)
+Screen: Supplier portal → Company profile; then Suppliers → Supplier A
+Steps: 1. As Supplier A, under Beneficial owners add one person with 60% and submit the declaration. 2. Try two people with 60% each (negative). 3. As Atty. Cruz, open Supplier A and look for the owners.
+Expected: The declaration is saved; shares above 100% are refused. Legal staff see the owners.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-32 · Invitation to Bid form**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Procurement → Activities → the radiography activity → Invitation to Bid
+Steps: 1. Open the **Invitation to Bid** tab. 2. Click **Print ITB** and save as PDF.
+Expected: The ITB follows the GPPB Section I wording with the project, ABC in words and figures, delivery period, deadline and opening from the calendar. Office hours, the documents fee and the eligibility choice are blanks to fill in by hand.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________

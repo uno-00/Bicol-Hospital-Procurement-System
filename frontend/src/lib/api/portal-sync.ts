@@ -87,6 +87,8 @@ function profileRow(profile: Row): Row {
     reviewNote: profile.review_note,
     submittedAt: profile.submitted_at,
     recordVersion: profile.record_version,
+    beneficialOwners: profile.beneficial_owners ?? [],
+    beneficialOwnershipDeclaredAt: profile.beneficial_ownership_declared_at ?? undefined,
     createdAt: profile.created_at,
     updatedAt: profile.updated_at,
     history: [],
@@ -343,6 +345,23 @@ export function uploadPortalDocument(input: { type: string; file: File; referenc
 /** Company details, sent with the profile's record version so a stale screen cannot overwrite a newer save. */
 export function updatePortalProfile(fields: Record<string, string | number | null>): Promise<PortalResult> {
   return portalRun(() => apiPatch("/supplier/profile", fields, versionOfProfile()));
+}
+
+/** IRR Sec. 82: the full declaration replaces the one on file; earlier ones stay on record. */
+export function declarePortalBeneficialOwners(owners: Array<{ name: string; nationality: string; ownershipPercent: string; control: string; position: string; tinMasked: string; relationshipToBrhmc: string }>): Promise<PortalResult> {
+  return portalRun(() =>
+    apiPost("/supplier/beneficial-ownership", {
+      owners: owners.map((owner) => ({
+        name: owner.name,
+        nationality: owner.nationality,
+        ownership_percent: Number(owner.ownershipPercent),
+        control: owner.control,
+        position: owner.position || null,
+        tin_masked: owner.tinMasked || null,
+        relationship_to_brhmc: owner.relationshipToBrhmc || null,
+      })),
+    }),
+  );
 }
 
 export function submitPortalRegistration(): Promise<PortalResult> {

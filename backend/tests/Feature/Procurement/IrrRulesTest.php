@@ -118,5 +118,58 @@ final class IrrRulesTest extends ProcurementTestCase
         $file('protest', now()->format('Y-m-d'))->assertCreated();
         $protest = collect($this->as($this->bacSecretariat)->getJson('/api/v1/procurement/workspace')->json('data.collections.bidProtests'))->firstWhere('kind', 'protest');
         $this->assertSame(now()->addDays(7)->format('Y-m-d'), $protest['decisionDueOn']);
+        // Sec. 83.2: 0.75% of an ABC up to 50 million.
+        $abc = (string) ProcurementActivity::query()->findOrFail($flow['activity'])->abc;
+        $this->assertSame(bcdiv(bcmul($abc, '0.75', 4), '100', 2), $protest['protestFee']);
+    }
+
+    public function test_the_calendar_observer_invitations_and_amounts_follow_the_irr(): void
+    {
+        $this->artisan('bpms:load-irr-rules', ['--actor' => $this->planningOfficer->email, '--effective-from' => '2026-02-01'])->assertSuccessful();
+        $item = $this->approvedPlanLine();
+        $pr = $this->approvedPurchaseRequest($item, (string) $item->amount);
+        $activityId = $this->activityWithCaf($pr['id'])['id'];
+        $base = "/api/v1/procurement/activities/{$activityId}";
+        $this->move($this->bacSecretariat, "{$base}/transitions/request_mode", 1)->assertOk();
+        $this->as($this->bacChair)->postJson("{$base}/mode-decision", ['mode_code' => 'competitive_bidding', 'justification' => 'Test.'], ['If-Match' => '"2"'])->assertOk();
+        $this->move($this->bacChair, "{$base}/transitions/approve_mode", 2)->assertOk();
+        $this->move($this->bacSecretariat, "{$base}/transitions/open", 3)->assertOk();
+
+        // A deadline tomorrow (on a working day) is too soon after posting today (Sec. 50.3.1).
+        $deadline = now('Asia/Manila')->addDay()->setTime(10, 0);
+        while ($deadline->isWeekend()) {
+            $deadline = $deadline->addDay();
+        }
+        $this->as($this->bacSecretariat)->postJson("{$base}/calendar", ['type' => 'deadline', 'label' => 'Deadline', 'planned_at' => $deadline->toIso8601String()])->assertCreated();
+        $this->as($this->bacSecretariat)->postJson("{$base}/calendar", ['type' => 'opening', 'label' => 'Opening', 'planned_at' => $deadline->addHour()->toIso8601String()])->assertCreated();
+        $activities = app(\App\Application\Procurement\ProcurementActivityService::class);
+        $activity = ProcurementActivity::query()->findOrFail($activityId);
+        $checks = $activities->irrCalendarChecks($activity);
+        $this->assertCount(1, $checks);
+        $this->assertStringContainsString('Sec. 50.3', $checks[0]);
+        $this->assertContains($checks[0], $activities->calendarProblems($activity));
+
+        // On a local test computer the checks can be shown without blocking.
+        config(['bidding.irr_deadlines' => 'warn']);
+        $this->assertNotContains($checks[0], $activities->calendarProblems($activity));
+        config(['bidding.irr_deadlines' => 'enforce']);
+
+        // An ABC of 3,000,000 or more needs a pre-bid conference (Sec. 51.1).
+        $activity->update(['abc' => '3000000.00']);
+        $this->assertStringContainsString('Sec. 51.1', implode(' ', $activities->irrCalendarChecks($activity)));
+
+        // Sec. 43: the COA, a private group and a CSO, invited 5 days before the opening.
+        $openings = app(BidOpeningService::class);
+        $invite = fn (string $kind, string $on) => $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$activityId}/observer-invitations", ['kind' => $kind, 'name' => 'Observer', 'organization' => 'Org (test)', 'invited_on' => $on, 'reference' => 'BAC letter (test)']);
+        $invite('coa', now('Asia/Manila')->subDays(6)->format('Y-m-d'))->assertCreated();
+        $invite('cso', now('Asia/Manila')->addDay()->format('Y-m-d'))->assertUnprocessable();
+        $problem = implode(' ', $openings->invitationProblems($activity));
+        $this->assertStringContainsString('private group', $problem);
+        $this->assertStringContainsString('CSO', $problem);
+        $this->assertStringNotContainsString('the COA', $problem);
+
+        // Sec. 56.2 bid security per form, and the Sec. 83.2 protest fee, from the ABC.
+        $row = collect($this->as($this->bacSecretariat)->getJson('/api/v1/procurement/workspace')->assertOk()->json('data.collections.procurementActivities'))->firstWhere('id', $activityId);
+        $this->assertSame(['cash' => ['rate' => '2', 'required' => '60000.00'], 'bank' => ['rate' => '5', 'required' => '150000.00'], 'surety' => ['rate' => '5', 'required' => '150000.00']], $row['bidSecurityMinimums']);
     }
 }
