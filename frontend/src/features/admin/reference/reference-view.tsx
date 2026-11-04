@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlatformBackend } from "@/lib/api/admin-platform-sync";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,6 +13,7 @@ import { NumberingTab } from "./numbering-tab";
 
 /** Reference data: controlled lists, numbering schemes and the working calendar. */
 export function ReferenceDataView() {
+  usePlatformBackend();
   const searchParams = useSearchParams();
   const { can } = useSession();
   const [chosen, setChosen] = useState<string | null>(null);

@@ -22,6 +22,8 @@ final class RouteSecuritySweepTest extends ProcurementTestCase
     private const PUBLIC = [
         'GET /api/v1/platform/meta',
         'POST /api/v1/auth/login',
+        'POST /api/v1/auth/password/forgot',
+        'POST /api/v1/auth/password/reset',
         'POST /api/v1/supplier/auth/login',
         'POST /api/v1/supplier/register',
         'GET /api/v1/supplier/opportunities',

@@ -73,6 +73,14 @@ final class IrrRulesTest extends ProcurementTestCase
         $this->assertStringContainsString('1 of the 2 BAC members present', $problems[0]);
         $this->assertStringContainsString('Chairperson or the Vice-Chairperson', $problems[1]);
 
+        // Due dates after posting (Sec. 57.1, 63.8, 66.1, 66.2, 66.5, 67.1), from the recorded events.
+        $due = collect(app(\App\Application\Procurement\ProcurementActivityService::class)->irrDueDates($activity))->keyBy('section');
+        $opened = \Carbon\CarbonImmutable::parse(BidOpening::query()->where('procurement_activity_id', $activity->id)->value('opened_at'))->setTimezone('Asia/Manila')->startOfDay();
+        $this->assertSame($opened->addDays(120)->format('Y-m-d'), $due['Sec. 57.1']['dueOn']);
+        $this->assertSame($opened->addDays(60)->format('Y-m-d'), $due['Sec. 67.1']['dueOn']);
+        $this->assertNotNull($due['Sec. 67.1']['doneOn']);
+        $this->assertArrayHasKey('Sec. 66.2', $due->all());
+
         // Video (Sec. 38.3): Goods above 10,000,000.00 under Competitive Bidding.
         $this->assertFalse($openings->videoRequired($activity));
         $activity->update(['abc' => '10000000.01']);

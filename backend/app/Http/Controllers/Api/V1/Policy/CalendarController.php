@@ -57,6 +57,8 @@ final class CalendarController extends Controller
             'effective_to' => $validated['effective_to'] ?? null,
         ]);
 
+        app(\App\Application\Audit\AuditEventRecorder::class)->record(new \App\Domain\Audit\AuditRecord('internal_user', (string) $request->user()?->id, 'calendar.entry.added', 'calendar_entry', (string) $entry->id, $request->user()?->office_id, null, ['calendar' => $code, 'entry_date' => $entry->entry_date->format('Y-m-d'), 'entry_type' => $entry->entry_type, 'name' => $entry->name], null, $request->attributes->get(\App\Http\Middleware\AssignRequestId::ATTRIBUTE)));
+
         return ApiResponse::data([
             'id' => $entry->id,
             'entry_date' => $entry->entry_date->format('Y-m-d'),

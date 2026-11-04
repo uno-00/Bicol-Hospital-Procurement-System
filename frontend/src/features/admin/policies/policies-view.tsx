@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlatformBackend } from "@/lib/api/admin-platform-sync";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
@@ -24,6 +25,7 @@ interface PolicyRow {
 }
 
 export function PoliciesView() {
+  usePlatformBackend();
   const searchParams = useSearchParams();
   const paramId = searchParams.get("policy");
   const [localId, setLocalId] = useState<string | null>(null);

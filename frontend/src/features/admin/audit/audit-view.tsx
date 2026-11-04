@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlatformBackend } from "@/lib/api/admin-platform-sync";
 import { useMemo, useState } from "react";
 import { Download, Loader2, ShieldCheck, ShieldX, X } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -215,6 +216,7 @@ function EventDrawer({ row, previous, onClose }: { row: AuditRow | null; previou
 }
 
 export function AuditView() {
+  usePlatformBackend();
   const toast = useToast();
   const { user, can } = useSession();
   const state = useMockState();

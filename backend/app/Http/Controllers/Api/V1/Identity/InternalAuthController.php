@@ -21,6 +21,23 @@ use Illuminate\Validation\ValidationException;
 
 final class InternalAuthController extends Controller
 {
+    public function forgotPassword(Request $request, \App\Application\Identity\StaffPasswordResetService $resets): JsonResponse
+    {
+        $validated = $request->validate(['email' => ['required', 'email', 'max:255']]);
+        $resets->request($validated['email'], $request->attributes->get(\App\Http\Middleware\AssignRequestId::ATTRIBUTE));
+
+        // The same answer whether or not the email belongs to an account.
+        return ApiResponse::data(['message' => 'If the email belongs to an active account, a reset code has been sent.'], status: 202);
+    }
+
+    public function resetPassword(Request $request, \App\Application\Identity\StaffPasswordResetService $resets): JsonResponse
+    {
+        $validated = $request->validate(['token' => ['required', 'string', 'max:128'], 'password' => ['required', 'string', 'max:255']]);
+        $resets->reset($validated['token'], $validated['password'], $request->attributes->get(\App\Http\Middleware\AssignRequestId::ATTRIBUTE));
+
+        return ApiResponse::data(['password_reset' => true]);
+    }
+
     public function login(Request $request): JsonResponse
     {
         $credentials = $request->validate([

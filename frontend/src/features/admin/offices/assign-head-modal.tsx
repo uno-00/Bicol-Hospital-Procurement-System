@@ -19,7 +19,8 @@ import type { Office } from "@/mock/types";
 import { addAdminRecord, readAdminCollection, updateAdminRecord } from "../store";
 
 /** A designation is a procurement responsibility, so a platform-administration account can never hold one. */
-const ELIGIBLE = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
+/** Read on each use: the directory grows when the server's staff list arrives. */
+const eligible = () => USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
 
 function shiftIso(value: string, days: number): string {
   const date = new Date(`${value}T00:00:00+08:00`);
@@ -47,8 +48,8 @@ function Body({ office, headRole, current, onClose }: { office: Office; headRole
 
   const label = HEAD_ROLE_LABELS[headRole];
   const inOffice = new Set(descendantOfficeIds(office.id));
-  const ranked = [...ELIGIBLE].sort((a, b) => {
-    const rank = (candidate: (typeof ELIGIBLE)[number]) => (candidate.officeId === office.id ? 0 : inOffice.has(candidate.officeId) ? 1 : 2);
+  const ranked = [...eligible()].sort((a, b) => {
+    const rank = (candidate: ReturnType<typeof eligible>[number]) => (candidate.officeId === office.id ? 0 : inOffice.has(candidate.officeId) ? 1 : 2);
 
     return rank(a) - rank(b) || a.name.localeCompare(b.name);
   });

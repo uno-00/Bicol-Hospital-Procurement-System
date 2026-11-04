@@ -65,7 +65,8 @@ export function hasCompositionErrors(errors: CompositionErrors): boolean {
   return errors.general.length > 0 || Object.keys(errors.rows).length > 0;
 }
 
-const STAFF = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
+/** Read on each use: the directory grows when the server's staff list arrives. */
+const staff = () => USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
 
 /**
  * Editable member list for a new composition. Members are chosen from the BPMS
@@ -89,14 +90,14 @@ export function MemberEditor({
 }) {
   const roleOptions = ROLE_OPTIONS[kind].map((role) => ({ value: role, label: MEMBER_ROLE_META[role].label }));
   const defaultRole: MemberRole = kind === "bac" ? "member" : "twg_member";
-  const available = STAFF.filter((user) => !members.some((member) => member.userId === user.id));
+  const available = staff().filter((user) => !members.some((member) => member.userId === user.id));
 
   function update(key: string, patch: Partial<CommitteeMember>) {
     onChange(members.map((member) => (member.key === key ? { ...member, ...patch } : member)));
   }
 
   function addStaff(userId: string) {
-    const user = STAFF.find((candidate) => candidate.id === userId);
+    const user = staff().find((candidate) => candidate.id === userId);
 
     if (user) {
       onChange([...members, { key: newId("mem"), userId: user.id, name: user.name, position: positionOf(user), role: defaultRole, voting: isVotingRole(defaultRole, kind), since }]);

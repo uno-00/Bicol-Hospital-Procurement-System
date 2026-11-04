@@ -15,7 +15,7 @@ import { Menu, type MenuItem } from "@/components/ui/menu";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { newId, nowIso } from "@/mock/actions";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { DEMO_TODAY } from "@/mock/clock";
 import { EVENT_TYPE_ORDER, EVENT_TYPES, addDays, buildStandardCalendar, isTimed, keyDatesFrom, manilaTimestamp } from "@/mock/modules/procurement/timeline";
 import type { CalendarEvent, CalendarEventType, ProcurementActivity } from "@/mock/modules/procurement/types";
@@ -362,6 +362,23 @@ export function CalendarTab({ activity, canManage }: { activity: ProcurementActi
               ))}
             </ul>
           </Alert>
+        </div>
+      ) : null}
+
+      {PROCUREMENT_FROM_API && (activity.irrDueDates?.length ?? 0) > 0 ? (
+        <div className="border-b border-slate-100 px-4 py-3">
+          <p className="text-xs font-medium text-slate-700">IRR periods for this procurement</p>
+          <ul className="mt-1.5 space-y-1 text-xs text-slate-600">
+            {activity.irrDueDates!.map((item) => {
+              const overdue = !item.doneOn && item.dueOn < DEMO_TODAY;
+
+              return (
+                <li key={item.section + item.label} className={overdue ? "font-medium text-red-700" : undefined}>
+                  {item.label}: by {formatDate(item.dueOn)} ({item.section}){item.doneOn ? ` — done ${formatDate(item.doneOn)}` : overdue ? " — overdue" : ""}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       ) : null}
 

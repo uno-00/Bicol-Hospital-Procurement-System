@@ -54,6 +54,8 @@ Route::prefix('v1')
             Route::post('/login', [InternalAuthController::class, 'login'])
                 ->middleware('throttle:auth');
             Route::post('/logout', [InternalAuthController::class, 'logout'])->middleware('auth:internal');
+            Route::post('/password/forgot', [InternalAuthController::class, 'forgotPassword'])->middleware('throttle:auth');
+            Route::post('/password/reset', [InternalAuthController::class, 'resetPassword'])->middleware('throttle:auth');
             Route::get('/me', [InternalAuthController::class, 'me'])->middleware(['auth:internal', 'guard.internal']);
             Route::post('/step-up', [InternalAuthController::class, 'stepUp'])->middleware(['auth:internal', 'guard.internal', 'throttle:auth']);
         });
@@ -66,8 +68,15 @@ Route::prefix('v1')
         });
 
         Route::middleware(['auth:internal', 'guard.internal', 'idempotent'])->group(function (): void {
+            Route::get('/admin/platform/workspace', [ModuleController::class, 'workspace']);
+
+            Route::patch('/admin/modules/{code}', [ModuleController::class, 'toggle'])
+                ->middleware(['throttle:sensitive', 'authorize:admin.module.toggle,admin']);
+
             Route::get('/admin/modules', [ModuleController::class, 'index'])
                 ->middleware('authorize:admin.module.view,admin');
+
+            Route::get('/directory', [UserAdministrationController::class, 'directory']);
 
             Route::get('/admin/identity/workspace', [UserAdministrationController::class, 'workspace'])
                 ->middleware(['authorize:identity.user.view,identity', 'module.enabled:identity']);

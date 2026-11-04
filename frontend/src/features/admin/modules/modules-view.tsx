@@ -1,5 +1,6 @@
 "use client";
 
+import { PLATFORM_FROM_API, toggleModule, usePlatformBackend } from "@/lib/api/admin-platform-sync";
 import { useMemo, useState } from "react";
 import { History, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +45,7 @@ function blockerFor(target: ModuleSwitch, all: ModuleSwitch[]): string | null {
 }
 
 export function ModulesView() {
+  usePlatformBackend();
   const toast = useToast();
   const { user, can } = useSession();
   const switches = useCollection<ModuleSwitch>("moduleSwitches");
@@ -61,12 +63,21 @@ export function ModulesView() {
 
   const actor = actorOf(user);
 
-  function confirmToggle(reason: string): string | void {
+  async function confirmToggle(reason: string): Promise<string | void> {
     if (!pending || !user) return;
 
     const current = switches.find((item) => item.id === pending.id);
 
     if (!current) return "The module could not be found.";
+
+    if (PLATFORM_FROM_API) {
+      const outcome = await toggleModule(current.code, current.status !== "enabled", reason);
+
+      if (!outcome.ok) return outcome.error;
+
+      toast.success(current.status !== "enabled" ? "Module switched on" : "Module switched off", current.name);
+      return;
+    }
 
     const blocker = blockerFor(current, switches);
 

@@ -131,7 +131,7 @@ final class LoadIrrRulesCommand extends Command
                 'protest_decision_days' => 7,
             ]);
             // Sec. 50.3, 51.1, 51.2 and 54.5, in calendar days; amounts in pesos.
-            $this->policy($versions, $audit, $actor, $from, 'procurement.calendar_periods', 'Sec. 50.3, 51.1, 51.2, 54.5 and 67.3', [
+            $this->policy($versions, $audit, $actor, $from, 'procurement.calendar_periods', 'Sec. 50.3, 51, 54.5, 57.1, 63.2, 63.8, 66 and 67', [
                 'posting_days_competitive' => 7,
                 'posting_days_short' => 3,
                 'svp_posting_above' => '200000.00',
@@ -142,6 +142,15 @@ final class LoadIrrRulesCommand extends Command
                 'max_bid_days_infrastructure' => 50,
                 'max_bid_days_infrastructure_above_50m' => 65,
                 'max_bid_days_consulting' => 75,
+                'clarification_days_before_deadline' => 10,
+                'bulletin_days_before_deadline' => 7,
+                'bid_validity_days' => 120,
+                'postqual_submission_days' => 5,
+                'postqual_days' => 12,
+                'notify_bidders_days' => 3,
+                'hope_action_days' => 10,
+                'contract_signing_days' => 10,
+                'opening_to_award_days' => 60,
             ]);
             // Sec. 56.2: the minimum bid security, as a percentage of the ABC; a Bid Securing Declaration is also allowed.
             $this->policy($versions, $audit, $actor, $from, 'bidding.bid_security', 'Sec. 56.2', [

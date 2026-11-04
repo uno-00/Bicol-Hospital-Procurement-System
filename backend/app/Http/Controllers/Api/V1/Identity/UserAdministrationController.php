@@ -29,6 +29,16 @@ final class UserAdministrationController extends Controller
         return ApiResponse::data($this->query->workspace($this->actor($request)));
     }
 
+    /**
+     * The staff directory every signed-in person may read: names, positions, offices and roles of the
+     * active accounts, so people pickers (committee members, inspectors, signatories) list everyone.
+     * No contact details or account status beyond active.
+     */
+    public function directory(): JsonResponse
+    {
+        return ApiResponse::data($this->query->directory());
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([

@@ -262,7 +262,8 @@ export function ClarificationsTab({ activity, canRespond }: { activity: Procurem
   const participations = useCollection<ParticipationLite>("supplierParticipations");
   const [answering, setAnswering] = useState<Entry | null>(null);
   const [logging, setLogging] = useState(false);
-  const entries: Entry[] = [...activity.clarifications.map((clarification) => ({ clarification, portalOnly: false })), ...portalEntries(activity, participations)].sort(
+  // Connected mode: portal questions are saved with the others on the server, so the activity's list is complete.
+  const entries: Entry[] = [...activity.clarifications.map((clarification) => ({ clarification, portalOnly: false })), ...(PROCUREMENT_FROM_API ? [] : portalEntries(activity, participations))].sort(
     (a, b) => Number(b.clarification.status === "pending") - Number(a.clarification.status === "pending") || b.clarification.askedAt.localeCompare(a.clarification.askedAt),
   );
   const canAnswer = canRespond && !CLOSED_STAGES.includes(activity.status);
@@ -295,6 +296,7 @@ export function ClarificationsTab({ activity, canRespond }: { activity: Procurem
                     <p className="mt-1 text-xs text-slate-500">
                       {item.askedByName} · {item.channel}
                       {entry.section ? ` · ${entry.section}` : ""} · {formatDateTime(item.askedAt)}
+                      {item.lateUnderIrr ? " · received less than 10 days before the deadline (IRR Sec. 51.5.1)" : ""}
                     </p>
                   </div>
                   <StatusBadge label={item.status === "answered" ? "Answered" : "Awaiting answer"} tone={item.status === "answered" ? "success" : "info"} />

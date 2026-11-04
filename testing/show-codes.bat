@@ -1,5 +1,5 @@
 @echo off
-rem Shows the latest supplier email codes. Locally, BPMS writes its emails to the backend log instead of sending them.
+rem Shows the latest email codes (supplier verification and password resets, staff password resets). Locally, BPMS writes its emails to the backend log instead of sending them.
 cd /d "%~dp0.."
 title BPMS - supplier codes
 if not exist "backend\storage\logs\laravel.log" (

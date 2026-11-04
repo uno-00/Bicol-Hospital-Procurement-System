@@ -250,3 +250,9 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | IRR-82 | Beneficial ownership declarations, Sec. 82 | IMPLEMENTED | Append-only, shown to supplier.beneficial_ownership.view; `BeneficialOwnershipTest` |
 | P0-STAFF-PW | Staff password change and one-time passwords | IMPLEMENTED | Forced change enforced on the server; `UserAdministrationTest` |
 | FORM-ITB | Invitation to Bid, PBD Section I | IMPLEMENTED | Printed from the activity; not browser-tested |
+| IRR-51 | Bid bulletin and clarification cut-offs, Sec. 51.4, 51.5 | IMPLEMENTED | Bulletin refused within 7 days unless the deadline moves (enforced mode); late questions flagged |
+| IRR-57-67 | Due dates: bid validity, post-qualification, notices, HoPE action, contract, award (Sec. 57.1, 63.8, 66.1, 66.2, 66.5, 67.1) | IMPLEMENTED | Shown with done/overdue; `IrrRulesTest` |
+| P0-DIR | Staff directory for people pickers | IMPLEMENTED | GET /directory; `UserAdministrationTest` |
+| P0-STAFF-RESET | Staff forgot password by email code | IMPLEMENTED | Single-use, one hour; `UserAdministrationTest`, route sweep |
+| P0-ADMIN | Administration: policies, lists, holidays, modules, delivery log, audit on the server | IMPLEMENTED | `PlatformAdministrationTest`; policy drafting on screen not built |
+| FORM-BID | Bid Form and Bid Securing Declaration on the portal | IMPLEMENTED | PBD Section VIII wording; not browser-tested |

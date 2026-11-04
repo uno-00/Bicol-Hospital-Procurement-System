@@ -191,6 +191,8 @@ export type Clarification = {
   bulletinNumber?: string;
   /** Set when the question was received through the supplier portal (id of the portal clarification). */
   portalClarificationId?: string;
+  /** Connected mode: asked less than 10 calendar days before the bid deadline (IRR Sec. 51.5.1). */
+  lateUnderIrr?: boolean;
 };
 
 export type ModeRecommendation = {
@@ -223,6 +225,8 @@ export type ProcurementActivity = RecordBase & {
   irrDeadlinesEnforced?: boolean;
   /** Connected mode: the IRR Sec. 56.2 minimum bid security per form, from the ABC. */
   bidSecurityMinimums?: Record<string, { rate: string; required: string }> | null;
+  /** Connected mode: the IRR periods after posting, as due dates (Sec. 57.1, 63.8, 66, 67.1). */
+  irrDueDates?: Array<{ label: string; section: string; dueOn: string; doneOn: string | null }>;
   status: ActivityStage;
   referenceNo: string;
   title: string;

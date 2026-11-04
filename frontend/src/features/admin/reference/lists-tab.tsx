@@ -1,5 +1,6 @@
 "use client";
 
+import { addReferenceItem, PLATFORM_FROM_API } from "@/lib/api/admin-platform-sync";
 import { useState } from "react";
 import { CalendarX2, ListPlus } from "lucide-react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
@@ -68,6 +69,19 @@ function AddItemBody({ list, onClose }: { list: ReferenceList; onClose: () => vo
     setErrors(found);
 
     if (Object.keys(found).length > 0) {
+      return;
+    }
+
+    if (PLATFORM_FROM_API) {
+      void addReferenceItem(list.code, { code: code.trim(), label: label.trim(), effectiveFrom }).then((outcome) => {
+        if (!outcome.ok) {
+          toast.error("Item not added", outcome.error);
+          return;
+        }
+
+        toast.success("Item added", `${label.trim()} is available from ${formatDate(effectiveFrom)}.`);
+        onClose();
+      });
       return;
     }
 

@@ -140,4 +140,28 @@ final class UserAdministrationTest extends TestCase
         $this->postJson("/api/v1/admin/users/{$this->admin->id}/password-reset")->assertForbidden();
         $this->assertTrue(AuditEvent::query()->where('action', 'identity.user.password_reset')->exists());
     }
+
+    public function test_staff_reset_a_forgotten_password_by_email_and_everyone_reads_the_directory(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $user = $this->createAccount();
+        $this->app['auth']->forgetGuards();
+
+        $this->postJson('/api/v1/auth/password/forgot', ['email' => 'nobody@bpms.local'])->assertStatus(202);
+        $this->postJson('/api/v1/auth/password/forgot', ['email' => 'j.cruz@bpms.local'])->assertStatus(202);
+        $mail = \Illuminate\Support\Facades\Mail::sent(\App\Mail\SupplierAccountMail::class, fn ($m) => $m->hasTo('j.cruz@bpms.local'))->last();
+        $this->assertNotNull($mail);
+        $this->assertCount(1, \Illuminate\Support\Facades\Mail::sent(\App\Mail\SupplierAccountMail::class));
+
+        $this->postJson('/api/v1/auth/password/reset', ['token' => 'wrong', 'password' => 'a-new-long-password'])->assertUnprocessable()->assertJsonPath('error.code', 'TOKEN_INVALID');
+        $this->postJson('/api/v1/auth/password/reset', ['token' => $mail->token, 'password' => 'a-new-long-password'])->assertOk();
+        $this->assertTrue(Hash::check('a-new-long-password', $user->fresh()->password));
+        $this->assertFalse($user->fresh()->must_change_password);
+        $this->postJson('/api/v1/auth/password/reset', ['token' => $mail->token, 'password' => 'another-long-password'])->assertUnprocessable();
+
+        $this->actingAs($user->fresh(), 'internal');
+        $row = collect($this->getJson('/api/v1/directory')->assertOk()->json('data'))->firstWhere('email', 'j.cruz@bpms.local');
+        $this->assertSame('PLANNING', $row['officeCode']);
+        $this->assertArrayNotHasKey('phone', $row);
+    }
 }

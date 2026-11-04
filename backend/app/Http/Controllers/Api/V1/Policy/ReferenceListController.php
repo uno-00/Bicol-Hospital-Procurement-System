@@ -87,6 +87,8 @@ final class ReferenceListController extends Controller
             'metadata' => $validated['metadata'] ?? null,
         ]);
 
+        app(\App\Application\Audit\AuditEventRecorder::class)->record(new \App\Domain\Audit\AuditRecord('internal_user', (string) $request->user()?->id, 'reference.item.added', 'reference_list_item', (string) $item->id, $request->user()?->office_id, null, ['list' => $code, 'code' => $item->code, 'label' => $item->label], null, $request->attributes->get(\App\Http\Middleware\AssignRequestId::ATTRIBUTE)));
+
         return ApiResponse::data([
             'code' => $item->code,
             'label' => $item->label,

@@ -56,6 +56,27 @@ export const OFFICES_BY_ID = new Map(OFFICES.map((office) => [office.id, office]
 
 export const USERS_BY_ID = new Map(USERS.map((user) => [user.id, user]));
 
+/**
+ * Adds accounts the server knows but the built-in directory does not (people an administrator
+ * created), keyed by email, so people pickers and names show them. Existing entries are kept.
+ * Returns how many were added.
+ */
+export function registerDirectoryUsers(users: DemoUser[]): number {
+  let added = 0;
+
+  for (const user of users) {
+    if (USERS.some((known) => known.email.toLowerCase() === user.email.toLowerCase())) {
+      continue;
+    }
+
+    USERS.push(user);
+    USERS_BY_ID.set(user.id, user);
+    added += 1;
+  }
+
+  return added;
+}
+
 export function officeById(id: string | null | undefined): Office | undefined {
   return id ? OFFICES_BY_ID.get(id) : undefined;
 }

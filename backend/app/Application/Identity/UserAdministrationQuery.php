@@ -74,6 +74,24 @@ final class UserAdministrationQuery
         ];
     }
 
+    /** @return list<array<string, mixed>> the active staff accounts, for people pickers */
+    public function directory(): array
+    {
+        $today = now('UTC')->format('Y-m-d');
+        $offices = Office::query()->pluck('code', 'id');
+
+        return User::query()->where('auth_status', 'active')->orderBy('name')->get()->map(fn (User $user): array => [
+            'email' => $user->email,
+            'name' => $user->name,
+            'position' => (string) ($user->position ?? ''),
+            'officeCode' => $offices[$user->office_id] ?? null,
+            'scope' => $this->users->scopeOf($user),
+            'roleCodes' => UserRole::query()->where('user_id', $user->id)->whereNull('ended_at')->whereDate('effective_from', '<=', $today)
+                ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today))
+                ->with('role:id,code')->get()->pluck('role.code')->filter()->values()->all(),
+        ])->values()->all();
+    }
+
     private static function iso(?DateTimeInterface $at): ?string
     {
         return $at?->format(DATE_ATOM);

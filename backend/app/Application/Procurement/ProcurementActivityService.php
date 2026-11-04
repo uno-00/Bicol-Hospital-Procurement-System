@@ -283,6 +283,79 @@ final class ProcurementActivityService
         return $this->irrDeadlinesEnforced() ? [...$problems, ...$this->irrCalendarChecks($activity)] : $problems;
     }
 
+    /**
+     * IRR Sec. 51.4 and 51.5: a bid bulletin is issued at least 7 calendar days before the deadline; a
+     * later one must move the deadline so that it is. Enforced like the calendar checks.
+     */
+    private function assertBulletinInTime(ProcurementActivity $activity, ?string $newDeadline): void
+    {
+        $policy = $this->policies->activeVersion('procurement.calendar_periods');
+        $deadline = $newDeadline !== null ? CarbonImmutable::parse($newDeadline) : $this->eventAt($activity, 'deadline');
+
+        if ($policy === null || $deadline === null || ! $this->irrDeadlinesEnforced()) {
+            return;
+        }
+
+        $days = (int) ($this->policies->rules($policy)['bulletin_days_before_deadline'] ?? 7);
+        $today = CarbonImmutable::instance($this->clock->now())->setTimezone('Asia/Manila')->startOfDay();
+
+        if ($today->diffInDays($deadline->setTimezone('Asia/Manila')->startOfDay(), false) < $days) {
+            throw new BusinessValidationException('BULLETIN_TOO_LATE', sprintf('A bid bulletin is issued at least %d calendar days before the bid deadline (IRR Sec. 51.4, 51.5). Move the deadline with the bulletin.', $days), ['new_deadline' => ['At least '.$days.' days from today.']]);
+        }
+    }
+
+    /**
+     * The periods the IRR sets after posting, as due dates for this activity: bid validity (Sec. 57.1),
+     * post-qualification (63.2, 63.8), notice to the other bidders (66.1), the HoPE's action on the
+     * recommendation (66.2), the contract and performance security after the NOA (66.5), and the
+     * maximum period from opening to award (67.1). Each is counted from the recorded event; a due date
+     * appears once its starting event has happened. Shown, not enforced: the IRR sets the duty, the BAC
+     * and the HoPE act.
+     *
+     * @return list<array{label: string, section: string, dueOn: string, doneOn: ?string}>
+     */
+    public function irrDueDates(ProcurementActivity $activity): array
+    {
+        $policy = $this->policies->activeVersion('procurement.calendar_periods');
+
+        if ($policy === null) {
+            return [];
+        }
+
+        $rules = $this->policies->rules($policy);
+        $zone = 'Asia/Manila';
+        $day = static fn ($at): ?CarbonImmutable => $at === null ? null : CarbonImmutable::parse($at)->setTimezone($zone)->startOfDay();
+        $when = function (string $transition) use ($activity, $day): ?CarbonImmutable {
+            $at = \App\Models\WorkflowTransitionHistory::query()->where('workflow_instance_id', $activity->workflow_instance_id)->where('transition_code', $transition)->orderByDesc('occurred_at')->value('occurred_at');
+
+            return $day($at);
+        };
+        $award = \App\Models\Award::query()->where('procurement_activity_id', $activity->id)->orderByDesc('created_at')->first();
+        $contract = \App\Models\Contract::query()->where('procurement_activity_id', $activity->id)->first();
+        $opened = $day(\App\Models\BidOpening::query()->where('procurement_activity_id', $activity->id)->value('opened_at'));
+        $ranked = $when('rank');
+        $recommended = $when('recommend');
+        $awarded = $award?->decided_at === null ? null : $day($award->decided_at);
+        $noaReceived = $award?->noa_received_on === null ? null : $day($award->noa_received_on);
+        $signed = $contract === null ? null : $day(\App\Models\ContractSignature::query()->where('contract_id', $contract->id)->max('signed_at'));
+        $iso = static fn (?CarbonImmutable $date): ?string => $date?->format('Y-m-d');
+        $due = [];
+        $add = function (string $label, string $section, ?CarbonImmutable $from, int $days, ?CarbonImmutable $done) use (&$due, $iso): void {
+            if ($from !== null) {
+                $due[] = ['label' => $label, 'section' => $section, 'dueOn' => $from->addDays($days)->format('Y-m-d'), 'doneOn' => $iso($done)];
+            }
+        };
+
+        $add('Bids remain valid until', 'Sec. 57.1', $opened, (int) ($rules['bid_validity_days'] ?? 120), null);
+        $add('Post-qualification completed', 'Sec. 63.8', $ranked, (int) ($rules['postqual_days'] ?? 12), $recommended);
+        $add('Other bidders notified of the recommendation', 'Sec. 66.1', $recommended, (int) ($rules['notify_bidders_days'] ?? 3), null);
+        $add('HoPE acts on the recommendation', 'Sec. 66.2', $recommended, (int) ($rules['hope_action_days'] ?? 10), $awarded);
+        $add('Contract signed and performance security posted', 'Sec. 66.5', $noaReceived, (int) ($rules['contract_signing_days'] ?? 10), $signed);
+        $add('Award made', 'Sec. 67.1', $opened, (int) ($rules['opening_to_award_days'] ?? 60), $awarded);
+
+        return $due;
+    }
+
     /** Whether the IRR calendar checks block posting ("enforce") or are only shown ("warn", local and testing only). */
     public function irrDeadlinesEnforced(): bool
     {
@@ -411,6 +484,8 @@ final class ProcurementActivityService
                 throw new BusinessValidationException('BULLETIN_DEADLINE_REQUIRED', 'A material amendment records the new deadline and the reason.', ['new_deadline' => ['Give the new deadline.'], 'reason' => ['Give the reason.']]);
             }
         }
+
+        $this->assertBulletinInTime($activity, $material ? $newDeadline : null);
 
         return DB::transaction(function () use ($activity, $subject, $content, $material, $newDeadline, $newOpening, $reason, $actor, $requestId): BidBulletin {
             ProcurementActivity::query()->whereKey($activity->id)->lockForUpdate()->firstOrFail();

@@ -245,3 +245,38 @@ Screen: Procurement → Activities → the radiography activity → Invitation t
 Steps: 1. Open the **Invitation to Bid** tab. 2. Click **Print ITB** and save as PDF.
 Expected: The ITB follows the GPPB Section I wording with the project, ABC in words and figures, delivery period, deadline and opening from the calendar. Office hours, the documents fee and the eligibility choice are blanks to fill in by hand.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-33 · New staff appear in people pickers**
+Sign in as: 1) Admin — Kevin Dizon (k.dizon@bpms.local), 2) BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Administration → Users; then BAC → Committees
+Steps: 1. As Kevin Dizon, create an account "Test BAC Member" in the BAC office with the role BAC Member. 2. Sign out. As Carmela De Guzman, open BAC → Committees and add a member to the BAC.
+Expected: "Test BAC Member" is in the list of people to choose.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-34 · Staff forgot password**
+Sign in as: nobody (signed out)
+Screen: the sign-in page → Forgot your password?
+Steps: 1. Click **Forgot your password?**, enter c.deguzman@bpms.local and click **Send reset code**. 2. Double-click `testing\show-codes.bat` and copy the code for that email. 3. Enter the code and a new password of 12 or more characters. 4. Sign in with the new password. 5. Try the same code again (negative).
+Expected: The password changes and sign-in works. A used code is refused. (Afterwards Carmela's password is the new one, not "password".)
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-35 · IRR due dates and late questions**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Procurement → Activities → the radiography activity → Calendar of Activities; Clarifications
+Steps: 1. Read "IRR periods for this procurement". 2. On an activity receiving bids, issue a bid bulletin within 7 days of the deadline without moving the deadline. 3. Open Clarifications and look at a question received close to the deadline.
+Expected: Step 1 lists due dates (bid validity, post-qualification, HoPE action, contract signing, award) with the IRR sections, marked done or overdue. Step 2 is shown as an IRR problem (on the real server it is refused). Step 3 marks the question as received less than 10 days before the deadline.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-36 · Bid forms on the supplier portal**
+Sign in as: Supplier A at `/portal/login` (private window)
+Screen: Supplier portal → Opportunities → an opportunity → Bid forms
+Steps: 1. Open the **Bid forms** tab. 2. Click **Print bid forms** and save as PDF.
+Expected: The Bid Form and the Bid Securing Declaration print in the GPPB wording with the project number and your company name; prices, signatures and the jurat are blank to complete.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-37 · Administration on the server**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Policies; Reference data; Modules; Audit trail
+Steps: 1. Open Policies and find "procurement.modes" or "contract.performance_security": the versions show the IRR section. 2. In Reference data → Calendar, add a holiday "Test holiday" on a weekday next month. 3. In Modules, try to switch off Audit (negative), then switch off and on a non-core module with a reason. 4. Open the Audit trail and find the holiday and module changes.
+Expected: Policies and lists show the IRR sources. The holiday is saved and later deadline checks treat that day as non-working. Audit cannot be switched off. The changes appear in the audit trail with your name.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________

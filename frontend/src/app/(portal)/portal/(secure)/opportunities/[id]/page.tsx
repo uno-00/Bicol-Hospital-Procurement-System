@@ -18,6 +18,8 @@ import { BulletinList, OpportunitySchedule } from "@/features/suppliers/opportun
 import { BacContactCard, OpportunityMeta, OpportunityOverview, OpportunityRequirements } from "@/features/suppliers/opportunity-sections";
 import { activeSubmission, participationFor, useOpportunity } from "@/features/suppliers/opportunities";
 import { ParticipationPanel } from "@/features/suppliers/participation-panel";
+import { BidForm, BidSecuringDeclaration } from "@/features/suppliers/bid-forms";
+import { PrintableSheet, PrintButton } from "@/features/contracts/print";
 import { RequirePortalPermission, usePortal } from "@/features/suppliers/portal";
 import { useCollection } from "@/mock/hooks";
 import type { BidSubmissionRecord, SupplierParticipation } from "@/mock/modules/suppliers/types";
@@ -69,6 +71,7 @@ function OpportunityDetailContent() {
     { id: "bulletins", label: "Bid bulletins", count: detail.bulletins.length },
     { id: "clarifications", label: "Clarifications", count: detail.publishedClarifications.length },
     { id: "documents", label: "Documents", count: opportunity.documents.length },
+    { id: "forms", label: "Bid forms" },
     ...(participation ? [{ id: "activity", label: "Your activity", count: participation.history.length }] : []),
   ];
   const activeTab = tabs.some((candidate) => candidate.id === tab) ? tab : "overview";
@@ -104,6 +107,21 @@ function OpportunityDetailContent() {
           <Card title="Bidding documents" description="Issued by the BAC Secretariat for this opportunity.">
             <DocumentList documents={opportunity.documents} emptyText="No documents issued through the portal yet. Contact the BAC Secretariat for the bidding documents." />
           </Card>
+        ) : null}
+        {activeTab === "forms" ? (
+          <div className="space-y-4">
+            <Card
+              title="Bid forms"
+              description="The Bid Form and the Bid Securing Declaration in the wording of the Philippine Bidding Documents (GPPB), filled with this project and your company. Complete, sign and notarize them, then attach them to your bid. The Omnibus Sworn Statement and the Price Schedules are in the Philippine Bidding Documents on the GPPB website (gppb.gov.ph)."
+              actions={<PrintButton label="Print bid forms" />}
+            />
+            <PrintableSheet>
+              <BidForm reference={opportunity.reference} title={opportunity.title} bidder={profile.name} />
+              <div className="break-before-page pt-10 print:pt-0">
+                <BidSecuringDeclaration reference={opportunity.reference} bidder={profile.name} />
+              </div>
+            </PrintableSheet>
+          </div>
         ) : null}
         {activeTab === "activity" && participation ? (
           <Card title="Your activity">

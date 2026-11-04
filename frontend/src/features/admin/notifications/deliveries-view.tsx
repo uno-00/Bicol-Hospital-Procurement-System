@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlatformBackend } from "@/lib/api/admin-platform-sync";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Bell, Mail, MailX, MessageSquare, type LucideIcon } from "lucide-react";
@@ -84,6 +85,7 @@ function DeliveryDetail({ delivery }: { delivery: NotificationDelivery }) {
 }
 
 export function DeliveriesView() {
+  usePlatformBackend();
   const searchParams = useSearchParams();
   const paramId = searchParams.get("delivery");
   const deliveries = useCollection<NotificationDelivery>("notificationDeliveries");

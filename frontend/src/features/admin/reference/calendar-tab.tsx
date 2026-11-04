@@ -1,5 +1,6 @@
 "use client";
 
+import { addHoliday, PLATFORM_FROM_API } from "@/lib/api/admin-platform-sync";
 import { useMemo, useState } from "react";
 import { CalendarPlus, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
@@ -86,6 +87,19 @@ function AddDayBody({ onClose, existing }: { onClose: () => void; existing: Holi
     setErrors(found);
 
     if (Object.keys(found).length > 0) {
+      return;
+    }
+
+    if (PLATFORM_FROM_API) {
+      void addHoliday(date, name.trim()).then((outcome) => {
+        if (!outcome.ok) {
+          toast.error("Holiday not added", outcome.error);
+          return;
+        }
+
+        toast.success("Calendar entry added", `${name.trim()} — ${formatDate(date)}. Deadline checks now treat it as a non-working day.`);
+        onClose();
+      });
       return;
     }
 

@@ -207,6 +207,13 @@ export function StaffLogin({ next, heroIndex }: { next: string; heroIndex: numbe
               <Button type="submit" size="lg" className="w-full" iconRight={ArrowRight}>
                 {selected ? `Sign in as ${selected.name}` : "Sign in"}
               </Button>
+              {BACKEND_ON ? (
+                <p className="text-center text-sm">
+                  <Link href={routes.staffForgotPassword} className="font-medium text-teal-700 underline-offset-4 hover:underline">
+                    Forgot your password?
+                  </Link>
+                </p>
+              ) : null}
             </form>
 
             <div className="my-7 flex items-center gap-3" aria-hidden>

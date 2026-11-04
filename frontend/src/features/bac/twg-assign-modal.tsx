@@ -26,7 +26,8 @@ import { SampleNote } from "./sample-note";
 import { useActivityDirectory } from "./use-activity-directory";
 
 const CLOSED_STAGES = new Set(["closed", "cancelled", "failed"]);
-const STAFF = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
+/** Read on each use: the directory grows when the server's staff list arrives. */
+const staff = () => USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
 
 interface FormErrors {
   activityId?: string;
@@ -88,7 +89,7 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
 
     if (PROCUREMENT_FROM_API) {
       // One backend assignment per person; the lead is the TWG Head.
-      const provisional = STAFF.find((candidate) => candidate.id === provisionalId);
+      const provisional = staff().find((candidate) => candidate.id === provisionalId);
       const people = [...chosen.map((member) => ({ userId: member.userId, name: member.name, role: member.role === "twg_head" ? "twg_lead" : "twg_member" })), ...(provisional ? [{ userId: provisional.id, name: provisional.name, role: "twg_member" }] : [])];
 
       for (const person of people) {
@@ -114,7 +115,7 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
     const id = newId("twa");
     const tail = activity.ref.match(/(\d{4}-\d{3})$/)?.[1];
     const number = tail ? `TWG-${tail}` : nextSequence(assignments.map((item) => item.number), "TWG-2026-");
-    const provisional = STAFF.find((candidate) => candidate.id === provisionalId);
+    const provisional = staff().find((candidate) => candidate.id === provisionalId);
     const members: TwgAssignmentMember[] = [
       ...chosen.map((member) => ({
         key: member.key,
@@ -202,7 +203,7 @@ function Body({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
           </fieldset>
         ) : null}
         <Field label="End-user representative (provisional member)" htmlFor="twa-provisional" hint="Optional. A technical person from the requesting office.">
-          <Select id="twa-provisional" value={provisionalId} placeholder="None" options={STAFF.map((person) => ({ value: person.id, label: `${person.name} — ${person.title}` }))} onChange={(event) => setProvisionalId(event.target.value)} />
+          <Select id="twa-provisional" value={provisionalId} placeholder="None" options={staff().map((person) => ({ value: person.id, label: `${person.name} — ${person.title}` }))} onChange={(event) => setProvisionalId(event.target.value)} />
         </Field>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-700">

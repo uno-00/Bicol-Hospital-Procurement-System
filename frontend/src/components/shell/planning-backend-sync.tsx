@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { BACKEND_ON } from "@/config/env";
 import { refreshPlanning, reportPlanningError, usePlanningBackend, usePlanningSyncStatus } from "@/lib/api/planning-sync";
 import { useNotificationsBackend } from "@/lib/api/notifications-sync";
+import { useDirectoryBackend } from "@/lib/api/directory-sync";
 import { loadServerPermissions, useSession } from "@/mock/session";
 
 /**
@@ -24,6 +25,7 @@ export function PlanningBackendSync() {
 
   usePlanningBackend(user?.id);
   useNotificationsBackend(user?.id);
+  useDirectoryBackend(user?.id);
 
   if (!BACKEND_ON || (!status.error && !status.actionError)) {
     return null;

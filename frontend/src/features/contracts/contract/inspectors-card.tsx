@@ -27,14 +27,15 @@ interface ActivityAssignment {
 }
 
 /** People who hold the inspection role and can be assigned to inspect deliveries. */
-const INSPECTORS = USERS.filter((user) => user.status === "active" && user.roleCodes.includes("inspection_officer"));
+/** Read on each use: the directory grows when the server's staff list arrives. */
+const inspectors = () => USERS.filter((user) => user.status === "active" && user.roleCodes.includes("inspection_officer"));
 
 function AssignModal({ activityId, assignedEmails, onClose }: { activityId: string; assignedEmails: Set<string>; onClose: () => void }) {
   const toast = useToast();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
-  const options = INSPECTORS.filter((user) => !assignedEmails.has(user.email)).map((user) => ({ value: user.email, label: `${user.name} — ${user.title}` }));
+  const options = inspectors().filter((user) => !assignedEmails.has(user.email)).map((user) => ({ value: user.email, label: `${user.name} — ${user.title}` }));
 
   async function submit() {
     if (!email) {

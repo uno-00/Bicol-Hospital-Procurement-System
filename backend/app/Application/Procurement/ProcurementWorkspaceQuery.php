@@ -248,6 +248,7 @@ final class ProcurementWorkspaceQuery
             // The Calendar of Activities against the IRR (Sec. 50.3, 51, 54.5, 67.3), and whether it blocks posting.
             'irrCalendarChecks' => app(ProcurementActivityService::class)->irrCalendarChecks($a),
             'irrDeadlinesEnforced' => app(ProcurementActivityService::class)->irrDeadlinesEnforced(),
+            'irrDueDates' => app(ProcurementActivityService::class)->irrDueDates($a),
             // IRR Sec. 56.2: the minimum bid security per form, from the ABC.
             'bidSecurityMinimums' => $this->bidSecurityMinimums((string) $a->abc),
             'cafId' => $a->caf_id,
@@ -277,7 +278,9 @@ final class ProcurementWorkspaceQuery
             ])->all(),
             'postings' => $a->postings()->orderBy('recorded_at')->get()->map(fn ($p): array => ['id' => $p->id, 'channel' => $p->channel, 'reference' => $p->reference, 'postedOn' => $p->posted_on?->format('Y-m-d'), 'recordedByName' => $this->format->name($p->recorded_by), 'recordedAt' => $this->format->iso($p->recorded_at), 'note' => $p->note])->all(),
             'bulletins' => $a->bulletins()->orderBy('sequence')->get()->map(fn ($b): array => ['id' => $b->id, 'sequence' => $b->sequence, 'number' => $b->business_number, 'subject' => $b->subject, 'content' => $b->content, 'material' => (bool) $b->material, 'previousDeadline' => $this->format->iso($b->previous_deadline), 'newDeadline' => $this->format->iso($b->new_deadline), 'deadlineReason' => $b->deadline_reason, 'issuedAt' => $this->format->iso($b->issued_at), 'issuedByName' => $this->format->name($b->issued_by)])->all(),
-            'clarifications' => $a->clarifications()->orderBy('asked_at')->get()->map(fn ($c): array => ['id' => $c->id, 'question' => $c->question, 'askedByName' => $c->asked_by_name, 'supplierId' => $c->supplier_id, 'channel' => $c->channel, 'askedAt' => $this->format->iso($c->asked_at), 'status' => $c->answered_at === null ? 'pending' : 'answered', 'answer' => $c->answer, 'answeredAt' => $this->format->iso($c->answered_at), 'answeredByName' => $this->format->name($c->answered_by)])->all(),
+            'clarifications' => $a->clarifications()->orderBy('asked_at')->get()->map(fn ($c): array => ['id' => $c->id, 'question' => $c->question, 'askedByName' => $c->asked_by_name, 'supplierId' => $c->supplier_id, 'channel' => $c->channel, 'askedAt' => $this->format->iso($c->asked_at), 'status' => $c->answered_at === null ? 'pending' : 'answered', 'answer' => $c->answer, 'answeredAt' => $this->format->iso($c->answered_at), 'answeredByName' => $this->format->name($c->answered_by),
+                // IRR Sec. 51.5.1: requests come at least 10 calendar days before the bid deadline.
+                'lateUnderIrr' => ($deadline = app(ProcurementActivityService::class)->eventAt($a, 'deadline')) !== null && $c->asked_at !== null && \Carbon\CarbonImmutable::parse($c->asked_at)->greaterThan($deadline->subDays(10))])->all(),
             'documents' => $this->format->documents('procurement_activity', $a->id),
             'bidDeadline' => $this->activities->eventAt($a, 'deadline')?->toIso8601String(),
             'openingAt' => $this->activities->eventAt($a, 'opening')?->toIso8601String(),

@@ -22,7 +22,8 @@ import { positionOf } from "./member-editor";
 
 const OTHER = "__other__";
 
-const STAFF = USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
+/** Read on each use: the directory grows when the server's staff list arrives. */
+const staff = () => USERS.filter((user) => user.status === "active" && !user.roleCodes.some((code) => BASE_ROLES_BY_CODE.get(code)?.isPlatformAdmin));
 
 function Body({ assignment, member, onClose }: { assignment: TwgAssignment; member: TwgAssignmentMember; onClose: () => void }) {
   const { user } = useSession();
@@ -41,7 +42,7 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
     }
 
     const fromPool = pool.find((candidate) => candidate.key === choice);
-    const fromDirectory = fromPool ? undefined : STAFF.find((candidate) => candidate.id === replacementUserId);
+    const fromDirectory = fromPool ? undefined : staff().find((candidate) => candidate.id === replacementUserId);
 
     if (!fromPool && !fromDirectory) return setError("Choose the replacement from the list of BPMS users.");
     if (reason.trim().length < 5) return setError("Give the reason for the replacement (at least 5 characters).");
@@ -137,7 +138,7 @@ function Body({ assignment, member, onClose }: { assignment: TwgAssignment; memb
               id="rep-user"
               value={replacementUserId}
               placeholder="Choose a BPMS user…"
-              options={STAFF.filter((candidate) => !assignment.members.some((item) => item.userId === candidate.id)).map((candidate) => ({ value: candidate.id, label: `${candidate.name} — ${positionOf(candidate)}` }))}
+              options={staff().filter((candidate) => !assignment.members.some((item) => item.userId === candidate.id)).map((candidate) => ({ value: candidate.id, label: `${candidate.name} — ${positionOf(candidate)}` }))}
               onChange={(event) => {
                 setReplacementUserId(event.target.value);
                 setError(null);
