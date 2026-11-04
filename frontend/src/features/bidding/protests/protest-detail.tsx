@@ -10,7 +10,7 @@ import { WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
 import { routes } from "@/config/routes";
 import { PROCUREMENT_FROM_API } from "@/config/env";
 import { runProtestAction } from "@/lib/api/procurement-commands";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { supplierName } from "@/mock/directory";
 import type { BidProtest } from "@/mock/modules/bidding/types";
@@ -38,8 +38,12 @@ export function ProtestDetail({ protest }: { protest: BidProtest }) {
 
       {protest.status !== "resolved" ? (
         <Alert tone="warning" icon={Gavel} title="Award recommendation blocked">
-          No award recommendation can be prepared for {protest.activityRef} while this {protest.kind === "protest" ? "protest" : "motion"} is unresolved. How long the suspension may last and who resolves it are pending BRHMC
-          confirmation (question A8).
+          No award recommendation can be prepared for {protest.activityRef} while this {protest.kind === "protest" ? "protest" : "motion"} is unresolved.{" "}
+          {protest.decisionDueOn
+            ? `The ${protest.kind === "protest" ? "HoPE" : "BAC"} decides by ${formatDate(protest.decisionDueOn)} (IRR Sec. ${protest.kind === "protest" ? "84.1" : "83.1"}).`
+            : PROCUREMENT_FROM_API
+              ? "The decision periods of IRR Sec. 83 and 84 are not loaded on this server."
+              : "How long the suspension may last and who resolves it are pending BRHMC confirmation (question A8)."}
         </Alert>
       ) : null}
 
@@ -69,6 +73,8 @@ export function ProtestDetail({ protest }: { protest: BidProtest }) {
           { label: "End-user office", value: officeName(protest.officeId) },
           { label: "Filed by", value: supplierName(protest.supplierId) },
           { label: "Filed", value: formatDateTime(protest.filedAt), hint: `Received by ${protest.receivedBy}` },
+          ...(protest.notifiedOn ? [{ label: "Bidder notified of the decision", value: formatDate(protest.notifiedOn) }] : []),
+          ...(protest.decisionDueOn ? [{ label: "Decision due", value: formatDate(protest.decisionDueOn), hint: protest.kind === "protest" ? "HoPE, IRR Sec. 84.1" : "BAC, IRR Sec. 83.1" }] : []),
           { label: "Contested decision", value: protest.contestedDecision, span: 2 },
         ]}
       />

@@ -6,6 +6,7 @@ namespace App\Application\Bidding;
 
 use App\Application\Budget\CafService;
 use App\Application\Identity\AuthorizationPipeline;
+use App\Application\Planning\PlanningPolicyReader;
 use App\Application\Policy\NumberGenerator;
 use App\Application\Procurement\ProcurementActivityService;
 use App\Application\Procurement\ProcurementRecords;
@@ -29,7 +30,8 @@ use Illuminate\Support\Facades\DB;
  * by a person (its exact content still needs validation, FR-BID-011); the
  * HoPE approves with step-up through the approve_award transition, and the
  * Notice of Award follows. An unresolved protest blocks every downstream step
- * as a gate, not a banner. Protest periods are not computed (open item 12).
+ * as a gate, not a banner. The filing periods of IRR Sec. 83 are enforced once loaded
+ * (bidding.protest_periods); the decision periods are shown as due dates.
  */
 final class AwardService
 {
@@ -42,13 +44,14 @@ final class AwardService
         private readonly SupplierService $suppliers,
         private readonly CafService $cafs,
         private readonly NumberGenerator $numbers,
+        private readonly PlanningPolicyReader $policies,
         private readonly ProcurementRecords $records,
         private readonly Clock $clock,
     ) {}
 
     /* ------------------------------------------------------- Protests */
 
-    public function fileProtest(ProcurementActivity $activity, string $kind, ?int $supplierId, string $contestedDecision, string $grounds, User $actor, ?string $requestId): BidProtest
+    public function fileProtest(ProcurementActivity $activity, string $kind, ?int $supplierId, string $contestedDecision, string $grounds, User $actor, ?string $requestId, ?string $notifiedOn = null): BidProtest
     {
         $this->authorization->authorize($actor, 'bidding.protest.record', $activity->office_id, 'bidding');
         $this->activities->assertState($activity, ['opened', 'evaluating', 'post_qualifying', 'recommended', 'hope_approved', 'noa_issued', 'contracted']);
@@ -57,16 +60,80 @@ final class AwardService
             throw new BusinessValidationException('PROTEST_KIND_UNKNOWN', 'Use motion_for_reconsideration or protest.', ['kind' => ['Unknown kind.']]);
         }
 
-        return DB::transaction(function () use ($activity, $kind, $supplierId, $contestedDecision, $grounds, $actor, $requestId): BidProtest {
+        $this->assertFiledInTime($activity, $kind, $supplierId, $notifiedOn);
+
+        return DB::transaction(function () use ($activity, $kind, $supplierId, $contestedDecision, $grounds, $actor, $requestId, $notifiedOn): BidProtest {
             $protest = BidProtest::query()->create([
                 'id' => Ulid::generate()->toString(), 'business_number' => $this->numbers->next('bidding.protest', ['fiscal_year' => (string) $activity->fiscal_year]),
                 'procurement_activity_id' => $activity->id, 'supplier_id' => $supplierId, 'kind' => $kind, 'contested_decision' => $contestedDecision,
-                'grounds' => $grounds, 'filed_at' => $this->clock->now(), 'received_by' => $actor->id, 'status' => 'filed',
+                'grounds' => $grounds, 'filed_at' => $this->clock->now(), 'received_by' => $actor->id, 'status' => 'filed', 'notified_on' => $notifiedOn,
             ]);
             $this->records->audit($actor, 'bidding.protest.filed', 'procurement_activity', $activity->id, $activity->office_id, null, ['protest' => $protest->business_number, 'kind' => $kind, 'supplier_id' => $supplierId], null, $requestId);
 
             return $protest;
         });
+    }
+
+    /** The periods of IRR Sec. 83 and 84.1 in calendar days, or null while they are not loaded. @return array<string, int>|null */
+    public function protestPeriods(): ?array
+    {
+        $policy = $this->policies->activeVersion('bidding.protest_periods');
+
+        return $policy === null ? null : array_map('intval', $this->policies->rules($policy));
+    }
+
+    /** When the BAC (Sec. 83.1) or the HoPE (Sec. 84.1) must decide, counted from the filing; null while not loaded. */
+    public function decisionDueOn(BidProtest $protest): ?string
+    {
+        $periods = $this->protestPeriods();
+
+        if ($periods === null || $protest->filed_at === null) {
+            return null;
+        }
+
+        $days = $protest->kind === 'protest' ? ($periods['protest_decision_days'] ?? 7) : ($periods['reconsideration_decision_days'] ?? 7);
+
+        return $protest->filed_at->copy()->addDays($days)->format('Y-m-d');
+    }
+
+    /**
+     * IRR Sec. 83: a request for reconsideration within 3 calendar days of the bidder's notice of the BAC
+     * decision; a protest to the HoPE only after a request for reconsideration by the same bidder was
+     * denied, within 7 calendar days of its receipt of the denial. Not checked while the periods are not loaded.
+     */
+    private function assertFiledInTime(ProcurementActivity $activity, string $kind, ?int $supplierId, ?string $notifiedOn): void
+    {
+        $periods = $this->protestPeriods();
+
+        if ($periods === null) {
+            return;
+        }
+
+        $today = $this->clock->now()->format('Y-m-d');
+
+        if ($notifiedOn === null || $notifiedOn > $today) {
+            throw new BusinessValidationException('PROTEST_NOTICE_DATE_REQUIRED', 'Give the date the bidder received the decision it contests, not in the future (IRR Sec. 83).', ['notified_on' => ['Required.']]);
+        }
+
+        if ($kind === 'protest') {
+            $denied = BidProtest::query()->where('procurement_activity_id', $activity->id)->where('kind', 'motion_for_reconsideration')
+                ->where('supplier_id', $supplierId)->where('decision', 'denied')->orderByDesc('resolved_at')->first();
+
+            if ($supplierId === null || $denied === null) {
+                throw new BusinessValidationException('PROTEST_NEEDS_RECONSIDERATION', 'A protest to the HoPE needs a prior request for reconsideration by the same bidder, denied by the BAC (IRR Sec. 83).', ['kind' => ['File and resolve the request for reconsideration first.']]);
+            }
+
+            if ($notifiedOn < $denied->resolved_at?->format('Y-m-d')) {
+                throw new BusinessValidationException('PROTEST_NOTICE_DATE_INVALID', 'The bidder cannot have received the denial before the BAC decided it.', ['notified_on' => ['On or after '.$denied->resolved_at?->format('Y-m-d').'.']]);
+            }
+        }
+
+        $limit = $kind === 'protest' ? ($periods['protest_filing_days'] ?? 7) : ($periods['reconsideration_filing_days'] ?? 3);
+        $elapsed = (int) \Carbon\CarbonImmutable::parse($notifiedOn)->diffInDays(\Carbon\CarbonImmutable::parse($today));
+
+        if ($elapsed > $limit) {
+            throw new BusinessValidationException('PROTEST_LATE', sprintf('Filed %d calendar days after the notice; the limit is %d (IRR Sec. %s).', $elapsed, $limit, $kind === 'protest' ? '83.2' : '83.1'), ['notified_on' => ['Too late to file.']]);
+        }
     }
 
     public function resolveProtest(BidProtest $protest, string $decision, string $reason, User $actor, ?string $requestId): BidProtest

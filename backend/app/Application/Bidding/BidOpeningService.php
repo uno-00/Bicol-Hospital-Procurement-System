@@ -251,8 +251,7 @@ final class BidOpeningService
             return false;
         }
 
-        $category = (string) $activity->category;
-        $kind = preg_match('/infrastructure/i', $category) ? 'infrastructure' : (preg_match('/consult/i', $category) ? 'consulting' : 'goods');
+        $kind = ProcurementRecords::kindOf($activity->category);
 
         return isset($thresholds[$kind]) && bccomp(ProcurementRecords::money($activity->abc), ProcurementRecords::money($thresholds[$kind]), 2) > 0;
     }

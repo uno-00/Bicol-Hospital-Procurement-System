@@ -84,4 +84,39 @@ final class IrrRulesTest extends ProcurementTestCase
         $activity->update(['abc' => '20000000.01']);
         $this->assertTrue($openings->videoRequired($activity));
     }
+
+    public function test_performance_security_variations_and_protests_follow_the_irr(): void
+    {
+        $flow = $this->ntpIssuedContract();
+        $this->artisan('bpms:load-irr-rules', ['--actor' => $this->planningOfficer->email, '--effective-from' => '2026-02-01'])->assertSuccessful();
+        $contract = "/api/v1/contracts/{$flow['contract']}";
+
+        // Sec. 68.4: Goods, contract price 450,000.00.
+        $this->as($this->procurementOfficer)->postJson("{$contract}/performance-security", ['form' => 'Surety bond', 'amount' => '134999.99', 'reference' => 'SB-2'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'SECURITY_BELOW_MINIMUM');
+        $this->as($this->procurementOfficer)->postJson("{$contract}/performance-security", ['form' => 'Promissory note', 'amount' => '999999.00', 'reference' => 'PN-1'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'SECURITY_FORM_UNKNOWN');
+        $row = collect($this->as($this->procurementOfficer)->getJson('/api/v1/procurement/workspace')->assertOk()->json('data.collections.contracts'))->firstWhere('id', $flow['contract']);
+        $this->assertSame(['cash' => ['rate' => '5', 'required' => '22500.00'], 'bank' => ['rate' => '5', 'required' => '22500.00'], 'surety' => ['rate' => '30', 'required' => '135000.00']], $row['securityMinimums']);
+
+        // Sec. 71.1.1: increases up to 10% of 450,000.00; beyond, up to 20%, with the HoPE's approval.
+        $order = fn (string $amount, bool $hope = false) => $this->as($this->procurementOfficer)->postJson("{$contract}/variations", ['type' => 'variation_order', 'description' => 'Added units', 'amount_change' => $amount, 'authority_reference' => 'HoPE memo (test)', 'reason' => 'Test.', 'hope_approved' => $hope]);
+        $order('45000.00')->assertCreated();
+        $order('10.00')->assertUnprocessable()->assertJsonPath('error.code', 'VARIATION_NEEDS_HOPE');
+        $order('45000.00', true)->assertCreated();
+        $order('10.00', true)->assertUnprocessable()->assertJsonPath('error.code', 'VARIATION_ABOVE_LIMIT');
+
+        // Sec. 83: reconsideration within 3 days of notice; a protest only after a denied reconsideration, within 7 days.
+        \App\Models\WorkflowInstance::query()->whereKey(ProcurementActivity::query()->findOrFail($flow['activity'])->workflow_instance_id)->update(['current_state' => 'noa_issued']);
+        $supplier = $flow['supplier']->supplier_id;
+        $file = fn (string $kind, ?string $notified) => $this->as($this->bacSecretariat)->postJson("/api/v1/bidding/activities/{$flow['activity']}/protests", ['kind' => $kind, 'supplier_id' => $supplier, 'contested_decision' => 'Post-qualification', 'grounds' => 'Test.', 'notified_on' => $notified]);
+        $file('motion_for_reconsideration', null)->assertUnprocessable()->assertJsonPath('error.code', 'PROTEST_NOTICE_DATE_REQUIRED');
+        $file('motion_for_reconsideration', now()->subDays(4)->format('Y-m-d'))->assertUnprocessable()->assertJsonPath('error.code', 'PROTEST_LATE');
+        $file('protest', now()->format('Y-m-d'))->assertUnprocessable()->assertJsonPath('error.code', 'PROTEST_NEEDS_RECONSIDERATION');
+        $motion = $file('motion_for_reconsideration', now()->subDays(3)->format('Y-m-d'))->assertCreated()->json('data.id');
+        $this->as($this->bacChair)->postJson("/api/v1/bidding/protests/{$motion}/resolve", ['decision' => 'denied', 'reason' => 'No merit (test).'])->assertOk();
+        $file('protest', now()->format('Y-m-d'))->assertCreated();
+        $protest = collect($this->as($this->bacSecretariat)->getJson('/api/v1/procurement/workspace')->json('data.collections.bidProtests'))->firstWhere('kind', 'protest');
+        $this->assertSame(now()->addDays(7)->format('Y-m-d'), $protest['decisionDueOn']);
+    }
 }

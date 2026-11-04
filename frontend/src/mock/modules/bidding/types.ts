@@ -258,6 +258,10 @@ export interface BidProtest extends MockRecord {
   decisionReason?: string;
   resolvedAt?: string;
   resolvedBy?: string;
+  /** Connected mode: when the bidder received the contested decision (IRR Sec. 83). */
+  notifiedOn?: string | null;
+  /** Connected mode: when the BAC (Sec. 83.1) or the HoPE (Sec. 84.1) must decide. */
+  decisionDueOn?: string | null;
   documents: DocumentRef[];
 }
 

@@ -147,7 +147,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **B2-19 · Values still shown as pending**
 Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
 Screen: Contracts → the radiography contract
-Steps: 1. Show BRHMC each note that says "pending BRHMC validation": the signing order (Signatures tab), the performance security forms and period (Performance security tab), the variation limit (Variations tab), the close-out checklist and the rating criteria (Close-out & rating tab). 2. For each, ask for the value BRHMC uses and where it comes from (memo, office order, or law).
+Steps: 1. Show BRHMC each note that says "pending BRHMC validation": the signing order (Signatures tab), the close-out checklist and the rating criteria (Close-out & rating tab). The performance security minimum and the variation limit now follow the IRR (Sec. 68.4, 71.1.1); ask only which security forms BRHMC accepts. 2. For each, ask for the value BRHMC uses and where it comes from (memo, office order, or law).
 Expected: BRHMC gives each value with its source. Write them in Remarks, one per line.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -188,4 +188,25 @@ Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
 Screen: Contracts → the radiography contract → Notice to Proceed
 Steps: 1. If the contract is still at "NTP issued", click **Record supplier's receipt**, received by "Juan Dela Cruz, Owner (test)", date today. 2. Click **Record PhilGEPS posting**, reference "PG-TEST-CONTRACT-01".
 Expected: Both are recorded. If the contract has moved past "NTP issued", step 1 is not offered; record the PhilGEPS reference only.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-25 · Performance security minimum (IRR Sec. 68.4)**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → a contract not yet at "NTP issued" → Performance security
+Steps: 1. Click to record the performance security and choose **Surety bond callable upon demand**. Note the amount that fills in. 2. Lower the amount by 1.00 and save (negative). 3. Choose **Bank draft/guarantee** and check the amount changes.
+Expected: The amount fills in with 30% of the contract price for a surety bond and 5% for a bank guarantee (Goods). An amount below the minimum is refused with the IRR section.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-26 · Variation limit (IRR Sec. 71.1.1)**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → the radiography contract → Variations
+Steps: 1. Click **Record variation**, type Variation order, increase the amount by 11% of the original price, with the other required fields, and save without ticking **The HoPE approved this increase** (negative). 2. Tick it and save again. 3. Record another increase that brings the total above 20% (negative).
+Expected: Step 1 is refused: above 10% needs the HoPE. Step 2 is saved. Step 3 is refused: 20% is the limit.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-27 · Protest deadlines (IRR Sec. 83)**
+Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
+Screen: Bidding → Protests → New filing
+Steps: 1. Record a motion for reconsideration from a bidder of an activity under evaluation, with the date the bidder received the decision 5 days ago (negative). 2. Record it again with today's date. 3. Record a **protest** from the same bidder before the motion is resolved (negative). 4. Open the motion and check its decision due date.
+Expected: Step 1 is refused as late (3 days). Step 2 is recorded with a decision due 7 days from today. Step 3 is refused: a protest needs a denied request for reconsideration first.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________

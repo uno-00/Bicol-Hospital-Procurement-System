@@ -8,8 +8,6 @@ use App\Models\LegalPolicy;
 use App\Models\LegalPolicyVersion;
 use App\Models\LegalRule;
 use App\Models\Permission;
-use App\Models\ReferenceList;
-use App\Models\ReferenceListItem;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserRole;
@@ -18,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Loads stand-ins for the rules BRHMC has not decided yet (docs/brhmc/QUESTIONS-TO-FINISH.md),
- * after bpms:load-irr-rules has loaded the rules the IRR fixes (modes, quorum, video, EPA),
+ * after bpms:load-irr-rules has loaded the rules the IRR fixes (modes, quorum, video, EPA,
+ * performance security, variations, protest periods and the checklists),
  * so a local test database can get past the steps those rules block. Every value is
  * labelled as test configuration and is NOT BRHMC policy. The command refuses to run
  * outside a local environment or against a database whose name does not end in
@@ -56,10 +55,6 @@ final class LoadTestRulesCommand extends Command
             $this->policy($activator, 'contract.signature_ladder', ['steps' => ['supplier', 'hope']]);
             $this->policy($activator, 'contract.performance_rating', ['criteria' => ['quality', 'timeliness', 'compliance'], 'scale_max' => 5]);
 
-            $this->list('supplier.required_documents', ['business_permit' => 'Business permit (test entry)', 'tax_clearance' => 'Tax clearance (test entry)']);
-            $this->list('bidding.completeness_items', ['bid_form' => 'Signed bid form (test entry)', 'bid_security' => 'Bid security (test entry)']);
-            $this->list('bidding.postqual_items', ['documents_verified' => 'Eligibility documents verified (test entry)', 'site_visit' => 'Site or office visit (test entry)']);
-            $this->list('award.conflict_check_items', ['no_relation' => 'No relation to BAC or HoPE (test entry)', 'not_blacklisted' => 'Not blacklisted (test entry)']);
 
             // The HoPE may override a gate with a reason, so blocked steps can still be walked through.
             $role = Role::query()->firstOrCreate(['code' => 'test_gate_override'], ['name' => 'Gate override (local test)', 'is_platform_admin' => false, 'status' => 'active']);
@@ -103,17 +98,5 @@ final class LoadTestRulesCommand extends Command
         }
 
         $this->line("  policy {$code}");
-    }
-
-    /** @param array<string, string> $items */
-    private function list(string $code, array $items): void
-    {
-        $list = ReferenceList::query()->firstOrCreate(['code' => $code], ['name' => $code.' (local test configuration)', 'status' => 'active']);
-
-        foreach ($items as $itemCode => $label) {
-            ReferenceListItem::query()->firstOrCreate(['reference_list_id' => $list->id, 'code' => $itemCode], ['label' => $label, 'effective_from' => '2026-01-01']);
-        }
-
-        $this->line("  list {$code}");
     }
 }

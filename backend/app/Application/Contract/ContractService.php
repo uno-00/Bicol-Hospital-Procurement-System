@@ -155,6 +155,14 @@ final class ContractService
     public function recordSecurity(Contract $contract, string $form, string $amount, string $reference, User $actor, ?string $requestId): Contract
     {
         $this->authorization->authorize($actor, 'contract.performance_security.manage', $this->officeOf($contract), 'contract');
+        $requirement = $this->securityRequirement($contract, $form);
+
+        if ($requirement !== null && bccomp(ProcurementRecords::money($amount), $requirement['required'], 2) < 0) {
+            throw new BusinessValidationException('SECURITY_BELOW_MINIMUM', sprintf(
+                'A %s must be at least %s%% of the contract price for %s: %s (IRR Sec. 68.4).',
+                $requirement['label'], $requirement['rate'], $requirement['kind'] === 'consulting' ? 'Consulting Services' : ucfirst($requirement['kind']), number_format((float) $requirement['required'], 2),
+            ), ['amount' => ['At least '.number_format((float) $requirement['required'], 2).'.']]);
+        }
 
         if (in_array($contract->status, ['ntp_issued'], true)) {
             throw new BusinessValidationException('CONTRACT_SECURITY_LOCKED', 'The Notice to Proceed is issued.', ['contract' => ['Too late to change the security.']]);
@@ -170,7 +178,45 @@ final class ContractService
         });
     }
 
-    /** The validator confirms the security matches the instrument; the required amount is not computed (open item 12). */
+    /**
+     * The minimum under IRR Sec. 68.4 for the form named: the percentage of the total contract price set
+     * by the form and the kind of procurement. Null while the rule is not loaded. A form outside Sec. 68.4
+     * is refused; a Performance Securing Declaration (Sec. 68.2) has no amount.
+     *
+     * @return array{kind: string, form: string, label: string, rate: string, required: string}|null
+     */
+    public function securityRequirement(Contract $contract, string $form): ?array
+    {
+        $policy = $this->policies->activeVersion('contract.performance_security');
+
+        if ($policy === null) {
+            return null;
+        }
+
+        $key = match (true) {
+            (bool) preg_match('/securing declaration|\bpsd\b/i', $form) => 'declaration',
+            (bool) preg_match('/surety/i', $form) => 'surety',
+            (bool) preg_match('/bank draft|guarantee|letter of credit|\blc\b/i', $form) => 'bank',
+            (bool) preg_match('/cash|cashier|manager/i', $form) => 'cash',
+            default => throw new BusinessValidationException('SECURITY_FORM_UNKNOWN', 'Use a form of IRR Sec. 68.4: cash or a cashier\'s or manager\'s check; a bank draft, bank guarantee or irrevocable letter of credit; or a callable surety bond. A Performance Securing Declaration (Sec. 68.2) is also accepted where allowed.', ['form' => ['Name the form of the security.']]),
+        };
+        $kind = ProcurementRecords::kindOf(ProcurementActivity::query()->whereKey($contract->procurement_activity_id)->value('category'));
+        $labels = ['cash' => 'cash or cashier\'s or manager\'s check', 'bank' => 'bank draft, guarantee or letter of credit', 'surety' => 'surety bond', 'declaration' => 'Performance Securing Declaration'];
+
+        if ($key === 'declaration') {
+            return ['kind' => $kind, 'form' => $key, 'label' => $labels[$key], 'rate' => '0', 'required' => '0.00'];
+        }
+
+        $rate = (string) (($this->policies->rules($policy)['rates'] ?? [])[$key][$kind] ?? '0');
+        // Rounded up to the centavo, so the minimum is never understated.
+        $exact = bcdiv(bcmul(ProcurementRecords::money($contract->amount), $rate, 4), '100', 4);
+        $required = bcadd($exact, '0', 2);
+        $required = bccomp($required, $exact, 4) < 0 ? bcadd($required, '0.01', 2) : $required;
+
+        return ['kind' => $kind, 'form' => $key, 'label' => $labels[$key], 'rate' => $rate, 'required' => $required];
+    }
+
+    /** The validator confirms the security matches the instrument; the minimum amount is checked when it is recorded (Sec. 68.4). */
     public function validateSecurity(Contract $contract, User $actor, ?string $requestId): Contract
     {
         $this->authorization->authorize($actor, 'contract.performance_security.manage', $this->officeOf($contract), 'contract');

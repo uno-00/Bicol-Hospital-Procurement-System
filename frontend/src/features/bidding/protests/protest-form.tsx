@@ -55,6 +55,8 @@ export function ProtestForm({
   const [filedTime, setFiledTime] = useState("09:00");
   const [contested, setContested] = useState("");
   const [grounds, setGrounds] = useState("");
+  /** Connected mode: when the bidder received the decision it contests (IRR Sec. 83 counts from it). */
+  const [notifiedOn, setNotifiedOn] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const bidders = submissions.filter((item) => item.activityId === activityId && item.status !== "withdrawn");
 
@@ -86,7 +88,7 @@ export function ProtestForm({
 
     if (PROCUREMENT_FROM_API) {
       // The backend numbers the filing and records it as received now; the award steps are blocked until it is resolved.
-      const outcome = await fileProtest(activityId, { kind, supplierId, contestedDecision: contested.trim(), grounds: grounds.trim() });
+      const outcome = await fileProtest(activityId, { kind, supplierId, contestedDecision: contested.trim(), grounds: grounds.trim(), notifiedOn });
 
       if (!outcome.ok) {
         toast.error("Filing not recorded", outcome.error);
@@ -211,6 +213,16 @@ export function ProtestForm({
             />
           </Field>
         )}
+        {PROCUREMENT_FROM_API ? (
+          <Field
+            label={kind === "protest" ? "Date the bidder received the BAC's denial" : "Date the bidder received the BAC decision"}
+            htmlFor="protest-notified"
+            required
+            hint={kind === "protest" ? "A protest to the HoPE is filed within 7 calendar days of this date, after a denied request for reconsideration (IRR Sec. 83.2)." : "A request for reconsideration is filed within 3 calendar days of this date (IRR Sec. 83.1)."}
+          >
+            <Input id="protest-notified" type="date" max={DEMO_TODAY} value={notifiedOn} onChange={(event) => setNotifiedOn(event.target.value)} />
+          </Field>
+        ) : null}
         {PROCUREMENT_FROM_API ? null : (
           <Field label="Time received" htmlFor="protest-time">
             <Input id="protest-time" type="time" value={filedTime} onChange={(event) => setFiledTime(event.target.value)} />

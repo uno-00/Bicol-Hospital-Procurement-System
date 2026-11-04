@@ -300,6 +300,8 @@ export type Contract = RecordBase & {
   closedAt?: string;
   rating: PerformanceRating | null;
   philgepsNotice?: TrackedPosting;
+  /** Connected mode: the IRR Sec. 68.4 minimum per form (cash, bank, surety); null while the rule is not loaded. */
+  securityMinimums?: Record<string, { rate: string; required: string }> | null;
   documents: DocumentRef[];
   /** Connected mode: the configured rating method (policy contract.performance_rating), null until set. */
   ratingMethod?: { criteria: string[]; scaleMax: number | null } | null;

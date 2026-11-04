@@ -35,7 +35,7 @@ final class LoadIrrRulesCommand extends Command
         {--actor= : Email of the staff account recorded as loading the rules}
         {--effective-from= : First day the rules apply (YYYY-MM-DD, default today)}';
 
-    protected $description = 'Load the rules fixed by the IRR of RA No. 12009 (procurement modes, BAC quorum, opening video, EPA).';
+    protected $description = 'Load the rules fixed by the IRR of RA No. 12009 (modes, quorum, video, EPA, performance security, variations, protests, checklists).';
 
     private const IRR = 'IRR of RA No. 12009';
 
@@ -52,6 +52,37 @@ final class LoadIrrRulesCommand extends Command
         'negotiated_procurement' => 'Negotiated Procurement',
         'direct_sales' => 'Direct Sales',
         'direct_procurement_sti' => 'Direct Procurement for Science, Technology and Innovation',
+    ];
+
+    /** The checklists the IRR spells out, by reference list: name, section, items. */
+    private const LISTS = [
+        'bidding.completeness_items' => ['First and second bid envelopes (Goods)', 'Sec. 54.2(a) and 54.4', [
+            'philgeps_platinum' => 'PhilGEPS Certificate of Registration (Platinum Membership)',
+            'ongoing_contracts' => 'Statement of all ongoing government and private contracts',
+            'slcc' => 'Statement of the Single Largest Completed Contract (SLCC)',
+            'nfcc' => 'NFCC computation or committed Line of Credit',
+            'jva' => 'Joint Venture Agreement or notarized statement, if applicable',
+            'bid_security' => 'Bid security in the prescribed form, amount and validity period',
+            'technical_specifications' => 'Technical Specifications',
+            'omnibus_sworn_statement' => 'Omnibus Sworn Statement (Sec. 54.3)',
+            'foreign_reciprocity' => 'Foreign bidders: certification of reciprocal rights, if applicable',
+            'financial_documents' => 'Second envelope: financial documents as specified in the PBDs (Sec. 54.4)',
+        ]],
+        'bidding.postqual_items' => ['Post-qualification', 'Sec. 63.2 and 63.3', [
+            'eligibility_documents' => 'Eligibility documents supporting the PhilGEPS Certificate of Registration (Platinum Membership), submitted within 5 calendar days of notice',
+            'tax_returns' => 'Latest income and business tax returns, not earlier than two quarters before bid submission',
+            'licenses_permits' => 'Other licenses and permits required by law and stated in the Bidding Documents',
+            'legal_requirements' => 'Legal requirements verified, and the bidder is not blacklisted (Sec. 63.3(a))',
+            'technical_requirements' => 'Technical requirements verified (Sec. 63.3(b))',
+            'financial_requirements' => 'Financial requirements and bid price verified (Sec. 63.3(c))',
+        ]],
+        'award.conflict_check_items' => ['Conflict of interest and beneficial ownership', 'Sec. 81.1 and 82', [
+            'no_relation' => 'No relation up to the third civil degree to the HoPE, BAC, TWG, BAC Secretariat, PMO head, end-user or consultants (Sec. 81.1)',
+            'beneficial_ownership' => 'Beneficial ownership declared (Sec. 82)',
+        ]],
+        'supplier.required_documents' => ['Supplier registration documents', 'Sec. 20 and 54.2(a)(i)', [
+            'philgeps_platinum' => 'PhilGEPS Certificate of Registration (Platinum Membership)',
+        ]],
     ];
 
     public function handle(PolicyVersionService $versions, AuditEventRecorder $audit, Clock $clock): int
@@ -78,7 +109,32 @@ final class LoadIrrRulesCommand extends Command
                 'mandatory_above' => ['goods' => '10000000.00', 'infrastructure' => '20000000.00', 'consulting' => '5000000.00'],
                 'modes' => ['competitive_bidding'],
             ]);
-            $this->modes($audit, $actor, $from);
+            // Sec. 68.4: the minimum percentage of the total contract price, by form and kind of procurement.
+            $this->policy($versions, $audit, $actor, $from, 'contract.performance_security', 'Sec. 68.4', [
+                'rates' => [
+                    'cash' => ['goods' => '5', 'consulting' => '5', 'infrastructure' => '10'],
+                    'bank' => ['goods' => '5', 'consulting' => '5', 'infrastructure' => '10'],
+                    'surety' => ['goods' => '30', 'consulting' => '30', 'infrastructure' => '30'],
+                ],
+            ]);
+            // Sec. 71.1.1 (Goods) and 71.2.1 (Infrastructure): increases up to 10% of the original price; the HoPE may approve up to 20%.
+            $this->policy($versions, $audit, $actor, $from, 'contract.variation_limit', 'Sec. 71.1.1 and 71.2.1', [
+                'base_percent' => '10',
+                'hope_max_percent' => '20',
+                'applies_to' => ['goods', 'infrastructure'],
+            ]);
+            // Sec. 83.1, 83.2 and 84.1, in calendar days.
+            $this->policy($versions, $audit, $actor, $from, 'bidding.protest_periods', 'Sec. 83.1, 83.2 and 84.1', [
+                'reconsideration_filing_days' => 3,
+                'reconsideration_decision_days' => 7,
+                'protest_filing_days' => 7,
+                'protest_decision_days' => 7,
+            ]);
+            $this->list($audit, $actor, $from, 'procurement.modes', 'Modes of procurement', 'Sec. 26.1', self::MODES);
+
+            foreach (self::LISTS as $code => [$name, $section, $items]) {
+                $this->list($audit, $actor, $from, $code, $name, $section, $items);
+            }
         });
 
         $this->info('IRR rules in force from '.$from->toDateString().'.');
@@ -111,10 +167,11 @@ final class LoadIrrRulesCommand extends Command
         $this->line("  policy {$code}: ".($active === null ? 'in force' : 'replaces "'.$active->legal_source.'"'));
     }
 
-    private function modes(AuditEventRecorder $audit, User $actor, CarbonImmutable $from): void
+    /** @param array<string, string> $items */
+    private function list(AuditEventRecorder $audit, User $actor, CarbonImmutable $from, string $listCode, string $name, string $section, array $items): void
     {
-        $source = self::IRR.', Sec. 26.1';
-        $list = ReferenceList::query()->firstOrCreate(['code' => 'procurement.modes'], ['name' => 'Modes of procurement', 'status' => 'active']);
+        $source = self::IRR.', '.$section;
+        $list = ReferenceList::query()->firstOrCreate(['code' => $listCode], ['name' => $name, 'status' => 'active']);
         $open = ReferenceListItem::query()->where('reference_list_id', $list->id)->whereNull('effective_to')->get();
 
         // Entries from another source (the "test entry" stand-ins) end the day before the IRR list starts.
@@ -126,7 +183,7 @@ final class LoadIrrRulesCommand extends Command
             }
         }
 
-        foreach (self::MODES as $code => $label) {
+        foreach ($items as $code => $label) {
             $current = $open->first(fn (ReferenceListItem $item): bool => $item->code === $code && ($item->metadata['legal_source'] ?? null) === $source);
 
             if ($current !== null) {
@@ -134,9 +191,9 @@ final class LoadIrrRulesCommand extends Command
             }
 
             $item = ReferenceListItem::query()->create(['reference_list_id' => $list->id, 'code' => $code, 'label' => $label, 'effective_from' => $from->toDateString(), 'metadata' => ['legal_source' => $source]]);
-            $audit->record(new AuditRecord('internal_user', (string) $actor->id, 'reference.item.added', 'reference_list_item', (string) $item->id, $actor->office_id, null, ['list' => 'procurement.modes', 'code' => $code, 'label' => $label, 'legal_source' => $source]));
+            $audit->record(new AuditRecord('internal_user', (string) $actor->id, 'reference.item.added', 'reference_list_item', (string) $item->id, $actor->office_id, null, ['list' => $listCode, 'code' => $code, 'label' => $label, 'legal_source' => $source]));
         }
 
-        $this->line('  list procurement.modes: the 11 modes of Sec. 26.1');
+        $this->line("  list {$listCode}: ".count($items).' items, '.$section);
     }
 }

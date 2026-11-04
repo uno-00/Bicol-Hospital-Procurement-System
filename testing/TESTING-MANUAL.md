@@ -17,7 +17,7 @@ Covers Phases 1 to 6, run on your own computer against the test database `bpms_t
 1. **Reset and start.** Double-click `testing\setup.bat` (this resets `bpms_test`), then `testing\start.bat`. The browser opens BPMS. See `testing\README.md` if something fails.
 2. **Run the cases in order.** Each phase builds on the one before it. Phase 3 needs the Final APP from Phase 2, which needs the Indicative APP from Phase 1.
 3. **Negative cases** (marked "negative") check that the system *refuses* something. There, the refusal is the pass.
-4. **Test entries.** Rules BRHMC has not decided yet are loaded as stand-ins and show "(test entry)", such as "Business permit (test entry)". Treat them as correct. Rules the IRR fixes (the modes, the BAC quorum, the opening video, Early Procurement) are loaded from the IRR.
+4. **Stand-ins.** Rules only BRHMC can decide (such as the supplier rating criteria and the contract signing order) are loaded as local stand-ins. Treat them as correct. Rules the IRR fixes (modes, BAC quorum, opening video, Early Procurement, performance security, variation limits, protest periods, and the bid, post-qualification, conflict-of-interest and supplier document checklists) are loaded from the IRR.
 5. **The bid deadline is real.** Bid intake can only be closed after the bid deadline passes. That is why the suppliers are registered first (P3-07, P3-08) and the deadline is set 15 minutes ahead (P3-11).
 
 ### How to sign in as someone
@@ -301,7 +301,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-07 · Register three suppliers**
 Sign in as: no staff account; use a **private or incognito window**
 Screen: `http://127.0.0.1:3000/portal/register`
-Steps: Do this three times, for Supplier A, B and C. 1. Open `/portal/register`. 2. Company: name "Supplier A Medical Inc." (then B, C), type Corporation, SEC/DTI no. "CS2020000001" (any 5+ characters), TIN in the format 000-000-000-000 (use a different TIN for each, e.g. 111-111-111-001, -002, -003), year 2020, category Medical Equipment, line of business "Supply of medical imaging equipment", address, city, province. Click **Continue**. 3. Representative: full name (5+ characters), position, email supplier-a@test.local (then -b, -c), phone with 10+ digits, password of **at least 12 characters**, e.g. `supplier-pass-2026`. Click **Continue**. 4. Tick both declarations and click **Submit registration**. 5. Click **Enter the verification code**, then double-click `testing\show-codes.bat`, copy the code for that email, paste it and click **Verify email**. 6. Go to `/portal/login` and sign in as the supplier. Open **Documents**, click **Upload** for "Business permit (test entry)", attach a PDF, enter a reference number, issue date and validity date, and click **Upload version**. Do the same for "Tax clearance (test entry)". 7. Click **Submit registration**.
+Steps: Do this three times, for Supplier A, B and C. 1. Open `/portal/register`. 2. Company: name "Supplier A Medical Inc." (then B, C), type Corporation, SEC/DTI no. "CS2020000001" (any 5+ characters), TIN in the format 000-000-000-000 (use a different TIN for each, e.g. 111-111-111-001, -002, -003), year 2020, category Medical Equipment, line of business "Supply of medical imaging equipment", address, city, province. Click **Continue**. 3. Representative: full name (5+ characters), position, email supplier-a@test.local (then -b, -c), phone with 10+ digits, password of **at least 12 characters**, e.g. `supplier-pass-2026`. Click **Continue**. 4. Tick both declarations and click **Submit registration**. 5. Click **Enter the verification code**, then double-click `testing\show-codes.bat`, copy the code for that email, paste it and click **Verify email**. 6. Go to `/portal/login` and sign in as the supplier. Open **Documents**, click **Upload** for "PhilGEPS Certificate of Registration (Platinum Membership)", attach a PDF, enter a reference number, issue date and validity date, and click **Upload version**. 7. Click **Submit registration**.
 Expected: Each registration shows "Review in progress". Before the email is verified, submitting is refused.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -385,7 +385,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-19 · Evaluation**
 Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local); TWG — Mark Anthony Reyes (m.reyes@bpms.local); BAC Chair — Dr. Eduardo Bautista (e.bautista@bpms.local)
 Screen: Bidding → Evaluations → the activity
-Steps: 1. As Carmela De Guzman, assign Mark Anthony Reyes as TWG evaluator to the procurement and click **Start evaluation**. 2. Record the completeness check for both bids (tick the test entry items) and click **Close completeness check**. 3. Record eligibility, then technical, then financial results for both bids, as the screen asks for each step. Some steps are for Mark Anthony Reyes; sign in as the person the screen names. 4. As Carmela De Guzman, generate the Abstract of Bids. 5. As Dr. Eduardo Bautista, click **Record ranking**.
+Steps: 1. As Carmela De Guzman, assign Mark Anthony Reyes as TWG evaluator to the procurement and click **Start evaluation**. 2. Record the completeness check for both bids (tick the IRR document items) and click **Close completeness check**. 3. Record eligibility, then technical, then financial results for both bids, as the screen asks for each step. Some steps are for Mark Anthony Reyes; sign in as the person the screen names. 4. As Carmela De Guzman, generate the Abstract of Bids. 5. As Dr. Eduardo Bautista, click **Record ranking**.
 Expected: Supplier A ranks first (lowest bid). The abstract lists both bids with their amounts.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -399,14 +399,14 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-21 · A pending motion blocks the award (negative, then positive)**
 Sign in as: 1) BAC Sec — Carmela De Guzman (c.deguzman@bpms.local), 2) BAC Chair — Dr. Eduardo Bautista (e.bautista@bpms.local)
 Screen: Bidding → Protests
-Steps: 1. As Carmela De Guzman, open Bidding → Protests and receive a motion for reconsideration from Supplier A, with any reason. 2. Try to recommend the award (negative). 3. Sign out. As Dr. Eduardo Bautista, resolve the motion (deny it, with a reason).
+Steps: 1. As Carmela De Guzman, open Bidding → Protests and receive a motion for reconsideration from Supplier A, with any reason and the date Supplier A received the BAC decision: today. 2. Try to recommend the award (negative). 3. Sign out. As Dr. Eduardo Bautista, resolve the motion (deny it, with a reason).
 Expected: Step 2 is refused while the motion is pending. After step 3, the award can be recommended.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P3-22 · Recommend and approve the award**
 Sign in as: 1) BAC Sec — Carmela De Guzman (c.deguzman@bpms.local), 2) Legal — Atty. Benjamin Cruz (b.cruz@bpms.local), 3) HoPE — Dr. Victoria Lim (v.lim@bpms.local)
 Screen: Award
-Steps: 1. As Carmela De Guzman, record the BAC resolution and recommend the award. 2. Sign out. As Atty. Benjamin Cruz, record the conflict-of-interest check (tick the test entry items). 3. Sign out. As Dr. Victoria Lim, click **Approve award** and confirm your password.
+Steps: 1. As Carmela De Guzman, record the BAC resolution and recommend the award. 2. Sign out. As Atty. Benjamin Cruz, record the conflict-of-interest check (no relation, beneficial ownership declared). 3. Sign out. As Dr. Victoria Lim, click **Approve award** and confirm your password.
 Expected: The award is for Supplier B, the post-qualified bidder, at 4,700,000.00, and is approved.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -420,7 +420,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-24 · Contract, signatures, security and NTP**
 Sign in as: 1) Procurement — Rhea Salvador (r.salvador@bpms.local), 2) Legal — Atty. Benjamin Cruz (b.cruz@bpms.local), 3) HoPE — Dr. Victoria Lim (v.lim@bpms.local)
 Screen: Contracts
-Steps: 1. As Rhea Salvador, create the contract from the award (Contracts or the award page) and click **Submit for legal review**. 2. Sign out. As Atty. Benjamin Cruz, complete the legal review (**Clear for signature**). 3. Sign out. As Dr. Victoria Lim, record the supplier's signature, then click **Sign as HoPE** and confirm your password. 4. Sign out. As Rhea Salvador, record the performance security (form, amount, reference) and validate it. 5. Sign out. As Dr. Victoria Lim, click **Issue Notice to Proceed**.
+Steps: 1. As Rhea Salvador, create the contract from the award (Contracts or the award page) and click **Submit for legal review**. 2. Sign out. As Atty. Benjamin Cruz, complete the legal review (**Clear for signature**). 3. Sign out. As Dr. Victoria Lim, record the supplier's signature, then click **Sign as HoPE** and confirm your password. 4. Sign out. As Rhea Salvador, record the performance security: choose the form (the amount fills in with the IRR minimum, e.g. 30% for a surety bond), enter a reference, and validate it. 5. Sign out. As Dr. Victoria Lim, click **Issue Notice to Proceed**.
 Expected: The contract is signed and can no longer be edited. The NTP is issued and the activity shows NTP issued.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 

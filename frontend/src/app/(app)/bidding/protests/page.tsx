@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FilePlus2 } from "lucide-react";
 import { FullPageLoader, RequirePermission } from "@/components/access/guards";
 import { Badge, MockBadge, StatusBadge } from "@/components/ui/badge";
+import { PROCUREMENT_FROM_API } from "@/config/env";
 import { Button } from "@/components/ui/button";
 import { RefCode } from "@/components/ui/data-display";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/data-table";
@@ -143,7 +144,13 @@ function ProtestsContent() {
           continue. A resolved filing records the decision — granted or denied — with its basis.
         </p>
         <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-          <MockBadge /> Filing periods, suspension length and who resolves each filing are pending BRHMC confirmation (question A8).
+          {PROCUREMENT_FROM_API ? (
+            <>Filing periods follow IRR Sec. 83: a request for reconsideration within 3 calendar days of the notice, decided by the BAC within 7; a protest to the HoPE within 7 days of the denial, decided within 7 (Sec. 84.1).</>
+          ) : (
+            <>
+              <MockBadge /> Filing periods, suspension length and who resolves each filing are pending BRHMC confirmation (question A8).
+            </>
+          )}
         </p>
       </HelpDisclosure>
 

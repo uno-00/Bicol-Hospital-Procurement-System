@@ -142,9 +142,10 @@ final class BiddingController extends Controller
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'contested_decision' => ['required', 'string', 'max:500'],
             'grounds' => ['required', 'string', 'max:20000'],
+            'notified_on' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        $protest = $awards->fileProtest($activities->find($activity), $validated['kind'], $validated['supplier_id'] ?? null, $validated['contested_decision'], $validated['grounds'], $this->user($request), $this->requestId($request));
+        $protest = $awards->fileProtest($activities->find($activity), $validated['kind'], $validated['supplier_id'] ?? null, $validated['contested_decision'], $validated['grounds'], $this->user($request), $this->requestId($request), $validated['notified_on'] ?? null);
 
         return ApiResponse::data(['id' => $protest->id, 'business_number' => $protest->business_number], status: 201);
     }

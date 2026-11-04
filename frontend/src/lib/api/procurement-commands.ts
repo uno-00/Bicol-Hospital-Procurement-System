@@ -329,13 +329,14 @@ export function runPostQualAction(postQual: { id: string }, actionCode: string, 
 
 /* -------------------------------------------------------------- Protests */
 
-export function fileProtest(activityId: string, protest: { kind: string; supplierId?: string; contestedDecision: string; grounds: string }): Promise<ProcurementResult> {
+export function fileProtest(activityId: string, protest: { kind: string; supplierId?: string; contestedDecision: string; grounds: string; notifiedOn?: string }): Promise<ProcurementResult> {
   return run(async () => {
     await apiPost(`/bidding/activities/${activityId}/protests`, {
       kind: protest.kind,
       supplier_id: protest.supplierId ? Number(protest.supplierId) : null,
       contested_decision: protest.contestedDecision,
       grounds: protest.grounds,
+      notified_on: protest.notifiedOn || null,
     });
   });
 }
@@ -492,7 +493,7 @@ export function updatePaymentStatus(paymentId: string, update: { status: string;
 }
 
 /** A variation writes a new contract version; the signed contract is never changed. */
-export function recordVariation(contractId: string, variation: { type: string; description: string; amountChange?: string; daysChange?: number; authorityReference: string; reason: string }): Promise<ProcurementResult> {
+export function recordVariation(contractId: string, variation: { type: string; description: string; amountChange?: string; daysChange?: number; authorityReference: string; reason: string; hopeApproved?: boolean }): Promise<ProcurementResult> {
   return run(async () => {
     await apiPost(`/contracts/${contractId}/variations`, {
       type: variation.type,
@@ -501,6 +502,7 @@ export function recordVariation(contractId: string, variation: { type: string; d
       days_change: variation.daysChange ?? null,
       authority_reference: variation.authorityReference,
       reason: variation.reason,
+      hope_approved: variation.hopeApproved ?? false,
     });
   });
 }

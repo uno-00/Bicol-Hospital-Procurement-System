@@ -174,7 +174,7 @@ final class ContractImplementationService
 
     /* ---------------------------------------------------- Variations */
 
-    public function recordVariation(Contract $contract, string $type, string $description, string $amountChange, int $daysChange, string $authorityReference, string $reason, User $actor, ?string $requestId): ContractVariation
+    public function recordVariation(Contract $contract, string $type, string $description, string $amountChange, int $daysChange, string $authorityReference, string $reason, User $actor, ?string $requestId, bool $hopeApproved = false): ContractVariation
     {
         $this->authorize($actor, 'contract.variation.record', $contract);
         $this->assertStatus($contract, ['signed', ...self::ACTIVE]);
@@ -195,8 +195,9 @@ final class ContractImplementationService
             throw new BusinessValidationException('VARIATION_INVALID', 'A scope clarification changes neither the amount nor the time.', ['type' => ['Use variation_order or time_extension.']]);
         }
 
-        return DB::transaction(function () use ($contract, $type, $description, $amountChange, $daysChange, $authorityReference, $reason, $actor, $requestId): ContractVariation {
+        return DB::transaction(function () use ($contract, $type, $description, $amountChange, $daysChange, $authorityReference, $reason, $actor, $requestId, $hopeApproved): ContractVariation {
             Contract::query()->whereKey($contract->id)->lockForUpdate()->firstOrFail();
+            $this->assertWithinVariationLimit($contract, $amountChange, $hopeApproved);
             $current = $this->currentTerms($contract);
             $newAmount = bcadd($current['amount'], $amountChange, 2);
 
@@ -207,7 +208,7 @@ final class ContractImplementationService
             $variation = ContractVariation::query()->create([
                 'id' => Ulid::generate()->toString(), 'contract_id' => $contract->id, 'variation_type' => $type, 'description' => $description,
                 'amount_change' => $amountChange, 'days_change' => $daysChange, 'authority_reference' => $authorityReference, 'reason' => $reason,
-                'recorded_by' => $actor->id, 'recorded_at' => $this->clock->now(),
+                'hope_approved' => $hopeApproved, 'recorded_by' => $actor->id, 'recorded_at' => $this->clock->now(),
             ]);
 
             $due = $current['completion_due_on'];
@@ -224,6 +225,44 @@ final class ContractImplementationService
 
             return $variation;
         });
+    }
+
+    /**
+     * IRR Sec. 71.1.1 (Goods) and 71.2.1 (Infrastructure): the cumulative increases may not exceed 10% of
+     * the original contract price; the HoPE may approve up to 20%. Decreases and time-only changes are not
+     * counted. Nothing is checked while the rule is not loaded, or for a kind of procurement it does not cover.
+     */
+    private function assertWithinVariationLimit(Contract $contract, string $amountChange, bool $hopeApproved): void
+    {
+        $policy = $this->policies->activeVersion('contract.variation_limit');
+
+        if ($policy === null || bccomp($amountChange, '0', 2) <= 0) {
+            return;
+        }
+
+        $rules = $this->policies->rules($policy);
+        $kind = ProcurementRecords::kindOf(ProcurementActivity::query()->whereKey($contract->procurement_activity_id)->value('category'));
+
+        if (! in_array($kind, (array) ($rules['applies_to'] ?? []), true)) {
+            return;
+        }
+
+        $original = ProcurementRecords::money($contract->amount);
+        $earlier = ContractVariation::query()->where('contract_id', $contract->id)->where('amount_change', '>', 0)->pluck('amount_change')
+            ->reduce(static fn (string $sum, $change): string => bcadd($sum, (string) $change, 2), '0.00');
+        $increase = bcadd($earlier, $amountChange, 2);
+        // Compared exactly: a centavo over the limit is over it.
+        $percent = bcdiv(bcmul($increase, '100', 6), $original, 6);
+        $base = (string) ($rules['base_percent'] ?? '10');
+        $ceiling = (string) ($rules['hope_max_percent'] ?? '20');
+
+        if (bccomp($percent, $ceiling, 6) > 0) {
+            throw new BusinessValidationException('VARIATION_ABOVE_LIMIT', sprintf('The increases would total %.2f%% of the original contract price; the limit is %s%% even with the HoPE\'s approval (IRR Sec. 71.1.1 and 71.2.1).', $percent, $ceiling), ['amount_change' => ['At most '.number_format((float) bcsub(bcdiv(bcmul($original, $ceiling, 4), '100', 2), $earlier, 2), 2).'.']]);
+        }
+
+        if (bccomp($percent, $base, 6) > 0 && ! $hopeApproved) {
+            throw new BusinessValidationException('VARIATION_NEEDS_HOPE', sprintf('The increases would total %.2f%% of the original contract price. Beyond %s%%, up to %s%%, the HoPE must approve it (IRR Sec. 71.1.1 and 71.2.1). Record the HoPE\'s approval.', $percent, $base, $ceiling), ['hope_approved' => ['The HoPE\'s approval is required.']]);
+        }
     }
 
     /** @return array{version: int, amount: string, completion_due_on: ?string} the terms in force */

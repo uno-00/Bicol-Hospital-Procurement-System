@@ -440,6 +440,7 @@ final class ProcurementWorkspaceQuery
         return BidProtest::query()->whereIn('procurement_activity_id', $activityIds)->orderBy('filed_at')->get()->map(fn (BidProtest $p): array => [
             'id' => $p->id, 'referenceNo' => $p->business_number, 'kind' => $p->kind, 'status' => $p->status, 'activityId' => $p->procurement_activity_id,
             'supplierId' => $p->supplier_id === null ? null : (string) $p->supplier_id, 'contestedDecision' => $p->contested_decision, 'grounds' => $p->grounds,
+            'notifiedOn' => $p->notified_on?->format('Y-m-d'), 'decisionDueOn' => app(\App\Application\Bidding\AwardService::class)->decisionDueOn($p),
             'filedAt' => $this->format->iso($p->filed_at), 'receivedBy' => $this->format->email($p->received_by), 'decision' => $p->decision, 'decisionReason' => $p->decision_reason,
             'resolvedAt' => $this->format->iso($p->resolved_at), 'resolvedBy' => $this->format->email($p->resolved_by),
         ])->all();
@@ -478,12 +479,33 @@ final class ProcurementWorkspaceQuery
             'legalReview' => $c->legal_reviewed_at === null ? null : ['remarks' => $c->legal_review_remarks, 'by' => $this->format->email($c->legal_reviewed_by), 'at' => $this->format->iso($c->legal_reviewed_at)],
             'performanceSecurity' => $c->security_received_at === null ? null : ['form' => $c->security_form, 'amount' => (string) $c->security_amount, 'reference' => $c->security_reference, 'receivedAt' => $this->format->iso($c->security_received_at), 'validatedBy' => $this->format->email($c->security_validated_by), 'validatedAt' => $this->format->iso($c->security_validated_at)],
             'contentHash' => $c->content_hash,
+            // IRR Sec. 68.4 minimum for each form, by the kind of procurement; null while the rule is not loaded.
+            'securityMinimums' => $this->securityMinimums($c),
             'ntp' => $c->ntp_number === null ? null : ['number' => $c->ntp_number, 'issuedAt' => $this->format->iso($c->ntp_issued_at), 'issuedBy' => $this->format->email($c->ntp_issued_by), 'effectiveOn' => $c->ntp_effective_on, 'receivedAt' => $c->ntp_received_on?->format('Y-m-d'), 'receivedBy' => $c->ntp_received_by, 'receiptRecordedByName' => $this->format->name($c->ntp_receipt_recorded_by)],
             'philgepsNotice' => $c->philgeps_notice_reference === null ? null : ['reference' => $c->philgeps_notice_reference, 'recordedAt' => $this->format->iso($c->philgeps_notice_recorded_at), 'recordedByName' => $this->format->name($c->philgeps_notice_recorded_by)],
             ...$this->implementation($c),
             'recordVersion' => (int) $c->record_version,
             'history' => $this->format->history('contract', $c->id),
         ])->all();
+    }
+
+    /** @return array<string, array{rate: string, required: string}>|null */
+    private function securityMinimums(Contract $c): ?array
+    {
+        $contracts = app(\App\Application\Contract\ContractService::class);
+        $minimums = [];
+
+        foreach (['cash' => 'Cash', 'bank' => 'Bank guarantee', 'surety' => 'Surety bond'] as $form => $sample) {
+            $requirement = $contracts->securityRequirement($c, $sample);
+
+            if ($requirement === null) {
+                return null;
+            }
+
+            $minimums[$form] = ['rate' => $requirement['rate'], 'required' => $requirement['required']];
+        }
+
+        return $minimums;
     }
 
     /** @return array<string, mixed> Phase 6 records of one contract */

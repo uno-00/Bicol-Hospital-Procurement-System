@@ -569,6 +569,7 @@ function mapContract(row: Row, c: Record<string, Row[]>, mapped: Record<string, 
       ? { number: ntp.number, issuedAt: ntp.issuedAt, issuedByName: nameOf(ntp.issuedBy) ?? "", contractDays: 0, receivedAt: ntp.receivedAt ?? undefined, receivedBy: ntp.receivedBy ?? undefined, receiptRecordedByName: ntp.receiptRecordedByName ?? undefined }
       : null,
     philgepsNotice: row.philgepsNotice ?? undefined,
+    securityMinimums: row.securityMinimums ?? null,
     milestones: mapList(row.milestones, (milestone) => ({
       id: milestone.id,
       sequence: milestone.sequence,

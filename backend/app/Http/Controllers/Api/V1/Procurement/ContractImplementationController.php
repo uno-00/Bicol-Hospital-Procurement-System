@@ -60,9 +60,10 @@ final class ContractImplementationController extends Controller
             'days_change' => ['nullable', 'integer'],
             'authority_reference' => ['required', 'string', 'max:255'],
             'reason' => ['required', 'string', 'max:2000'],
+            'hope_approved' => ['sometimes', 'boolean'],
         ]);
 
-        $row = $service->recordVariation(Contract::query()->findOrFail($contract), $validated['type'], $validated['description'], bcadd((string) ($validated['amount_change'] ?? '0'), '0', 2), (int) ($validated['days_change'] ?? 0), $validated['authority_reference'], $validated['reason'], $this->user($request), $this->requestId($request));
+        $row = $service->recordVariation(Contract::query()->findOrFail($contract), $validated['type'], $validated['description'], bcadd((string) ($validated['amount_change'] ?? '0'), '0', 2), (int) ($validated['days_change'] ?? 0), $validated['authority_reference'], $validated['reason'], $this->user($request), $this->requestId($request), (bool) ($validated['hope_approved'] ?? false));
 
         return ApiResponse::data(['id' => $row->id, 'terms' => $service->currentTerms(Contract::query()->findOrFail($contract))], status: 201);
     }

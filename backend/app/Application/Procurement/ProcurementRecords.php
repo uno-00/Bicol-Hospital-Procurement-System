@@ -69,6 +69,17 @@ final class ProcurementRecords
         $record->setAttribute('record_version', (int) $record->getAttribute('record_version') + 1);
     }
 
+    /**
+     * Goods, Infrastructure or Consulting Services, from the plan category, as the PPMP form names
+     * column 2: "infrastructure" is Infrastructure, "consult" is Consulting Services, the rest Goods.
+     */
+    public static function kindOf(?string $category): string
+    {
+        $category = (string) $category;
+
+        return preg_match('/infrastructure/i', $category) ? 'infrastructure' : (preg_match('/consult/i', $category) ? 'consulting' : 'goods');
+    }
+
     public static function money(string|int|float|null $value): string
     {
         return bcadd((string) ($value ?? '0'), '0', 2);

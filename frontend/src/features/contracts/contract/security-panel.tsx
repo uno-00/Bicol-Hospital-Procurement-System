@@ -281,17 +281,19 @@ function RecordSecurityModal({ contract, onClose }: { contract: Contract; onClos
   const [form, setForm] = useState(SECURITY_FORMS[1].code);
   const [issuer, setIssuer] = useState("");
   const [referenceNo, setReferenceNo] = useState("");
-  const [amount, setAmount] = useState(() => (PROCUREMENT_FROM_API ? "" : requiredSecurity(SECURITY_FORMS[1].code, contract.amount)));
+  const [amount, setAmount] = useState(() => (PROCUREMENT_FROM_API ? (minimumOf(contract, SECURITY_FORMS[1].code)?.required ?? "") : requiredSecurity(SECURITY_FORMS[1].code, contract.amount)));
   const [receivedAt, setReceivedAt] = useState(DEMO_TODAY);
   const [validUntil, setValidUntil] = useState("");
   const [errors, setErrors] = useState<RecordErrors>({});
 
-  // Connected mode computes no required amount (open item 12).
-  const required = PROCUREMENT_FROM_API ? null : requiredSecurity(form, contract.amount);
+  // Connected mode: the server's IRR Sec. 68.4 minimum for the form, when the rule is loaded.
+  const minimum = PROCUREMENT_FROM_API ? minimumOf(contract, form) : null;
+  const required = PROCUREMENT_FROM_API ? (minimum?.required ?? null) : requiredSecurity(form, contract.amount);
 
   function chooseForm(code: string) {
     setForm(code);
     if (!PROCUREMENT_FROM_API) setAmount(requiredSecurity(code, contract.amount));
+    if (PROCUREMENT_FROM_API && minimumOf(contract, code)) setAmount(minimumOf(contract, code)!.required);
     setErrors((current) => ({ ...current, amount: undefined }));
   }
 
@@ -394,10 +396,23 @@ function RecordSecurityModal({ contract, onClose }: { contract: Contract; onClos
             <Input id="ps-valid" type="date" value={validUntil} invalid={Boolean(errors.valid)} onChange={(event) => setValidUntil(event.target.value)} />
           </Field>
         </div>
-        <PendingValue>{PROCUREMENT_FROM_API ? "The required amount is not computed (open item 12); the Procurement Unit checks it against the bidding documents" : "Rates per form are pending BRHMC validation"}</PendingValue>
+        {PROCUREMENT_FROM_API && minimum ? (
+          <p className="text-xs text-slate-500">
+            Minimum under IRR Sec. 68.4: {minimum.rate}% of the contract price, {formatMoney(minimum.required)}. The amount may be higher, not lower.
+          </p>
+        ) : (
+          <PendingValue>{PROCUREMENT_FROM_API ? "The minimum rates of IRR Sec. 68.4 are not loaded on this server" : "Rates per form are pending BRHMC validation"}</PendingValue>
+        )}
       </div>
     </Modal>
   );
+}
+
+/** The server's minimum for a form of the screens (cash, bank_guarantee, surety_bond). */
+function minimumOf(contract: Contract, formCode: string): { rate: string; required: string } | undefined {
+  const key = formCode === "surety_bond" ? "surety" : formCode === "bank_guarantee" ? "bank" : formCode;
+
+  return contract.securityMinimums?.[key];
 }
 
 function ValidateSecurityModal({ contract, security, onClose }: { contract: Contract; security: PerformanceSecurity; onClose: () => void }) {

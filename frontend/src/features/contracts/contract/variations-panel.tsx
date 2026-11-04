@@ -104,7 +104,9 @@ export function VariationsPanel({ contract }: { contract: Contract }) {
             Approved changes to time, cost or scope are recorded as variations. Each one creates a new contract version; earlier versions are kept unchanged for audit.
           </p>
           {PROCUREMENT_FROM_API ? (
-            <PendingValue>No cumulative limit is applied: the legal limit on variations is still to be confirmed by BRHMC</PendingValue>
+            <p className="text-xs text-slate-500">
+              Increases may total up to 10% of the original contract price, or up to 20% with the HoPE&apos;s approval (IRR Sec. 71.1.1 and 71.2.1, Goods and Infrastructure). The server refuses anything beyond.
+            </p>
           ) : (
             <PendingValue>
               Cumulative limit of {VARIATION_LIMIT_PERCENT}% of the original contract amount ({formatMoney(cap)}) pending BRHMC validation
@@ -198,6 +200,8 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
   const [approvedOn, setApprovedOn] = useState("");
   const [approvedBy, setApprovedBy] = useState(() => officeById("off-omcc")?.headName ?? "");
   const [errors, setErrors] = useState<VariationErrors>({});
+  /** Connected mode: the HoPE approved an increase beyond 10%, up to 20% (IRR Sec. 71.1.1, 71.2.1). */
+  const [hopeApproved, setHopeApproved] = useState(false);
 
   const openMilestones = contract.milestones.filter((milestone) => milestoneState(contract, milestone) !== "accepted").sort((a, b) => a.sequence - b.sequence);
   const clean = amount.replaceAll(",", "").trim();
@@ -254,6 +258,7 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
         daysChange: dayCount > 0 ? dayCount : undefined,
         authorityReference: `${authorityRef.trim()} (approved ${approvedOn} by ${approvedBy.trim()})`,
         reason: reason.trim(),
+        hopeApproved,
       });
 
       if (!outcome.ok) {
@@ -418,6 +423,14 @@ function RecordVariationModal({ contract, onClose }: { contract: Contract; onClo
             <Input id="vo-approved-by" value={approvedBy} invalid={Boolean(errors.approvedBy)} onChange={(event) => setApprovedBy(event.target.value)} />
           </Field>
         </div>
+        {PROCUREMENT_FROM_API && compareAmounts(signedCost, "0") > 0 ? (
+          <Checkbox
+            checked={hopeApproved}
+            onChange={(event) => setHopeApproved(event.target.checked)}
+            label="The HoPE approved this increase"
+            description="Needed when the increases total more than 10% of the original contract price, up to 20% (IRR Sec. 71.1.1 and 71.2.1)."
+          />
+        ) : null}
         <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-sm sm:grid-cols-3">
           <p>
             <span className="block text-xs text-slate-500">New contract amount</span>

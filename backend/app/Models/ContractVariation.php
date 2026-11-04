@@ -16,7 +16,7 @@ class ContractVariation extends Model
 
     protected $table = 'contract_variations';
 
-    protected $fillable = ['id', 'contract_id', 'variation_type', 'description', 'amount_change', 'days_change', 'authority_reference', 'reason', 'recorded_by', 'recorded_at'];
+    protected $fillable = ['id', 'contract_id', 'variation_type', 'description', 'amount_change', 'days_change', 'authority_reference', 'reason', 'hope_approved', 'recorded_by', 'recorded_at'];
 
     protected function casts(): array
     {
