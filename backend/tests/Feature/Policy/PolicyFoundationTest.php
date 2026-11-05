@@ -208,4 +208,29 @@ final class PolicyFoundationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.label', 'Alpha (2026)');
     }
+
+    #[Test]
+    public function list_items_end_and_holidays_are_withdrawn_without_deleting_them(): void
+    {
+        $list = ReferenceList::query()->where('code', 'platform.sample')->firstOrFail();
+        ReferenceListItem::query()->create(['reference_list_id' => $list->id, 'code' => 'B', 'label' => 'Bravo', 'effective_from' => '2026-01-01']);
+        ReferenceListItem::query()->create(['reference_list_id' => $list->id, 'code' => 'L', 'label' => 'From the law', 'effective_from' => '2026-01-01', 'metadata' => ['legal_source' => 'IRR of RA No. 12009, Sec. 10']]);
+        $this->actingAs($this->admin, 'internal');
+
+        $this->postJson('/api/v1/reference-lists/platform.sample/items/B/end', ['reason' => 'x'])->assertUnprocessable();
+        $this->postJson('/api/v1/reference-lists/platform.sample/items/B/end', ['effective_to' => '2026-03-31', 'reason' => 'No longer used (test).'])->assertOk();
+        $this->postJson('/api/v1/reference-lists/platform.sample/items/L/end', ['reason' => 'Not ours to end (test).'])->assertUnprocessable()->assertJsonPath('error.code', 'ITEM_FROM_LAW');
+        $this->assertCount(0, collect($this->getJson('/api/v1/reference-lists/platform.sample/items?as_of=2026-04-01')->json('data'))->where('code', 'B'));
+        $this->assertCount(1, collect($this->getJson('/api/v1/reference-lists/platform.sample/items?as_of=2026-03-01')->json('data'))->where('code', 'B'));
+        $this->assertTrue(AuditEvent::query()->where('action', 'reference.item.ended')->exists());
+
+        $id = $this->postJson('/api/v1/calendars/brhmc.default/entries', ['entry_date' => '2026-12-28', 'entry_type' => 'holiday', 'name' => 'Declared in error (test)', 'effective_from' => '2026-01-01'])->assertCreated()->json('data.id');
+        $calculator = app(WorkingDayCalculator::class);
+        $this->assertSame('2026-12-29', $calculator->addWorkingDays('brhmc.default', CarbonImmutable::parse('2026-12-24'), 2)->format('Y-m-d'));
+        $this->postJson("/api/v1/calendars/brhmc.default/entries/{$id}/withdraw", ['reason' => 'Proclamation corrected (test).'])->assertOk();
+        $this->postJson("/api/v1/calendars/brhmc.default/entries/{$id}/withdraw", ['reason' => 'Again (test).'])->assertUnprocessable()->assertJsonPath('error.code', 'ENTRY_ALREADY_WITHDRAWN');
+        $this->assertSame('2026-12-28', $calculator->addWorkingDays('brhmc.default', CarbonImmutable::parse('2026-12-24'), 2)->format('Y-m-d'));
+        $this->assertTrue(CalendarEntry::query()->whereKey($id)->exists());
+        $this->assertTrue(AuditEvent::query()->where('action', 'calendar.entry.withdrawn')->exists());
+    }
 }

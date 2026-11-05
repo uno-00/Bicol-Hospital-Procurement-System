@@ -2,9 +2,10 @@
 
 import { useEffect } from "react";
 import { BACKEND_ON } from "@/config/env";
-import { apiGet, apiPatch, apiPost, errorMessage } from "@/lib/api/client";
+import { apiGet, apiPatch, apiPost, apiPut, errorMessage } from "@/lib/api/client";
 import { officeCodeOf, officeIdOf, userIdOf } from "@/lib/api/planning-sync";
 import type { AccountStatus, RoleAssignment, UserAccount } from "@/mock/modules/admin/types";
+import { registerServerOffices } from "@/mock/people";
 import { setMockState } from "@/mock/store";
 import type { ScopeType } from "@/mock/types";
 
@@ -82,7 +83,8 @@ export async function refreshIdentity(): Promise<void> {
     return;
   }
 
-  const workspace = await apiGet<{ users: Row[] }>("/admin/identity/workspace");
+  const workspace = await apiGet<{ users: Row[]; offices?: Row[] }>("/admin/identity/workspace");
+  registerServerOffices((workspace.offices ?? []).map((row) => ({ code: text(row.code), name: text(row.name), type: text(row.type), parentCode: typeof row.parentCode === "string" ? row.parentCode : null })));
   workspace.users.forEach((row) => accountKeys.set(text(row.email), Number(row.key)));
   const accounts = workspace.users.map(mapAccount);
   setMockState((current) => ({ ...current, collections: { ...current.collections, userAccounts: accounts as unknown as typeof current.collections.userAccounts } }));
@@ -189,6 +191,35 @@ export function assignAccountRole(email: string, roleCode: string, effectiveFrom
   return run(async () => {
     await apiPost(`/admin/users/${await idOf(email)}/roles`, { role_code: roleCodeToApi(roleCode), effective_from: effectiveFrom, effective_to: effectiveTo, basis });
 
+    return undefined;
+  });
+}
+
+/** Replaces what a role grants (identity.role.manage, password confirmed first). The server refuses forbidden permissions for administrator roles and a role the actor holds. */
+export function setRolePermissions(roleCode: string, permissions: string[], reason: string): Promise<IdentityResult> {
+  return run(async () => {
+    await apiPut(`/admin/roles/${encodeURIComponent(roleCodeToApi(roleCode))}/permissions`, { permissions, reason });
+    return undefined;
+  });
+}
+
+export function createRole(code: string, name: string): Promise<IdentityResult> {
+  return run(async () => {
+    await apiPost("/admin/roles", { code, name });
+    return undefined;
+  });
+}
+
+export function createOffice(input: { code: string; name: string; type: string; parentCode: string | null }): Promise<IdentityResult> {
+  return run(async () => {
+    await apiPost("/admin/offices", { code: input.code, name: input.name, type: input.type, parent_code: input.parentCode });
+    return undefined;
+  });
+}
+
+export function updateOffice(officeCode: string, changes: { name?: string; type?: string; parent_code?: string | null; status?: "active" | "inactive" }, reason: string): Promise<IdentityResult> {
+  return run(async () => {
+    await apiPatch(`/admin/offices/${encodeURIComponent(officeCode)}`, { ...changes, reason });
     return undefined;
   });
 }

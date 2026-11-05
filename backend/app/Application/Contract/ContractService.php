@@ -200,6 +200,14 @@ final class ContractService
             (bool) preg_match('/cash|cashier|manager/i', $form) => 'cash',
             default => throw new BusinessValidationException('SECURITY_FORM_UNKNOWN', 'Use a form of IRR Sec. 68.4: cash or a cashier\'s or manager\'s check; a bank draft, bank guarantee or irrevocable letter of credit; or a callable surety bond. A Performance Securing Declaration (Sec. 68.2) is also accepted where allowed.', ['form' => ['Name the form of the security.']]),
         };
+        // BRHMC's choice of forms (IRR Sec. 68.4 lets the Procuring Entity choose), when set.
+        $accepted = $this->policies->activeVersion('contract.performance_security_forms');
+        $forms = $accepted === null ? null : (array) ($this->policies->rules($accepted)['forms'] ?? []);
+
+        if ($forms !== null && ! in_array($key, $forms, true)) {
+            throw new BusinessValidationException('SECURITY_FORM_NOT_ACCEPTED', 'BRHMC does not accept this form of performance security. Accepted: '.implode(', ', $forms).'.', ['form' => $forms]);
+        }
+
         $kind = ProcurementRecords::kindOf(ProcurementActivity::query()->whereKey($contract->procurement_activity_id)->value('category'));
         $labels = ['cash' => 'cash or cashier\'s or manager\'s check', 'bank' => 'bank draft, guarantee or letter of credit', 'surety' => 'surety bond', 'declaration' => 'Performance Securing Declaration'];
 

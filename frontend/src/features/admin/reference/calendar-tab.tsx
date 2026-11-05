@@ -1,6 +1,6 @@
 "use client";
 
-import { addHoliday, PLATFORM_FROM_API } from "@/lib/api/admin-platform-sync";
+import { addHoliday, PLATFORM_FROM_API, withdrawHoliday } from "@/lib/api/admin-platform-sync";
 import { useMemo, useState } from "react";
 import { CalendarPlus, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
@@ -232,8 +232,17 @@ export function CalendarTab({ initialMonth = null }: { initialMonth?: string | n
     });
   }
 
-  function withdraw(reason: string): string | void {
+  async function withdraw(reason: string): Promise<string | void> {
     if (!withdrawing) return;
+
+    if (PLATFORM_FROM_API) {
+      const outcome = await withdrawHoliday(withdrawing.id, reason);
+
+      if (!outcome.ok) return outcome.error;
+
+      toast.success("Calendar entry withdrawn", `${formatDate(withdrawing.date)} counts as a normal day again.`);
+      return;
+    }
 
     updateAdminRecord<Holiday>(
       "holidays",

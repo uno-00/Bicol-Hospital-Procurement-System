@@ -20,6 +20,7 @@ import { useNotificationsFor } from "@/mock/hooks";
 import { signOut, useSession } from "@/mock/session";
 import { BrandMark } from "./brand";
 import { PlanningBackendSync } from "./planning-backend-sync";
+import { SignatureMethodNote } from "./signature-method-note";
 
 function isActive(pathname: string, item: NavItem): boolean {
   const prefixes = [item.href, ...(item.match ?? [])];
@@ -335,6 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div key={pathname} className="animate-page-in">
               {children}
             </div>
+            <SignatureMethodNote />
           </main>
           <footer className="no-print border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500 sm:px-6 lg:px-8">
             Bicol Regional Hospital and Medical Center · Procurement Management System

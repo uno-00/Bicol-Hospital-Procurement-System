@@ -315,3 +315,32 @@ Screen: Reports → Procurement Monitoring Report (PMR)
 Steps: 1. Run it for fiscal year 2027 (and semester 2). 2. Export to Excel.
 Expected: One row per procurement with the GPPB PMR columns and the actual dates from the records (opening, evaluation, post-qualification, NOA, contract signing, NTP, delivery), the fund, ABC and contract cost. BPMS does not submit it to the GPPB.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-43 · BRHMC settings**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → BRHMC settings
+Steps: 1. Open **Performance security forms accepted**, untick everything except "Performance Securing Declaration" and save (negative). 2. Tick cash and bank only, basis "Office Order 2026-TEST-02", confirm your password. 3. Change **How approvals count as signatures** to Electronic. 4. Sign in as Dr. Joel Morales and open the screen (read-only).
+Expected: Step 1 is refused (at least one of cash, bank or surety). Each saved setting shows its basis and start date. Dr. Morales sees the settings but no Change buttons. IRR rules (rates, deadlines) are not on this screen.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-44 · Settings take effect**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → a contract → Performance security; then any printable form
+Steps: 1. With B2-43 saved, record a surety bond. 2. Print any form (CAF, PR, APP).
+Expected: The surety bond is refused ("BRHMC does not accept this form"); only cash and bank minimums are listed. The printout ends with the line "Approved and signed electronically in BPMS…". Set the signature method back to Wet and the line disappears.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-45 · Offices and roles on screen**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Offices; Administration → Roles & Permissions
+Steps: 1. **Add office**: code TSTU, "Test Unit", type Unit, under Hospital Operations. 2. Edit it: rename to "Testing Unit" with a reason. 3. Try to deactivate Radiology (negative: staff still belong to it). 4. Deactivate Testing Unit. 5. Edit a role you do not hold (e.g. Planning Officer), remove one permission, give a reason and confirm your password. 6. Try to edit the System Administrator role (negative).
+Expected: Steps 1, 2, 4 and 5 succeed and appear in the Audit Trail. Step 3 is refused (staff still assigned). Step 6 is refused: you hold that role, and an administrator role can never get procurement or approval permissions.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-46 · End a list item, withdraw a holiday**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Reference Data → Lists, then Calendar
+Steps: 1. Add an item to a BRHMC list, then **End-date** it with a reason. 2. Look for End-date on an IRR item such as a procurement mode (it is not offered). 3. Add a holiday on a working day, then **Withdraw** it with a reason.
+Expected: The ended item stays listed as ended. IRR items cannot be ended. The withdrawn holiday stays listed as withdrawn and that day counts as a working day again. Both actions are in the Audit Trail.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+

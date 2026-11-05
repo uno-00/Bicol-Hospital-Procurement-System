@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { RotateCcw, Save, ShieldBan, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IDENTITY_FROM_API, setRolePermissions } from "@/lib/api/admin-sync";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Alert } from "@/components/ui/feedback";
 import { Modal } from "@/components/ui/modal";
@@ -48,6 +50,7 @@ function Body({ role, accounts, onClose }: { role: RoleDef; accounts: UserAccoun
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [query, setQuery] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const holders = useMemo(() => accountsHoldingRole(accounts, role.code), [accounts, role.code]);
   const grantedSet = new Set(granted);
@@ -87,7 +90,7 @@ function Body({ role, accounts, onClose }: { role: RoleDef; accounts: UserAccoun
     setReason(reason || "Restored the bundle seeded from docs/10 §15.");
   }
 
-  function save() {
+  function save(confirmed = false) {
     if (!user) {
       return;
     }
@@ -103,6 +106,12 @@ function Body({ role, accounts, onClose }: { role: RoleDef; accounts: UserAccoun
     setErrors(next);
 
     if (Object.keys(next).length > 0) {
+      return;
+    }
+
+    // Connected: the server holds what the role grants; confirm the password, then send the full set.
+    if (IDENTITY_FROM_API && !confirmed) {
+      setConfirmOpen(true);
       return;
     }
 
@@ -164,7 +173,7 @@ function Body({ role, accounts, onClose }: { role: RoleDef; accounts: UserAccoun
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button icon={Save} onClick={save} disabled={unchanged} title={unchanged ? "Nothing has changed yet" : undefined}>
+          <Button icon={Save} onClick={() => save()} disabled={unchanged} title={unchanged ? "Nothing has changed yet" : undefined}>
             Save changes
           </Button>
         </>
@@ -279,6 +288,21 @@ function Body({ role, accounts, onClose }: { role: RoleDef; accounts: UserAccoun
           <Textarea id="role-reason" rows={2} value={reason} invalid={Boolean(errors.reason)} placeholder="e.g. Budget Officers now record CAF cancellations." onChange={(event) => setReason(event.target.value)} />
         </Field>
       </div>
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title={`Change what ${role.name} grants?`}
+        confirmLabel="Save changes"
+        stepUp
+        message={<p>{added.length} added, {removed.length} removed. Everyone holding the role is affected at once. You cannot change a role you hold yourself.</p>}
+        onConfirm={async () => {
+          const outcome = await setRolePermissions(role.code, Array.from(new Set(granted)).sort(), reason.trim());
+
+          if (!outcome.ok) return outcome.error;
+
+          save(true);
+        }}
+      />
     </Modal>
   );
 }

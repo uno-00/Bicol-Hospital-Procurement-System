@@ -77,6 +77,50 @@ export function registerDirectoryUsers(users: DemoUser[]): number {
   return added;
 }
 
+/**
+ * Makes the office tree match the server's active offices (Administration → Offices in connected
+ * mode): renames and moves known offices, adds new ones (their id is their code) and drops offices
+ * the server deactivated. Nothing changes when the server sends no offices.
+ */
+export function registerServerOffices(rows: Array<{ code: string; name: string; type: string; parentCode: string | null }>): void {
+  if (rows.length === 0) {
+    return;
+  }
+
+  const idOfCode = (code: string | null) => (code === null ? null : (OFFICES.find((office) => office.code === code)?.id ?? code));
+
+  for (const row of rows) {
+    const known = OFFICES.find((office) => office.code === row.code);
+    const type = row.type as Office["type"];
+
+    if (known) {
+      known.name = row.name;
+      known.type = type;
+    } else {
+      const added: Office = { id: row.code, code: row.code, name: row.name, shortName: row.name, type, parentId: null };
+      OFFICES.push(added);
+      OFFICES_BY_ID.set(added.id, added);
+    }
+  }
+
+  for (const row of rows) {
+    const office = OFFICES.find((candidate) => candidate.code === row.code);
+
+    if (office) {
+      office.parentId = idOfCode(row.parentCode);
+    }
+  }
+
+  const active = new Set(rows.map((row) => row.code));
+
+  for (let index = OFFICES.length - 1; index >= 0; index -= 1) {
+    if (!active.has(OFFICES[index].code)) {
+      OFFICES_BY_ID.delete(OFFICES[index].id);
+      OFFICES.splice(index, 1);
+    }
+  }
+}
+
 export function officeById(id: string | null | undefined): Office | undefined {
   return id ? OFFICES_BY_ID.get(id) : undefined;
 }

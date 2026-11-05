@@ -82,6 +82,7 @@ export const routes = {
   adminOffices: "/admin/offices",
   adminModules: "/admin/modules",
   adminSignatories: "/admin/signatories",
+  adminSettings: "/admin/settings",
   adminPolicies: "/admin/policies",
   adminReferenceData: "/admin/reference-data",
   adminAudit: "/admin/audit-trail",

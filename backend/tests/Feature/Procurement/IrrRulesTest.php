@@ -107,6 +107,14 @@ final class IrrRulesTest extends ProcurementTestCase
         $row = collect($this->as($this->procurementOfficer)->getJson('/api/v1/procurement/workspace')->assertOk()->json('data.collections.contracts'))->firstWhere('id', $flow['contract']);
         $this->assertSame(['cash' => ['rate' => '5', 'required' => '22500.00'], 'bank' => ['rate' => '5', 'required' => '22500.00'], 'surety' => ['rate' => '30', 'required' => '135000.00']], $row['securityMinimums']);
 
+        // BRHMC's setting (Sec. 68.4 leaves the forms to the Procuring Entity): a form it does not accept is refused.
+        $forms = $this->activatePolicy('contract.performance_security_forms', ['forms' => ['cash', 'bank']]);
+        $this->as($this->procurementOfficer)->postJson("{$contract}/performance-security", ['form' => 'Surety bond', 'amount' => '135000.00', 'reference' => 'SB-3'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'SECURITY_FORM_NOT_ACCEPTED');
+        $row = collect($this->as($this->procurementOfficer)->getJson('/api/v1/procurement/workspace')->assertOk()->json('data.collections.contracts'))->firstWhere('id', $flow['contract']);
+        $this->assertSame(['cash', 'bank'], array_keys($row['securityMinimums']));
+        $forms->update(['status' => 'superseded']);
+
         // Sec. 71.1.1: increases up to 10% of 450,000.00; beyond, up to 20%, with the HoPE's approval.
         $order = fn (string $amount, bool $hope = false) => $this->as($this->procurementOfficer)->postJson("{$contract}/variations", ['type' => 'variation_order', 'description' => 'Added units', 'amount_change' => $amount, 'authority_reference' => 'HoPE memo (test)', 'reason' => 'Test.', 'hope_approved' => $hope]);
         $order('45000.00')->assertCreated();

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, UserCog, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, PenLine, Plus, UserCog, Users } from "lucide-react";
+import { IDENTITY_FROM_API, useIdentityBackend } from "@/lib/api/admin-sync";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,6 +24,7 @@ import { useSession } from "@/mock/session";
 import type { Office, OfficeType } from "@/mock/types";
 import { adminCrumbs } from "../lib";
 import { AssignHeadModal } from "./assign-head-modal";
+import { OfficeEditModal } from "./office-edit-modal";
 
 const TYPE_LABEL: Record<OfficeType, string> = {
   agency: "Agency",
@@ -90,7 +92,7 @@ function OfficeNode({ office, depth, expanded, onToggle, selectedId, onSelect, d
               {head ? ` · ${HEAD_ROLE_LABELS[head.headRole]}: ${head.userName}` : office.headName ? ` · Head: ${office.headName} (not designated)` : ""}
             </span>
           </span>
-          <span className="text-xs text-slate-500">{TYPE_LABEL[office.type]}</span>
+          <span className="text-xs text-slate-500">{TYPE_LABEL[office.type] ?? office.type}</span>
           <span className="w-16 text-right text-xs tabular-nums text-slate-500" title={`${direct.get(office.id) ?? 0} in this office · ${total.get(office.id) ?? 0} including units below`}>
             <Users className="mr-1 inline size-3.5 align-[-2px] text-slate-400" aria-hidden />
             {direct.get(office.id) ?? 0}
@@ -110,6 +112,7 @@ function OfficeNode({ office, depth, expanded, onToggle, selectedId, onSelect, d
 }
 
 export function OfficesView() {
+  useIdentityBackend();
   const { can } = useSession();
   const accounts = useCollection<UserAccount>("userAccounts");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(OFFICES.filter((office) => ["agency", "office", "service"].includes(office.type)).map((office) => office.id)));
@@ -117,6 +120,7 @@ export function OfficesView() {
 
   const heads = useCollection<OfficeHead>("officeHeads");
   const [assigning, setAssigning] = useState<HeadRole | null>(null);
+  const [officeModal, setOfficeModal] = useState<"new" | "edit" | null>(null);
 
   const active = useMemo(() => accounts.filter((account) => account.status !== "disabled"), [accounts]);
 
@@ -163,12 +167,18 @@ export function OfficesView() {
         title="Offices"
         description="The office hierarchy behind office scope: who can see and act on which records."
         breadcrumbs={adminCrumbs({ label: "Offices" })}
-        badges={<MockBadge />}
+        badges={IDENTITY_FROM_API ? undefined : <MockBadge />}
+        actions={
+          IDENTITY_FROM_API && can("identity.office.manage") ? (
+            <Button icon={Plus} onClick={() => setOfficeModal("new")}>
+              Add office
+            </Button>
+          ) : undefined
+        }
       />
 
       <Alert variant="provisional" title={SAMPLE_STRUCTURE_LABEL}>
-        The final list of divisions, units and reporting lines, and who may see across offices, is still to be confirmed by BRHMC (question C4, decision register item 10). The approved structure is
-        loaded as a whole; offices are not edited one by one.
+        The final list of divisions, units and reporting lines, and who may see across offices, is still to be confirmed by BRHMC (question C4, decision register item 10). {IDENTITY_FROM_API ? "Add, rename, move or deactivate offices here as BRHMC's org chart says; each change is kept in the audit trail." : "The approved structure is loaded as a whole; offices are not edited one by one."}
       </Alert>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -206,12 +216,22 @@ export function OfficesView() {
         </Card>
 
         <div className="space-y-6 lg:col-span-2">
-          <Card title={office.name} description={chain.length > 1 ? chain.slice(1).map((item) => item.shortName).join(" › ") : "Top of the hierarchy"}>
+          <Card
+            title={office.name}
+            description={chain.length > 1 ? chain.slice(1).map((item) => item.shortName).join(" › ") : "Top of the hierarchy"}
+            actions={
+              IDENTITY_FROM_API && canManageOffices ? (
+                <Button size="sm" variant="secondary" icon={PenLine} onClick={() => setOfficeModal("edit")}>
+                  Edit
+                </Button>
+              ) : undefined
+            }
+          >
             <DescriptionList
               columns={2}
               items={[
                 { label: "Code", value: office.code },
-                { label: "Type", value: TYPE_LABEL[office.type] },
+                { label: "Type", value: TYPE_LABEL[office.type] ?? office.type },
                 { label: "Units below", value: String(descendantOfficeIds(office.id).length - 1) },
                 { label: "People in this office", value: String(direct.get(office.id) ?? 0) },
               ]}
@@ -333,6 +353,7 @@ export function OfficesView() {
       </div>
 
       <AssignHeadModal office={office} headRole={assigning} current={head} open={assigning !== null} onClose={() => setAssigning(null)} />
+      {officeModal ? <OfficeEditModal office={officeModal === "edit" ? office : null} onClose={() => setOfficeModal(null)} onSaved={(id) => id && setSelectedId(id)} /> : null}
     </div>
   );
 }

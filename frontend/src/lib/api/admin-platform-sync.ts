@@ -236,6 +236,16 @@ export function addReferenceItem(listCode: string, item: { code: string; label: 
   return run(() => apiPost(`/reference-lists/${encodeURIComponent(listCode)}/items`, { code: item.code, label: item.label, effective_from: item.effectiveFrom }));
 }
 
+/** Ends an item the day before today; it stays on record. Items from the IRR are refused by the server. */
+export function endReferenceItem(listCode: string, itemCode: string, reason: string): Promise<PlatformResult> {
+  return run(() => apiPost(`/reference-lists/${encodeURIComponent(listCode)}/items/${encodeURIComponent(itemCode)}/end`, { reason }));
+}
+
+/** The holiday no longer counts on its day; it stays on record. */
+export function withdrawHoliday(id: string, reason: string): Promise<PlatformResult> {
+  return run(() => apiPost(`/calendars/brhmc.default/entries/${encodeURIComponent(id)}/withdraw`, { reason }));
+}
+
 export function toggleModule(code: string, enabled: boolean, reason: string): Promise<PlatformResult> {
   return run(() => apiPatch(`/admin/modules/${encodeURIComponent(code)}`, { enabled, reason }));
 }

@@ -260,3 +260,8 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | COA-60 | Purchase Request layout and numbering, COA GAM Appendix 60 | IMPLEMENTED | `WarrantyAndNumberingTest` |
 | IRR-90 | Warranty and retention at close-out, Sec. 90.1 | IMPLEMENTED | `WarrantyAndNumberingTest` |
 | IRR-42K | Procurement Monitoring Report, Sec. 42.1(k) | IMPLEMENTED | `ProcurementMonitoringReportTest` |
+| P0-SET | BRHMC settings (choices the law leaves to the Procuring Entity), versioned and audited | IMPLEMENTED | `BrhmcSettingsTest`; `IrrRulesTest` (Sec. 68.4 forms) |
+| P0-ORG | Offices and role permissions maintained on screen, SoD held | IMPLEMENTED | `OrganizationAdministrationTest` |
+| P0-REF-END | End reference items, withdraw holidays, no deletion | IMPLEMENTED | `PolicyFoundationTest` |
+| IRR-12-EPA | Early procurement from the Indicative APP | NOT STARTED | Award-side Sec. 12.4 check exists (`AwardEpaGate`); PR start before Final APP not built |
+

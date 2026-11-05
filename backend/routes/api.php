@@ -78,6 +78,24 @@ Route::prefix('v1')
 
             Route::get('/directory', [UserAdministrationController::class, 'directory']);
 
+            Route::get('/settings', [\App\Http\Controllers\Api\V1\Policy\SettingsController::class, 'index']);
+
+            Route::put('/admin/settings/{code}', [\App\Http\Controllers\Api\V1\Policy\SettingsController::class, 'update'])
+                ->middleware(['throttle:sensitive', 'authorize:policy.version.activate,policy', 'stepup:policy.version.activate', 'module.enabled:policy']);
+
+            Route::post('/admin/offices', [\App\Http\Controllers\Api\V1\Identity\OrganizationController::class, 'storeOffice'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.office.manage,identity', 'module.enabled:identity']);
+
+            Route::patch('/admin/offices/{office:code}', [\App\Http\Controllers\Api\V1\Identity\OrganizationController::class, 'updateOffice'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.office.manage,identity', 'module.enabled:identity']);
+
+            Route::post('/admin/roles', [\App\Http\Controllers\Api\V1\Identity\OrganizationController::class, 'storeRole'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.role.manage,identity', 'module.enabled:identity']);
+
+            // Changing what a role may do is as sensitive as assigning it: same password confirmation.
+            Route::put('/admin/roles/{role:code}/permissions', [\App\Http\Controllers\Api\V1\Identity\OrganizationController::class, 'setRolePermissions'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.role.manage,identity', 'stepup:identity.role.assign', 'module.enabled:identity']);
+
             Route::get('/signatories', [\App\Http\Controllers\Api\V1\Identity\SignatoryController::class, 'index']);
 
             Route::post('/admin/signatories', [\App\Http\Controllers\Api\V1\Identity\SignatoryController::class, 'store'])
@@ -195,6 +213,12 @@ Route::prefix('v1')
 
             Route::post('/reference-lists/{code}/items', [ReferenceListController::class, 'storeItem'])
                 ->middleware(['authorize:policy.reference.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/reference-lists/{code}/items/{itemCode}/end', [ReferenceListController::class, 'endItem'])
+                ->middleware(['authorize:policy.reference.manage,policy', 'module.enabled:policy']);
+
+            Route::post('/calendars/{code}/entries/{entry}/withdraw', [CalendarController::class, 'withdrawEntry'])
+                ->middleware(['authorize:policy.calendar.manage,policy', 'module.enabled:policy']);
 
             Route::post('/platform/documents/probes', [PlatformDocumentProbeController::class, 'store'])
                 ->middleware(['authorize:document.probe.create,document', 'module.enabled:document']);

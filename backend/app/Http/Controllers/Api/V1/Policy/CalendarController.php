@@ -27,6 +27,7 @@ final class CalendarController extends Controller
             'name' => $calendar->name,
             'status' => $calendar->status,
             'entries' => $calendar->entries->map(fn (CalendarEntry $entry): array => [
+                'id' => $entry->id,
                 'entry_date' => $entry->entry_date->format('Y-m-d'),
                 'entry_type' => $entry->entry_type,
                 'name' => $entry->name,
@@ -65,6 +66,34 @@ final class CalendarController extends Controller
             'entry_type' => $entry->entry_type,
             'name' => $entry->name,
         ], status: 201);
+    }
+
+    /**
+     * Withdraws an entry (a holiday declared in error or moved by a later proclamation): it no longer
+     * applies to its day. The row stays on record; deadlines already computed are not recalculated.
+     */
+    public function withdrawEntry(string $code, string $entry, Request $request): JsonResponse
+    {
+        $validated = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
+        $calendar = WorkingCalendar::query()->where('code', $code)->firstOrFail();
+        $row = CalendarEntry::query()->where('working_calendar_id', $calendar->id)->whereKey($entry)->firstOrFail();
+        $day = CarbonImmutable::parse($row->entry_date->format('Y-m-d'));
+
+        if ($row->effective_to !== null && CarbonImmutable::parse($row->effective_to->format('Y-m-d'))->lt($day)) {
+            throw new \App\Support\Api\Exceptions\BusinessValidationException('ENTRY_ALREADY_WITHDRAWN', 'This entry was already withdrawn.', ['entry' => [$entry]]);
+        }
+
+        $start = CarbonImmutable::parse($row->effective_from->format('Y-m-d'));
+        $to = ($start->lt($day) ? $start : $day)->subDay()->toDateString();
+        $old = ['effective_to' => $row->effective_to?->format('Y-m-d')];
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($row, $to, $old, $code, $validated, $request): void {
+            $row->effective_to = $to;
+            $row->save();
+            app(\App\Application\Audit\AuditEventRecorder::class)->record(new \App\Domain\Audit\AuditRecord('internal_user', (string) $request->user()?->id, 'calendar.entry.withdrawn', 'calendar_entry', (string) $row->id, $request->user()?->office_id, $old, ['calendar' => $code, 'entry_date' => $row->entry_date->format('Y-m-d'), 'name' => $row->name, 'effective_to' => $to], $validated['reason'], $request->attributes->get(\App\Http\Middleware\AssignRequestId::ATTRIBUTE)));
+        });
+
+        return ApiResponse::data(['id' => $row->id, 'withdrawn' => true]);
     }
 
     public function addWorkingDays(string $code, Request $request, WorkingDayCalculator $calculator): JsonResponse

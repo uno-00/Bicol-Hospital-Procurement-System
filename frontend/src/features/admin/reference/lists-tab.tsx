@@ -1,6 +1,6 @@
 "use client";
 
-import { addReferenceItem, PLATFORM_FROM_API } from "@/lib/api/admin-platform-sync";
+import { addReferenceItem, endReferenceItem, PLATFORM_FROM_API } from "@/lib/api/admin-platform-sync";
 import { useState } from "react";
 import { CalendarX2, ListPlus } from "lucide-react";
 import { MockBadge, StatusBadge } from "@/components/ui/badge";
@@ -164,11 +164,20 @@ export function ListsTab({ initialListId }: { initialListId: string | null }) {
   const actor = actorOf(user);
   const canManage = can("policy.reference.manage");
 
-  function endItem(reason: string): string | void {
+  async function endItem(reason: string): Promise<string | void> {
     if (!user || !ending || !list) return;
 
     const target = ending;
     const scheduled = referenceItemState(target) === "scheduled";
+
+    if (PLATFORM_FROM_API) {
+      const outcome = await endReferenceItem(list.code, target.code, reason);
+
+      if (!outcome.ok) return outcome.error;
+
+      toast.success("Item end-dated", `${target.label} is no longer offered for new records. Existing records keep it.`);
+      return;
+    }
 
     updateAdminRecord<ReferenceList>(
       "referenceLists",
@@ -236,7 +245,7 @@ export function ListsTab({ initialListId }: { initialListId: string | null }) {
       header: <span className="sr-only">Actions</span>,
       align: "right",
       cell: (item) =>
-        canManage && referenceItemState(item) !== "ended" ? (
+        canManage && referenceItemState(item) !== "ended" && !(PLATFORM_FROM_API && String(item.meta?.legalSource ?? "").startsWith("IRR")) ? (
           <Button size="xs" variant="ghost" icon={CalendarX2} onClick={() => setEnding(item)}>
             {referenceItemState(item) === "scheduled" ? "Cancel" : "End-date"}
           </Button>

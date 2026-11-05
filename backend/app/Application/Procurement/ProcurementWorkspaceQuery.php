@@ -552,7 +552,11 @@ final class ProcurementWorkspaceQuery
         $minimums = [];
 
         foreach (['cash' => 'Cash', 'bank' => 'Bank guarantee', 'surety' => 'Surety bond'] as $form => $sample) {
-            $requirement = $contracts->securityRequirement($c, $sample);
+            try {
+                $requirement = $contracts->securityRequirement($c, $sample);
+            } catch (\App\Support\Api\Exceptions\BusinessValidationException) {
+                continue; // a form BRHMC does not accept is not listed
+            }
 
             if ($requirement === null) {
                 return null;

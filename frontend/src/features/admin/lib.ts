@@ -23,6 +23,7 @@ export const ADMIN_AREAS = [
   { href: routes.adminSignatories, label: "Signatories", description: "Who signs as each position on the printed forms, from the office orders.", anyPermission: ["identity.user.view", "identity.role.assign"] },
   { href: routes.adminOffices, label: "Offices", description: "Office hierarchy, heads and who can see which records.", anyPermission: ["identity.office.view"] },
   { href: routes.adminModules, label: "Modules", description: "Which modules are switched on.", anyPermission: ["admin.module.view"] },
+  { href: routes.adminSettings, label: "BRHMC settings", description: "Choices the law leaves to BRHMC: signatures, security forms, signing order, supplier rating.", anyPermission: ["policy.policy.view"] },
   { href: routes.adminPolicies, label: "Policies & Rules", description: "Effective-dated legal policy versions and their rules.", anyPermission: ["policy.policy.view"] },
   { href: routes.adminReferenceData, label: "Reference Data", description: "Controlled lists, numbering schemes and the holiday calendar.", anyPermission: ["policy.reference.manage", "policy.numbering.manage", "policy.calendar.manage"] },
   { href: routes.adminAudit, label: "Audit Trail", description: "Append-only record of every material action.", anyPermission: ["audit.trail.view"] },
