@@ -13,7 +13,7 @@ import { routes } from "@/config/routes";
 import { rerunHref, scopeLabel } from "@/features/reports/scope";
 import { useReportRunsBackend } from "@/lib/api/reports-sync";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { DEMO_TODAY } from "@/mock/clock";
+import { DEMO_TODAY, manilaDate } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
 import { REPORT_CATEGORIES, REPORT_DEFINITIONS, type ReportDefinition } from "@/mock/modules/reports/definitions";
 import type { ReportRun } from "@/mock/modules/reports/types";
@@ -54,7 +54,7 @@ function CatalogueContent() {
 
   const available = REPORT_DEFINITIONS.filter((definition) => canAny(definition.runPermissions));
   const myRuns = runs.filter((run) => run.runById === user.id).sort((a, b) => b.runAt.localeCompare(a.runAt));
-  const thisMonth = myRuns.filter((run) => run.runAt.slice(0, 7) === DEMO_TODAY.slice(0, 7) || run.runAt.slice(0, 10) > DEMO_TODAY);
+  const thisMonth = myRuns.filter((run) => manilaDate(run.runAt).slice(0, 7) === DEMO_TODAY.slice(0, 7) || manilaDate(run.runAt) > DEMO_TODAY);
   const exportsLabel = can("report.export.data") && can("report.export.pdf") ? "CSV and PDF" : can("report.export.data") ? "CSV only" : can("report.export.pdf") ? "PDF only" : "View only";
 
   return (

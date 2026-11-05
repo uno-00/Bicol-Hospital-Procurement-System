@@ -17,7 +17,7 @@ import { routes } from "@/config/routes";
 import { rerunHref } from "@/features/reports/scope";
 import { useReportRunsBackend } from "@/lib/api/reports-sync";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { dateFromToday } from "@/mock/clock";
+import { dateFromToday, manilaDate } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
 import { REPORT_DEFINITIONS, reportDefinition } from "@/mock/modules/reports/definitions";
 import type { ReportRun } from "@/mock/modules/reports/types";
@@ -118,7 +118,7 @@ function HistoryContent() {
   const rows = reportFilter ? visible.filter((run) => run.reportSlug === reportFilter.slug) : visible;
   const selected = selectedId ? runs.find((run) => run.id === selectedId) : undefined;
   const since = dateFromToday(-30);
-  const recent = visible.filter((run) => run.runAt.slice(0, 10) >= since);
+  const recent = visible.filter((run) => manilaDate(run.runAt) >= since);
   const baseHref = reportFilter ? `${routes.reportHistory}?report=${reportFilter.slug}` : routes.reportHistory;
   const people = Array.from(new Map(visible.map((run) => [run.runById, run.runByName])).entries()).sort((a, b) => a[1].localeCompare(b[1]));
 

@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { PLANNING_FROM_API } from "@/config/env";
 import { recordDbmSubmission } from "@/lib/api/planning-commands";
 import { newId, runTransition } from "@/mock/actions";
-import { daysFromToday } from "@/mock/clock";
+import { daysFromToday, manilaDate } from "@/mock/clock";
 import type { DbmPackage } from "@/mock/modules/planning/types";
 import { dbmWorkflow, withAction } from "@/mock/modules/planning/workflows";
 import { documentRef } from "@/mock/seed-helpers";
@@ -40,7 +40,7 @@ function Body({ pkg, onClose }: { pkg: DbmPackage; onClose: () => void }) {
     if (externalRef.trim().length < 6) next.externalRef = "Enter the reference exactly as shown on the acknowledgement.";
     if (!submittedOn) next.submittedOn = "Enter the date staff submitted the package.";
     else if (daysFromToday(submittedOn) > 0) next.submittedOn = "The submission date cannot be in the future.";
-    else if (pkg.readyAt && submittedOn < pkg.readyAt.slice(0, 10)) next.submittedOn = "The package was marked ready after this date. Check the date.";
+    else if (pkg.readyAt && submittedOn < manilaDate(pkg.readyAt)) next.submittedOn = "The package was marked ready after this date. Check the date.";
     if (receivedBy.trim().length < 3) next.receivedBy = "Enter who received or acknowledged the submission.";
 
     if (PLANNING_FROM_API && !file?.file) next.file = "Attach the acknowledgement from DBM. A submission is recorded only with this evidence.";

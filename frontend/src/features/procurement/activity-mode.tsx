@@ -43,7 +43,8 @@ function DecisionForm({ activity }: { activity: ProcurementActivity }) {
   const sessionUser = user;
   const options = PROCUREMENT_FROM_API ? configured.map((mode) => ({ code: mode.code, label: mode.label, condition: "Configured procurement mode. Cite its legal basis in the justification." })) : MODE_OPTIONS;
   const option = PROCUREMENT_FROM_API ? options.find((entry) => entry.code === code) : modeOption(code);
-  const differs = code !== activity.mode.recommendation.code;
+  // Only when the system made a recommendation: with none, there is nothing to differ from.
+  const differs = Boolean(activity.mode.recommendation.code) && code !== activity.mode.recommendation.code;
   const error = justification.trim().length < MIN_JUSTIFICATION ? `Write a justification of at least ${MIN_JUSTIFICATION} characters, citing the condition that applies.` : null;
 
   async function decide(): Promise<string | void> {
@@ -152,7 +153,7 @@ export function ModeDecisionTab({ activity }: { activity: ProcurementActivity })
   const mode = activity.mode;
   const approve = evaluateActions(activityDetailWorkflow, activity, actorOf(user)).find((item) => item.action.code === "approve_mode");
   const decided = Boolean(mode.decidedCode);
-  const differs = decided && mode.decidedCode !== mode.recommendation.code;
+  const differs = decided && Boolean(mode.recommendation.code) && mode.decidedCode !== mode.recommendation.code;
 
   return (
     <div className="space-y-6">

@@ -28,6 +28,7 @@ import { actorOf, useSession } from "@/mock/session";
 import { NoaLetter } from "../letters";
 import { PrintableSheet, PrintButton } from "../print";
 import { notFuture } from "../shared";
+import { manilaDate } from "@/mock/clock";
 
 /** Anyone who takes part in the award step may open the award pages. */
 export const AWARD_PERMISSIONS = ["award.decision.view", "award.recommendation.prepare", "award.conflict_check.record", "award.noa.issue"];
@@ -279,7 +280,7 @@ function ReceiptModal({ award, onClose }: { award: Award; onClose: () => void })
     const next: typeof errors = {};
 
     if (receivedBy.trim().length < 5) next.by = "Enter the name and position of the person who signed the conforme.";
-    if (!notFuture(date) || (award.noaIssuedAt && date < award.noaIssuedAt.slice(0, 10))) next.date = "Enter a date on or after the NOA date and not in the future.";
+    if (!notFuture(date) || (award.noaIssuedAt && date < manilaDate(award.noaIssuedAt))) next.date = "Enter a date on or after the NOA date and not in the future.";
 
     setErrors(next);
 

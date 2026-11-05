@@ -2,7 +2,7 @@ import { richTextToPlain } from "@/components/ui/rich-text";
 import { routes } from "@/config/routes";
 import { compareAmounts, fromCentavos, isValidAmount, multiplyAmount, sumAmounts, toCentavos } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
-import { DEMO_TODAY, toDate } from "@/mock/clock";
+import { DEMO_TODAY, toDate, manilaDate } from "@/mock/clock";
 import { OFFICES, officeById, officeChain, officeName } from "@/mock/people";
 import { SPINE_BY_KEY } from "@/mock/spine";
 import type { Tone } from "@/mock/types";
@@ -803,7 +803,7 @@ export function emptySections(): ProposalSections {
 
 /** Quotations are checked against the submission date once submitted, otherwise against today. */
 export function quotationReferenceDate(proposal: Pick<Proposal, "status" | "submittedAt">): string {
-  return proposal.submittedAt && proposal.status !== "draft" && proposal.status !== "returned" ? proposal.submittedAt.slice(0, 10) : DEMO_TODAY;
+  return proposal.submittedAt && proposal.status !== "draft" && proposal.status !== "returned" ? manilaDate(proposal.submittedAt) : DEMO_TODAY;
 }
 
 function amountsIssue(proposal: Proposal): string | null {

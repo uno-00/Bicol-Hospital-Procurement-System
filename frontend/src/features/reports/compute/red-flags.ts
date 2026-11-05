@@ -1,6 +1,6 @@
 import { routes } from "@/config/routes";
 import { formatDate } from "@/lib/format";
-import { DEMO_TODAY, daysFromToday } from "@/mock/clock";
+import { DEMO_TODAY, daysFromToday, manilaDate } from "@/mock/clock";
 import { SUPPLIERS_BY_ID } from "@/mock/directory";
 import { DELIVERY_SCHEDULES, RED_FLAG_RULES, RED_FLAG_THRESHOLDS, type FlagSeverity, type RedFlagRule, type RedFlagRuleCode } from "@/mock/modules/reports/facts";
 import { canSeeOffice, officeName } from "@/mock/people";
@@ -86,7 +86,7 @@ export function evaluateRedFlags(context: Pick<ReportContext, "state">): { flags
       if (participants < t.minimumParticipants && (project.stage === "posted" || project.stage === "receiving") && left >= 0 && left <= t.bidDeadlineWindowDays) {
         flags.push(flag("low_participation", { ...projectFlag(project), id: `rf-lp-${project.key}`, status: "open", title: project.title, detail: `Bid deadline ${formatDate(dates.bidDeadline)} (in ${left} day${left === 1 ? "" : "s"}) with ${participants} submission${participants === 1 ? "" : "s"} so far.`, triggeredAt: shiftDate(dates.bidDeadline, -t.bidDeadlineWindowDays), resolvedAt: null }));
       } else if (participants < t.minimumParticipants && left < 0 && PAST_RECEIVING.includes(project.stage)) {
-        flags.push(flag("low_participation", { ...projectFlag(project), id: `rf-lp-${project.key}`, status: "resolved", title: project.title, detail: `Bid deadline ${formatDate(dates.bidDeadline)} closed with ${participants} submission${participants === 1 ? "" : "s"}.${project.stage === "failed" ? " The procurement was declared failed." : ""}`, triggeredAt: shiftDate(dates.bidDeadline, -t.bidDeadlineWindowDays), resolvedAt: dates.bidDeadline.slice(0, 10) }));
+        flags.push(flag("low_participation", { ...projectFlag(project), id: `rf-lp-${project.key}`, status: "resolved", title: project.title, detail: `Bid deadline ${formatDate(dates.bidDeadline)} closed with ${participants} submission${participants === 1 ? "" : "s"}.${project.stage === "failed" ? " The procurement was declared failed." : ""}`, triggeredAt: shiftDate(dates.bidDeadline, -t.bidDeadlineWindowDays), resolvedAt: manilaDate(dates.bidDeadline) }));
       }
     }
 

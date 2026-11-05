@@ -19,6 +19,28 @@ export function toDate(value: string): Date {
 /** Whole days from the demo "today" to the given date (negative = in the past). */
 const MANILA_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
 
+/**
+ * The Manila calendar date (YYYY-MM-DD) of a date or timestamp. Server times are in UTC,
+ * so cutting the text at 10 characters gives the previous day between midnight and 8 AM.
+ */
+export function manilaDate(value: string | null | undefined): string {
+  if (!value) return "";
+  if (value.length <= 10) return value;
+
+  const instant = new Date(value);
+
+  return Number.isNaN(instant.getTime()) ? value.slice(0, 10) : MANILA_DATE.format(instant);
+}
+
+/** The Manila time of day (HH:MM) of a timestamp; "" for a plain date. */
+export function manilaTime(value: string | null | undefined): string {
+  if (!value || value.length <= 10) return "";
+
+  const instant = new Date(value);
+
+  return Number.isNaN(instant.getTime()) ? value.slice(11, 16) : new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hour12: false }).format(instant);
+}
+
 export function daysFromToday(value: string): number {
   const today = toDate(DEMO_TODAY).getTime();
   // A timestamp counts on its Manila date (backend times are in UTC, so the text date can be a day early).

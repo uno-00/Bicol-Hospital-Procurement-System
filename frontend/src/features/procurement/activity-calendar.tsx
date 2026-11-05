@@ -16,7 +16,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { newId, nowIso } from "@/mock/actions";
 import { formatDate, formatMoney } from "@/lib/format";
-import { DEMO_TODAY } from "@/mock/clock";
+import { DEMO_TODAY, manilaDate, manilaTime } from "@/mock/clock";
 import { EVENT_TYPE_ORDER, EVENT_TYPES, addDays, buildStandardCalendar, isTimed, keyDatesFrom, manilaTimestamp } from "@/mock/modules/procurement/timeline";
 import type { CalendarEvent, CalendarEventType, ProcurementActivity } from "@/mock/modules/procurement/types";
 import { actorOf, useSession } from "@/mock/session";
@@ -146,8 +146,8 @@ function AddEventDialog({ activity, onSave, onClose }: { activity: ProcurementAc
 function RescheduleDialog({ activity, event, onSave, onClose }: { activity: ProcurementActivity; event: CalendarEvent; onSave: Save; onClose: () => void }) {
   const { user } = useSession();
   const timed = isTimed(event.plannedAt);
-  const [date, setDate] = useState(event.plannedAt.slice(0, 10));
-  const [time, setTime] = useState(timed ? event.plannedAt.slice(11, 16) : "09:00");
+  const [date, setDate] = useState(manilaDate(event.plannedAt));
+  const [time, setTime] = useState(timed ? manilaTime(event.plannedAt) : "09:00");
   const [reason, setReason] = useState("");
   const [attempted, setAttempted] = useState(false);
   const next = timed ? manilaTimestamp(date, time || "09:00") : date;
@@ -206,7 +206,7 @@ function RescheduleDialog({ activity, event, onSave, onClose }: { activity: Proc
 }
 
 function HeldDialog({ activity, event, onSave, onClose }: { activity: ProcurementActivity; event: CalendarEvent; onSave: Save; onClose: () => void }) {
-  const planned = event.plannedAt.slice(0, 10);
+  const planned = manilaDate(event.plannedAt);
   const [date, setDate] = useState(planned <= DEMO_TODAY ? planned : DEMO_TODAY);
   const [note, setNote] = useState(event.note ?? "");
   const [attempted, setAttempted] = useState(false);
@@ -445,7 +445,7 @@ export function CalendarTab({ activity, canManage }: { activity: ProcurementActi
               {events.map((event) => {
                 const latest = event.changes[event.changes.length - 1];
                 const items = menuFor(event);
-                const late = event.status === "scheduled" && event.plannedAt.slice(0, 10) < DEMO_TODAY && !CLOSED_STAGES.includes(activity.status);
+                const late = event.status === "scheduled" && manilaDate(event.plannedAt) < DEMO_TODAY && !CLOSED_STAGES.includes(activity.status);
 
                 return (
                   <tr key={event.id} className={event.status === "cancelled" ? "opacity-60" : undefined}>
@@ -466,7 +466,7 @@ export function CalendarTab({ activity, canManage }: { activity: ProcurementActi
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 align-top tabular-nums text-slate-700">
                       {formatPlanned(event.plannedAt)}
-                      {event.actualAt && event.actualAt.slice(0, 10) !== event.plannedAt.slice(0, 10) ? <p className="text-xs text-slate-500">Held {formatPlanned(event.actualAt)}</p> : null}
+                      {event.actualAt && manilaDate(event.actualAt) !== manilaDate(event.plannedAt) ? <p className="text-xs text-slate-500">Held {formatPlanned(event.actualAt)}</p> : null}
                     </td>
                     <td className="px-4 py-3 align-top text-slate-600">{event.responsible}</td>
                     {editable ? (

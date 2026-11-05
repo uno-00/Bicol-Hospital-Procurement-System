@@ -15,7 +15,7 @@ import { routes } from "@/config/routes";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addNotification, newId, nowIso } from "@/mock/actions";
-import { DEMO_TODAY } from "@/mock/clock";
+import { DEMO_TODAY, manilaDate } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
 import { deliveryState, milestoneProgress, milestoneState, nextIarNumber, type DeliveryState } from "@/mock/modules/contracts/logic";
 import type { Acceptance, Contract, Delivery, Inspection } from "@/mock/modules/contracts/types";
@@ -476,7 +476,7 @@ function InspectionModal({
   const [findings, setFindings] = useState("");
   const [errors, setErrors] = useState<InspectionErrors>({});
   const title = milestoneTitleOf(contract, delivery);
-  const deliveredOn = delivery.deliveredAt.slice(0, 10);
+  const deliveredOn = manilaDate(delivery.deliveredAt);
 
   async function submit() {
     if (!user) return;

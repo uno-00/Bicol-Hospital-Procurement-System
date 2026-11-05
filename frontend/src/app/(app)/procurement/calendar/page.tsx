@@ -18,7 +18,7 @@ import { CALENDAR_VIEW_PERMISSIONS } from "@/features/procurement/permissions";
 import { DateTile, EVENT_STATUS, EventTypeBadge } from "@/features/procurement/ui";
 import { cn } from "@/lib/cn";
 import { formatDate, formatTime } from "@/lib/format";
-import { DEMO_TODAY } from "@/mock/clock";
+import { DEMO_TODAY, manilaDate } from "@/mock/clock";
 import { useCollection } from "@/mock/hooks";
 import { EVENT_TYPE_ORDER, EVENT_TYPES, isTimed } from "@/mock/modules/procurement/timeline";
 import type { CalendarEvent, CalendarEventType, ProcurementActivity } from "@/mock/modules/procurement/types";
@@ -118,7 +118,7 @@ function CalendarContent() {
 
   const rows: AgendaRow[] = activities
     .filter((activity) => canSeeOffice(user, activity.officeId))
-    .flatMap((activity) => activity.calendar.map((event) => ({ key: `${activity.id}:${event.id}`, activity, event, date: event.plannedAt.slice(0, 10) })));
+    .flatMap((activity) => activity.calendar.map((event) => ({ key: `${activity.id}:${event.id}`, activity, event, date: manilaDate(event.plannedAt) })));
   const live = rows.filter((row) => row.event.status !== "cancelled" && row.activity.status !== "cancelled");
   const months = Array.from(new Set(live.map((row) => row.date.slice(0, 7)))).sort();
   const firstMonth = [months[0] ?? "2026-09", "2026-09"].sort()[0];

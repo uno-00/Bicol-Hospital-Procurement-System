@@ -22,6 +22,7 @@ import { NtpLetter } from "../letters";
 import { PrintableSheet, PrintButton } from "../print";
 import { HonestyNote, notFuture } from "../shared";
 import { changeContract } from "./contract-ops";
+import { manilaDate } from "@/mock/clock";
 
 /** Recording the supplier's receipt of the NTP (it starts the contract time). */
 export const NTP_RECEIPT_PERMISSIONS = ["contract.milestone.manage", "contract.version.manage"];
@@ -142,7 +143,7 @@ function NtpReceiptModal({ contract, onClose }: { contract: Contract; onClose: (
   const [date, setDate] = useState("");
   const [errors, setErrors] = useState<{ by?: string; date?: string }>({});
   const ntp = contract.ntp;
-  const issuedOn = ntp?.issuedAt.slice(0, 10) ?? "";
+  const issuedOn = manilaDate(ntp?.issuedAt);
 
   function submit() {
     if (!user || !ntp) return;

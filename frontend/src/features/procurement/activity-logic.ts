@@ -1,5 +1,5 @@
 import { routes } from "@/config/routes";
-import { DEMO_TODAY } from "@/mock/clock";
+import { DEMO_TODAY, manilaDate } from "@/mock/clock";
 import type { CalendarEvent, ProcurementActivity } from "@/mock/modules/procurement/types";
 import { LIFECYCLE_PHASES, SPINE_BY_KEY, type ActivityStage } from "@/mock/spine";
 import type { Tone } from "@/mock/types";
@@ -55,7 +55,7 @@ export function nextMilestone(activity: ProcurementActivity): CalendarEvent | un
   }
 
   return [...activity.calendar]
-    .filter((event) => event.status === "scheduled" && event.plannedAt.slice(0, 10) >= DEMO_TODAY)
+    .filter((event) => event.status === "scheduled" && manilaDate(event.plannedAt) >= DEMO_TODAY)
     .sort((a, b) => a.plannedAt.localeCompare(b.plannedAt))[0];
 }
 
@@ -65,7 +65,7 @@ export function overdueEvents(activity: ProcurementActivity): CalendarEvent[] {
     return [];
   }
 
-  return activity.calendar.filter((event) => event.status === "scheduled" && event.plannedAt.slice(0, 10) < DEMO_TODAY);
+  return activity.calendar.filter((event) => event.status === "scheduled" && manilaDate(event.plannedAt) < DEMO_TODAY);
 }
 
 export function sortedCalendar(activity: ProcurementActivity): CalendarEvent[] {

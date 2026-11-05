@@ -1,7 +1,7 @@
 import { PROCUREMENT_FROM_API } from "@/config/env";
 import { compareAmounts } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
-import { DEMO_TODAY, daysFromToday } from "@/mock/clock";
+import { DEMO_TODAY, daysFromToday, manilaDate } from "@/mock/clock";
 import { STAGES, type ActivityStage } from "@/mock/spine";
 import { defineWorkflow, type WorkflowActionDef, type WorkflowStateDef } from "@/mock/workflow";
 import { modeOption } from "./mode-rules";
@@ -350,7 +350,7 @@ function publishGate(activity: ProcurementActivity): string | null {
   const posting = activity.calendar.find((event) => event.type === "posting" && event.status !== "cancelled");
   const deadline = activity.calendar.find((event) => event.type === "deadline" && event.status !== "cancelled");
 
-  if (posting && deadline && deadline.plannedAt.slice(0, 10) <= posting.plannedAt.slice(0, 10)) {
+  if (posting && deadline && manilaDate(deadline.plannedAt) <= manilaDate(posting.plannedAt)) {
     return "The bid deadline must fall after the posting date.";
   }
 

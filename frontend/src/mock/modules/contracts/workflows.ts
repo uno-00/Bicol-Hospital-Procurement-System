@@ -9,6 +9,7 @@ import { defineWorkflow, type WorkflowActionDef } from "@/mock/workflow";
 import { CLOSEOUT_MANUAL } from "./config";
 import { allSignaturesDone, closeoutBlockers, counterpartSignaturesDone, latestConflictCheck, milestoneProgress, milestoneTotal, nextNumber, securityValidated } from "./logic";
 import type { Award, Contract } from "./types";
+import { manilaDate } from "@/mock/clock";
 
 /**
  * Award decision (docs/diagrams/03: BAC resolution → conflict check → HoPE
@@ -322,7 +323,7 @@ export const contractWorkflow = defineWorkflow<Contract>({
 
         return null;
       },
-      patch: (record) => ({ startDate: record.ntp?.receivedAt?.slice(0, 10) }),
+      patch: (record) => ({ startDate: manilaDate(record.ntp?.receivedAt) || undefined }),
     },
     {
       code: "record_completion",
