@@ -14,7 +14,7 @@ As of 4 November 2026, branch `main`. Kept honest: an item is "done" only when i
 | Fourth round (4 Nov) | Staff directory from the server, so new accounts appear in people pickers; staff "forgot password" by email code; the remaining IRR periods (bid bulletin 7 days, Sec. 51.4/51.5, refused on the real server; clarifications under 10 days flagged, 51.5.1; due dates for bid validity 57.1, post-qualification 63.8, notices 66.1, HoPE action 66.2, contract 66.5 and award 67.1); portal questions read from the server only; Bid Form and Bid Securing Declaration printable on the portal; Administration → Policies, Reference data, Holidays, Modules, Notification log and Audit trail on the server, with holidays, list items and module switches saved and audited. |
 | Fifth round (5 Nov) | Administration → Signatories (who signs each position, from office orders; the administrator can never be one); the CAF names the Chief Accountant (PD 1445 Sec. 86), the IAR the Supply and/or Property Custodian (COA GAM App. 62), the PR the approving official; the PR in the COA GAM Appendix 60 layout and numbered serial-month-year; close-out records the IRR Sec. 90.1 warranty (3 months / 1 year) and retention (1–5%, default 1%); the DBM no-ties ranking rule loaded with its source; the GPPB Procurement Monitoring Report in Reports. |
 | Sixth round (5 Nov) | Administration → BRHMC settings: the choices the law leaves to BRHMC (signature method, accepted performance security forms, contract signing order, supplier rating), each a dated, audited version with its basis; a refused security form is blocked on the contract; printed forms carry an e-signature line when set to electronic. Offices added, renamed, moved and deactivated on screen; role permissions changed on screen (password confirmed; never a role you hold; never procurement permissions for an administrator role). Reference items end-dated and holidays withdrawn (kept on record; IRR items cannot be ended). Not built: early procurement (changes the PR → CAF order; needs its own build); Omnibus Sworn Statement and Price Schedule printouts (need the official GPPB form text). |
-| Testing | Batch 2, Part 3 (B2-20 to B2-46) covers these. `testing\update.bat` updates a test database without erasing Batch 1. |
+| Testing | Batch 2, Part 3 (B2-20 to B2-48) covers these. `testing\update.bat` updates a test database without erasing Batch 1. |
 
 ## Forms
 
@@ -29,10 +29,12 @@ As of 4 November 2026, branch `main`. Kept honest: an item is "done" only when i
 
 ## Still missing — we can build these without BRHMC
 
-1. **Policy drafting on the screens.** Policies are shown from the server; new versions are loaded with `php artisan bpms:load-irr-rules` or the policy API, not from the Policies screen yet.
-2. **Creating a brand-new role from the screen** (the server supports it; the screen edits existing roles only).
-3. **The Omnibus Sworn Statement and Price Schedules** as printable forms (the portal points to the GPPB documents). Needs the official GPPB form text, which we do not have on file.
-4. **Infrastructure and Consulting** bidding documents and forms; only Goods is followed.
+Nothing. Everything that the IRR, COA, DBM and GPPB sources on file allow is built. What is left needs either an official document we do not have, a BRHMC decision, or go-live work.
+
+## Needs an official document we do not have
+
+1. **Bid Form, Price Schedules, Omnibus Sworn Statement, Bid Securing Declaration** (PBD Section VIII) as printable forms: the exact current GPPB wording. Suppliers upload their filled-in copies meanwhile.
+2. **Infrastructure and Consulting** bidding documents and forms: the GPPB PBDs for those. Only Goods is followed.
 
 ## Waiting on a BRHMC decision before building
 

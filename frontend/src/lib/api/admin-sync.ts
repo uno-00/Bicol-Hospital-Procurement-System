@@ -5,6 +5,7 @@ import { BACKEND_ON } from "@/config/env";
 import { apiGet, apiPatch, apiPost, apiPut, errorMessage } from "@/lib/api/client";
 import { officeCodeOf, officeIdOf, userIdOf } from "@/lib/api/planning-sync";
 import type { AccountStatus, RoleAssignment, UserAccount } from "@/mock/modules/admin/types";
+import { registerServerRoles } from "@/mock/access/roles";
 import { registerServerOffices } from "@/mock/people";
 import { setMockState } from "@/mock/store";
 import type { ScopeType } from "@/mock/types";
@@ -83,7 +84,12 @@ export async function refreshIdentity(): Promise<void> {
     return;
   }
 
-  const workspace = await apiGet<{ users: Row[]; offices?: Row[] }>("/admin/identity/workspace");
+  const workspace = await apiGet<{ users: Row[]; offices?: Row[]; roles?: Row[] }>("/admin/identity/workspace");
+  registerServerRoles(
+    (workspace.roles ?? [])
+      .filter((row) => text(row.code) !== API_ADMIN_ROLE)
+      .map((row) => ({ code: text(row.code), name: text(row.name), isPlatformAdmin: row.isPlatformAdmin === true, permissions: Array.isArray(row.permissions) ? (row.permissions as string[]) : [] })),
+  );
   registerServerOffices((workspace.offices ?? []).map((row) => ({ code: text(row.code), name: text(row.name), type: text(row.type), parentCode: typeof row.parentCode === "string" ? row.parentCode : null })));
   workspace.users.forEach((row) => accountKeys.set(text(row.email), Number(row.key)));
   const accounts = workspace.users.map(mapAccount);

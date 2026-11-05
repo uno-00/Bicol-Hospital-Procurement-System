@@ -70,7 +70,8 @@ final class LegalPolicyController extends Controller
 
         $validated = $request->validate([
             'parameter' => ['required', 'string', 'max:128'],
-            'value' => ['required', 'array'],
+            // Any JSON value: a number, text, true/false, a list or an object.
+            'value' => ['present'],
             'applicability' => ['nullable', 'array'],
         ]);
 

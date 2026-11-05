@@ -344,3 +344,17 @@ Steps: 1. Add an item to a BRHMC list, then **End-date** it with a reason. 2. Lo
 Expected: The ended item stays listed as ended. IRR items cannot be ended. The withdrawn holiday stays listed as withdrawn and that day counts as a working day again. Both actions are in the Audit Trail.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
+**B2-47 · New role**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Roles & Permissions → New role
+Steps: 1. Create "pharmacy_reviewer" — "Pharmacy reviewer". 2. In the editor that opens, tick "View the office hierarchy", give a reason and confirm your password. 3. Try creating the same code again (negative).
+Expected: The role is created empty, then holds the one permission. Step 3 is refused (code taken). Both changes are in the Audit Trail.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-48 · Policy version from the screen**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Policies & Rules → a BRHMC setting policy (e.g. contract.performance_rating) → New draft version
+Steps: 1. Prepare a draft with a legal source, change a rule value, effective today. 2. **Activate version** and confirm your password.
+Expected: The new version is in force with the new value; the previous version shows as superseded, not overwritten. The activation is in the Audit Trail.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+

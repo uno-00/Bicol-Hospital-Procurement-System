@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { BACKEND_ON } from "@/config/env";
-import { apiGet, apiPatch, apiPost, errorMessage } from "@/lib/api/client";
+import { apiGet, apiPatch, apiPost, apiPut, errorMessage } from "@/lib/api/client";
 import { userIdOf } from "@/lib/api/planning-sync";
 import type { Holiday, ModuleSwitch, NotificationDelivery, Policy, PolicyCategory, PolicyVersion, ReferenceList } from "@/mock/modules/admin/types";
 import { setMockState } from "@/mock/store";
@@ -244,6 +244,35 @@ export function endReferenceItem(listCode: string, itemCode: string, reason: str
 /** The holiday no longer counts on its day; it stays on record. */
 export function withdrawHoliday(id: string, reason: string): Promise<PlatformResult> {
   return run(() => apiPost(`/calendars/brhmc.default/entries/${encodeURIComponent(id)}/withdraw`, { reason }));
+}
+
+/** Rule text from the screens → the JSON value the server stores (numbers, true/false, lists, objects; text otherwise). */
+function ruleValue(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Sends a draft prepared on the Policies screen to the server: a new draft version with its legal
+ * source, each rule, then activation from its effective date (password confirmed by the dialog).
+ * The version in force is superseded, never overwritten.
+ */
+export function activatePolicyDraft(code: string, draft: { legalSource: string; sectionReference: string | null; effectiveFrom: string; rules: Array<{ parameter: string; value: string }> }): Promise<PlatformResult> {
+  return run(async () => {
+    const path = `/policies/${encodeURIComponent(code)}`;
+    const created = await apiPost<{ version_number: number }>(`${path}/versions`, { legal_source: draft.legalSource, section_reference: draft.sectionReference });
+
+    for (const rule of draft.rules) {
+      await apiPut(`${path}/versions/${created.version_number}/rules`, { parameter: rule.parameter, value: ruleValue(rule.value) });
+    }
+
+    const policy = await apiGet<{ versions?: Array<{ version_number: number; record_version: number }> }>(path);
+    const current = (policy.versions ?? []).find((version) => version.version_number === created.version_number);
+    await apiPost(`${path}/versions/${created.version_number}/activate`, { effective_from: draft.effectiveFrom }, current?.record_version);
+  });
 }
 
 export function toggleModule(code: string, enabled: boolean, reason: string): Promise<PlatformResult> {

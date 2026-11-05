@@ -12,6 +12,8 @@ import { Segmented, Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { HistoryTimeline } from "@/components/workflow/history";
 import { WorkflowActions, WorkflowStatusBadge } from "@/components/workflow/workflow-actions";
+import { activatePolicyDraft, PLATFORM_FROM_API } from "@/lib/api/admin-platform-sync";
+import { runTransition } from "@/mock/actions";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { newId, nowIso } from "@/mock/actions";
 import { DEMO_TODAY } from "@/mock/clock";
@@ -237,7 +239,27 @@ function PolicyBody({ policy }: { policy: Policy }) {
               {ruleChanges(inForce.rules, openDraft.rules).length === 0 ? <li>No rule values differ from version {inForce.version} yet.</li> : null}
             </ul>
           ) : null}
-          <WorkflowActions workflow={policyDraftWorkflow} record={openDraft} onDone={(toStatus) => (toStatus === "activated" ? activated(openDraft) : setRulesView("in_force"))} />
+          <WorkflowActions
+            workflow={policyDraftWorkflow}
+            record={openDraft}
+            onDone={(toStatus) => (toStatus === "activated" ? activated(openDraft) : setRulesView("in_force"))}
+            runAction={
+              PLATFORM_FROM_API
+                ? async (actionCode, reason) => {
+                    // Activation goes to the server; the draft itself lives on this screen until then.
+                    if (actionCode === "activate") {
+                      const outcome = await activatePolicyDraft(policy.code, { legalSource: openDraft.legalSource, sectionReference: openDraft.sectionReference, effectiveFrom: openDraft.effectiveFrom, rules: openDraft.rules });
+
+                      if (!outcome.ok) return outcome.error;
+                    }
+
+                    const local = runTransition(policyDraftWorkflow, openDraft.id, actionCode, actor, reason);
+
+                    if (!local.ok) return local.reasons.join(" ");
+                  }
+                : undefined
+            }
+          />
         </section>
       ) : canPrepare ? (
         <Button variant="secondary" icon={FilePlus2} onClick={() => setNewDraftOpen(true)}>

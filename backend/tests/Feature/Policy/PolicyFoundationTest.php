@@ -115,6 +115,10 @@ final class PolicyFoundationTest extends TestCase
             'value' => ['amount' => 2000, 'currency' => 'PHP'],
         ])->assertOk();
 
+        // Plain values (a number, text) are accepted as well, as the Policies screen sends them.
+        $this->putJson('/api/v1/policies/platform.reference/versions/2/rules', ['parameter' => 'sample_count', 'value' => 3])->assertOk();
+        $this->putJson('/api/v1/policies/platform.reference/versions/2/rules', ['parameter' => 'sample_count_missing'])->assertUnprocessable();
+
         $this->postJson(
             '/api/v1/policies/platform.reference/versions/2/activate',
             ['effective_from' => '2026-07-01'],

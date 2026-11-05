@@ -59,12 +59,14 @@ final class PolicyVersionService
         return $version;
     }
 
-    /** @param  array<string, mixed>  $value */
-    /** @param  array<string, mixed>|null  $applicability */
+    /**
+     * @param  mixed  $value  any JSON value (number, text, true/false, list or object)
+     * @param  array<string, mixed>|null  $applicability
+     */
     public function upsertRule(
         LegalPolicyVersion $version,
         string $parameter,
-        array $value,
+        mixed $value,
         ?array $applicability,
         User $actor,
         ?string $requestId,

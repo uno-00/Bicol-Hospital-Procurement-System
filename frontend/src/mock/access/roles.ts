@@ -369,6 +369,30 @@ function applyEdit(role: RoleDef, edit: RoleEdit | undefined): RoleDef {
 }
 
 /** Every role bundle in force, with any recorded edit applied. */
+/**
+ * Adds roles the server has but the built-in list does not (roles BRHMC created on the Roles screen),
+ * with the permissions the server gives them. Built-in roles are left as they are.
+ */
+export function registerServerRoles(rows: Array<{ code: string; name: string; isPlatformAdmin: boolean; permissions: string[] }>): void {
+  for (const row of rows) {
+    if (BASE_ROLES_BY_CODE.has(row.code)) {
+      continue;
+    }
+
+    const role: RoleDef = {
+      code: row.code,
+      name: row.name,
+      description: "Role created by BRHMC in BPMS.",
+      scope: "own_office",
+      isPlatformAdmin: row.isPlatformAdmin,
+      tone: "neutral",
+      permissions: [...row.permissions],
+    };
+    BASE_ROLES.push(role);
+    BASE_ROLES_BY_CODE.set(role.code, role);
+  }
+}
+
 export function allRoles(): RoleDef[] {
   const edits = new Map(roleEdits().map((edit) => [edit.roleCode, edit]));
 

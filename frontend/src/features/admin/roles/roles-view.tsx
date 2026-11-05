@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Pencil, ShieldBan, ShieldCheck, Users } from "lucide-react";
+import { Pencil, Plus, ShieldBan, ShieldCheck, Users } from "lucide-react";
+import { IDENTITY_FROM_API, useIdentityBackend } from "@/lib/api/admin-sync";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, DescriptionList } from "@/components/ui/data-display";
@@ -33,6 +34,7 @@ import { formatDateTime } from "@/lib/format";
 import { accountsHoldingRole, adminCrumbs } from "../lib";
 import { PermissionGroups, PermissionMarkers, ROW_TITLE_HOVER, RowButton } from "../ui";
 import { RoleEditModal } from "./role-edit-modal";
+import { NewRoleModal } from "./new-role-modal";
 
 const MODULES = Object.keys(MODULE_LABELS) as ModuleCode[];
 
@@ -178,6 +180,8 @@ function RoleDrawer({ stat, onClose, canSeeUsers, canManage, onEdit }: { stat: R
 }
 
 export function RolesView() {
+  useIdentityBackend();
+  const [newRoleOpen, setNewRoleOpen] = useState(false);
   const { can } = useSession();
   const accounts = useCollection<UserAccount>("userAccounts");
   const edits = useCollection<RoleOverride>("roleOverrides");
@@ -262,7 +266,15 @@ export function RolesView() {
         title="Roles & permissions"
         description="Roles are bundles of permissions; every action is also checked against office scope and the record’s status."
         breadcrumbs={adminCrumbs({ label: "Roles & permissions" })}
+        actions={
+          IDENTITY_FROM_API && can("identity.role.manage") ? (
+            <Button icon={Plus} onClick={() => setNewRoleOpen(true)}>
+              New role
+            </Button>
+          ) : undefined
+        }
       />
+      {newRoleOpen ? <NewRoleModal onClose={() => setNewRoleOpen(false)} onCreated={(code) => setEditingCode(code)} /> : null}
 
       <Alert variant="provisional" title={PROVISIONAL_ROLES_LABEL}>
         These bundles are a starting point from docs/10 §15. The real bundles come from BRHMC’s approval and delegation matrix (question C2) and will be loaded as a new approved set.
