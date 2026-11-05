@@ -119,6 +119,18 @@ The complete catalogue is derived from the documented modules, actors, workflow 
 
 **Reason.** `docs/07` §5.1 and `docs/04` ARCH-006 both require capability-based checks, and `docs/07` §6 requires that Super Administrator status confers no procurement approval authority. Neither is achievable if permissions are invented ad hoc while building screens.
 
+### ADR-018 — Starting values for BRHMC's choices (5 November 2026)
+
+**Decision.** Choices the law leaves to the Procuring Entity are BRHMC settings with a starting value taken from the IRR or, where the IRR is silent, common government practice, each shown with its source. An administrator with `policy.version.activate` changes them from BRHMC's instruction (Administration → BRHMC settings); each change is a new, audited version. `bpms:load-irr-rules` loads a starting value only where nothing is set. Rules the IRR fixes are not settings.
+
+**Reason.** BRHMC could not answer these questions; the system must work without waiting, and the answers stay changeable.
+
+### ADR-019 — Scope before the client demo (5 November 2026)
+
+**Decision.** (1) Early procurement from the Indicative APP (IRR Sec. 12, the PR-before-Final-APP path) is built after the client demo; until then procurement starts from the locked Final APP, and the Sec. 12.4 award check stays in force. (2) The public transparency portal and framework agreements (Part 2 item 23) are not in scope until the client confirms them; they are not built. Decided by the project owner.
+
+**Reason.** The client asked for the main flow; reworking the PR → CAF → bidding path days before the demo risks the flow that works and is tested.
+
 ---
 
 ## Part 2 — Open decisions
