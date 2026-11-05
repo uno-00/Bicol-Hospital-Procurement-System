@@ -30,10 +30,9 @@ As of 4 November 2026, branch `main`. Kept honest: an item is "done" only when i
 ## Still missing — we can build these without BRHMC
 
 1. **Policy drafting on the screens.** Policies are shown from the server; new versions are loaded with `php artisan bpms:load-irr-rules` or the policy API, not from the Policies screen yet.
-2. **Roles & Permissions and Offices screens** show the built-in definitions, which match the server's seeded roles and offices; editing role bundles and offices on the server is not built.
-3. **Ending a reference item or withdrawing a holiday** from the screens (adding works).
-4. **The Omnibus Sworn Statement and Price Schedules** as printable forms (the portal points to the GPPB documents).
-5. **Infrastructure and Consulting** bidding documents and forms; only Goods is followed.
+2. **Creating a brand-new role from the screen** (the server supports it; the screen edits existing roles only).
+3. **The Omnibus Sworn Statement and Price Schedules** as printable forms (the portal points to the GPPB documents). Needs the official GPPB form text, which we do not have on file.
+4. **Infrastructure and Consulting** bidding documents and forms; only Goods is followed.
 
 ## Waiting on a BRHMC decision before building
 
@@ -42,8 +41,8 @@ As of 4 November 2026, branch `main`. Kept honest: an item is "done" only when i
 ## Still missing — needs BRHMC
 
 - Their own layouts, or approval of ours, for the PR, CAF, Abstract, NOA, NTP and IAR (Batch 2, B2-14).
-- Who signs each form, and whether a recorded approval replaces a wet signature (B2-15, B2-16).
-- Values only BRHMC can set: the contract signing order, which performance security forms it accepts (Sec. 68.4 lets the Procuring Entity choose), the close-out checklist, the supplier rating method, the ranking method for project proposals (Sec. 7.7.2 does not set one), and the award criteria it uses in its bidding documents (B2-19).
+- Who signs each form and whether a recorded approval replaces a wet signature: **the administrator can now set these** (Signatories; BRHMC settings). BRHMC only gives the office orders.
+- The contract signing order, accepted security forms and supplier rating method: **settable in BRHMC settings**; BRHMC confirms the values. Still fixed in code until BRHMC answers: the close-out checklist and the award criteria in its bidding documents (B2-19).
 - Approval of the permission catalogue and the role bundles (who may assign roles, docs/10).
 - Whether they need early procurement before the final budget (B2-18).
 
