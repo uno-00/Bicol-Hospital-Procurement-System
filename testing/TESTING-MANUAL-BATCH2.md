@@ -358,3 +358,10 @@ Steps: 1. Prepare a draft with a legal source, change a rule value, effective to
 Expected: The new version is in force with the new value; the previous version shows as superseded, not overwritten. The activation is in the Audit Trail.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
+**B2-49 · Supplier bid forms (GPPB PBD)**
+Sign in as: a supplier account on the portal
+Screen: Portal → Opportunities → a posted opportunity → Forms
+Steps: 1. Tick all forms and print. 2. Change "Your kind of organization" and look at the Omnibus Sworn Statement. 3. Open an Infrastructure opportunity, if one is posted.
+Expected: Goods: Bid Form, both Price Schedules, Omnibus Sworn Statement, Bid Securing Declaration, each on its own page in the GPPB wording, with BRHMC, the project ID and title and your company filled in; no prices filled in. The sworn-statement clauses change with the organization kind. Infrastructure: the Infrastructure Bid Form ("execute the Works", "Detailed Estimates") and the Bid Securing Declaration with the table of fines; no Price Schedules.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
