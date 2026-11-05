@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { Caf, Fund } from "@/mock/modules/budget/types";
+import { signatoryFor, useSignatories } from "@/lib/api/signatory-sync";
 import { officeName, userById } from "@/mock/people";
 import { amountInWords } from "./amount-words";
 
@@ -29,7 +30,10 @@ function Signature({ caption, name, position }: { caption: string; name: string;
 
 /** The formal Certificate of Availability of Funds, as printed and signed. */
 export function CafCertificate({ caf, fund, appItemRef, replacementNo }: { caf: Caf; fund?: Fund; appItemRef?: string; replacementNo?: string }) {
+  useSignatories();
   const issuer = userById(caf.issuedById);
+  // PD 1445 Sec. 86: the Chief Accountant certifies that funds are available; the designation in force on the date issued.
+  const accountant = signatoryFor("chief_accountant", caf.issuedAt);
 
   return (
     <article className="relative mx-auto max-w-3xl overflow-hidden rounded-lg bg-white px-6 py-10 text-slate-900 shadow-card ring-1 ring-slate-200 sm:px-12 print:max-w-none print:rounded-none print:px-0 print:py-0 print:shadow-none print:ring-0">
@@ -85,11 +89,11 @@ export function CafCertificate({ caf, fund, appItemRef, replacementNo }: { caf: 
 
       <div className="mt-12 grid gap-10 sm:grid-cols-2 print:grid-cols-2">
         <Signature caption="Prepared by:" name={caf.preparedByName} position="Budget Section" />
-        <Signature caption="Certified correct:" name={issuer?.name ?? "Budget Officer"} position={issuer?.title ?? "Budget Officer"} />
+        <Signature caption="Certified correct:" name={accountant?.name ?? issuer?.name ?? "Chief Accountant"} position={accountant?.title ?? (accountant ? "Chief Accountant" : (issuer?.title ?? "Chief Accountant"))} />
       </div>
 
       <footer className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[10px] text-slate-500">
-        <span>Form layout pending BRHMC approval</span>
+        <span>Certification of availability of funds under PD 1445 Sec. 86</span>
         <span>
           {caf.number ?? caf.prNo} · Procurement Management System record
         </span>

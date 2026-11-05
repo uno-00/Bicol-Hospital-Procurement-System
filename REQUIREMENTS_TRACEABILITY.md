@@ -256,3 +256,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-STAFF-RESET | Staff forgot password by email code | IMPLEMENTED | Single-use, one hour; `UserAdministrationTest`, route sweep |
 | P0-ADMIN | Administration: policies, lists, holidays, modules, delivery log, audit on the server | IMPLEMENTED | `PlatformAdministrationTest`; policy drafting on screen not built |
 | FORM-BID | Bid Form and Bid Securing Declaration on the portal | IMPLEMENTED | PBD Section VIII wording; not browser-tested |
+| P0-SIGN | Signatories by position, from office orders | IMPLEMENTED | `SignatoryTest`; forms read them |
+| COA-60 | Purchase Request layout and numbering, COA GAM Appendix 60 | IMPLEMENTED | `WarrantyAndNumberingTest` |
+| IRR-90 | Warranty and retention at close-out, Sec. 90.1 | IMPLEMENTED | `WarrantyAndNumberingTest` |
+| IRR-42K | Procurement Monitoring Report, Sec. 42.1(k) | IMPLEMENTED | `ProcurementMonitoringReportTest` |

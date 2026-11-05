@@ -644,7 +644,17 @@ function mapContract(row: Row, c: Record<string, Row[]>, mapped: Record<string, 
       recordedByName: nameOf(variation.by) ?? "",
     })),
     completedAt: undefined,
-    closeout: closeout ? { confirmed: [], remarks: [closeout.evidence, closeout.remarks].filter(Boolean).join(" — "), preparedAt: closeout.at ?? "", preparedByName: nameOf(closeout.by) ?? "" } : null,
+    closeout: closeout
+      ? {
+          confirmed: [],
+          remarks: [closeout.evidence, closeout.remarks].filter(Boolean).join(" — "),
+          preparedAt: closeout.at ?? "",
+          preparedByName: nameOf(closeout.by) ?? "",
+          warrantyKind: closeout.warrantyKind ?? undefined,
+          warrantyUntil: closeout.warrantyUntil ?? undefined,
+          retentionPercent: closeout.retentionPercent ?? undefined,
+        }
+      : null,
     closedAt: closeout?.at ?? undefined,
     ratingMethod: row.ratingMethod ?? null,
     rating: rating ? { scores: rating.scores ?? {}, overall: rating.overall, comments: rating.remarks ?? "", ratedAt: rating.at ?? "", ratedById: userIdOf(rating.by), ratedByName: nameOf(rating.by) ?? "" } : null,

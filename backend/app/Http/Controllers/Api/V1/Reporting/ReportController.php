@@ -34,6 +34,7 @@ final class ReportController extends Controller
             'mode' => ['nullable', 'string', 'max:64'],
             'status' => ['nullable', 'string', 'max:32'],
             'within_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'semester' => ['nullable', 'integer', 'in:1,2'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d'],
             'entity_type' => ['nullable', 'string', 'max:64'],

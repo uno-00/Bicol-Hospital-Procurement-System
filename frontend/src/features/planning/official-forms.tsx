@@ -1,3 +1,4 @@
+import { signatoryFor } from "@/lib/api/signatory-sync";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { sumAmounts, toCentavos, fromCentavos } from "@/lib/decimal";
@@ -69,7 +70,16 @@ export function formatMonth(value: string | undefined): string {
 }
 
 /** A person holding a role, for the signatory blocks. */
+/** Roles whose printed name comes from Administration → Signatories when someone is designated. */
+const DESIGNATED: Record<string, string> = { hope: "hope", bac_secretariat: "bac_secretariat_head", accountant: "chief_accountant" };
+
 export function userWithRole(code: string): { name: string; title: string } | undefined {
+  const designated = DESIGNATED[code] ? signatoryFor(DESIGNATED[code]) : undefined;
+
+  if (designated) {
+    return { name: designated.name, title: designated.title };
+  }
+
   const user = USERS.find((candidate) => candidate.status === "active" && candidate.roleCodes.includes(code));
 
   return user ? { name: user.name, title: user.title } : undefined;

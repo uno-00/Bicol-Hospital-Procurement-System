@@ -280,3 +280,38 @@ Screen: Administration → Policies; Reference data; Modules; Audit trail
 Steps: 1. Open Policies and find "procurement.modes" or "contract.performance_security": the versions show the IRR section. 2. In Reference data → Calendar, add a holiday "Test holiday" on a weekday next month. 3. In Modules, try to switch off Audit (negative), then switch off and on a non-core module with a reason. 4. Open the Audit trail and find the holiday and module changes.
 Expected: Policies and lists show the IRR sources. The holiday is saved and later deadline checks treat that day as non-working. Audit cannot be switched off. The changes appear in the audit trail with your name.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-38 · Signatories**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local)
+Screen: Administration → Signatories
+Steps: 1. For **Chief Accountant**, click **Designate**: Teresita Aquino, basis "Office Order 2026-TEST-01", from today; confirm your password. 2. For **Supply and/or Property Custodian**, designate Rolando Mendoza the same way. 3. Try to designate yourself (negative: you are not in the list). 4. Designate a different person as Chief Accountant from next month.
+Expected: Each position shows its holder and basis. You cannot pick yourself. After step 4 Teresita's designation ends the day before the new one; both stay listed.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-39 · Forms use the signatories**
+Sign in as: Budget — Joselito Ramos (j.ramos@bpms.local), then Inspector — Rolando Mendoza (r.mendoza@bpms.local)
+Screen: Budget → CAFs → a CAF; Contracts → the contract → Deliveries & inspection → View IAR
+Steps: 1. Print the CAF. 2. Print the IAR.
+Expected: The CAF "Certified correct" line names the Chief Accountant from B2-38 (PD 1445 Sec. 86). The IAR acceptance names the Supply and/or Property Custodian (COA GAM Appendix 62).
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-40 · Purchase Request in the COA format**
+Sign in as: Radiology — Dr. Joel Morales (j.morales@bpms.local)
+Screen: Procurement → Purchase Requests → New, then the PR form tab
+Steps: 1. Create and submit a new PR. 2. Open the PR form tab and print it.
+Expected: The PR number is serial-month-year (e.g. 0002-11-2027). The printout follows COA GAM Appendix 60: entity name, fund cluster, office/section, PR No., responsibility center code, date, stock/property no., unit, item description, quantity, unit cost, total cost, purpose, Requested by and Approved by.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-41 · Close-out with the IRR warranty**
+Sign in as: Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Contracts → a completed contract → Close-out & rating
+Steps: 1. Record the close-out without choosing the kind of goods (negative). 2. Enter retention 6% (negative). 3. Choose "Non-expendable supplies", leave retention blank, and record the close-out.
+Expected: Steps 1 and 2 are refused with IRR Sec. 90.1. Step 3 closes the contract and shows the warranty running one year from acceptance with 1% retention.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+
+**B2-42 · Procurement Monitoring Report**
+Sign in as: HoPE — Dr. Victoria Lim (v.lim@bpms.local)
+Screen: Reports → Procurement Monitoring Report (PMR)
+Steps: 1. Run it for fiscal year 2027 (and semester 2). 2. Export to Excel.
+Expected: One row per procurement with the GPPB PMR columns and the actual dates from the records (opening, evaluation, post-qualification, NOA, contract signing, NTP, delivery), the fund, ABC and contract cost. BPMS does not submit it to the GPPB.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________

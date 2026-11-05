@@ -87,7 +87,7 @@ final class ContractImplementationController extends Controller
     public function closeout(string $contract, Request $request, ContractImplementationService $service): JsonResponse
     {
         $validated = $request->validate(['evidence_reference' => ['required', 'string', 'max:255'], 'remarks' => ['required', 'string', 'max:5000']]);
-        $service->closeOut(Contract::query()->findOrFail($contract), $validated['evidence_reference'], $validated['remarks'], $this->user($request), $this->requestId($request));
+        $service->closeOut(Contract::query()->findOrFail($contract), $validated['evidence_reference'], $validated['remarks'], $this->user($request), $this->requestId($request), $request->input('warranty_kind'), $request->filled('retention_percent') ? (string) $request->input('retention_percent') : null);
 
         return ApiResponse::data(['status' => 'closed'], status: 201);
     }

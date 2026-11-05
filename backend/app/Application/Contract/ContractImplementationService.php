@@ -329,7 +329,7 @@ final class ContractImplementationService
 
     /* ----------------------------------------------- Close-out, rating */
 
-    public function closeOut(Contract $contract, string $evidenceReference, string $remarks, User $actor, ?string $requestId): ContractCloseout
+    public function closeOut(Contract $contract, string $evidenceReference, string $remarks, User $actor, ?string $requestId, ?string $warrantyKind = null, ?string $retentionPercent = null): ContractCloseout
     {
         $this->authorize($actor, 'contract.closeout.record', $contract);
         $this->assertStatus($contract, ['completed']);
@@ -338,9 +338,11 @@ final class ContractImplementationService
             throw new BusinessValidationException('CLOSEOUT_EVIDENCE_REQUIRED', 'Close-out needs the completion evidence reference and remarks.', ['evidence_reference' => ['Required.']]);
         }
 
-        return DB::transaction(function () use ($contract, $evidenceReference, $remarks, $actor, $requestId): ContractCloseout {
+        $warranty = $this->warrantyTerms($contract, $warrantyKind, $retentionPercent);
+
+        return DB::transaction(function () use ($contract, $evidenceReference, $remarks, $actor, $requestId, $warranty): ContractCloseout {
             $locked = Contract::query()->whereKey($contract->id)->lockForUpdate()->firstOrFail();
-            $row = ContractCloseout::query()->create(['contract_id' => $locked->id, 'evidence_reference' => $evidenceReference, 'remarks' => $remarks, 'recorded_by' => $actor->id, 'recorded_at' => $this->clock->now()]);
+            $row = ContractCloseout::query()->create(['contract_id' => $locked->id, 'evidence_reference' => $evidenceReference, 'remarks' => $remarks, 'recorded_by' => $actor->id, 'recorded_at' => $this->clock->now(), ...$warranty]);
             $locked->status = 'closed';
             $locked->record_version = (int) $locked->record_version + 1;
             $locked->save();
@@ -348,6 +350,40 @@ final class ContractImplementationService
 
             return $row;
         });
+    }
+
+    /**
+     * IRR Sec. 90.1 for Goods, once `contract.warranty` is loaded: the kind (expendable or non-expendable)
+     * is required; the warranty runs at least 3 months or 1 year from the last accepted delivery; retention
+     * is 1% to 5%, 1% when not stated. Infrastructure and Consulting are not covered by Sec. 90.1 here.
+     *
+     * @return array{warranty_kind?: string, warranty_until?: string, retention_percent?: string}
+     */
+    private function warrantyTerms(Contract $contract, ?string $kind, ?string $retention): array
+    {
+        $policy = $this->policies->activeVersion('contract.warranty');
+
+        if ($policy === null || ProcurementRecords::kindOf(ProcurementActivity::query()->whereKey($contract->procurement_activity_id)->value('category')) !== 'goods') {
+            return [];
+        }
+
+        $rules = $this->policies->rules($policy);
+
+        if (! in_array($kind, ['expendable', 'non_expendable'], true)) {
+            throw new BusinessValidationException('WARRANTY_KIND_REQUIRED', 'State whether the goods are expendable or non-expendable supplies: the warranty is at least 3 months or 1 year after acceptance (IRR Sec. 90.1).', ['warranty_kind' => ['expendable', 'non_expendable']]);
+        }
+
+        $percent = ProcurementRecords::money($retention === null || $retention === '' ? (string) ($rules['retention_default_percent'] ?? '1') : $retention);
+
+        if (bccomp($percent, (string) ($rules['retention_min_percent'] ?? '1'), 2) < 0 || bccomp($percent, (string) ($rules['retention_max_percent'] ?? '5'), 2) > 0) {
+            throw new BusinessValidationException('RETENTION_OUT_OF_RANGE', 'Retention money or the special bank guarantee is 1% to 5% (IRR Sec. 90.1).', ['retention_percent' => ['Between 1 and 5.']]);
+        }
+
+        $accepted = ContractAcceptance::query()->whereIn('contract_delivery_id', ContractDelivery::query()->where('contract_id', $contract->id)->pluck('id'))->where('decision', 'accepted')->max('decided_at');
+        $from = \Carbon\CarbonImmutable::parse($accepted ?? $this->clock->now())->setTimezone('Asia/Manila');
+        $months = $kind === 'expendable' ? (int) ($rules['expendable_months'] ?? 3) : (int) ($rules['non_expendable_months'] ?? 12);
+
+        return ['warranty_kind' => $kind, 'warranty_until' => $from->addMonths($months)->format('Y-m-d'), 'retention_percent' => $percent];
     }
 
     /** @param  array<string, int|float>  $scores  criterion => score */

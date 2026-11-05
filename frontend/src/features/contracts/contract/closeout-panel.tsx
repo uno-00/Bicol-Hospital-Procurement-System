@@ -5,7 +5,7 @@ import { CheckCircle2, CircleDashed, ClipboardCheck, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/feedback";
-import { Checkbox, Field, Select, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { WorkflowActions } from "@/components/workflow/workflow-actions";
 import { PROCUREMENT_FROM_API } from "@/config/env";
@@ -259,6 +259,9 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
   const [confirmed, setConfirmed] = useState<string[]>(() => contract.closeout?.confirmed ?? []);
   const [remarks, setRemarks] = useState(() => contract.closeout?.remarks ?? "");
   const [error, setError] = useState<string | null>(null);
+  /** IRR Sec. 90.1: the kind of goods sets the warranty (3 months or 1 year); retention 1% to 5%, 1% when blank. */
+  const [warrantyKind, setWarrantyKind] = useState("");
+  const [retention, setRetention] = useState("");
 
   function toggle(code: string) {
     setConfirmed((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]));
@@ -277,7 +280,7 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
     if (PROCUREMENT_FROM_API) {
       // Recording the close-out closes the contract on the backend; the confirmed items are its evidence.
       const evidence = CLOSEOUT_MANUAL.filter((item) => confirmed.includes(item.code)).map((item) => item.label).join("; ");
-      const outcome = await closeOutContract(contract.id, { evidence: evidence || "Close-out confirmed by the Procurement Unit", remarks: remarks.trim() });
+      const outcome = await closeOutContract(contract.id, { evidence: evidence || "Close-out confirmed by the Procurement Unit", remarks: remarks.trim(), warrantyKind, retentionPercent: retention.trim() });
 
       if (!outcome.ok) {
         setError(outcome.error);
@@ -310,6 +313,25 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
           <Checkbox key={item.code} checked={confirmed.includes(item.code)} onChange={() => toggle(item.code)} label={item.label} />
         ))}
       </div>
+      {PROCUREMENT_FROM_API ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Goods delivered" htmlFor="closeout-warranty" hint="Expendable: warranty of at least 3 months; non-expendable: at least 1 year, from acceptance (IRR Sec. 90.1).">
+            <Select
+              id="closeout-warranty"
+              value={warrantyKind}
+              placeholder="Choose…"
+              onChange={(event) => setWarrantyKind(event.target.value)}
+              options={[
+                { value: "expendable", label: "Expendable supplies" },
+                { value: "non_expendable", label: "Non-expendable supplies (equipment)" },
+              ]}
+            />
+          </Field>
+          <Field label="Retention or special bank guarantee (%)" htmlFor="closeout-retention" hint="1% to 5% of the contract price; 1% when left blank.">
+            <Input id="closeout-retention" inputMode="decimal" value={retention} placeholder="1" onChange={(event) => setRetention(event.target.value)} />
+          </Field>
+        </div>
+      ) : null}
       <Field label="Close-out remarks" htmlFor="closeout-remarks" required error={error}>
         <Textarea
           id="closeout-remarks"
@@ -321,7 +343,7 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
         />
       </Field>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PendingValue>Checklist items pending BRHMC validation</PendingValue>
+        {PROCUREMENT_FROM_API ? <p className="text-xs text-slate-500">Items follow IRR Sec. 68.6 and 90.1 and COA GAM Appendix 62.</p> : <PendingValue>Checklist items pending BRHMC validation</PendingValue>}
         <Button variant={PROCUREMENT_FROM_API ? "primary" : "secondary"} icon={ClipboardCheck} onClick={() => void submit()}>
           {PROCUREMENT_FROM_API ? "Record close-out" : "Save checklist"}
         </Button>
@@ -329,6 +351,11 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
       {contract.closeout ? (
         <p className="text-xs text-slate-500">
           Last saved by {contract.closeout.preparedByName}, {formatDateTime(contract.closeout.preparedAt)}.
+        </p>
+      ) : null}
+      {contract.closeout?.warrantyUntil ? (
+        <p className="text-xs text-slate-600">
+          Warranty ({contract.closeout.warrantyKind === "expendable" ? "expendable supplies" : "non-expendable supplies"}) runs to {formatDate(contract.closeout.warrantyUntil)}; retention {contract.closeout.retentionPercent}% is released after it lapses (IRR Sec. 90.1).
         </p>
       ) : null}
     </div>

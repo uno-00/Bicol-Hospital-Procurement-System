@@ -75,6 +75,8 @@ final class NumberGenerator
             '{prefix}' => (string) ($config['prefix'] ?? $scheme->code),
             '{fiscal_year}' => (string) ($context['fiscal_year'] ?? $this->clock->now()->format('Y')),
             '{office_code}' => (string) ($context['office_code'] ?? ''),
+            // The month the number is issued, in Manila time (COA GAM Appendix 60 numbers PRs 0000-00-0000).
+            '{month}' => \Carbon\CarbonImmutable::instance($this->clock->now())->setTimezone('Asia/Manila')->format('m'),
         ];
 
         $formatted = strtr($scheme->format_template, $replacements);

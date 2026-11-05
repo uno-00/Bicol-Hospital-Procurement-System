@@ -1,5 +1,7 @@
 # What the law and standard government practice already answer
 
+**Built into BPMS on 5 November 2026:** Signatories screen; CAF, IAR and PR signers from it; the PR in the COA Appendix 60 layout and numbering; the Sec. 90.1 warranty at close-out; the DBM ranking rule; the Procurement Monitoring Report.
+
 Researched 4 November 2026 for the 14 open BRHMC questions (deployment and IT questions left out). Each answer says where it comes from. Where the rule is national, BPMS follows it by default and BRHMC only confirms; where it is truly BRHMC's choice, a default from common government practice is proposed.
 
 Sources used: the IRR of RA 12009 (GPPB consolidated 1st Edition, 30 March 2026); the COA Government Accounting Manual (GAM) form instructions; PD 1445 Sec. 86; COA Circular 2021-006; GPPB Resolution 16-2019; DBM budget call issuances; GPPB Circular 02-2020 and advisories. This is an implementation reading, not a legal opinion; BRHMC's legal office should confirm before go-live.

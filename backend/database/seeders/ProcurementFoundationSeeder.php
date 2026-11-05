@@ -69,7 +69,8 @@ final class ProcurementFoundationSeeder extends Seeder
         ] as $code => [$name, $prefix]) {
             NumberingScheme::query()->updateOrCreate(
                 ['code' => $code],
-                ['name' => $name, 'format_template' => '{prefix}-{fiscal_year}-{sequence:4}', 'scope' => 'agency', 'reset_period' => 'fiscal_year', 'config' => ['prefix' => $prefix], 'status' => 'active'],
+                // COA GAM Appendix 60 numbers a PR 0000-00-0000: serial number (one series each year), month, year.
+                ['name' => $name, 'format_template' => $code === 'procurement.pr' ? '{sequence:4}-{month}-{fiscal_year}' : '{prefix}-{fiscal_year}-{sequence:4}', 'scope' => 'agency', 'reset_period' => 'fiscal_year', 'config' => ['prefix' => $prefix], 'status' => 'active'],
             );
         }
 

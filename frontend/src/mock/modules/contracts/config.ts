@@ -118,9 +118,9 @@ export const BID_OUTCOME: Record<BidOutcome, { label: string; tone: Tone }> = {
 
 /** Close-out checklist items confirmed by the Procurement Unit (automatic checks are derived). */
 export const CLOSEOUT_MANUAL: Array<{ code: string; label: string }> = [
-  { code: "final_iar", label: "Final Inspection and Acceptance Report filed" },
-  { code: "security_release", label: "Performance security release (or retention) decided and recorded" },
-  { code: "warranty", label: "Warranty obligations noted with the end-user office" },
+  { code: "final_iar", label: "Final Inspection and Acceptance Report filed (COA GAM Appendix 62)" },
+  { code: "security_release", label: "Performance security released only after the Certificate of Final Acceptance (IRR Sec. 68.6)" },
+  { code: "warranty", label: "Warranty security posted: retention money or special bank guarantee of 1% to 5% (IRR Sec. 90.1)" },
   { code: "records", label: "Contract file complete and forwarded for records retention" },
 ];
 

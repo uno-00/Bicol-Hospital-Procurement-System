@@ -1,4 +1,4 @@
-import { Database, FileClock, GitBranch, MailCheck, Network, ScrollText, ShieldCheck, ToggleRight, UserCog } from "lucide-react";
+import { Database, FileClock, GitBranch, MailCheck, Network, PenLine, ScrollText, ShieldCheck, ToggleRight, UserCog } from "lucide-react";
 import { routes } from "@/config/routes";
 import type { NavSection } from "./types";
 
@@ -10,6 +10,7 @@ export const adminNav: NavSection = {
   items: [
     { href: routes.adminUsers, label: "Users", icon: UserCog, anyPermission: ["identity.user.view"] },
     { href: routes.adminRoles, label: "Roles & Permissions", icon: ShieldCheck, anyPermission: ["identity.role.view", "identity.permission.view"] },
+    { href: routes.adminSignatories, label: "Signatories", icon: PenLine, anyPermission: ["identity.user.view", "identity.role.assign"] },
     { href: routes.adminOffices, label: "Offices", icon: Network, anyPermission: ["identity.office.view"] },
     { href: routes.adminModules, label: "Modules", icon: ToggleRight, anyPermission: ["admin.module.view"] },
     { href: routes.adminPolicies, label: "Policies & Rules", icon: ScrollText, anyPermission: ["policy.policy.view"] },

@@ -31,7 +31,7 @@ import { FISCAL_YEARS, officeOptions, scopeLabel } from "./scope";
 
 type Row = Record<string, unknown>;
 
-const MONEY = new Set(["abc", "allocated", "reserved", "committed", "available", "payments_recorded", "indicative_amount", "final_amount", "variance"]);
+const MONEY = new Set(["contract_cost", "abc", "allocated", "reserved", "committed", "available", "payments_recorded", "indicative_amount", "final_amount", "variance"]);
 const TIMES = new Set(["bid_deadline", "next_event_at", "at", "since"]);
 
 const TEXT_FILTERS: Record<string, { label: string; hint?: string; type?: string }> = {
@@ -39,6 +39,7 @@ const TEXT_FILTERS: Record<string, { label: string; hint?: string; type?: string
   mode: { label: "Mode code", hint: "For example competitive_bidding" },
   status: { label: "Status", hint: "A stage or registration status code" },
   within_days: { label: "Expiring within (days)", type: "number" },
+  semester: { label: "Semester", hint: "1 (January–June) or 2 (July–December)", type: "number" },
   date_from: { label: "From", type: "date" },
   date_to: { label: "To", type: "date" },
   entity_type: { label: "Record type", hint: "For example procurement_activity" },
@@ -75,7 +76,7 @@ function cellText(key: string, value: unknown): string {
 }
 
 /** Reports for one fiscal year: without a year the backend uses the current calendar year. */
-const ONE_YEAR = new Set(["ppmp_app_variance", "budget_utilization"]);
+const ONE_YEAR = new Set(["ppmp_app_variance", "budget_utilization", "procurement_monitoring"]);
 
 function initialFilters(params: { get: (key: string) => string | null }, code: string): Record<string, string> {
   const filters: Record<string, string> = {};

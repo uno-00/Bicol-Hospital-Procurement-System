@@ -514,9 +514,9 @@ export function recordVariation(contractId: string, variation: { type: string; d
   });
 }
 
-export function closeOutContract(contractId: string, closeout: { evidence: string; remarks: string }): Promise<ProcurementResult> {
+export function closeOutContract(contractId: string, closeout: { evidence: string; remarks: string; warrantyKind?: string; retentionPercent?: string }): Promise<ProcurementResult> {
   return run(async () => {
-    await apiPost(`/contracts/${contractId}/closeout`, { evidence_reference: closeout.evidence, remarks: closeout.remarks });
+    await apiPost(`/contracts/${contractId}/closeout`, { evidence_reference: closeout.evidence, remarks: closeout.remarks, warranty_kind: closeout.warrantyKind || null, retention_percent: closeout.retentionPercent || null });
   });
 }
 

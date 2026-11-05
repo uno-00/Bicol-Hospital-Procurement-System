@@ -44,11 +44,11 @@ final class ReportsTest extends ProcurementTestCase
     public function the_catalog_and_exports_follow_permissions(): void
     {
         $proponentCatalog = $this->as($this->proponent)->getJson('/api/v1/reports')->assertOk()->json('data.reports');
-        $this->assertSame(['procurement_pipeline', 'ppmp_app_variance'], array_column($proponentCatalog, 'code'));
+        $this->assertSame(['procurement_pipeline', 'procurement_monitoring', 'ppmp_app_variance'], array_column($proponentCatalog, 'code'));
         $this->assertSame([], $proponentCatalog[0]['exports']);
 
         $auditorCatalog = $this->as($this->auditor)->getJson('/api/v1/reports')->assertOk()->json('data.reports');
-        $this->assertCount(6, $auditorCatalog);
+        $this->assertCount(7, $auditorCatalog);
         $this->assertSame(['csv', 'xlsx', 'pdf'], $auditorCatalog[0]['exports']);
 
         $this->as($this->proponent)->getJson('/api/v1/reports/budget_utilization')->assertForbidden();

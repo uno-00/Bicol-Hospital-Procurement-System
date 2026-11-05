@@ -274,7 +274,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 Sign in as: Radiology — Dr. Joel Morales (j.morales@bpms.local)
 Screen: Procurement → Purchase Requests → New
 Steps: 1. Start the PR again from "Digital radiography upgrade". 2. Purpose "Upgrade of the radiography room to digital." One line: "Digital radiography system", specification "Flat-panel detector, 43 x 43 cm", unit "lot", quantity 1, unit cost 4,800,000.00. 3. Save it. Open the **Documents** tab, upload any PDF and choose the type "Terms of Reference / specifications". 4. Click **Submit PR**.
-Expected: A PR number (PR-2027-…) is shown; the status is Submitted.
+Expected: A PR number in the COA format serial-month-year (e.g. 0001-11-2027) is shown; the status is Submitted.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P3-04 · Another office cannot act on the PR (negative)**

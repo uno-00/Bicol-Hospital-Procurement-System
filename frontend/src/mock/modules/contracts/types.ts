@@ -252,6 +252,10 @@ export interface Closeout {
   remarks: string;
   preparedAt: string;
   preparedByName: string;
+  /** Connected mode: IRR Sec. 90.1 warranty recorded at close-out. */
+  warrantyKind?: string;
+  warrantyUntil?: string;
+  retentionPercent?: string;
 }
 
 export interface PerformanceRating {

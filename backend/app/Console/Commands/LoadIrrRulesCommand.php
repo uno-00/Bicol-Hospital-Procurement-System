@@ -152,6 +152,21 @@ final class LoadIrrRulesCommand extends Command
                 'contract_signing_days' => 10,
                 'opening_to_award_days' => 60,
             ]);
+            // Sec. 90.1: the warranty for Goods and its retention money or special bank guarantee.
+            $this->policy($versions, $audit, $actor, $from, 'contract.warranty', 'Sec. 90.1', [
+                'expendable_months' => 3,
+                'non_expendable_months' => 12,
+                'retention_min_percent' => '1',
+                'retention_max_percent' => '5',
+                'retention_default_percent' => '1',
+            ]);
+            // The DBM budget call asks agencies to rank every proposal, no two with the same rank. Not IRR text:
+            // its source says so. The HoPE's selection after the ranking is recorded with reasons (Phase 1).
+            $this->policy($versions, $audit, $actor, $from, 'planning.ranking_method', null, [
+                'ties_allowed' => false,
+                'score_required' => false,
+                'hope_may_deviate_from_order' => false,
+            ], 'DBM budget call (National Budget Memorandum): prioritization or ranking of programs/projects, no two with the same rank');
             // Sec. 56.2: the minimum bid security, as a percentage of the ABC; a Bid Securing Declaration is also allowed.
             $this->policy($versions, $audit, $actor, $from, 'bidding.bid_security', 'Sec. 56.2', [
                 'rates' => ['cash' => '2', 'bank' => '5', 'surety' => '5'],
@@ -180,9 +195,9 @@ final class LoadIrrRulesCommand extends Command
     }
 
     /** @param array<string, mixed> $rules */
-    private function policy(PolicyVersionService $versions, AuditEventRecorder $audit, User $actor, CarbonImmutable $from, string $code, string $section, array $rules): void
+    private function policy(PolicyVersionService $versions, AuditEventRecorder $audit, User $actor, CarbonImmutable $from, string $code, ?string $section, array $rules, ?string $otherSource = null): void
     {
-        $source = self::IRR.', '.$section;
+        $source = $otherSource ?? self::IRR.', '.$section;
         $policy = LegalPolicy::query()->firstOrCreate(['code' => $code], ['title' => $code, 'status' => 'active']);
         $active = LegalPolicyVersion::query()->where('legal_policy_id', $policy->id)->where('status', PolicyVersionStatus::Active)->first();
 

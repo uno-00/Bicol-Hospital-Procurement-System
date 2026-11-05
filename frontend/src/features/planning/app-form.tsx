@@ -1,3 +1,4 @@
+import { useSignatories } from "@/lib/api/signatory-sync";
 import { cn } from "@/lib/cn";
 import { sumAmounts } from "@/lib/decimal";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -111,6 +112,8 @@ export function AppPrintForm({
   recommendedBy?: AppFormSigner;
   approvedBy?: AppFormSigner;
 }) {
+  // Signatures follow Administration → Signatories when designated.
+  useSignatories();
   const updated = version > 1;
 
   return (

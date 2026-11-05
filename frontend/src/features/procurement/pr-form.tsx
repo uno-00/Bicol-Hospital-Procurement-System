@@ -1,15 +1,16 @@
 "use client";
 
 import { formatMoney, formatNumber } from "@/lib/format";
+import { signatoryFor, useSignatories } from "@/lib/api/signatory-sync";
 import type { PurchaseRequest } from "@/mock/modules/procurement/types";
-import { officeName } from "@/mock/people";
+import { officeById, officeName } from "@/mock/people";
 import { formatLongDate } from "@/features/contracts/format";
 import { lineTotal } from "./pr-logic";
 
 const CELL = "border border-slate-500 px-2 py-1 align-top text-[12px]";
 const HEAD = `${CELL} bg-slate-100 text-center font-semibold print:bg-transparent`;
 
-function Signer({ caption, name, designation, date }: { caption: string; name?: string; designation?: string; date?: string }) {
+function Signer({ caption, name, designation }: { caption: string; name?: string; designation?: string }) {
   return (
     <td className={`${CELL} w-1/2`}>
       <p className="font-semibold">{caption}</p>
@@ -20,27 +21,25 @@ function Signer({ caption, name, designation, date }: { caption: string; name?: 
         <dd className="border-b border-slate-400 font-semibold uppercase">{name ?? ""}</dd>
         <dt>Designation:</dt>
         <dd className="border-b border-slate-400">{designation ?? ""}</dd>
-        <dt>Date:</dt>
-        <dd className="border-b border-slate-400">{date ? formatLongDate(date) : ""}</dd>
       </dl>
     </td>
   );
 }
 
 /**
- * The Purchase Request as a printed form: entity and office, PR number and date, the item
- * lines with unit cost and total, the purpose, and the Requested by / Approved by blocks.
- * GPPB issues no standard PR form, so this layout is the system's own and is pending BRHMC
- * approval (docs/09 item 24).
+ * The Purchase Request in the layout of COA Government Accounting Manual Appendix 60: entity name,
+ * fund cluster, office/section, PR No. and date, responsibility center code; stock/property no., unit,
+ * item description, quantity, unit cost and total cost; purpose; Requested by and Approved by. The
+ * approving official is the one designated in Administration → Signatories on the approval date.
  */
 export function PurchaseRequestForm({ pr, requesterTitle, approverTitle }: { pr: PurchaseRequest; requesterTitle?: string; approverTitle?: string }) {
+  useSignatories();
+  const approver = signatoryFor("pr_approver", pr.approvedAt);
+
   return (
     <article className="mx-auto max-w-3xl font-serif text-slate-900">
-      <header className="text-center">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-slate-600">Republic of the Philippines · Department of Health</p>
-        <p className="mt-1 text-lg font-bold uppercase">Bicol Regional Hospital and Medical Center</p>
-        <h2 className="mt-3 text-base font-bold uppercase tracking-widest">Purchase Request</h2>
-      </header>
+      <p className="text-right text-[10px] italic text-slate-600">Appendix 60</p>
+      <h2 className="text-center text-base font-bold uppercase tracking-widest">Purchase Request</h2>
 
       <table className="mt-4 w-full border-collapse">
         <tbody>
@@ -49,32 +48,35 @@ export function PurchaseRequestForm({ pr, requesterTitle, approverTitle }: { pr:
               <span className="font-semibold">Entity Name:</span> Bicol Regional Hospital and Medical Center
             </td>
             <td className={CELL} colSpan={3}>
-              <span className="font-semibold">Fund:</span> {pr.fundSource}
+              <span className="font-semibold">Fund Cluster:</span> {pr.fundSource}
             </td>
           </tr>
           <tr>
-            <td className={CELL} colSpan={3}>
-              <span className="font-semibold">Office/Section:</span> {officeName(pr.officeId)}
+            <td className={CELL} colSpan={2}>
+              <span className="font-semibold">Office/Section:</span>
+              <br />
+              {officeName(pr.officeId)}
             </td>
-            <td className={CELL} colSpan={3}>
+            <td className={CELL} colSpan={2}>
               <span className="font-semibold">PR No.:</span> {pr.number}
               <br />
+              <span className="font-semibold">Responsibility Center Code:</span> {officeById(pr.officeId)?.code ?? ""}
+            </td>
+            <td className={CELL} colSpan={2}>
               <span className="font-semibold">Date:</span> {formatLongDate(pr.submittedAt ?? pr.createdAt)}
-              <br />
-              <span className="font-semibold">Final PPMP item:</span> {pr.ppmpItemRef}
             </td>
           </tr>
           <tr>
-            <th className={HEAD}>Item No.</th>
+            <th className={HEAD}>Stock/ Property No.</th>
             <th className={HEAD}>Unit</th>
             <th className={HEAD}>Item Description</th>
             <th className={HEAD}>Quantity</th>
             <th className={HEAD}>Unit Cost</th>
             <th className={HEAD}>Total Cost</th>
           </tr>
-          {pr.lineItems.map((line, index) => (
+          {pr.lineItems.map((line) => (
             <tr key={line.id} className="break-inside-avoid">
-              <td className={`${CELL} text-center`}>{index + 1}</td>
+              <td className={`${CELL} text-center`} />
               <td className={`${CELL} text-center`}>{line.unit}</td>
               <td className={CELL}>
                 <p className="font-medium">{line.description}</p>
@@ -102,13 +104,13 @@ export function PurchaseRequestForm({ pr, requesterTitle, approverTitle }: { pr:
       <table className="w-full border-collapse break-inside-avoid">
         <tbody>
           <tr>
-            <Signer caption="Requested by:" name={pr.requestedByName} designation={requesterTitle} date={pr.submittedAt} />
-            <Signer caption="Approved by:" name={pr.approvedByName} designation={pr.approvedByName ? approverTitle : undefined} date={pr.approvedAt} />
+            <Signer caption="Requested by:" name={pr.requestedByName} designation={requesterTitle} />
+            <Signer caption="Approved by:" name={approver?.name ?? pr.approvedByName} designation={approver?.title ?? (pr.approvedByName ? approverTitle : undefined)} />
           </tr>
         </tbody>
       </table>
       <p className="mt-6 border-t border-slate-200 pt-2 text-[10px] leading-snug text-slate-500">
-        Printed from the BPMS. GPPB issues no standard Purchase Request form; this layout is pending BRHMC approval. Signatures are applied on paper.
+        Printed from the BPMS in the layout of the COA Government Accounting Manual, Appendix 60. Final PPMP item {pr.ppmpItemRef}. Signatures are applied on paper.
       </p>
     </article>
   );

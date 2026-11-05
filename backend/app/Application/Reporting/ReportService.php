@@ -76,6 +76,17 @@ final class ReportService
                 'filters' => ['fiscal_year', 'office_code', 'category', 'mode', 'status'],
                 'columns' => $c(['reference' => 'Reference', 'title' => 'Title', 'office' => 'Office', 'stage' => 'Stage', 'mode' => 'Mode', 'abc' => 'ABC', 'bid_deadline' => 'Bid deadline', 'next_event' => 'Next scheduled', 'next_event_at' => 'Next date', 'suspended' => 'Suspended']),
             ],
+            'procurement_monitoring' => [
+                'title' => 'Procurement Monitoring Report (PMR)', 'permission' => 'report.operational.run',
+                'description' => 'The semestral report the HoPE approves and submits to the GPPB (IRR Sec. 42.1(k)), in the columns of the GPPB PMR form: each procurement with the actual dates of its activities, its fund, ABC and contract cost. Dates come from the recorded events; a blank means not yet done. Submission to the GPPB is done by staff.',
+                'filters' => ['fiscal_year', 'semester', 'office_code'],
+                'columns' => $c([
+                    'reference' => 'Code (PAP)', 'project' => 'Procurement Project', 'end_user' => 'PMO/End-User', 'early_procurement' => 'Early Procurement Activity?', 'mode' => 'Mode of Procurement',
+                    'pre_procurement' => 'Pre-Proc Conference', 'posting' => 'Ads/Post of IB', 'prebid' => 'Pre-bid Conf', 'eligibility' => 'Eligibility Check', 'opening' => 'Sub/Open of Bids',
+                    'evaluation' => 'Bid Evaluation', 'post_qualification' => 'Post Qual', 'noa' => 'Notice of Award', 'contract_signing' => 'Contract Signing', 'ntp' => 'Notice to Proceed',
+                    'delivery' => 'Delivery/Completion/Acceptance', 'fund' => 'Source of Funds', 'abc' => 'ABC', 'contract_cost' => 'Contract Cost', 'remarks' => 'Remarks',
+                ]),
+            ],
             'ppmp_app_variance' => [
                 'title' => 'Indicative APP vs Final APP variance', 'permission' => 'report.operational.run',
                 'description' => 'Per project: the Indicative APP amount against the Final APP amount, added, dropped or changed (FR-RPT-007).',
@@ -154,6 +165,7 @@ final class ReportService
 
         $rows = match ($code) {
             'procurement_pipeline' => $this->pipeline($filters, $inScope, $officeFilter),
+            'procurement_monitoring' => $this->monitoring($filters, $inScope, $officeFilter),
             'ppmp_app_variance' => $this->variance($filters, $inScope, $officeFilter),
             'budget_utilization' => $this->utilization($filters, $inScope, $officeFilter),
             'supplier_compliance' => $this->supplierCompliance($filters),
@@ -241,6 +253,56 @@ final class ReportService
                     'reference' => $a->business_number, 'title' => $a->title, 'office' => Office::query()->whereKey($a->office_id)->value('code'), 'stage' => $a->workflowInstance->current_state,
                     'mode' => $a->mode_label, 'abc' => (string) $a->abc, 'bid_deadline' => $this->activities->eventAt($a, 'deadline')?->toIso8601String(),
                     'next_event' => $next?->label, 'next_event_at' => $next?->planned_at?->toIso8601String(), 'suspended' => $a->suspended_at !== null,
+                ];
+            })->values()->all();
+    }
+
+    /**
+     * The GPPB PMR: one row per procurement activity of the fiscal year (and semester, by the month the
+     * activity was opened), with the date of each activity from the records: calendar events held, the
+     * bid opening, the evaluation and post-qualification transitions, the NOA, the last contract
+     * signature, the NTP and the last accepted delivery.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function monitoring(array $filters, callable $inScope, ?int $officeFilter): array
+    {
+        $year = (int) ($filters['fiscal_year'] ?? $this->clock->now()->format('Y'));
+        $semester = isset($filters['semester']) ? (int) $filters['semester'] : null;
+        $day = static fn ($at): ?string => $at === null ? null : CarbonImmutable::parse($at)->setTimezone('Asia/Manila')->format('Y-m-d');
+
+        return ProcurementActivity::query()->with('workflowInstance')->where('fiscal_year', $year)->orderBy('business_number')->get()
+            ->filter(function ($a) use ($inScope, $officeFilter, $semester): bool {
+                $month = (int) CarbonImmutable::parse($a->created_at)->setTimezone('Asia/Manila')->format('n');
+
+                return $inScope((int) $a->office_id) && ($officeFilter === null || (int) $a->office_id === $officeFilter)
+                    && ($semester === null || ($semester === 1 ? $month <= 6 : $month > 6));
+            })
+            ->map(function (ProcurementActivity $a) use ($day): array {
+                $event = function (string $type) use ($a, $day): ?string {
+                    $row = ProcurementCalendarEvent::query()->where('procurement_activity_id', $a->id)->where('type', $type)->where('status', '!=', 'cancelled')->orderBy('planned_at')->first();
+
+                    return $day($row?->actual_at ?? ($row?->status === 'held' ? $row?->planned_at : null));
+                };
+                $transition = fn (string $code): ?string => $day(\App\Models\WorkflowTransitionHistory::query()->where('workflow_instance_id', $a->workflow_instance_id)->where('transition_code', $code)->orderByDesc('occurred_at')->value('occurred_at'));
+                $opened = $day(\App\Models\BidOpening::query()->where('procurement_activity_id', $a->id)->value('opened_at'));
+                $award = \App\Models\Award::query()->where('procurement_activity_id', $a->id)->orderByDesc('created_at')->first();
+                $contract = \App\Models\Contract::query()->where('procurement_activity_id', $a->id)->first();
+                $accepted = $contract === null ? null : \App\Models\ContractAcceptance::query()->whereIn('contract_delivery_id', \App\Models\ContractDelivery::query()->where('contract_id', $contract->id)->pluck('id'))->where('decision', 'accepted')->max('decided_at');
+                $posted = \App\Models\ProcurementPosting::query()->where('procurement_activity_id', $a->id)->orderBy('posted_on')->value('posted_on');
+                $fund = \App\Models\Caf::query()->whereKey($a->caf_id)->value('fund_id');
+
+                return [
+                    'reference' => $a->business_number, 'project' => $a->title, 'end_user' => Office::query()->whereKey($a->office_id)->value('name'),
+                    // BPMS procures from the locked Final APP (Sec. 12.4), so no activity here is early procurement.
+                    'early_procurement' => 'No', 'mode' => $a->mode_label,
+                    'pre_procurement' => $event('pre_procurement'), 'posting' => $day($posted), 'prebid' => $event('prebid'),
+                    'eligibility' => $opened, 'opening' => $opened, 'evaluation' => $transition('rank'), 'post_qualification' => $transition('recommend'),
+                    'noa' => $day($award?->noa_issued_at), 'contract_signing' => $contract === null ? null : $day(\App\Models\ContractSignature::query()->where('contract_id', $contract->id)->max('signed_at')),
+                    'ntp' => $day($contract?->ntp_issued_at), 'delivery' => $day($accepted),
+                    'fund' => $fund === null ? null : \App\Models\Fund::query()->whereKey($fund)->value('title'),
+                    'abc' => (string) $a->abc, 'contract_cost' => $contract === null ? null : (string) $contract->amount,
+                    'remarks' => $a->workflowInstance->current_state,
                 ];
             })->values()->all();
     }

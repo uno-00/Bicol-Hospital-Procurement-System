@@ -20,6 +20,7 @@ export function adminCrumbs(...items: Crumb[]): Crumb[] {
 export const ADMIN_AREAS = [
   { href: routes.adminUsers, label: "Users", description: "Staff accounts, role assignments and sign-in activity.", anyPermission: ["identity.user.view"] },
   { href: routes.adminRoles, label: "Roles & Permissions", description: "Role bundles, the role × module matrix and the permission catalogue.", anyPermission: ["identity.role.view", "identity.permission.view"] },
+  { href: routes.adminSignatories, label: "Signatories", description: "Who signs as each position on the printed forms, from the office orders.", anyPermission: ["identity.user.view", "identity.role.assign"] },
   { href: routes.adminOffices, label: "Offices", description: "Office hierarchy, heads and who can see which records.", anyPermission: ["identity.office.view"] },
   { href: routes.adminModules, label: "Modules", description: "Which modules are switched on.", anyPermission: ["admin.module.view"] },
   { href: routes.adminPolicies, label: "Policies & Rules", description: "Effective-dated legal policy versions and their rules.", anyPermission: ["policy.policy.view"] },

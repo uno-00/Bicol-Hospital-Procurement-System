@@ -78,6 +78,14 @@ Route::prefix('v1')
 
             Route::get('/directory', [UserAdministrationController::class, 'directory']);
 
+            Route::get('/signatories', [\App\Http\Controllers\Api\V1\Identity\SignatoryController::class, 'index']);
+
+            Route::post('/admin/signatories', [\App\Http\Controllers\Api\V1\Identity\SignatoryController::class, 'store'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.role.assign,identity', 'stepup:identity.role.assign', 'module.enabled:identity']);
+
+            Route::post('/admin/signatories/{designation}/end', [\App\Http\Controllers\Api\V1\Identity\SignatoryController::class, 'end'])
+                ->middleware(['throttle:sensitive', 'authorize:identity.role.assign,identity', 'stepup:identity.role.assign', 'module.enabled:identity']);
+
             Route::get('/admin/identity/workspace', [UserAdministrationController::class, 'workspace'])
                 ->middleware(['authorize:identity.user.view,identity', 'module.enabled:identity']);
 
