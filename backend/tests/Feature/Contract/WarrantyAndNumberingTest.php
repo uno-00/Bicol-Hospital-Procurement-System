@@ -25,7 +25,9 @@ final class WarrantyAndNumberingTest extends ProcurementTestCase
         $closeout = fn (array $extra) => $this->as($this->procurementOfficer)->postJson("{$base}/closeout", ['evidence_reference' => 'Certificate of final acceptance', 'remarks' => 'Done.', ...$extra]);
         $closeout([])->assertUnprocessable()->assertJsonPath('error.code', 'WARRANTY_KIND_REQUIRED');
         $closeout(['warranty_kind' => 'non_expendable', 'retention_percent' => '6'])->assertUnprocessable()->assertJsonPath('error.code', 'RETENTION_OUT_OF_RANGE');
-        $closeout(['warranty_kind' => 'non_expendable'])->assertCreated();
+        // The close-out checklist (IRR Sec. 68.6 and 90.1 starting values): every item confirmed.
+        $closeout(['warranty_kind' => 'non_expendable', 'checklist' => ['final_acceptance']])->assertUnprocessable()->assertJsonPath('error.code', 'CLOSEOUT_CHECKLIST_INCOMPLETE');
+        $closeout(['warranty_kind' => 'non_expendable', 'checklist' => ['final_acceptance', 'warranty_security', 'performance_security']])->assertCreated();
 
         $row = ContractCloseout::query()->where('contract_id', $flow['contract'])->sole();
         $this->assertSame('1.00', (string) $row->retention_percent);

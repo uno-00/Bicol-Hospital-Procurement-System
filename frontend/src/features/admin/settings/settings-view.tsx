@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Alert } from "@/components/ui/feedback";
-import { Checkbox, Field, Input, Select } from "@/components/ui/form";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
@@ -35,6 +35,7 @@ function describe(setting: BrhmcSetting): string {
       "contract.performance_security_forms": "Not set: every form the IRR allows is accepted (Sec. 68.4).",
       "contract.signature_ladder": "Not set: the supplier signs, then the HoPE.",
       "contract.performance_rating": "Not set: no supplier rating is asked at close-out.",
+      "contract.closeout_checklist": "Not set: no checklist is asked at close-out.",
     }[setting.code] ?? "Not set.";
   }
 
@@ -47,6 +48,8 @@ function describe(setting: BrhmcSetting): string {
       return ((v.steps as string[]) ?? []).map((s) => SIGNERS[s] ?? s).join(" → ");
     case "contract.performance_rating":
       return `${((v.criteria as string[]) ?? []).join(", ")} · scale 1–${String(v.scale_max)}`;
+    case "contract.closeout_checklist":
+      return Object.values((v.items as Record<string, string>) ?? {}).join(" · ");
     default:
       return JSON.stringify(v);
   }
@@ -60,6 +63,7 @@ function ChangeModal({ setting, onClose }: { setting: BrhmcSetting; onClose: () 
   const [steps, setSteps] = useState<string[]>((v.steps as string[]) ?? ["supplier", "hope"]);
   const [criteria, setCriteria] = useState(((v.criteria as string[]) ?? ["quality", "timeliness", "compliance"]).join(", "));
   const [scale, setScale] = useState(String(v.scale_max ?? 5));
+  const [items, setItems] = useState(Object.entries((v.items as Record<string, string>) ?? {}).map(([code, label]) => `${code}: ${label}`).join("\n"));
   const [basis, setBasis] = useState("");
   const [from, setFrom] = useState(new Date().toISOString().slice(0, 10));
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +77,19 @@ function ChangeModal({ setting, onClose }: { setting: BrhmcSetting; onClose: () 
         return { forms };
       case "contract.signature_ladder":
         return { steps };
+      case "contract.closeout_checklist":
+        return {
+          items: Object.fromEntries(
+            items
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((line) => {
+                const at = line.indexOf(":");
+                return at > 0 ? [line.slice(0, at).trim(), line.slice(at + 1).trim()] : [line.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "item", line];
+              }),
+          ),
+        };
       default:
         return { criteria: criteria.split(",").map((c) => c.trim()).filter(Boolean), scale_max: Number(scale) };
     }
@@ -134,6 +151,11 @@ function ChangeModal({ setting, onClose }: { setting: BrhmcSetting; onClose: () 
                 <Checkbox key={key} label={steps.includes(key) ? `${steps.indexOf(key) + 1}. ${label}` : label} checked={steps.includes(key)} onChange={() => setSteps(toggle(steps, key))} />
               ))}
             </div>
+          ) : null}
+          {setting.code === "contract.closeout_checklist" ? (
+            <Field label="Items, one per line" htmlFor="set-items" required hint="code: description, e.g. final_acceptance: Certificate of Final Acceptance issued">
+              <Textarea id="set-items" rows={6} value={items} onChange={(event) => setItems(event.target.value)} />
+            </Field>
           ) : null}
           {setting.code === "contract.performance_rating" ? (
             <>

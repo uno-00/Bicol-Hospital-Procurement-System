@@ -182,6 +182,26 @@ final class LoadIrrRulesCommand extends Command
                     ['up_to' => null, 'amount' => '5000000.00'],
                 ],
             ]);
+            // Sec. 49.2: the BAC chooses the award criterion of each project at the pre-procurement conference;
+            // LCRB for Goods and Infrastructure decided on eligibility, responsiveness and the lowest price.
+            $this->policy($versions, $audit, $actor, $from, 'bidding.evaluation_method', 'Sec. 49.2, 58.2 and 63', [
+                'award_criteria' => ['LCRB', 'MEARB', 'MARB', 'HRRB'],
+                'chosen_by' => 'bac_at_pre_procurement_conference',
+                'ranking' => 'responsive_bids_only',
+            ]);
+
+            // Starting values for the choices the law leaves to BRHMC (Administration → BRHMC settings), so
+            // nothing waits on an answer. Loaded only where nothing is set yet: a BRHMC decision is never replaced.
+            $this->startingValue($versions, $audit, $actor, $from, 'platform.signature_method', ['method' => 'wet'], 'BPMS starting value: approvals recorded in BPMS, printed forms signed on paper; change in BRHMC settings');
+            $this->startingValue($versions, $audit, $actor, $from, 'contract.performance_security_forms', ['forms' => ['cash', 'bank', 'surety']], 'IRR of RA No. 12009, Sec. 68.4: every form the IRR allows; change in BRHMC settings');
+            $this->startingValue($versions, $audit, $actor, $from, 'contract.signature_ladder', ['steps' => ['supplier', 'hope']], 'IRR of RA No. 12009, Sec. 66 and the PBD Contract Form: the supplier, then the HoPE; change in BRHMC settings');
+            $this->startingValue($versions, $audit, $actor, $from, 'contract.performance_rating', ['criteria' => ['quality', 'timeliness', 'compliance'], 'scale_max' => 5], 'BPMS starting value (no national rating method for Goods; common government practice): quality, timeliness, compliance, 1 to 5; change in BRHMC settings');
+            $this->startingValue($versions, $audit, $actor, $from, 'contract.closeout_checklist', ['items' => [
+                'final_acceptance' => 'All deliveries inspected and accepted; Certificate of Final Acceptance issued',
+                'warranty_security' => 'Warranty security in place: retention money or special bank guarantee of 1% to 5% (IRR Sec. 90.1; Goods)',
+                'performance_security' => 'Performance security released only after the Certificate of Final Acceptance, with no claims filed against it (IRR Sec. 68.6)',
+            ]], 'IRR of RA No. 12009, Sec. 68.6 and 90.1; change in BRHMC settings');
+
             $this->list($audit, $actor, $from, 'procurement.modes', 'Modes of procurement', 'Sec. 26.1', self::MODES);
 
             foreach (self::LISTS as $code => [$name, $section, $items]) {
@@ -192,6 +212,25 @@ final class LoadIrrRulesCommand extends Command
         $this->info('IRR rules in force from '.$from->toDateString().'.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * A starting value for a BRHMC setting: loaded only when the setting has no version in force, so a
+     * value BRHMC set (or a test stand-in) is never replaced.
+     *
+     * @param  array<string, mixed>  $rules
+     */
+    private function startingValue(PolicyVersionService $versions, AuditEventRecorder $audit, User $actor, CarbonImmutable $from, string $code, array $rules, string $source): void
+    {
+        $policy = LegalPolicy::query()->where('code', $code)->first();
+
+        if ($policy !== null && LegalPolicyVersion::query()->where('legal_policy_id', $policy->id)->where('status', PolicyVersionStatus::Active)->exists()) {
+            $this->line("  setting {$code}: already set");
+
+            return;
+        }
+
+        $this->policy($versions, $audit, $actor, $from, $code, null, $rules, $source);
     }
 
     /** @param array<string, mixed> $rules */

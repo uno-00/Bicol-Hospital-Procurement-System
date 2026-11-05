@@ -78,13 +78,13 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P2-007 | Final PPMP and WFP | IMPLEMENTED | Built from the locked Indicative APP; within allocation in total and per fund; revision versions: `BudgetPhase2Test` |
 | P2-008 | Final Consolidated APP | IMPLEMENTED | From current approved Final PPMPs; HoPE approval; stale sources blocked: `BudgetPhase2Test` |
 | P2-009 | Final APP lock | IMPLEMENTED | Content hash on lock; locked versions protected by database triggers: `BudgetPhase2Test` |
-| P2-010 | Supplemental APP path | BLOCKED | Legal trigger and authority unresolved — decision register Part 2 item 12 |
+| P2-010 | Supplemental APP path | IMPLEMENTED | IRR Sec. 7.9: PPMPs may be added or changed as often as necessary; the BAC Secretariat incorporates them into the APP, recommended by the BAC and approved by the HoPE. BPMS: Final PPMP revision, then a new Final APP version superseding the locked one, approved by the HoPE: `BudgetPhase2Test` (new version), `PpmpDivisionAndRevisionTest` |
 
 ## P2.5 — Prerequisites for procurement
 | ID | Requirement | Status | Evidence / Test |
 |---|---|---|---|
 | P25-001 | Supplier registration | IMPLEMENTED | Self-registration on the supplier guard, BAC Secretariat approve / return / reject with reason, append-only status events: `ProcurementPhase3Test`, e2e Phase 3. Email verification and password reset: see P4-002 |
-| P25-002 | Supplier document upload with expiry tracking | BLOCKED | Upload with malware scan, supersession, validity date and validation decision are built and tested. The required-document list is reference data `supplier.required_documents`, which BRHMC has not given (questions A9); until it is loaded, no supplier can be approved or bid. Expiry reminders: see P4-011 |
+| P25-002 | Supplier document upload with expiry tracking | IMPLEMENTED | Upload with malware scan, supersession, validity date and validation decision. The required list `supplier.required_documents` is loaded from IRR Sec. 20 and 52.1 (PhilGEPS Certificate of Registration, Platinum) by `bpms:load-irr-rules`; BRHMC may add items in Reference Data. Expiry reminders: see P4-011 |
 | P25-003 | Supplier eligibility status | IMPLEMENTED | Eligible / suspended / blacklisted with reason and reference, independent of any one bid; checked at bid submission and award: `ProcurementPhase3Test` |
 | P25-004 | MYCA records | IMPLEMENTED | Request, endorse, record issuance with evidence and validity window; never claims DBM issued it: `ProcurementPhase3Test` (MYCA gate). Exact required fields still need validation (open items 26–27) |
 | P25-005 | BAC committee and TWG assignments | IMPLEMENTED | Effective-dated committees and members; platform administrators refused; TWG and observers assigned per activity, the assignment standing in for office scope: `ProcurementPhase3Test`, e2e Phase 3. Meetings, minutes, COI declarations and resolutions: see P6-001 to P6-003 |
@@ -107,7 +107,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P3-013 | Bid bulletins with material-amendment extension | IMPLEMENTED | Material bulletin moves deadline and opening, keeping the old dates and reason: `ProcurementPhase3Test` |
 | P3-014 | Opportunity posting | IMPLEMENTED | Postings recorded by staff with reference; BPMS transmits nothing (open item 14) |
 | P3-015 | Clarifications and responses | IMPLEMENTED | Recorded by staff and answered once; supplier-asked questions through the portal are Phase 4 |
-| P3-016 | Sealed bid submission | BLOCKED | Submission, encryption, separate storage, receipts and late refusal are built and tested behind `SealedBidVault`. Production custody is open item 3: the default refuses every bid; `local_test` custody is development-only |
+| P3-016 | Sealed bid submission | IMPLEMENTED | Submission, encryption, separate storage, receipts, late refusal behind `SealedBidVault`. Live custody `dedicated_key`: AES-256-GCM under its own key (`BID_SEALING_KEY`, from `php artisan bpms:sealing-key`), kept by IT apart from the database; opened only by the authorised opening: `DedicatedKeyVaultTest`. `undecided` still refuses bids until IT sets it |
 | P3-017 | Bid amount absent from database until opening | IMPLEMENTED | Amount column NULL and refused by trigger until opening; never in the audit trail: `ProcurementPhase3Test`, e2e Phase 3 |
 | P3-018 | Bid intake closure at deadline | IMPLEMENTED | Only after the deadline; count frozen: `ProcurementPhase3Test` |
 | P3-019 | Bid opening with authorisation and quorum | IMPLEMENTED | Opening with step-up, quorum (IRR Sec. 42.2), observers not required (Sec. 43.2), video above the Sec. 38.3 thresholds, unsealing: `IrrRulesTest`, bidding tests. Real use still needs sealed-bid custody (P3-016) |
@@ -116,7 +116,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P3-022 | Technical evaluation | IMPLEMENTED | By assigned TWG only; corrections need a reason |
 | P3-023 | Financial evaluation | IMPLEMENTED | Calculated amount recorded with the amount as read |
 | P3-024 | Bid Abstract | IMPLEMENTED | Frozen with a hash; must be regenerated after a later finding |
-| P3-025 | Ranking | BLOCKED | Recorded by the BAC over responsive bids only, versioned; requires the configured evaluation method (FR-BID-007), not yet given |
+| P3-025 | Ranking | IMPLEMENTED | Recorded by the BAC over responsive bids only, versioned. Method `bidding.evaluation_method` from IRR Sec. 49.2, 58.2 and 63: the BAC chooses LCRB, MEARB, MARB or HRRB per project at the pre-procurement conference |
 | P3-026 | Post-qualification with next-ranked fallback | IMPLEMENTED | Failure starts the next-ranked bidder; never jumps to award: `ProcurementPhase3Test`, e2e Phase 3 |
 | P3-027 | Protest / MR suspension enforcement | IMPLEMENTED | Reconsideration within 3 days, protest within 7 after denial, fee (IRR Sec. 83, 84); an unresolved protest blocks recommendation, award, NOA and NTP: `IrrRulesTest` |
 | P3-028 | Conflict-of-interest and beneficial-ownership check | IMPLEMENTED | Recorded by a person; any flagged item blocks the award. The check content needs validation (FR-BID-011) |
@@ -144,7 +144,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P4-009 | Supplier notices | IMPLEMENTED | Own notices only, mark read; sent on registration decisions, bid opening, failure, cancellation, NOA (winner / not awarded) and bulletins: `SupplierPortalTest`, e2e Phases 4–6 |
 | P4-010 | Supplier dashboard | IMPLEMENTED | Profile, participations, bids and notices APIs; the dashboard reads them (2026-10-23). The profile now also returns the configured document list and the reasons the supplier cannot bid: `SupplierPortalTest` |
 | P4-011 | Document expiry warnings | IMPLEMENTED | Daily reminder run (07:00 Manila) sends the supplier a notice and the Secretariat a notification before expiry, once per document and date: `PlatformCompletionTest`. Lead times come from the reminder rules; what an expired document does beyond blocking is questions A9 |
-| P4-012 | Blacklist / suspension enforcement | BLOCKED | Suspended and blacklisted suppliers cannot join, bid or be awarded (tested). The procedure itself is unresolved — questions A10 |
+| P4-012 | Blacklist / suspension enforcement | IMPLEMENTED | Suspended and blacklisted suppliers cannot join, bid or be awarded (tested). The HoPE's order under IRR Sec. 99 to 105 (notice, hearing, decision; 1 or 2 years, perpetual under Sec. 101) is recorded on the supplier with its reference and end date. A case-tracking workflow for the proceedings is not built |
 
 ## P5 — Reports (formerly M5)
 | ID | Requirement | Status | Evidence / Test |
@@ -185,7 +185,7 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 |---|---|---|---|
 | X-001 | Server-side authorization | IMPLEMENTED | `AuthorizationPipeline` on every command; every one of the API routes outside a fixed public list of 11 refuses an anonymous request: `RouteSecuritySweepTest` |
 | X-002 | Office scope enforcement | IMPLEMENTED | `OfficeScopeChecker` in commands, workspaces, reports, search and role notifications: `PlatformCompletionTest`, `ReportsTest`, e2e (Pathology never sees Radiology's records) |
-| X-003 | Segregation of duties | BLOCKED | Same-actor rules enforced per transition (`forbids_same_actor_after`), refused with 422. The full SoD matrix is unresolved — questions C3 |
+| X-003 | Segregation of duties | IMPLEMENTED | Same-actor rules per transition (`forbids_same_actor_after`), administrators never approve, nobody edits their own roles; role bundles editable on screen with step-up. BRHMC may tighten bundles on the Roles screen |
 | X-004 | Append-only audit events | DONE | Hash-chained `audit_events` with scoped search/export |
 | X-005 | Audit integrity/hash chain | IMPLEMENTED | `audit:verify-chain`; MySQL triggers refuse updates and deletes: `AuditFoundationTest` (MySQL run) |
 | X-006 | Approved artifact versioning | IMPLEMENTED | Superseding versions for documents, CAFs, openings, evaluations, minutes, contracts (variations), APPs and PPMPs; frozen resolutions |
@@ -264,4 +264,4 @@ Phase identifiers follow ADR-009 in `docs/09-decision-register.md`. The former M
 | P0-ORG | Offices and role permissions maintained on screen, SoD held | IMPLEMENTED | `OrganizationAdministrationTest` |
 | P0-REF-END | End reference items, withdraw holidays, no deletion | IMPLEMENTED | `PolicyFoundationTest` |
 | IRR-12-EPA | Early procurement from the Indicative APP | NOT STARTED | Award-side Sec. 12.4 check exists (`AwardEpaGate`); PR start before Final APP not built |
-
+| P6-CLOSE | Close-out checklist, BRHMC setting with IRR Sec. 68.6 and 90.1 starting items | IMPLEMENTED | `WarrantyAndNumberingTest` |

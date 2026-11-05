@@ -329,7 +329,8 @@ final class ContractImplementationService
 
     /* ----------------------------------------------- Close-out, rating */
 
-    public function closeOut(Contract $contract, string $evidenceReference, string $remarks, User $actor, ?string $requestId, ?string $warrantyKind = null, ?string $retentionPercent = null): ContractCloseout
+    /** @param  list<string>|null  $checklist  the codes of the close-out checklist items confirmed */
+    public function closeOut(Contract $contract, string $evidenceReference, string $remarks, User $actor, ?string $requestId, ?string $warrantyKind = null, ?string $retentionPercent = null, ?array $checklist = null): ContractCloseout
     {
         $this->authorize($actor, 'contract.closeout.record', $contract);
         $this->assertStatus($contract, ['completed']);
@@ -339,10 +340,11 @@ final class ContractImplementationService
         }
 
         $warranty = $this->warrantyTerms($contract, $warrantyKind, $retentionPercent);
+        $confirmed = $this->checklistConfirmed($checklist);
 
-        return DB::transaction(function () use ($contract, $evidenceReference, $remarks, $actor, $requestId, $warranty): ContractCloseout {
+        return DB::transaction(function () use ($contract, $evidenceReference, $remarks, $actor, $requestId, $warranty, $confirmed): ContractCloseout {
             $locked = Contract::query()->whereKey($contract->id)->lockForUpdate()->firstOrFail();
-            $row = ContractCloseout::query()->create(['contract_id' => $locked->id, 'evidence_reference' => $evidenceReference, 'remarks' => $remarks, 'recorded_by' => $actor->id, 'recorded_at' => $this->clock->now(), ...$warranty]);
+            $row = ContractCloseout::query()->create(['contract_id' => $locked->id, 'evidence_reference' => $evidenceReference, 'remarks' => $remarks, 'recorded_by' => $actor->id, 'recorded_at' => $this->clock->now(), ...$warranty, 'checklist' => $confirmed]);
             $locked->status = 'closed';
             $locked->record_version = (int) $locked->record_version + 1;
             $locked->save();
@@ -350,6 +352,31 @@ final class ContractImplementationService
 
             return $row;
         });
+    }
+
+    /**
+     * The close-out checklist (BRHMC setting `contract.closeout_checklist`): every item confirmed, or the
+     * close-out is refused. No checklist in force: nothing is asked.
+     *
+     * @param  list<string>|null  $checklist
+     * @return list<string>|null
+     */
+    private function checklistConfirmed(?array $checklist): ?array
+    {
+        $policy = $this->policies->activeVersion('contract.closeout_checklist');
+
+        if ($policy === null) {
+            return null;
+        }
+
+        $items = (array) ($this->policies->rules($policy)['items'] ?? []);
+        $missing = array_values(array_diff(array_keys($items), $checklist ?? []));
+
+        if ($missing !== []) {
+            throw new BusinessValidationException('CLOSEOUT_CHECKLIST_INCOMPLETE', 'Confirm every close-out checklist item: '.implode('; ', array_map(static fn (string $code): string => (string) $items[$code], $missing)).'.', ['checklist' => $missing]);
+        }
+
+        return array_keys($items);
     }
 
     /**

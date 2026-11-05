@@ -29,6 +29,7 @@ final class BrhmcSettingsService
         'platform.signature_method' => ['title' => 'How approvals count as signatures', 'help' => 'Wet: BPMS records the approval and the printed form is signed on paper. Electronic: the recorded approval is the electronic signature, under RA 8792 and COA Circular 2021-006.'],
         'contract.performance_security_forms' => ['title' => 'Performance security forms accepted', 'help' => 'IRR Sec. 68.4 lets the Procuring Entity choose the forms; the minimum rates stay as the IRR sets them. A Performance Securing Declaration is only for the sectors of Sec. 76 (Sec. 68.2).'],
         'contract.signature_ladder' => ['title' => 'Contract signing order', 'help' => 'Who signs the contract and in what order. The HoPE signs for BRHMC (IRR Sec. 66); the supplier signs for itself.'],
+        'contract.closeout_checklist' => ['title' => 'Close-out checklist', 'help' => 'What is confirmed before a contract is closed. The default comes from the IRR: final acceptance, the Sec. 90.1 warranty security, and release of the performance security only after the Certificate of Final Acceptance (Sec. 68.6).'],
         'contract.performance_rating' => ['title' => 'Supplier performance rating', 'help' => 'The criteria and the top of the scale. No national method exists for Goods; BRHMC decides it.'],
     ];
 
@@ -112,6 +113,26 @@ final class BrhmcSettingsService
                 }
 
                 return ['steps' => $steps];
+            })(),
+            'contract.closeout_checklist' => (function () use ($value, $fail): array {
+                $items = [];
+
+                foreach ((array) ($value['items'] ?? []) as $code => $label) {
+                    $code = strtolower(trim((string) $code));
+                    $label = trim((string) $label);
+
+                    if (preg_match('/^[a-z][a-z0-9_]{1,63}$/', $code) !== 1 || $label === '') {
+                        $fail('Each item needs a short code (letters, digits, underscores) and a description.');
+                    }
+
+                    $items[$code] = $label;
+                }
+
+                if ($items === [] || count($items) > 15) {
+                    $fail('List one to fifteen items.');
+                }
+
+                return ['items' => $items];
             })(),
             'contract.performance_rating' => (function () use ($value, $fail): array {
                 $criteria = array_values(array_filter(array_map(static fn ($c): string => strtolower(trim((string) $c)), (array) ($value['criteria'] ?? [])), static fn (string $c): bool => $c !== ''));

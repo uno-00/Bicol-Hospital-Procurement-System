@@ -11,6 +11,7 @@ import { WorkflowActions } from "@/components/workflow/workflow-actions";
 import { PROCUREMENT_FROM_API } from "@/config/env";
 import { routes } from "@/config/routes";
 import { closeOutContract, rateSupplier } from "@/lib/api/procurement-commands";
+import { useBrhmcSettings } from "@/lib/api/settings-sync";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addNotification, nowIso } from "@/mock/actions";
@@ -262,6 +263,11 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
   /** IRR Sec. 90.1: the kind of goods sets the warranty (3 months or 1 year); retention 1% to 5%, 1% when blank. */
   const [warrantyKind, setWarrantyKind] = useState("");
   const [retention, setRetention] = useState("");
+  // Connected: the items come from Administration → BRHMC settings (IRR Sec. 68.6 and 90.1 by default).
+  const settings = useBrhmcSettings();
+  const configured = settings.find((row) => row.code === "contract.closeout_checklist")?.value?.items;
+  const checklist: Array<{ code: string; label: string }> =
+    PROCUREMENT_FROM_API && configured && typeof configured === "object" ? Object.entries(configured as Record<string, string>).map(([code, label]) => ({ code, label: String(label) })) : CLOSEOUT_MANUAL;
 
   function toggle(code: string) {
     setConfirmed((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]));
@@ -279,8 +285,8 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
 
     if (PROCUREMENT_FROM_API) {
       // Recording the close-out closes the contract on the backend; the confirmed items are its evidence.
-      const evidence = CLOSEOUT_MANUAL.filter((item) => confirmed.includes(item.code)).map((item) => item.label).join("; ");
-      const outcome = await closeOutContract(contract.id, { evidence: evidence || "Close-out confirmed by the Procurement Unit", remarks: remarks.trim(), warrantyKind, retentionPercent: retention.trim() });
+      const evidence = checklist.filter((item) => confirmed.includes(item.code)).map((item) => item.label).join("; ");
+      const outcome = await closeOutContract(contract.id, { evidence: evidence || "Close-out confirmed by the Procurement Unit", remarks: remarks.trim(), warrantyKind, retentionPercent: retention.trim(), checklist: confirmed });
 
       if (!outcome.ok) {
         setError(outcome.error);
@@ -309,7 +315,7 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
     <div className="space-y-4 rounded-lg border border-slate-200 p-4">
       <p className="text-xs font-medium text-slate-500">Confirmed by the Procurement Unit</p>
       <div className="space-y-3">
-        {CLOSEOUT_MANUAL.map((item) => (
+        {checklist.map((item) => (
           <Checkbox key={item.code} checked={confirmed.includes(item.code)} onChange={() => toggle(item.code)} label={item.label} />
         ))}
       </div>
@@ -343,7 +349,7 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
         />
       </Field>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {PROCUREMENT_FROM_API ? <p className="text-xs text-slate-500">Items follow IRR Sec. 68.6 and 90.1 and COA GAM Appendix 62.</p> : <PendingValue>Checklist items pending BRHMC validation</PendingValue>}
+        {PROCUREMENT_FROM_API ? <p className="text-xs text-slate-500">Items from Administration → BRHMC settings (IRR Sec. 68.6 and 90.1 by default).</p> : <PendingValue>Checklist items pending BRHMC validation</PendingValue>}
         <Button variant={PROCUREMENT_FROM_API ? "primary" : "secondary"} icon={ClipboardCheck} onClick={() => void submit()}>
           {PROCUREMENT_FROM_API ? "Record close-out" : "Save checklist"}
         </Button>

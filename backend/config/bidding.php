@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 return [
     /*
-     * Who holds the sealed-bid key is open item 3 in the decision register.
-     * "undecided" refuses every bid. "local_test" is for development and
-     * tests only and is refused in production.
+     * Who holds the sealed-bid key. "undecided" refuses every bid. "local_test" is for development and
+     * tests only and is refused in production. "dedicated_key" is for live use: a key of its own
+     * (BID_SEALING_KEY, made with php artisan bpms:sealing-key) kept by IT apart from the database.
      */
     'key_custody' => env('BID_KEY_CUSTODY', 'undecided'),
+
+    'sealing_key' => env('BID_SEALING_KEY', ''),
 
     // Sealed bid files live apart from the ordinary document store.
     'sealed_disk' => env('BID_SEALED_DISK', 'sealed_bids'),

@@ -46,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(\App\Domain\Bidding\SealedBidVault::class, fn ($app): \App\Domain\Bidding\SealedBidVault => match (config('bidding.key_custody')) {
             'local_test' => new \App\Infrastructure\Bidding\LocalTestVault((string) config('app.key'), $app->isProduction()),
+            'dedicated_key' => new \App\Infrastructure\Bidding\DedicatedKeyVault((string) config('bidding.sealing_key')),
             default => new \App\Infrastructure\Bidding\UndecidedCustodyVault,
         });
 

@@ -14,7 +14,7 @@ As of 4 November 2026, branch `main`. Kept honest: an item is "done" only when i
 | Fourth round (4 Nov) | Staff directory from the server, so new accounts appear in people pickers; staff "forgot password" by email code; the remaining IRR periods (bid bulletin 7 days, Sec. 51.4/51.5, refused on the real server; clarifications under 10 days flagged, 51.5.1; due dates for bid validity 57.1, post-qualification 63.8, notices 66.1, HoPE action 66.2, contract 66.5 and award 67.1); portal questions read from the server only; Bid Form and Bid Securing Declaration printable on the portal; Administration → Policies, Reference data, Holidays, Modules, Notification log and Audit trail on the server, with holidays, list items and module switches saved and audited. |
 | Fifth round (5 Nov) | Administration → Signatories (who signs each position, from office orders; the administrator can never be one); the CAF names the Chief Accountant (PD 1445 Sec. 86), the IAR the Supply and/or Property Custodian (COA GAM App. 62), the PR the approving official; the PR in the COA GAM Appendix 60 layout and numbered serial-month-year; close-out records the IRR Sec. 90.1 warranty (3 months / 1 year) and retention (1–5%, default 1%); the DBM no-ties ranking rule loaded with its source; the GPPB Procurement Monitoring Report in Reports. |
 | Sixth round (5 Nov) | Administration → BRHMC settings: the choices the law leaves to BRHMC (signature method, accepted performance security forms, contract signing order, supplier rating), each a dated, audited version with its basis; a refused security form is blocked on the contract; printed forms carry an e-signature line when set to electronic. Offices added, renamed, moved and deactivated on screen; role permissions changed on screen (password confirmed; never a role you hold; never procurement permissions for an administrator role). Reference items end-dated and holidays withdrawn (kept on record; IRR items cannot be ended). Not built: early procurement (changes the PR → CAF order; needs its own build); Omnibus Sworn Statement and Price Schedule printouts (need the official GPPB form text). |
-| Testing | Batch 2, Part 3 (B2-20 to B2-49) covers these. `testing\update.bat` updates a test database without erasing Batch 1. |
+| Testing | Batch 2, Part 3 (B2-20 to B2-50) covers these. `testing\update.bat` updates a test database without erasing Batch 1. |
 
 ## Forms
 
@@ -38,6 +38,19 @@ Nothing. Everything that the IRR, COA, DBM and GPPB sources on file allow is bui
 1. **Performance Securing Declaration** and **Bank Guarantee Form for Advance Payment**: the PBDs name them but do not contain them.
 2. **Consulting Services** PBD (only a copy on another agency's site was found).
 3. GPPB's standard **Abstract of Bids, BAC Resolution, Notice of Award, Notice to Proceed** (Res. 03-2025, Annex A: to be issued); BPMS layouts are used meanwhile.
+
+## Settled without a BRHMC answer (7th round, 5 Nov)
+
+Each has a starting value from the law or common government practice, shown with its source, and an administrator changes it in Administration → BRHMC settings or the Roles screen when BRHMC decides otherwise:
+
+- **Award criteria:** IRR Sec. 49.2: the BAC picks LCRB, MEARB, MARB or HRRB per project at the pre-procurement conference.
+- **Close-out checklist:** IRR Sec. 68.6 and 90.1 items, editable.
+- **Supplier documents:** IRR Sec. 52.1 (PhilGEPS Platinum certificate), editable in Reference Data.
+- **Sealed-bid key:** live custody with a dedicated key held by IT (`php artisan bpms:sealing-key`).
+- **Roles and segregation of duties:** the docs/10 bundles, editable on the Roles screen.
+- **Supplemental APP:** IRR Sec. 7.9, by Final PPMP revision and a new Final APP version.
+- **Blacklisting:** the HoPE's order under IRR Sec. 99 to 105 is recorded on the supplier.
+- **Signature method, security forms, signing order, supplier rating:** starting values loaded; editable.
 
 ## Waiting on a BRHMC decision before building
 

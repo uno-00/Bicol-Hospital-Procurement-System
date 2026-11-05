@@ -365,3 +365,10 @@ Steps: 1. Tick all forms and print. 2. Change "Your kind of organization" and lo
 Expected: Goods: Bid Form, both Price Schedules, Omnibus Sworn Statement, Bid Securing Declaration, each on its own page in the GPPB wording, with BRHMC, the project ID and title and your company filled in; no prices filled in. The sworn-statement clauses change with the organization kind. Infrastructure: the Infrastructure Bid Form ("execute the Works", "Detailed Estimates") and the Bid Securing Declaration with the table of fines; no Price Schedules.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
+**B2-50 · Starting values and the close-out checklist**
+Sign in as: Admin — Kevin Dizon (k.dizon@bpms.local), then Procurement — Rhea Salvador (r.salvador@bpms.local)
+Screen: Administration → BRHMC settings; then Contracts → a completed contract → Close-out & rating
+Steps: 1. Run testing/update.bat, then open BRHMC settings. 2. As Rhea, record a close-out with one checklist item unticked (negative). 3. Tick every item and record it.
+Expected: Every setting shows a value and its source (IRR section or "BPMS starting value"), none says "Not set". Step 2 is refused and names the unticked item. Step 3 closes the contract. Changing the checklist in BRHMC settings changes the items shown.
+Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
+

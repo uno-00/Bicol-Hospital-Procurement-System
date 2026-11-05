@@ -50,7 +50,7 @@ final class BrhmcSettingsTest extends TestCase
         $this->actingAs(User::query()->where('email', 'j.morales@bpms.local')->firstOrFail(), 'internal');
         $settings = collect($this->getJson('/api/v1/settings')->assertOk()->json('data'))->keyBy('code');
         $this->assertSame(['cash', 'bank', 'surety'], $settings['contract.performance_security_forms']['value']['forms']);
-        $this->assertCount(4, $settings);
+        $this->assertCount(5, $settings);
         $this->assertSame('BRHMC decision: Office Order 2026-060 (test)', $settings['platform.signature_method']['source']);
         $put('platform.signature_method', ['method' => 'electronic'])->assertForbidden();
     }
