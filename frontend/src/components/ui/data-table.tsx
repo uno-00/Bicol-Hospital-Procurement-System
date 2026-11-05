@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, SearchX } from "lucide-react";
+import { useCanOpen } from "@/lib/access/can-open";
 import { cn } from "@/lib/cn";
 import { EmptyState } from "./feedback";
 import { INPUT_BASE } from "./form";
@@ -69,6 +70,7 @@ export function DataTable<T>({
   caption,
 }: DataTableProps<T>) {
   const router = useRouter();
+  const canOpen = useCanOpen();
   const [query, setQuery] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [sort, setSort] = useState(initialSort ?? null);
@@ -218,7 +220,8 @@ export function DataTable<T>({
               </tr>
             ) : (
               visible.map((row) => {
-                const href = rowHref?.(row);
+                const target = rowHref?.(row);
+                const href = target && canOpen(target) ? target : undefined;
 
                 return (
                   <tr

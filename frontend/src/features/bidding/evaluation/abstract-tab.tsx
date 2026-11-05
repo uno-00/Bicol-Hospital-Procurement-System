@@ -69,7 +69,7 @@ export function AbstractTab({ evaluation, opening, canGenerate }: { evaluation: 
     { label: "Bids opened", value: formatDateTime(evaluation.openedAt) },
     {
       label: "Abstract",
-      value: evaluation.abstractGeneratedAt ? `${evaluation.abstractNo} · generated ${formatDate(evaluation.abstractGeneratedAt)} by ${evaluation.abstractGeneratedBy}` : "Not yet generated",
+      value: evaluation.abstractGeneratedAt ? `${evaluation.abstractNo} · generated ${formatDate(evaluation.abstractGeneratedAt)}${evaluation.abstractGeneratedBy ? ` by ${evaluation.abstractGeneratedBy}` : ""}` : "Not yet generated",
     },
   ];
 

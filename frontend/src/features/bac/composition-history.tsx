@@ -91,7 +91,7 @@ export function CompositionHistory({ committee }: { committee: BacCommittee }) {
       icon: current ? BadgeCheck : scheduled ? CalendarClock : FileText,
       meta: (
         <>
-          Effective {formatDate(version.effectiveFrom)} – {version.effectiveTo ? formatDate(version.effectiveTo) : "until replaced"} · recorded by {version.recordedByName}
+          Effective {formatDate(version.effectiveFrom)} – {version.effectiveTo ? formatDate(version.effectiveTo) : "until replaced"}{version.recordedByName ? ` · recorded by ${version.recordedByName}` : ""}
         </>
       ),
       description: (

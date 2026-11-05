@@ -112,12 +112,14 @@ final class ProcurementWorkspaceQuery
                     'category' => $pr->category,
                     'purpose' => $pr->purpose,
                     'ppmpItemId' => $pr->final_ppmp_item_id,
-                    'ppmpItemRef' => strtoupper(substr($pr->final_ppmp_item_id, -8)),
+                    'ppmpItemRef' => $this->planLineRef($pr->final_ppmp_item_id),
+                    'appItemRef' => $this->appLineRef($pr->final_ppmp_item_id),
                     'appItemId' => \App\Models\FinalAppItem::query()->where('final_ppmp_item_id', $pr->final_ppmp_item_id)->latest('created_at')->value('id'),
                     'fundSource' => \App\Models\Fund::query()->whereKey($pr->fund_id)->value('title') ?? '',
                     'ppmpAvailable' => $this->prs->lineRemaining(\App\Models\FinalPpmpItem::query()->findOrFail($pr->final_ppmp_item_id), $pr->id),
                     'finalPpmpId' => $pr->final_ppmp_id,
-                    'proposalId' => $pr->project_proposal_id,
+                    'proposalId' => $proposalId = $pr->project_proposal_id ?? \App\Models\FinalPpmpItem::query()->whereKey($pr->final_ppmp_item_id)->value('project_proposal_id'),
+                    'proposalNo' => $proposalId === null ? null : \App\Models\ProjectProposal::query()->whereKey($proposalId)->value('business_number'),
                     'fundId' => $pr->fund_id,
                     'requestedById' => $this->format->email($pr->created_by),
                     'requestedByName' => $this->format->name($pr->created_by),
@@ -734,5 +736,33 @@ final class ProcurementWorkspaceQuery
                 'documents' => $this->format->documents('myca_request', $m->id),
                 'history' => $this->format->history('myca_request', $m->id),
             ])->values()->all();
+    }
+
+    /** "FPPMP-2027-MS-01 · line 1": the Final PPMP line a PR is raised from, as people read it. */
+    private function planLineRef(?string $itemId): string
+    {
+        $item = $itemId === null ? null : \App\Models\FinalPpmpItem::query()->find($itemId);
+
+        if ($item === null) {
+            return '';
+        }
+
+        $number = \App\Models\FinalPpmp::query()->whereKey($item->final_ppmp_id)->value('business_number');
+
+        return ($number ?? 'Final PPMP').' · line '.$item->line_number;
+    }
+
+    /** "FAPP-2027-V1 · line 1": the Final APP line that carries the same plan line. */
+    private function appLineRef(?string $itemId): string
+    {
+        $appItem = $itemId === null ? null : \App\Models\FinalAppItem::query()->where('final_ppmp_item_id', $itemId)->latest('created_at')->first();
+
+        if ($appItem === null) {
+            return '';
+        }
+
+        $app = \App\Models\FinalApp::query()->find($appItem->final_app_id);
+
+        return ($app?->business_number ?? 'Final APP').' · line '.$appItem->line_number;
     }
 }

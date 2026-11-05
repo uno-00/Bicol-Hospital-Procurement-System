@@ -19,7 +19,7 @@ export interface CompositionErrors {
 
 /** Position as printed on the Office Order, taken from the person's BPMS profile. */
 export function positionOf(user: DemoUser): string {
-  return `${user.title}, ${officeName(user.officeId)}`;
+  return [user.title, officeName(user.officeId)].filter(Boolean).join(", ");
 }
 
 /** Checks a proposed composition. Numbers are sample values pending BRHMC confirmation. */

@@ -156,7 +156,7 @@ export function computeSupplierCompliance(context: ReportContext): SupplierCompl
       name: supplier.name,
       tradeName: supplier.tradeName ?? supplier.name,
       category: supplier.category,
-      city: `${supplier.city}, ${supplier.province}`,
+      city: [supplier.city, supplier.province].filter(Boolean).join(", "),
       registration: supplier.status,
       philgepsRef: supplier.philgepsRef,
       counts,

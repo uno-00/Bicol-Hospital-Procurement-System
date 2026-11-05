@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
+import { useCanOpen } from "@/lib/access/can-open";
 import { cn } from "@/lib/cn";
 
 /**
@@ -21,6 +24,13 @@ export function TextLink({
   variant?: "quiet" | "inline";
   className?: string;
 }) {
+  const canOpen = useCanOpen();
+
+  // A page this person cannot open is named, not linked.
+  if (!canOpen(href)) {
+    return <span className={cn(variant === "inline" ? undefined : "text-sm font-medium text-slate-600", className)}>{children}</span>;
+  }
+
   return (
     <Link
       href={href}

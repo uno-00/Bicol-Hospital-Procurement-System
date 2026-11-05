@@ -24,6 +24,20 @@ final class PlanLineBuilder
 
     private const CLASS_SHORT = ['MOOE' => 'MOOE', 'CO' => 'Capital Outlay'];
 
+    /**
+     * The proposal's WFP fund source, unless it is the GAA fund of the other expense
+     * class: a Capital Outlay line is never charged to the MOOE appropriation, nor the reverse.
+     *
+     * @param  array<string, mixed>  $proposal
+     */
+    public static function fundSourceFor(array $proposal, string $expenseClass, bool $mixed = false): string
+    {
+        $chosen = trim((string) ($proposal['wfp_fund_source'] ?? ''));
+        $otherGaa = $expenseClass === 'MOOE' ? self::FUND_SOURCES[1] : self::FUND_SOURCES[0];
+
+        return $mixed || $chosen === '' || $chosen === $otherGaa ? self::defaultFundSource($expenseClass) : $chosen;
+    }
+
     public static function defaultFundSource(string $expenseClass): string
     {
         return $expenseClass === 'MOOE' ? self::FUND_SOURCES[0] : self::FUND_SOURCES[1];
@@ -143,9 +157,7 @@ final class PlanLineBuilder
             'amount' => $mixed ? self::fyClassAmounts($proposal)[$expenseClass] : self::fyAmount($proposal),
             'schedule' => $proposal['target_quarter'],
             'requires_myca' => (bool) $proposal['requires_myca'],
-            'fund_source' => $mixed || trim((string) $proposal['wfp_fund_source']) === ''
-                ? self::defaultFundSource($expenseClass)
-                : $proposal['wfp_fund_source'],
+            'fund_source' => self::fundSourceFor($proposal, $expenseClass, $mixed),
         ];
     }
 

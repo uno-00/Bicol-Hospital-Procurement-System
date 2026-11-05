@@ -1,7 +1,7 @@
 import { sendNotificationsRead } from "@/lib/api/notifications-sync";
 import { getMockState, resetMockState, setMockState } from "@/mock/store";
 import type { AnyRecord, AuditEvent, HistoryEntry, MockRecord, NotificationItem, Tone } from "@/mock/types";
-import { evaluateActions, type ActorContext, type WorkflowDef } from "@/mock/workflow";
+import { evaluateActions, stateMeta, type ActorContext, type WorkflowDef } from "@/mock/workflow";
 
 /**
  * Mutations of the sample-data store. Every change is recorded in the audit
@@ -191,7 +191,7 @@ export function runTransition<R extends MockRecord>(
       : state.notifications,
   }));
 
-  return { ok: true, toStatus: action.to, message: action.successMessage ?? `${action.label} — done.` };
+  return { ok: true, toStatus: action.to, message: action.successMessage ?? `Done. Status: ${stateMeta(definition, action.to).label}.` };
 }
 
 export function addNotification(notification: Omit<NotificationItem, "id" | "at" | "readBy"> & { tone?: Tone }): void {

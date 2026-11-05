@@ -254,7 +254,7 @@ function BudgetCallContent() {
               ) : undefined
             }
           >
-            {call.status === "open" ? <ProgressBar value={elapsed} max={windowDays} tone={daysLeft <= 7 ? "warning" : "neutral"} label={`${daysLeft} days left of ${windowDays}`} showValue /> : null}
+            {call.status === "open" && call.closesOn ? <ProgressBar value={elapsed} max={windowDays} tone={daysLeft <= 7 ? "warning" : "neutral"} label={`${daysLeft} days left of ${windowDays}`} showValue /> : null}
             {call.status === "closed" && pendingReview > 0 ? (
               <p className="text-sm text-slate-600">
                 Review continues: {pendingReview} proposal{pendingReview === 1 ? " is" : "s are"} still with the Division Heads or the Budget Officer.

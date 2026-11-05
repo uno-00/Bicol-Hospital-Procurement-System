@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Loader2, type LucideIcon } from "lucide-react";
+import { useCanOpen } from "@/lib/access/can-open";
 import { cn } from "@/lib/cn";
 
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "danger-outline" | "success";
@@ -82,6 +83,11 @@ export interface LinkButtonProps {
 }
 
 export function LinkButton({ href, variant = "primary", size = "md", icon: Icon, iconRight: IconRight, className, children }: LinkButtonProps) {
+  const canOpen = useCanOpen();
+
+  // No button to a page this person cannot open.
+  if (!canOpen(href)) return null;
+
   return (
     <Link href={href} className={buttonClasses(variant, size, className)}>
       {Icon ? <Icon className={ICON_SIZES[size]} aria-hidden /> : null}

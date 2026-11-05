@@ -153,7 +153,7 @@ function ProposalsContent() {
           label={openCall ? `FY ${openCall.fiscalYear} proposals` : "Open Budget Call"}
           value={openCall ? inOpenCall.length : "None"}
           tone="neutral"
-          hint={openCall ? `${openCall.number} closes in ${Math.max(0, daysFromToday(openCall.closesOn))} days` : "No call is accepting proposals"}
+          hint={openCall ? (openCall.closesOn ? `${openCall.number} closes in ${Math.max(0, daysFromToday(openCall.closesOn))} days` : `${openCall.number} has no closing date set`) : "No call is accepting proposals"}
           href={openCall ? routes.budgetCall(openCall.id) : routes.budgetCalls}
         />
         <StatCard label="Awaiting endorsement" value={count("submitted")} tone="neutral" hint="With the Division Heads" />

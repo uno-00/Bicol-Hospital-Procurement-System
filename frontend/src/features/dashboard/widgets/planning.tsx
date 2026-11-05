@@ -57,7 +57,7 @@ function MyProposals() {
   return (
     <Card
       title="My proposals"
-      description={openCall ? `${openCall.title} closes ${formatDate(openCall.closesOn)} — ${Math.max(0, daysFromToday(openCall.closesOn))} days left.` : "No Budget Call is open right now."}
+      description={openCall ? (openCall.closesOn ? `${openCall.title} closes ${formatDate(openCall.closesOn)} — ${Math.max(0, daysFromToday(openCall.closesOn))} days left.` : `${openCall.title} is open; no closing date is set.`) : "No Budget Call is open right now."}
       padded={false}
       actions={
         <TextLink href={routes.proposals} arrow>
@@ -207,7 +207,7 @@ function BudgetCallProgress() {
       }
     >
       <div className="space-y-4">
-        {call.status === "open" ? (
+        {call.status === "open" && call.closesOn ? (
           <ProgressBar value={windowDays - Math.min(windowDays, left)} max={windowDays} tone={left <= 7 ? "warning" : "neutral"} label={`${left} days left in the submission window`} showValue />
         ) : (
           <StatusBadge label={callMeta.label} tone={callMeta.tone} />

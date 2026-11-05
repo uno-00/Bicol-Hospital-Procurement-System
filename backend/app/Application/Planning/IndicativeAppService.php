@@ -352,7 +352,7 @@ final class IndicativeAppService
                 'currency' => $first->currency,
                 'category' => $data['category'],
                 'expense_class' => $data['expense_class'],
-                'fund_source' => trim($data['wfp_fund_source']) === '' ? PlanLineBuilder::defaultFundSource($data['expense_class']) : $data['wfp_fund_source'],
+                'fund_source' => PlanLineBuilder::fundSourceFor($data, $data['expense_class']),
                 'schedule' => PlanLineBuilder::scheduleFor((int) $budgetCall->fiscal_year, $data['target_quarter']),
                 'requires_myca' => $data['requires_myca'],
                 // The procurement mode is recommended by the BAC (IRR Sec 7.7.2(d)); it is not inferred here.

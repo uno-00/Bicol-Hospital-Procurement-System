@@ -30,7 +30,7 @@ function NewProposalContent() {
       {openCall ? (
         <>
           <Alert tone="info" icon={CalendarClock} title={`${openCall.title} is open`}>
-            Submissions close on {formatDate(openCall.closesOn)} — {Math.max(0, daysFromToday(openCall.closesOn))} days from today. Your Division Head endorses the proposal before the Budget Officer reviews it.
+            {openCall.closesOn ? `Submissions close on ${formatDate(openCall.closesOn)} — ${Math.max(0, daysFromToday(openCall.closesOn))} days from today.` : "No closing date is set yet."} Your Division Head endorses the proposal before the Budget Officer reviews it.
           </Alert>
           <ProposalWizard call={openCall} />
         </>

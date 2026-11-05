@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, FileText, Paperclip, Plus, Split, Trash2 } from "lucide-react";
-import { AGENCY_NAME, F_CELL, F_HEAD, F_LABEL, formatMonth, rowTotal, targetTotal } from "./official-forms";
+import { AGENCY_NAME, F_CELL, F_HEAD, F_LABEL, rowTotal, targetTotal } from "./official-forms";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { DescriptionList } from "@/components/ui/data-display";
@@ -1188,6 +1188,9 @@ export function WfpEditor({
   objective?: string;
   expenseClasses?: ExpenseClass[];
 }) {
+  // A GAA fund of the other expense class is not offered (a Capital Outlay item is not charged to MOOE).
+  const fundOptions = expenseClasses.length === 0 ? FUND_OPTIONS : FUND_OPTIONS.filter((option) => (option.value === FUND_SOURCES[0] ? expenseClasses.includes("MOOE") : option.value === FUND_SOURCES[1] ? expenseClasses.includes("CO") : true));
+
   const rows = value.rows;
   const totals = wfpQuarterTotals(rows);
   const total = rowTotal(totals);
@@ -1285,7 +1288,7 @@ export function WfpEditor({
                   <Input id={`${key}-oe`} list="wfp-oe-options" value={row.objectOfExpenditure} placeholder="e.g. Capital Outlay" onChange={(event) => updateRow(row.id, { objectOfExpenditure: event.target.value })} />
                 </Field>
                 <Field label="Fund source" htmlFor={`${key}-fund`} required>
-                  <Select id={`${key}-fund`} value={row.fundSource} placeholder="Choose a fund source" options={FUND_OPTIONS} invalid={Boolean(errors.fundSource) && !row.fundSource} onChange={(event) => updateRow(row.id, { fundSource: event.target.value })} />
+                  <Select id={`${key}-fund`} value={row.fundSource} placeholder="Choose a fund source" options={fundOptions} invalid={Boolean(errors.fundSource) && !row.fundSource} onChange={(event) => updateRow(row.id, { fundSource: event.target.value })} />
                 </Field>
 
                 <div className="sm:col-span-2">

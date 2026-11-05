@@ -44,7 +44,7 @@ export function ContractOverview({ contract, award }: { contract: Contract; awar
     {
       label: "Supplier",
       value: can("supplier.record.view") ? <TextLink href={routes.supplier(contract.supplierId)}>{name}</TextLink> : name,
-      hint: supplier ? `${supplier.contactName}, ${supplier.contactPosition} · ${supplier.phone}` : undefined,
+      hint: supplier ? [[supplier.contactName, supplier.contactPosition].filter(Boolean).join(", "), supplier.phone].filter(Boolean).join(" · ") || undefined : undefined,
     },
     {
       label: "Award / Notice of Award",

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Briefcase, PencilLine, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DescriptionList, Money, RefCode } from "@/components/ui/data-display";
@@ -76,7 +76,7 @@ export function PrItemsSection({ pr, caf, remaining, canEdit }: { pr: PurchaseRe
             { label: "Category", value: pr.category },
             { label: "Fund source", value: pr.fundSource },
             { label: "Final PPMP item", value: <RefCode>{pr.ppmpItemRef}</RefCode>, hint: `${item ? `${item.schedule} · ` : ""}${formatMoney(remaining)} not yet requested by other PRs` },
-            { label: "Final APP item", value: <RefCode>{pr.appItemId.toUpperCase()}</RefCode> },
+            { label: "Final APP item", value: <RefCode>{pr.appItemRef || pr.appItemId.toUpperCase()}</RefCode> },
             { label: "Project proposal", value: pr.proposalNo ? <RefCode>{pr.proposalNo}</RefCode> : "—" },
             { label: "Requested by", value: pr.requestedByName },
             ...(pr.mycaRequired ? [{ label: "Multi-Year Contractual Authority", value: pr.mycaId ? <RefCode>{pr.mycaId.toUpperCase()}</RefCode> : "Required — not yet on record" }] : []),
@@ -512,9 +512,19 @@ export function PrNextStepCard({
   onOpen: () => string | void | Promise<string | void>;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const { can } = useSession();
   const next = prNextStep(pr, caf, activity);
   const openable = pr.status === "approved" && !activity && canOpen;
   const after: NextStepItem[] = [];
+
+  // The Budget Section acts next: take it to the CAF instead of "no action for you".
+  if (pr.status === "approved" && caf.state !== "issued") {
+    if (caf.state === "prepared" && caf.cafRecordId && can("budget.caf.issue")) {
+      after.push({ key: "issue-caf", button: <LinkButton href={routes.caf(caf.cafRecordId)}>Open the CAF to issue it</LinkButton> });
+    } else if (caf.state !== "prepared" && can("budget.caf.prepare")) {
+      after.push({ key: "prepare-caf", button: <LinkButton href={routes.cafs}>Prepare CAF</LinkButton> });
+    }
+  }
 
   if (openable) {
     after.push(
@@ -591,7 +601,7 @@ export function PrLinkedRecords({ pr, caf, activity }: { pr: PurchaseRequest; ca
         <ul className="divide-y divide-slate-100">
           {pr.proposalNo ? <RelatedLink label="Project proposal" reference={pr.proposalNo} href={pr.proposalId ? routes.proposal(pr.proposalId) : undefined} /> : null}
           <RelatedLink label="Final PPMP item" reference={pr.ppmpItemRef} href={routes.finalPpmp} />
-          <RelatedLink label="Final APP item" reference={pr.appItemId.toUpperCase()} href={routes.finalApp} />
+          <RelatedLink label="Final APP item" reference={pr.appItemRef || pr.appItemId.toUpperCase()} href={routes.finalApp} />
           <RelatedLink label="CAF" reference={caf.number ?? <NotYet />} href={caf.number && caf.cafRecordId ? routes.caf(caf.cafRecordId) : undefined} />
           <RelatedLink label="Procurement activity" reference={activity?.referenceNo ?? <NotYet />} href={activity ? routes.activity(activity.id) : undefined} />
         </ul>

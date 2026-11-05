@@ -35,7 +35,7 @@ function AssignModal({ activityId, assignedEmails, onClose }: { activityId: stri
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
-  const options = inspectors().filter((user) => !assignedEmails.has(user.email)).map((user) => ({ value: user.email, label: `${user.name} — ${user.title}` }));
+  const options = inspectors().filter((user) => !assignedEmails.has(user.email)).map((user) => ({ value: user.email, label: user.title ? `${user.name} — ${user.title}` : user.name }));
 
   async function submit() {
     if (!email) {

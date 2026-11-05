@@ -10,7 +10,7 @@ import { runProcurementAction } from "@/lib/api/procurement-commands";
 import { runTransition } from "@/mock/actions";
 import { actorOf, useSession } from "@/mock/session";
 import type { MockRecord } from "@/mock/types";
-import { evaluateActions, isOutOfReach, type ActionAvailability, type WorkflowActionDef, type WorkflowDef } from "@/mock/workflow";
+import { evaluateActions, isOutOfReach, stateMeta, type ActionAvailability, type WorkflowActionDef, type WorkflowDef } from "@/mock/workflow";
 
 /**
  * Body of a "Next step" card. Workflow actions the viewer can take are buttons;
@@ -132,7 +132,7 @@ export function NextStepActions<R extends MockRecord>({
               return outcome.error;
             }
 
-            toast.success(pending.action.successMessage ?? `${pending.action.label} — done.`);
+            toast.success(pending.action.successMessage ?? `Done. Status: ${stateMeta(workflow, pending.action.to).label}.`);
 
             return;
           }

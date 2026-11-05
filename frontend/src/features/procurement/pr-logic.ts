@@ -166,6 +166,7 @@ export function nextPrNumber(prs: PurchaseRequest[], fiscalYear: number): { id: 
 
 /** The parts of the Budget module's Final APP and fund records the PR picker reads, on the backend. */
 export interface FinalAppSource {
+  number?: string;
   status: string;
   supersededById?: string;
   fiscalYear: number;
@@ -183,9 +184,9 @@ export function apiPpmpSourceItems(actor: { officeId: string; scope: ScopeType }
   return finalApps
     .filter((app) => app.status === "locked" && !app.supersededById)
     .flatMap((app) =>
-      app.items.map((item) => ({
+      app.items.map((item, index) => ({
         id: item.ppmpItemId,
-        reference: item.ppmpItemId.slice(-8).toUpperCase(),
+        reference: `${app.number ?? `Final APP ${app.fiscalYear}`} · line ${index + 1}`,
         title: item.description,
         officeId: item.officeId ?? "",
         category: item.category,

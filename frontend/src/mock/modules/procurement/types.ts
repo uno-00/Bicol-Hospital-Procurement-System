@@ -73,6 +73,8 @@ export type PurchaseRequest = RecordBase & {
   ppmpItemId: string;
   ppmpItemRef: string;
   appItemId: string;
+  /** "FAPP-2027 v1 · line 1" from the server; the id is shown only when absent. */
+  appItemRef?: string;
   proposalId?: string;
   proposalNo?: string;
   /** SPINE key when the PR belongs to one of the shared FY 2026 projects. */

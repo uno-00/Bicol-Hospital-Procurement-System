@@ -32,11 +32,10 @@ function SupplierBlock({ supplierId }: { supplierId: string }) {
     <div className="text-sm leading-relaxed text-slate-800">
       <p className="font-semibold uppercase">{supplier.name}</p>
       <p>{supplier.address}</p>
-      <p>
-        {supplier.city}, {supplier.province}
-      </p>
+      {supplier.city || supplier.province ? <p>{[supplier.city, supplier.province].filter(Boolean).join(", ")}</p> : null}
       <p className="mt-2">
-        Attention: <span className="font-medium">{supplier.contactName}</span>, {supplier.contactPosition}
+        Attention: <span className="font-medium">{supplier.contactName}</span>
+        {supplier.contactPosition ? `, ${supplier.contactPosition}` : ""}
       </p>
     </div>
   );

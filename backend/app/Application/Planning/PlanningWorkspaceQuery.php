@@ -541,7 +541,7 @@ final class PlanningWorkspaceQuery
                     'at' => $this->iso($event->occurred_at ?? $event->created_at) ?? '',
                     'actorId' => $actor['email'],
                     'actorName' => $actor['name'],
-                    'action' => $transition ? 'Status changed: '.str_replace('_', ' ', (string) ($event->new_data['transition'] ?? '')) : self::label($event->action),
+                    'action' => $transition ? ucfirst(str_replace('_', ' ', (string) ($event->new_data['state'] ?? $event->new_data['transition'] ?? 'Status changed'))) : self::label($event->action),
                     'actionCode' => $transition ? ($event->new_data['transition'] ?? null) : $event->action,
                     'fromStatus' => $transition ? ($event->old_data['state'] ?? null) : null,
                     'toStatus' => $transition ? ($event->new_data['state'] ?? null) : null,

@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, type LucideIcon } from "lucide-react";
+import { useCanOpen } from "@/lib/access/can-open";
 import { cn } from "@/lib/cn";
 import type { Tone } from "@/mock/types";
 import { TONE_DOT } from "./tone";
@@ -22,6 +25,7 @@ export interface StatCardProps {
  * Attention tones (warning, danger) add a small dot, but not when the value is zero.
  */
 export function StatCard({ label, value, tone = "brand", hint, trend, href, className }: StatCardProps) {
+  const canOpen = useCanOpen();
   const attention = (tone === "warning" || tone === "danger") && !(typeof value === "number" && value === 0);
 
   const content = (
@@ -52,7 +56,7 @@ export function StatCard({ label, value, tone = "brand", hint, trend, href, clas
 
   const classes = cn("block rounded-lg border border-slate-200 bg-white px-4 py-3.5", className);
 
-  if (href) {
+  if (href && canOpen(href)) {
     return (
       <Link
         data-stat-card

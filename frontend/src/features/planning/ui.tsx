@@ -13,6 +13,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { useToast } from "@/components/ui/toast";
 import { PLANNING_FROM_API } from "@/config/env";
 import { runPlanningAction } from "@/lib/api/planning-commands";
+import { useCanOpen } from "@/lib/access/can-open";
 import { cn } from "@/lib/cn";
 import { runTransition } from "@/mock/actions";
 import { actorOf, useSession } from "@/mock/session";
@@ -156,7 +157,7 @@ export function PlanningStatusCard<R extends MockRecord>({
               return outcome.error;
             }
 
-            toast.success(pending.action.successMessage ?? `${pending.action.label} — done.`);
+            toast.success(pending.action.successMessage ?? `Done. Status: ${stateMeta(workflow, pending.action.to).label}.`);
             onDone?.(pending.action.to);
 
             return;
@@ -197,6 +198,12 @@ export function FySwitcher({ years, value, onChange, includeAll = false }: { yea
  * `muted` is for a reference shown above a title (e.g. the proposal number in a table row).
  */
 export function RecordLink({ href, children, muted = false, className }: { href: string; children: ReactNode; muted?: boolean; className?: string }) {
+  const canOpen = useCanOpen();
+
+  if (!canOpen(href)) {
+    return <span className={cn("tabular-nums", muted ? "text-slate-500" : "font-medium text-slate-900", className)}>{children}</span>;
+  }
+
   return (
     <Link
       href={href}

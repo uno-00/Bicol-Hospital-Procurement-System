@@ -108,7 +108,7 @@ export function NextStepActions<R extends MockRecord>({
               return outcome.error;
             }
 
-            toast.success(pending.action.successMessage ?? `${pending.action.label} — done.`);
+            toast.success(pending.action.successMessage ?? `Done. Status: ${stateMeta(workflow, pending.action.to).label}.`);
             onDone?.(pending.action.to);
 
             return;

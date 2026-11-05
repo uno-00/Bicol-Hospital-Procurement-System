@@ -63,7 +63,7 @@ function NewContractBody({ onClose, presetAwardId }: { onClose: () => void; pres
 
     return {
       rep: supplier?.contactName ?? "",
-      repTitle: supplier ? `${supplier.contactPosition}, ${supplier.name}` : "",
+      repTitle: supplier ? [supplier.contactPosition, supplier.name].filter(Boolean).join(", ") : "",
       head: office?.headName ?? "",
       headTitle: office ? `Head, ${office.name}` : "",
       milestone: award ? `Delivery — ${award.title}` : "",

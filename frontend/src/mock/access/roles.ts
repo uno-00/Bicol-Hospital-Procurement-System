@@ -38,7 +38,20 @@ interface RoleSeed extends Omit<RoleDef, "permissions"> {
 }
 
 /** Every staff permission in the catalogue. Portal permissions belong to supplier accounts, not staff. */
-const ALL_STAFF_PERMISSIONS = PERMISSIONS.filter((permission) => permission.module !== "portal").map((permission) => permission.code);
+/** What the System and Super Administrators hold: platform work only, never procurement authority (docs/10 §4, AGENTS rule 9). */
+const PLATFORM_ADMIN_GRANTS: string[] = [
+      "identity.user.view", "identity.user.create", "identity.user.update", "identity.user.disable", "identity.role.view",
+      "identity.role.manage", "identity.role.assign", "identity.permission.view", "identity.office.view",
+      "identity.office.manage", "identity.scope.assign", "identity.session.view", "identity.supplier_account.view",
+      "admin.module.view", "admin.module.toggle", "workflow.definition.view", "workflow.assignment.view",
+      "workflow.assignment.reassign", "policy.policy.view", "policy.policy.manage", "policy.version.activate",
+      "policy.rule.manage", "policy.mode_rule.manage", "policy.document_rule.manage", "policy.approval_rule.manage",
+      "policy.timeline_rule.manage", "policy.numbering.manage", "policy.calendar.manage", "policy.form_version.manage",
+      "policy.reference.manage", "notification.delivery.view", "notification.template.manage", "audit.trail.view",
+      "audit.chain.verify", "document.quarantine.view", "document.quarantine.release", "document.retention.manage",
+      "report.run_history.view",
+    ];
+
 
 const SEEDS: RoleSeed[] = [
   {
@@ -286,27 +299,16 @@ const SEEDS: RoleSeed[] = [
     scope: "agency_wide",
     isPlatformAdmin: true,
     tone: "neutral",
-    grants: [
-      "identity.user.view", "identity.user.create", "identity.user.update", "identity.user.disable", "identity.role.view",
-      "identity.role.manage", "identity.role.assign", "identity.permission.view", "identity.office.view",
-      "identity.office.manage", "identity.scope.assign", "identity.session.view", "identity.supplier_account.view",
-      "admin.module.view", "admin.module.toggle", "workflow.definition.view", "workflow.assignment.view",
-      "workflow.assignment.reassign", "policy.policy.view", "policy.policy.manage", "policy.version.activate",
-      "policy.rule.manage", "policy.mode_rule.manage", "policy.document_rule.manage", "policy.approval_rule.manage",
-      "policy.timeline_rule.manage", "policy.numbering.manage", "policy.calendar.manage", "policy.form_version.manage",
-      "policy.reference.manage", "notification.delivery.view", "notification.template.manage", "audit.trail.view",
-      "audit.chain.verify", "document.quarantine.view", "document.quarantine.release", "document.retention.manage",
-      "report.run_history.view",
-    ],
+    grants: PLATFORM_ADMIN_GRANTS,
   },
   {
     code: "super_admin",
     name: "Super Administrator",
-    description: "Holds every permission in the catalogue — planning, budget, procurement, bidding, award, contracts, suppliers, BAC and platform administration — for system-wide oversight.",
+    description: "Same platform rights as the System Administrator, for IT oversight. Holds no procurement authority and approves nothing.",
     scope: "agency_wide",
-    isPlatformAdmin: false,
+    isPlatformAdmin: true,
     tone: "neutral",
-    grants: ALL_STAFF_PERMISSIONS,
+    grants: PLATFORM_ADMIN_GRANTS,
   },
 ];
 

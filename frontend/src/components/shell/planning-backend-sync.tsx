@@ -13,7 +13,7 @@ import { loadServerPermissions, useSession } from "@/mock/session";
  * otherwise.
  */
 export function PlanningBackendSync() {
-  const { user } = useSession();
+  const { user, can } = useSession();
   const status = usePlanningSyncStatus();
 
   // Refresh what the server allows this account, e.g. after a role change.
@@ -24,7 +24,8 @@ export function PlanningBackendSync() {
   }, [user?.id]);
 
   usePlanningBackend(user?.id);
-  useNotificationsBackend(user?.id);
+  // Only people with an inbox load it; the server refuses the others.
+  useNotificationsBackend(can("notification.own.view") ? user?.id : undefined);
   useDirectoryBackend(user?.id);
 
   if (!BACKEND_ON || (!status.error && !status.actionError)) {

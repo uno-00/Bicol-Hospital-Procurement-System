@@ -113,7 +113,7 @@ export function SupplierLabel({ supplierId, showTrade = true }: { supplierId: st
   return (
     <span className="min-w-0">
       <span className="block font-medium text-slate-900">{supplier?.name ?? supplierId}</span>
-      {showTrade && supplier ? <span className="block text-xs text-slate-500">{supplier.city}, {supplier.province}</span> : null}
+      {showTrade && supplier && (supplier.city || supplier.province) ? <span className="block text-xs text-slate-500">{[supplier.city, supplier.province].filter(Boolean).join(", ")}</span> : null}
     </span>
   );
 }

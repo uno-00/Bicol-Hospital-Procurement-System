@@ -80,7 +80,7 @@ export function ContractDocument({ contract }: { contract: Contract }) {
       <p className="my-2 text-center">-and-</p>
       <p>
         <span className="font-semibold">{supplier?.name ?? "[Name of Supplier/Contractor/Consultant]"}</span>, a company duly organized and existing under the laws of{" "}
-        {supplier ? "the Republic of the Philippines" : "[city and country]"}, with principal office at {supplier ? `${supplier.address}, ${supplier.city}, ${supplier.province}` : "[insert address]"},
+        {supplier ? "the Republic of the Philippines" : "[city and country]"}, with principal office at {(supplier && [supplier.address, supplier.city, supplier.province].filter(Boolean).join(", ")) || "[insert address]"},
         hereinafter called &ldquo;the Supplier/Contractor/Consultant&rdquo;.
       </p>
 

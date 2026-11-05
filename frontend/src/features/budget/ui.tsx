@@ -6,6 +6,7 @@ import { Lock } from "lucide-react";
 import { Badge, MockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HelpDisclosure } from "@/components/ui/feedback";
+import { useCanOpen } from "@/lib/access/can-open";
 import { cn } from "@/lib/cn";
 import { percentOf } from "@/lib/decimal";
 import { formatMoney, formatMoneyCompact } from "@/lib/format";
@@ -142,6 +143,12 @@ export function utilisationPercent(balance: Balance): number {
 
 /** A related record's reference, linked: slate, underlined on hover (the same treatment as the traceability list). */
 export function RecordLink({ href, children, muted = false, className }: { href: string; children: ReactNode; muted?: boolean; className?: string }) {
+  const canOpen = useCanOpen();
+
+  if (!canOpen(href)) {
+    return <span className={cn("font-medium tabular-nums", muted ? "text-slate-600" : "text-slate-900", className)}>{children}</span>;
+  }
+
   return (
     <Link href={href} className={cn("rounded font-medium tabular-nums underline-offset-4 hover:underline", muted ? "text-slate-600 hover:text-slate-900" : "text-slate-900", className)}>
       {children}

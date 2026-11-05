@@ -15,7 +15,10 @@ export class ApiError extends Error {
   get detail(): string {
     const fields = Object.values(this.fieldErrors).flat();
 
-    return fields.length > 0 ? `${this.message} ${fields.join(" ")}` : this.message;
+    if (fields.length === 0) return this.message;
+
+    // The generic "The given data was invalid." adds nothing; say only what is wrong.
+    return this.code === "VALIDATION_FAILED" ? fields.join(" ") : `${this.message} ${fields.join(" ")}`;
   }
 }
 
