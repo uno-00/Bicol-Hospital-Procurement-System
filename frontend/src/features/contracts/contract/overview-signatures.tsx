@@ -180,8 +180,14 @@ export function SignaturesPanel({ contract }: { contract: Contract }) {
 
           <HelpDisclosure title="About the signing order">
             <div className="space-y-2">
-              <PendingValue>Signing order “{SIGNING_ORDER.map((step) => step.label).join(" → ")}” — pending BRHMC validation (D2)</PendingValue>
-              <p>{SIGNATURE_HONESTY}. Electronic signatures are pending BRHMC confirmation (D1).</p>
+              {PROCUREMENT_FROM_API ? (
+                <p>The signing order and whether approvals count as electronic signatures are set in Administration → BRHMC settings.</p>
+              ) : (
+                <>
+                  <PendingValue>Signing order “{SIGNING_ORDER.map((step) => step.label).join(" → ")}” — pending BRHMC validation (D2)</PendingValue>
+                  <p>{SIGNATURE_HONESTY}. Electronic signatures are pending BRHMC confirmation (D1).</p>
+                </>
+              )}
             </div>
           </HelpDisclosure>
         </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { Briefcase, CalendarClock, CheckCircle2 } from "lucide-react";
 import { RequirePermission } from "@/components/access/guards";
 import { StatusBadge } from "@/components/ui/badge";
@@ -10,6 +11,7 @@ import { EmptyState } from "@/components/ui/feedback";
 import { StatCard } from "@/components/ui/stat-card";
 import { TextLink } from "@/components/ui/text-link";
 import { PROCUREMENT_FROM_API } from "@/config/env";
+import { visibleNav } from "@/config/nav";
 import { routes } from "@/config/routes";
 import { DateBlock, ROW_LINK } from "@/features/dashboard/ui";
 import { DASHBOARD_WIDGETS } from "@/features/dashboard/widgets";
@@ -264,7 +266,28 @@ function DashboardContent() {
   );
 }
 
+/**
+ * Roles without a dashboard (administrators, observers, TWG) land on their first working screen
+ * instead of an access-denied page after signing in.
+ */
+function useLandingForRolesWithoutDashboard() {
+  const { status, canAny } = useSession();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (status !== "signed_in" || canAny(["dashboard.own.view"])) return;
+
+    const sections = visibleNav(canAny);
+    const work = sections.filter((section) => section.id !== "overview").flatMap((section) => section.items);
+    const first = work[0] ?? sections.flatMap((section) => section.items)[0];
+
+    if (first) router.replace(first.href);
+  }, [status, canAny, router]);
+}
+
 export default function DashboardPage() {
+  useLandingForRolesWithoutDashboard();
+
   return (
     <RequirePermission anyOf={["dashboard.own.view"]}>
       <DashboardContent />

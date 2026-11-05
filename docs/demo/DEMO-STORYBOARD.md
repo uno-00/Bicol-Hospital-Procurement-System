@@ -14,7 +14,9 @@ Words in **bold** are exactly what you see on screen: a menu item, a tab or a bu
 4. When you reach a step listed below, **press record**, do the clip while talking, then **stop**. Do every other step without recording.
 5. Put the clips together in order. Cut out the signing in, the loading, and the 15-minute wait for the bid deadline.
 
-Record clips 1 to 3 first, before P1-01. Record clip 16 while the supplier window is open in P3-14.
+Record clips 1 to 3 first, before P1-01.
+
+**Checked on the running app (5 Nov):** every left-menu item for every person, and clips 1 to 3 screen by screen. Clips 4 to 29 open records that only exist once Batch 1 is under way, so their tabs and buttons were checked against the code. If a word differs on screen, note it and tell the developer. Record clip 16 while the supplier window is open in P3-14.
 
 ### How to sign in as someone (do this before each clip, off camera)
 
@@ -51,14 +53,14 @@ Each time the person changes, say who you are now, e.g. "Now I'm the BAC Chairpe
 
 | Role | Person | Clips |
 |---|---|---|
-| System Administrator | Kevin Dizon | 1, 2, 3, 17 |
+| System Administrator | Kevin Dizon | 1, 2, 3 |
 | End-user (Radiology) | Dr. Joel Morales | 4, 11 |
 | Division head (Medical Service) | Dr. Ramon Castillo | 5, 12 |
 | Budget Officer | Joselito Ramos | 6, 7, 13 |
 | Head of the hospital (HoPE) | Dr. Victoria Lim | 8, 9, 22, 23 |
 | Planning Officer | Liza Mercado | 10 |
 | Procurement Officer | Rhea Salvador | 12, 24, 27 |
-| BAC Secretariat | Carmela De Guzman | 9, 14, 18, 28 |
+| BAC Secretariat | Carmela De Guzman | 9, 14, 17, 18, 28 |
 | Supplier | Supplier A (portal) | 15, 16 |
 | BAC Chairperson | Dr. Eduardo Bautista | 19, 21 |
 | BAC Vice-Chairperson | Engr. Patricia Navarro | 19 (marked present) |
@@ -71,6 +73,8 @@ Each time the person changes, say who you are now, e.g. "Now I'm the BAC Chairpe
 
 The Super Administrator (Ma. Cristina Solano) has the same limits as the System Administrator: she runs the system but cannot approve anything. Clip 17 says this, so she needs no clip of her own.
 
+Kevin, the Observer and the TWG evaluator have no Dashboard. After signing in they land on their first screen (Users, or Procurement Activities).
+
 ---
 
 ## Part 1: Setting up (record before P1-01)
@@ -78,8 +82,8 @@ The Super Administrator (Ma. Cristina Solano) has the same limits as the System 
 ### Clip 1: Accounts and roles
 **Sign in as:** Kevin Dizon (System Administrator)
 
-1. In the left menu, under **Administration**, click **Users**.
-2. In the list, click **Joselito Ramos**.
+1. After signing in you are already on **Users** (left menu, under **Administration**).
+2. In the list, click **Dr. Joel Morales**.
 3. Click the **Roles & permissions** tab.
 
 **Say:** "The system administrator creates the accounts and gives each person a role, following the hospital's office orders."
@@ -243,12 +247,12 @@ The Super Administrator (Ma. Cristina Solano) has the same limits as the System 
 **Say:** "Suppliers also get the official bid forms, already filled in with the project and their company name."
 
 ### Clip 17: Nobody can see the prices (during P3-15)
-**Sign in as:** Kevin Dizon (System Administrator)
+**Sign in as:** Carmela De Guzman (BAC Secretariat)
 
 1. Left menu → **Bidding & Evaluation** → **Bid Openings** → click the radiography activity.
 2. Click the **Sealed submissions** tab. Only receipt numbers and times show, no amounts.
 
-**Say:** "Before the official opening, nobody can see the prices, not even the system administrator. The super administrator has the same limits: she runs the system, but can't approve anything."
+**Say:** "Before the official opening, nobody can see the prices, not even the BAC. The system administrators can't even open this screen: they run the system, but take no part in bidding or approvals."
 
 ### Clip 18: Bid intake closes (during P3-17, after the deadline)
 **Sign in as:** Carmela De Guzman
@@ -293,7 +297,7 @@ The Super Administrator (Ma. Cristina Solano) has the same limits as the System 
 **Sign in as:** Atty. Benjamin Cruz (Legal), then Dr. Victoria Lim (HoPE)
 
 1. As Atty. Cruz: left menu → **Award & Contracts** → **Award Decisions** → click the radiography award.
-2. Record the conflict-of-interest check: no relation, beneficial ownership declared. Save it. **Stop.**
+2. Click **Record check**. Set each item to **Clear**, type a remark (e.g. `No relation found`), tick **I reviewed the bidder's declared beneficial ownership information**, then click **Record check**. **Stop.**
 3. As Dr. Lim: **press record**. Same award → click **Approve award** → type `password`.
 
 **Say:** "Legal checks that the winner isn't related to anyone in the hospital. Then the head of the hospital approves the award."
@@ -324,7 +328,7 @@ The Super Administrator (Ma. Cristina Solano) has the same limits as the System 
 1. Left menu → **Award & Contracts** → **Contracts** → click the radiography contract.
 2. Click the **Deliveries & inspection** tab.
 3. Click **Record inspection**, fill it in, save.
-4. Click **Accept deliverable** and confirm.
+4. Click **Accept**, then **Accept deliverable** in the confirm box.
 5. Click **View IAR**.
 
 **Say:** "When the machine arrives, the inspector checks it first. Only then can it be accepted."
@@ -333,7 +337,7 @@ The Super Administrator (Ma. Cristina Solano) has the same limits as the System 
 **Sign in as:** Teresita Aquino (Accountant)
 
 1. Same contract → **Payments** tab.
-2. Record a payment of `4,700,000.00` with the reference `DV-TEST-001`.
+2. Click **Record billing**. Amount `4,700,000.00`, reference `DV-TEST-001`. Save it.
 
 **Say:** "Accounting records the payment with its voucher number, so it can be traced."
 

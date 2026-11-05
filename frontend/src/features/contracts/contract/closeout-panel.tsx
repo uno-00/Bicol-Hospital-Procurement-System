@@ -381,7 +381,7 @@ export function CloseoutPanel({ contract, onDone }: { contract: Contract; onDone
     <div className="space-y-8">
       <section className="space-y-4">
         <SectionHeader title="Supplier performance rating" description="Rated by the end-user office on each criterion from 1 (poor) to 5 (excellent)." />
-        <PendingValue>Rating criteria and weights pending BRHMC validation (FR-CON-009)</PendingValue>
+        {PROCUREMENT_FROM_API ? null : <PendingValue>Rating criteria and weights pending BRHMC validation (FR-CON-009)</PendingValue>}
         {contract.rating ? (
           <RatingSummary contract={contract} />
         ) : canRate ? (

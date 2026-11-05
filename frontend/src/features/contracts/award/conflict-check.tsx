@@ -69,7 +69,7 @@ export function ConflictChecksPanel({ award }: { award: Award }) {
       }
     >
       <div className="space-y-5">
-        <PendingValue>Checklist items pending BRHMC validation (D4)</PendingValue>
+        {checkItemsOf(award).some((item) => item.code === "general_review") ? <PendingValue>Checklist items pending BRHMC validation (D4)</PendingValue> : null}
 
         {!latest ? (
           <EmptyState icon={Scale} title="No conflict-of-interest check recorded yet" description="The HoPE cannot decide the award until the Legal Unit records this check." compact />
@@ -242,7 +242,7 @@ function RecordCheckModal({ award, onClose }: { award: Award; onClose: () => voi
       }
     >
       <div className="space-y-4">
-        <PendingValue>Checklist items pending BRHMC validation (D4)</PendingValue>
+        {checkItemsOf(award).some((item) => item.code === "general_review") ? <PendingValue>Checklist items pending BRHMC validation (D4)</PendingValue> : null}
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {items.map((item) => (
             <li key={item.code} className="p-3">
