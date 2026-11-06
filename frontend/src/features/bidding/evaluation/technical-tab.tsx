@@ -252,7 +252,7 @@ export function TechnicalTab({ evaluation, submissions, editable }: { evaluation
             actions={
               <>
                 {bidder.technical.result === "pending" ? (
-                  <Badge tone="neutral">{`${passed} of ${bidder.technical.items.length} passed`}</Badge>
+                  <Badge tone="neutral">{`${passed} of ${evaluation.specifications.length} passed`}</Badge>
                 ) : (
                   <StatusBadge label={bidder.technical.result === "pass" ? "Passed" : "Non-responsive"} tone={bidder.technical.result === "pass" ? "success" : "danger"} />
                 )}

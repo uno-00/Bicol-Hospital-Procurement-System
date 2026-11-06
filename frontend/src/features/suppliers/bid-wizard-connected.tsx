@@ -172,7 +172,8 @@ export function ConnectedBidWizard({ opportunity, profile, participation, existi
             supplierTin: profile.tin,
             submittedBy: portal.account?.name,
             documentsCount: receipt.documents_count,
-            bidSecurity: null,
+            // Sealed with the bid, like the price; the receipt does not repeat it (the saved receipts leave it out too).
+            bidSecurity: undefined,
             openingAt: opportunity.openingAt,
           }}
         />

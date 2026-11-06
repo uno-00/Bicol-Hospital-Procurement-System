@@ -95,7 +95,7 @@ final class LoadIrrRulesCommand extends Command
             return self::FAILURE;
         }
 
-        $from = CarbonImmutable::parse((string) ($this->option('effective-from') ?: $clock->now()->format('Y-m-d')))->startOfDay();
+        $from = CarbonImmutable::parse((string) ($this->option('effective-from') ?: CarbonImmutable::instance($clock->now())->setTimezone('Asia/Manila')->format('Y-m-d')))->startOfDay();
 
         DB::transaction(function () use ($versions, $audit, $actor, $from): void {
             $this->policy($versions, $audit, $actor, $from, EpaRuleGate::POLICY_CODE, 'Sec. 12.2 and 12.4', [

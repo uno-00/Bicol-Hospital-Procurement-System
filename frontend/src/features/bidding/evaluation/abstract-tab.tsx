@@ -144,7 +144,7 @@ export function AbstractTab({ evaluation, opening, canGenerate }: { evaluation: 
                     <td className="px-4 py-2.5 font-semibold tabular-nums text-slate-900">{rank ?? "—"}</td>
                     <td className="px-4 py-2.5 font-medium text-slate-900">{supplierName(bidder.supplierId)}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-600">
-                      {bidder.bidSecurity ? `${bidder.bidSecurity.form}${bidder.bidSecurity.form.toLowerCase().includes("declaration") ? "" : ` · ${formatMoney(bidder.bidSecurity.amount)}`}` : "Not required"}
+                      {bidder.bidSecurity ? `${bidder.bidSecurity.form}${bidder.bidSecurity.form.toLowerCase().includes("declaration") ? "" : ` · ${formatMoney(bidder.bidSecurity.amount)}`}` : "None stated"}
                     </td>
                     <td className="px-4 py-2.5 text-right">
                       <Money value={bidder.amountAsRead} />

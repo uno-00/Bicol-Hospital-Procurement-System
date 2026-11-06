@@ -385,7 +385,7 @@ final class ReportService
     private function supplierCompliance(array $filters): array
     {
         $within = max(0, min(365, (int) ($filters['within_days'] ?? 30)));
-        $limit = CarbonImmutable::instance($this->clock->now())->addDays($within)->toDateString();
+        $limit = CarbonImmutable::instance($this->clock->now())->setTimezone('Asia/Manila')->addDays($within)->toDateString();
 
         return Supplier::query()->orderBy('legal_name')->get()
             ->filter(static fn (Supplier $s): bool => ! isset($filters['status']) || $s->status === $filters['status'])
@@ -486,7 +486,7 @@ final class ReportService
             }
         }
 
-        foreach (ContractMilestone::query()->where('due_on', '<', $now->toDateString())->where('status', '!=', 'accepted')->get() as $milestone) {
+        foreach (ContractMilestone::query()->where('due_on', '<', $now->setTimezone('Asia/Manila')->toDateString())->where('status', '!=', 'accepted')->get() as $milestone) {
             $contract = Contract::query()->find($milestone->contract_id);
             $activity = $contract === null ? null : ProcurementActivity::query()->find($contract->procurement_activity_id);
 
@@ -495,7 +495,7 @@ final class ReportService
             }
         }
 
-        foreach (\App\Models\SupplierDocument::query()->whereNotNull('valid_until')->where('valid_until', '<', $now->toDateString())
+        foreach (\App\Models\SupplierDocument::query()->whereNotNull('valid_until')->where('valid_until', '<', $now->setTimezone('Asia/Manila')->toDateString())
             ->whereNotIn('id', \App\Models\SupplierDocument::query()->whereNotNull('supersedes_id')->select('supersedes_id'))->get() as $document) {
             $supplier = Supplier::query()->find($document->supplier_id);
 

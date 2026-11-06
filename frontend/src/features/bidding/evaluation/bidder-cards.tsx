@@ -59,7 +59,7 @@ export function BidderCards({ evaluation }: { evaluation: BidEvaluation }) {
               </li>
               <li className="flex items-center gap-2">
                 <ResultIcon result={bidder.technical.result} className="size-3.5 shrink-0" />
-                Technical: {passedSpecs} of {bidder.technical.items.length} specifications passed
+                Technical: {passedSpecs} of {evaluation.specifications.length} specifications passed
               </li>
             </ul>
             <div className="mt-auto flex flex-wrap gap-1.5 pt-3">

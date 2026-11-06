@@ -14,7 +14,7 @@ import { ReceiptHash, SealedAmount, SEALED_TOOLTIP, SupplierLabel } from "../ui"
 
 function securityLabel(security: BidSubmission["bidSecurity"]): string {
   if (!security) {
-    return "Not required";
+    return "None stated";
   }
 
   return security.form.toLowerCase().includes("declaration") ? security.form : `${security.form} · ${formatMoney(security.amount)}`;
@@ -87,7 +87,7 @@ export function SubmissionsTable({ submissions, canSeeMetadata, canSeeContents }
         </div>
       ),
     },
-    { key: "security", header: "Bid security", cell: (item) => <span className="text-xs text-slate-600">{securityLabel(item.bidSecurity)}</span>, hideBelow: "xl" },
+    { key: "security", header: "Bid security", cell: (item) => <span className="text-xs text-slate-600">{item.sealed ? "Sealed" : securityLabel(item.bidSecurity)}</span>, hideBelow: "xl" },
     {
       key: "amount",
       header: (

@@ -263,7 +263,11 @@ export const contractWorkflow = defineWorkflow<Contract>({
       confirmTitle: "Record your signature on this contract?",
       confirmMessage: "This is recorded as your in-system approval of the contract. It is not a digital signature; the printed contract carries the wet signatures.",
       successMessage: "Signature recorded. The contract is fully signed.",
-      guard: (record) => (counterpartSignaturesDone(record) ? null : "The supplier's and the end-user head's signatures must be recorded first, in the configured order."),
+      guard: (record) => {
+        const missing = record.signatures.filter((step) => step.role !== "hope" && !step.signedAt).map((step) => (step.role === "supplier" ? "the supplier's" : "the end-user head's"));
+
+        return counterpartSignaturesDone(record) ? null : `${missing.join(" and ").replace(/^t/, "T")} signature${missing.length > 1 ? "s" : ""} must be recorded first, in the configured order.`;
+      },
       patch: (record, context) => ({
         signedAt: context.at,
         signatures: record.signatures.map((step) =>

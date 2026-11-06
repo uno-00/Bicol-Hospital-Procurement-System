@@ -160,7 +160,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P1-14 · Generate and submit the Indicative APP**
 Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
 Screen: Planning → Indicative APP
-Steps: 1. Open Planning → Indicative APP and generate it for FY 2027. 2. Click **Submit for budget review**.
+Steps: 1. Open Planning → Indicative APP, click **New version** for FY 2027 and confirm. 2. Click **Submit for budget review**.
 Expected: The APP holds only "Digital radiography upgrade".
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -241,7 +241,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P2-07 · Final APP**
 Sign in as: 1) BAC Sec — Carmela De Guzman (c.deguzman@bpms.local), 2) HoPE — Dr. Victoria Lim (v.lim@bpms.local), 3) BAC Sec again
 Screen: Budget → Final APP
-Steps: 1. As Carmela De Guzman, open Budget → Final APP, consolidate the FY 2027 Final APP and click **Submit for HoPE approval**. 2. Sign out. As Dr. Victoria Lim, click **Approve Final APP**. 3. Sign out. As Carmela De Guzman, click **Lock version**. 4. Try to consolidate it again without changes (negative).
+Steps: 1. As Carmela De Guzman, open Budget → Final APP, consolidate the FY 2027 Final APP (fill in "What this version changes", e.g. "First Final APP for FY 2027 (test)") and click **Submit for HoPE approval**. 2. Sign out. As Dr. Victoria Lim, click **Approve Final APP**. 3. Sign out. As Carmela De Guzman, click **Lock version**. 4. Try to consolidate it again without changes (negative).
 Expected: The Final APP is approved and locked. Step 4 is refused.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -342,9 +342,9 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 
 **P3-13 · Bid intake cannot close before the deadline (negative)**
 Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
-Screen: the activity
-Steps: 1. Before the deadline you wrote down, click **Close bid intake**.
-Expected: Refused: intake cannot close before the deadline.
+Screen: Bidding → Openings → the activity
+Steps: 1. Before the deadline you wrote down, look for **Close bid intake** in the Next step card.
+Expected: There is no button. **Close bid intake** is listed under "Waiting on", saying the bid deadline has not passed.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P3-14 · Join and submit sealed bids** *(before the deadline)*
@@ -385,14 +385,14 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-19 · Evaluation**
 Sign in as: BAC Sec — Carmela De Guzman (c.deguzman@bpms.local); TWG — Mark Anthony Reyes (m.reyes@bpms.local); BAC Chair — Dr. Eduardo Bautista (e.bautista@bpms.local)
 Screen: Bidding → Evaluations → the activity
-Steps: 1. As Carmela De Guzman, assign Mark Anthony Reyes as TWG evaluator to the procurement and click **Start evaluation**. 2. Record the completeness check for both bids (tick the IRR document items) and click **Close completeness check**. 3. Record eligibility, then technical, then financial results for both bids, as the screen asks for each step. Some steps are for Mark Anthony Reyes; sign in as the person the screen names. 4. As Carmela De Guzman, generate the Abstract of Bids. 5. As Dr. Eduardo Bautista, click **Record ranking**.
+Steps: 1. As Carmela De Guzman, open BAC & MYCA → Committees & TWG. If no TWG exists yet, click **Constitute a TWG**: name "Technical Working Group — Medical Equipment", code "TWG-ME", a mandate, an Office Order no. and date, and add Mark Anthony Reyes with role **TWG Head**. Then click **Assign TWG**: choose PB-2027-0001 and the TWG, tick eligibility and completeness, technical, financial and post-qualification, and click **Assign TWG**. 2. Open Bidding → Evaluations → the activity and click **Start evaluation**. 3. For each bid click **Record**, **Mark all present**, add a note and **Save findings**. 4. Sign out. As Dr. Eduardo Bautista, click **Confirm** under each bidder's eligibility, choose Eligible and save. 5. Sign out. As Mark Anthony Reyes, on the Technical tab click **Record results**, choose Pass and save, for each bid; then on the Financial tab click **Record** and **Save calculation** for each. 6. Sign out. As Carmela De Guzman, click **Generate Bid Abstract**. 7. Sign out. As Dr. Eduardo Bautista, click **Record ranking**.
 Expected: Supplier A ranks first (lowest bid). The abstract lists both bids with their amounts.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
 **P3-20 · Post-qualification**
 Sign in as: BAC Chair — Dr. Eduardo Bautista (e.bautista@bpms.local); TWG — Mark Anthony Reyes (m.reyes@bpms.local)
 Screen: Bidding → Evaluations → the activity → Post-qualification
-Steps: 1. As Dr. Eduardo Bautista, move to post-qualification. 2. Sign out. As Mark Anthony Reyes, record findings for rank 1 (Supplier A) and click **Submit findings to the BAC Chair**. 3. Sign out. As Dr. Eduardo Bautista, click **Declare failed** for Supplier A with a reason, e.g. "Documents not verified (test)". 4. As Mark Anthony Reyes, record findings for rank 2 (Supplier B) and submit them. 5. As Dr. Eduardo Bautista, click **Declare passed** for Supplier B.
+Steps: 1. Post-qualification of rank 1 starts by itself when the ranking is recorded. 2. As Mark Anthony Reyes, open the **Post-qualification** tab, click **Update findings**, mark one item Fail (e.g. the eligibility documents, note "Documents not verified (test)") and the rest Pass, fill in the site visit, and click **Save findings** (this sends them to the BAC Chair). 3. Sign out. As Dr. Eduardo Bautista, click **Declare failed** for Supplier A with a reason, e.g. "Documents not verified (test)". 4. As Mark Anthony Reyes, record findings for rank 2 (Supplier B) and submit them. 5. As Dr. Eduardo Bautista, click **Declare passed** for Supplier B.
 Expected: After Supplier A fails, Supplier B is post-qualified next and passes.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -420,7 +420,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P3-24 · Contract, signatures, security and NTP**
 Sign in as: 1) Procurement — Rhea Salvador (r.salvador@bpms.local), 2) Legal — Atty. Benjamin Cruz (b.cruz@bpms.local), 3) HoPE — Dr. Victoria Lim (v.lim@bpms.local)
 Screen: Contracts
-Steps: 1. As Rhea Salvador, create the contract from the award (Contracts or the award page) and click **Submit for legal review**. 2. Sign out. As Atty. Benjamin Cruz, complete the legal review (**Clear for signature**). 3. Sign out. As Dr. Victoria Lim, record the supplier's signature, then click **Sign as HoPE** and confirm your password. 4. Sign out. As Rhea Salvador, record the performance security: choose the form (the amount fills in with the IRR minimum, e.g. 30% for a surety bond), enter a reference, and validate it. 5. Sign out. As Dr. Victoria Lim, click **Issue Notice to Proceed**.
+Steps: 1. As Rhea Salvador, open Contracts, click **New contract**, fill in the delivery terms and the warranty, and click **Create contract draft**. 2. Sign out. As Atty. Benjamin Cruz, open the contract, click **Record legal review**, enter remarks and confirm. 3. Sign out. As Dr. Victoria Lim, on the **Signatures** tab click **Record signature** for the supplier (signed by "Representative B Santos", tick that the signed copy was received), then click **Sign as HoPE** and confirm your password. 4. Sign out. As Rhea Salvador, record the performance security: choose the form (the amount fills in with the IRR minimum, e.g. 30% for a surety bond), enter a reference, and validate it. 5. Sign out. As Dr. Victoria Lim, click **Issue Notice to Proceed**.
 Expected: The contract is signed and can no longer be edited. The NTP is issued and the activity shows NTP issued.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 

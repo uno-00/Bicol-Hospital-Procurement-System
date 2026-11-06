@@ -57,7 +57,14 @@ export function percentOf(part: string | number, whole: string | number): number
     return 0;
   }
 
-  return Number((toCentavos(part) * BigInt(10000)) / denominator) / 100;
+  // Rounded half away from zero to two decimals (BigInt division alone would truncate: 97.9166… → 97.91).
+  const numerator = toCentavos(part) * BigInt(10000);
+  const negative = numerator < ZERO !== denominator < ZERO;
+  const n = numerator < ZERO ? -numerator : numerator;
+  const d = denominator < ZERO ? -denominator : denominator;
+  const rounded = (n * BigInt(2) + d) / (d * BigInt(2));
+
+  return Number(negative ? -rounded : rounded) / 100;
 }
 
 export function isValidAmount(text: string): boolean {

@@ -61,8 +61,12 @@ const DEFAULT_TAB: Record<EvaluationStatus, string> = { opened: "completeness", 
 /** When the Bid Abstract is printed, the stepper and the side column (marked data-print-hide) are left out. */
 const PRINT_ABSTRACT_ONLY = "print:[&_div:has(>[data-print-hide])]:hidden";
 
+/** The bidders' names for a sentence that adds its own full stop (so "Inc." does not end in "..").*/
 function names(list: Array<{ supplierId: string }>): string {
-  return list.map((item) => supplierName(item.supplierId)).join(", ");
+  return list
+    .map((item) => supplierName(item.supplierId))
+    .join(", ")
+    .replace(/\.$/, "");
 }
 
 /** What happens next at this stage, and who acts. */
@@ -167,8 +171,12 @@ function EvaluationContent() {
     return (
       <EmptyState
         icon={Gauge}
-        title="No evaluation for this procurement yet"
-        description={opening ? "The evaluation starts after the authorised bid opening. Until then every bid stays sealed." : "Check the reference or go back to the list."}
+        title={opening ? "No evaluation for this procurement yet" : "This evaluation is not available to you"}
+        description={
+          opening
+            ? "The evaluation starts after the authorised bid opening. Until then every bid stays sealed."
+            : "The reference may be wrong, or the procurement is outside your assignments. A TWG member sees a procurement once BAC Administration assigns their TWG to it."
+        }
         action={
           <LinkButton href={opening ? routes.bidOpening(activityId) : routes.evaluations} variant="secondary" icon={ArrowLeft}>
             {opening ? "Go to the bid opening" : "Back to evaluations"}

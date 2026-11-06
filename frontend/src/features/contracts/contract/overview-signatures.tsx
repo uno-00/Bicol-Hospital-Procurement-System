@@ -146,7 +146,7 @@ export function SignaturesPanel({ contract }: { contract: Contract }) {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-xs text-slate-500">{SIGNATORY_LABEL[step.role]}</p>
-                        <p className="font-medium text-slate-900">{step.signatoryName}</p>
+                        {step.signatoryName ? <p className="font-medium text-slate-900">{step.signatoryName}</p> : null}
                         <p className="text-xs text-slate-500">{step.signatoryTitle}</p>
                       </div>
                       {signed ? (
@@ -279,7 +279,7 @@ function RecordSignatureModal({ contract, step, onClose }: { contract: Contract;
       open
       onClose={onClose}
       title={`Record signature — ${SIGNATORY_LABEL[step.role]}`}
-      description={`${step.signatoryName}, ${step.signatoryTitle}`}
+      description={[step.signatoryName, step.signatoryTitle].filter(Boolean).join(", ")}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

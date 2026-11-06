@@ -105,6 +105,14 @@ export function RecommendationPanel({ award }: { award: Award }) {
 export function BidComparison({ award }: { award: Award }) {
   const ranked = [...award.bids].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
 
+  if (ranked.length === 0) {
+    return (
+      <Card>
+        <p className="text-sm text-slate-600">The bid comparison comes from the evaluation record, which your role does not open. The award gates and the BAC resolution are shown under Recommendation.</p>
+      </Card>
+    );
+  }
+
   return (
     <Card padded={false} className="overflow-hidden">
       <p className="px-4 py-3.5 text-sm text-slate-600">

@@ -223,7 +223,7 @@ export function OpeningRecord({ opening, canSupersede }: { opening: BidOpening; 
                   <td className="px-4 py-3 font-medium text-slate-900">{supplierName(reading.supplierId)}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-700">{reading.receiptNo}</td>
                   <td className="hidden px-4 py-3 text-xs text-slate-600 md:table-cell">
-                    {reading.bidSecurity ? `${reading.bidSecurity.form}${reading.bidSecurity.form.toLowerCase().includes("declaration") ? "" : ` · ${formatMoney(reading.bidSecurity.amount)}`}` : "Not required"}
+                    {reading.bidSecurity ? `${reading.bidSecurity.form}${reading.bidSecurity.form.toLowerCase().includes("declaration") ? "" : ` · ${formatMoney(reading.bidSecurity.amount)}`}` : "None stated"}
                   </td>
                   <td className="px-4 py-3 text-right font-semibold text-slate-900">
                     <Money value={reading.amountAsRead} />
