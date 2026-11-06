@@ -101,7 +101,7 @@ function SearchResults() {
       />
       {hits.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-white">
-          <EmptyState icon={SearchX} title="No matching records" description="Try a reference number (e.g. PR-2026-0041), a title keyword, or a supplier name. Results only include records within your role and office scope." />
+          <EmptyState icon={SearchX} title="No matching records" description="Try a reference number (e.g. PB-2027-0001 or CON-2027-0001), a title keyword, or a supplier name. Results only include records within your role and office scope." />
         </div>
       ) : (
         <div className="stagger space-y-6">

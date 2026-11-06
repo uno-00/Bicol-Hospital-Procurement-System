@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Check, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatMoney, formatMoneyCompact, initials } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney, formatMoneyCompact, initials } from "@/lib/format";
 import type { Tone } from "@/mock/types";
 import { TONE_DOT, TONE_ICON } from "./tone";
 
@@ -81,7 +81,7 @@ export function Timeline({ items, emptyText = "No activity yet." }: { items: Tim
             <div className="min-w-0 flex-1 pb-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <p className="text-sm font-medium text-slate-900">{item.title}</p>
-                {item.at ? <time className="text-xs text-slate-500">{formatDateTime(item.at)}</time> : null}
+                {item.at ? <time className="text-xs text-slate-500">{/^\d{4}-\d{2}-\d{2}$/.test(item.at) ? formatDate(item.at) : formatDateTime(item.at)}</time> : null}
               </div>
               {item.meta ? <div className="mt-0.5 text-xs text-slate-500">{item.meta}</div> : null}
               {item.description ? <div className="mt-1.5 text-sm text-slate-600">{item.description}</div> : null}

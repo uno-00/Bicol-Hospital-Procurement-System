@@ -71,7 +71,8 @@ function DeliveryItem({
           <p className="text-xs text-slate-500">{milestoneTitleOf(contract, delivery)}</p>
           <p className="font-medium text-slate-900">{delivery.description}</p>
           <p className="mt-0.5 text-xs text-slate-500">
-            DR <span className="tabular-nums">{delivery.drNo}</span> · {delivery.quantity} · delivered {formatDate(delivery.deliveredAt)} · received by {delivery.receivedByName}
+            DR <span className="tabular-nums">{delivery.drNo}</span>
+            {[delivery.quantity, `delivered ${formatDate(delivery.deliveredAt)}`, delivery.receivedByName ? `received by ${delivery.receivedByName}` : ""].filter(Boolean).map((part) => ` · ${part}`).join("")}
           </p>
           {replaced ? <p className="mt-0.5 text-xs text-slate-600">Replacement for rejected delivery DR {replaced.drNo}</p> : null}
         </div>
@@ -84,7 +85,7 @@ function DeliveryItem({
             <>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 <span className="font-medium text-slate-800">
-                  <span className="tabular-nums">{inspection.iarNo}</span> · inspected {formatDate(inspection.inspectedAt)} by {inspection.inspectorName}
+                  {inspection.iarNo ? <><span className="tabular-nums">{inspection.iarNo}</span> · </> : null}inspected {formatDate(inspection.inspectedAt)}{inspection.inspectorName ? ` by ${inspection.inspectorName}` : ""}
                 </span>
                 <StatusBadge label={conforming ? "Conforming" : "Deficient"} tone={conforming ? "success" : "danger"} />
               </div>
@@ -546,7 +547,7 @@ function InspectionModal({
     >
       <div className="space-y-4">
         <p className="text-sm text-slate-600">
-          {delivery.description} · {delivery.quantity} · delivered {formatDate(delivery.deliveredAt)} · received by {delivery.receivedByName}
+          {[delivery.description, delivery.quantity, `delivered ${formatDate(delivery.deliveredAt)}`, delivery.receivedByName ? `received by ${delivery.receivedByName}` : ""].filter(Boolean).join(" · ")}
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="IAR no." htmlFor="iar-no" required error={errors.iar}>

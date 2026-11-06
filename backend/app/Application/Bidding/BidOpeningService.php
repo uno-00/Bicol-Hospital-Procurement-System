@@ -95,6 +95,7 @@ final class BidOpeningService
             $opening->record_version = (int) $opening->record_version + 1;
             $opening->save();
             $this->records->audit($actor, 'bidding.intake.closed', 'procurement_activity', $activity->id, $activity->office_id, null, ['received_count' => $opening->received_count, 'closed_at' => $now->toIso8601String()], null, $requestId);
+            $this->markEventDone($activity, 'deadline', $now, 'Bid intake closed at the deadline.', $actor, $requestId);
 
             return $opening;
         });
@@ -326,6 +327,22 @@ final class BidOpeningService
         ]);
 
         $this->records->audit($actor, 'bidding.opening.executed', 'procurement_activity', $activity->id, $activity->office_id, null, ['bids_opened' => count($readings), 'record_hash' => $record->content_hash], null, $requestId);
+        $this->markEventDone($activity, 'opening', $now, 'Bids opened at the authorised opening.', $actor, $requestId);
+    }
+
+    /**
+     * The Calendar of Activities records what actually happened: once intake closes or the
+     * bids are opened, the matching scheduled event is marked done at that time (inside the
+     * caller's transaction), so it is not reported as an overdue date.
+     */
+    private function markEventDone(ProcurementActivity $activity, string $type, \DateTimeInterface $at, string $note, User $actor, ?string $requestId): void
+    {
+        $events = \App\Models\ProcurementCalendarEvent::query()->where('procurement_activity_id', $activity->id)->where('type', $type)->where('status', 'scheduled')->lockForUpdate()->get();
+
+        foreach ($events as $event) {
+            $event->fill(['status' => 'done', 'actual_at' => $at, 'note' => $event->note ?? $note])->save();
+            $this->records->audit($actor, 'procurement.calendar.event_done', 'procurement_activity', $activity->id, $activity->office_id, null, ['event_id' => $event->id, 'type' => $type], $note, $requestId);
+        }
     }
 
     /**

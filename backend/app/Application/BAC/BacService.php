@@ -65,7 +65,7 @@ final class BacService
         });
     }
 
-    public function addMember(BacCommittee $committee, int $userId, string $role, string $effectiveFrom, User $actor, ?string $requestId): BacCommitteeMember
+    public function addMember(BacCommittee $committee, int $userId, string $role, string $effectiveFrom, User $actor, ?string $requestId, ?string $basis = null): BacCommitteeMember
     {
         $this->authorization->authorize($actor, 'bac.member.manage', null, 'bac');
 
@@ -79,7 +79,25 @@ final class BacService
             throw new BusinessValidationException('BAC_MEMBER_IS_ADMIN', 'A platform administrator cannot sit on a committee.', ['user_id' => ['Choose a staff account without administrator rights.']]);
         }
 
-        return DB::transaction(function () use ($committee, $member, $role, $effectiveFrom, $actor, $requestId): BacCommitteeMember {
+        // IRR of RA No. 12009, Sec. 41.2.5: the HoPE may not be a BAC member, and the Chief Accountant
+        // may not be a regular member. Who holds those offices comes from the Signatories register.
+        if ($committee->kind === 'bac') {
+            $holds = fn (string $position): bool => \App\Models\SignatoryDesignation::query()
+                ->where('position', $position)->where('user_id', $member->id)->whereNull('ended_at')
+                ->whereDate('effective_from', '<=', $effectiveFrom)
+                ->where(fn ($q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $effectiveFrom))
+                ->exists();
+
+            if ($holds('hope')) {
+                throw new BusinessValidationException('BAC_MEMBER_IS_HOPE', 'The Head of the Procuring Entity may not be a member of the BAC (IRR Sec. 41.2.5).', ['user_id' => ['Choose another person.']]);
+            }
+
+            if (in_array($role, ['chairperson', 'vice_chairperson', 'member'], true) && $holds('chief_accountant')) {
+                throw new BusinessValidationException('BAC_MEMBER_IS_CHIEF_ACCOUNTANT', 'The Chief Accountant may not be a regular member of the BAC (IRR Sec. 41.2.5).', ['user_id' => ['Choose another person, or a non-voting role.']]);
+            }
+        }
+
+        return DB::transaction(function () use ($committee, $member, $role, $effectiveFrom, $actor, $requestId, $basis): BacCommitteeMember {
             $open = BacCommitteeMember::query()->where('bac_committee_id', $committee->id)->where('user_id', $member->id)->whereNull('effective_to')->lockForUpdate()->first();
 
             if ($open !== null) {
@@ -87,9 +105,9 @@ final class BacService
             }
 
             $row = BacCommitteeMember::query()->create([
-                'bac_committee_id' => $committee->id, 'user_id' => $member->id, 'member_role' => $role, 'effective_from' => $effectiveFrom, 'added_by' => $actor->id,
+                'bac_committee_id' => $committee->id, 'user_id' => $member->id, 'member_role' => $role, 'basis' => $basis === null || trim($basis) === '' ? null : trim($basis), 'effective_from' => $effectiveFrom, 'added_by' => $actor->id,
             ]);
-            $this->records->audit($actor, 'bac.member.added', 'bac_committee', $committee->id, null, null, ['user_id' => $member->id, 'member_role' => $role, 'effective_from' => $effectiveFrom], null, $requestId);
+            $this->records->audit($actor, 'bac.member.added', 'bac_committee', $committee->id, null, null, ['user_id' => $member->id, 'member_role' => $role, 'effective_from' => $effectiveFrom, 'basis' => $row->basis], $row->basis, $requestId);
 
             return $row;
         });

@@ -109,7 +109,7 @@ final class ReportService
                 'title' => 'Audit trail', 'permission' => 'report.audit.run',
                 'description' => 'Audit events for a period, record or actor, with the hash chain values (FR-RPT-010). Running it is itself audited.',
                 'filters' => ['date_from', 'date_to', 'entity_type', 'entity_id', 'action'],
-                'columns' => $c(['sequence' => 'Sequence', 'at' => 'When', 'actor_type' => 'Actor type', 'actor_id' => 'Actor', 'action' => 'Action', 'entity_type' => 'Record type', 'entity_id' => 'Record', 'reason' => 'Reason', 'hash' => 'Event hash']),
+                'columns' => $c(['sequence' => 'Sequence', 'at' => 'When', 'actor_type' => 'Actor type', 'actor_id' => 'Actor', 'actor_name' => 'Actor name', 'action' => 'Action', 'entity_type' => 'Record type', 'entity_id' => 'Record', 'reason' => 'Reason', 'hash' => 'Event hash']),
             ],
             'red_flags' => [
                 'title' => 'Red flags', 'permission' => 'report.compliance.run',
@@ -422,9 +422,18 @@ final class ReportService
             throw new BusinessValidationException('REPORT_TOO_LARGE', 'More than 20,000 events match. Narrow the period or the record.', ['date_from' => ['Narrow the filters.']]);
         }
 
+        $names = [];
+        $nameOf = static function (AuditEvent $e) use (&$names): ?string {
+            if ($e->actor_type !== 'internal_user' || $e->actor_id === null) {
+                return null;
+            }
+
+            return $names[$e->actor_id] ??= \App\Models\User::query()->whereKey($e->actor_id)->value('name');
+        };
+
         return $query->get()->filter(fn (AuditEvent $e): bool => $e->office_id === null || $this->scope->allows($actor, (int) $e->office_id))
             ->map(static fn (AuditEvent $e): array => [
-                'sequence' => $e->sequence, 'at' => $e->occurred_at?->toIso8601String(), 'actor_type' => $e->actor_type, 'actor_id' => $e->actor_id,
+                'sequence' => $e->sequence, 'at' => $e->occurred_at?->toIso8601String(), 'actor_type' => $e->actor_type, 'actor_id' => $e->actor_id, 'actor_name' => $nameOf($e),
                 'action' => $e->action, 'entity_type' => $e->entity_type, 'entity_id' => $e->entity_id, 'reason' => $e->reason, 'hash' => $e->event_hash,
             ])->values()->all();
     }

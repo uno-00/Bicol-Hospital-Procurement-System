@@ -55,7 +55,7 @@ function CatalogueContent() {
   const available = REPORT_DEFINITIONS.filter((definition) => canAny(definition.runPermissions));
   const myRuns = runs.filter((run) => run.runById === user.id).sort((a, b) => b.runAt.localeCompare(a.runAt));
   const thisMonth = myRuns.filter((run) => manilaDate(run.runAt).slice(0, 7) === DEMO_TODAY.slice(0, 7) || manilaDate(run.runAt) > DEMO_TODAY);
-  const exportsLabel = can("report.export.data") && can("report.export.pdf") ? "CSV and PDF" : can("report.export.data") ? "CSV only" : can("report.export.pdf") ? "PDF only" : "View only";
+  const exportsLabel = can("report.export.data") && can("report.export.pdf") ? "CSV, Excel and PDF" : can("report.export.data") ? "CSV and Excel" : can("report.export.pdf") ? "PDF only" : "View only";
 
   return (
     <div className="space-y-6">

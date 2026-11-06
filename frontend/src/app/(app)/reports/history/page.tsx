@@ -139,7 +139,7 @@ function HistoryContent() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Runs in the last 30 days" value={recent.length} tone="neutral" hint={`Since ${formatDate(since)}`} />
-        <StatCard label="Exports" value={recent.filter((run) => run.output !== "screen").length} tone="neutral" hint="CSV files and PDF prints, last 30 days" />
+        <StatCard label="Exports" value={recent.filter((run) => run.output !== "screen").length} tone="neutral" hint="CSV, Excel and PDF files, last 30 days" />
         <StatCard label="Audit trail exports" value={visible.filter((run) => run.reportSlug === "audit-trail" && run.output !== "screen").length} tone="neutral" hint="All recorded COA extracts" />
         <StatCard label="People running reports" value={new Set(recent.map((run) => run.runById)).size} tone="neutral" hint="Distinct users, last 30 days" />
       </div>

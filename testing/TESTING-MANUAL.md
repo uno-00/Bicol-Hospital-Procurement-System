@@ -452,7 +452,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P4-03 · Returned registration and correction**
 Sign in as: 1) a new Supplier D (register it like P3-07, email supplier-d@test.local), 2) BAC Sec — Carmela De Guzman (c.deguzman@bpms.local)
 Screen: Supplier portal; Suppliers → Registrations
-Steps: 1. As Supplier D, register, verify the email, upload **only** the Business permit, and click **Submit registration**. 2. As Supplier D, open Company profile and check it cannot be edited while under review. 3. As Carmela De Guzman, open Supplier D and click **Return for correction** with the reason "The tax clearance is missing." 4. As Supplier D, read the notice, change the website in Company profile and click **Save profile**, upload the Tax clearance, and click **Resubmit registration**.
+Steps: 1. As Supplier D, register, verify the email, and on **Documents** click **Submit registration** without uploading anything. 2. As Supplier D, open Company profile and check it cannot be edited while under review. 3. As Carmela De Guzman, open Suppliers → Supplier registry → Supplier D and click **Return for correction** with the reason "The PhilGEPS certificate is missing." 4. As Supplier D, read the notice, change the website in Company profile and click **Save profile**, upload the PhilGEPS Certificate on **Documents**, and click **Resubmit registration**.
 Expected: In step 2 the profile is locked. After step 3 the supplier sees the reason and can edit; after step 4 the registration is under review again.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 
@@ -579,7 +579,7 @@ Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · R
 **P6-07 · Close-out and rating**
 Sign in as: 1) Admin — Kevin Dizon (k.dizon@bpms.local), 2) Procurement — Rhea Salvador (r.salvador@bpms.local), 3) Radiology — Dr. Joel Morales (j.morales@bpms.local)
 Screen: Contracts → the contract
-Steps: 1. As Kevin Dizon, try to close out the contract (negative). 2. As Rhea Salvador, click **Record close-out** with an evidence reference. 3. As Dr. Joel Morales, open the contract, go to the **Close-out & rating** tab, and under Supplier performance rating score quality, timeliness and compliance, each from 1 to 5, add a comment and click **Record rating**.
+Steps: 1. As Kevin Dizon, try to close out the contract (negative). 2. As Dr. Joel Morales, open the contract, go to the **Close-out & rating** tab, and under Supplier performance rating score quality, timeliness and compliance, each from 1 to 5, add a comment and click **Record rating** (the close-out needs the rating first). 3. As Rhea Salvador, on the same tab tick the close-out items, choose the goods delivered, enter the retention percentage and remarks, and click **Record close-out**.
 Expected: The administrator is refused. The contract is closed out, and the rating is saved and averaged.
 Result: ☐ Pass ☐ Fail ☐ Blocked · Tester: ________ · Date: ________ · Remarks: ________________
 

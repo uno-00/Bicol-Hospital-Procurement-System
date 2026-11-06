@@ -607,6 +607,7 @@ final class ProcurementWorkspaceQuery
             'title' => $m->title, 'scheduledAt' => $this->format->iso($m->scheduled_at), 'venue' => $m->venue, 'status' => $m->status, 'heldAt' => $this->format->iso($m->held_at), 'cancelReason' => $m->cancel_reason,
             'attendance' => $m->attendance->map(fn ($a): array => ['name' => $a->attendee_name, 'kind' => $a->attendee_kind, 'present' => (bool) $a->present, 'userId' => $this->format->email($a->user_id)])->all(),
             'minutes' => $m->minutes->sortBy('version')->map(fn ($v): array => ['version' => $v->version, 'content' => $v->content, 'hash' => $v->content_hash, 'reason' => $v->reason, 'at' => $this->format->iso($v->recorded_at)])->values()->all(),
+            'history' => $this->format->history('bac_meeting', $m->id),
         ])->all();
     }
 
@@ -705,8 +706,8 @@ final class ProcurementWorkspaceQuery
     private function committees(): array
     {
         return BacCommittee::query()->with('members')->orderBy('effective_from')->get()->map(fn (BacCommittee $c): array => [
-            'id' => $c->id, 'kind' => $c->kind, 'name' => $c->name, 'basis' => $c->basis, 'effectiveFrom' => $c->effective_from, 'effectiveTo' => $c->effective_to,
-            'members' => $c->members->map(fn ($m): array => ['id' => (string) $m->id, 'userId' => $this->format->email($m->user_id), 'name' => $this->format->name($m->user_id), 'role' => $m->member_role, 'effectiveFrom' => $m->effective_from, 'effectiveTo' => $m->effective_to, 'endReason' => $m->end_reason])->all(),
+            'id' => $c->id, 'kind' => $c->kind, 'name' => $c->name, 'basis' => $c->basis, 'effectiveFrom' => $c->effective_from?->format('Y-m-d'), 'effectiveTo' => $c->effective_to?->format('Y-m-d'),
+            'members' => $c->members->map(fn ($m): array => ['id' => (string) $m->id, 'userId' => $this->format->email($m->user_id), 'name' => $this->format->name($m->user_id), 'role' => $m->member_role, 'effectiveFrom' => $m->effective_from?->format('Y-m-d'), 'effectiveTo' => $m->effective_to?->format('Y-m-d'), 'endReason' => $m->end_reason, 'basis' => $m->basis])->all(),
         ])->all();
     }
 

@@ -120,6 +120,8 @@ final class ReportExporter
             $value === null => '',
             is_bool($value) => $value ? 'Yes' : 'No',
             is_array($value) => implode('; ', array_map(static fn ($v): string => is_array($v) ? json_encode($v) : (string) $v, $value)),
+            // Timestamps are stored in UTC; exports show Philippine time, with the offset so the value stays exact.
+            is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/', $value) === 1 => \Carbon\CarbonImmutable::parse($value)->setTimezone('Asia/Manila')->format('Y-m-d H:i:sP'),
             default => (string) $value,
         };
 

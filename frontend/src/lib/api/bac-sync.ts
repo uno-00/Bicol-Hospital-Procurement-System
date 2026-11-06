@@ -1,3 +1,4 @@
+import { MEMBER_ROLE_META } from "@/mock/modules/bac/labels";
 import { USERS } from "@/mock/people";
 
 /**
@@ -45,6 +46,13 @@ function member(row: Row): Row {
  * Committees: the backend keeps effective-dated memberships, so each date on
  * which the membership changed is shown as one composition version.
  */
+function dayBefore(date: string): string {
+  const day = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - 1);
+
+  return day.toISOString().slice(0, 10);
+}
+
 export function mapCommittees(rows: unknown, today: string): Row[] {
   return list(rows).map((row) => {
     const members = list(row.members);
@@ -53,14 +61,19 @@ export function mapCommittees(rows: unknown, today: string): Row[] {
       const next = all[index + 1];
       const current = members.filter((item) => String(item.effectiveFrom) <= date && (!item.effectiveTo || String(item.effectiveTo) > date));
       const ended = members.filter((item) => item.effectiveTo && String(item.effectiveTo) === date);
+      // The Office Order of this change: from a membership that starts on this date, else from an ending one ("… (Office Order No. X)").
+      const joinedBasis = members.find((item) => String(item.effectiveFrom) === date && item.basis)?.basis as string | undefined;
+      const endedOrder = ended.map((item) => String(item.endReason ?? "").match(/(Office Order No. ([^)]+))s*$/)?.[1]).find(Boolean);
+      const changeOrder = joinedBasis ? joinedBasis.split(" — ")[0] : endedOrder;
 
       return {
         version: index + 1,
-        officeOrderNo: String(row.basis ?? "").split(" — ")[0],
+        officeOrderNo: (index > 0 && changeOrder) || String(row.basis ?? "").split(" — ")[0],
         effectiveFrom: date,
-        effectiveTo: next ?? row.effectiveTo ?? null,
+        // A version is in force up to the day before the next one starts (the end date is inclusive, as on the composition screens).
+        effectiveTo: next ? dayBefore(next) : (row.effectiveTo ?? null),
         members: current.map(member),
-        reason: ended.map((item) => item.endReason).filter(Boolean).join("; ") || (index === 0 ? "Constituted" : "Membership changed"),
+        reason: (index > 0 && joinedBasis ? joinedBasis.split(" — ").slice(1).join(" — ") : "") || ended.map((item) => item.endReason).filter(Boolean).join("; ") || (index === 0 ? "Constituted" : "Membership changed"),
         recordedById: "",
         recordedByName: "",
         recordedAt: date,
@@ -175,7 +188,7 @@ export function expectedAttendance(committee: { versions: Array<{ members: Array
     userId: item.userId,
     name: item.name,
     position: item.position,
-    roleLabel: item.role.replaceAll("_", " "),
+    roleLabel: MEMBER_ROLE_META[item.role as keyof typeof MEMBER_ROLE_META]?.label ?? item.role.replaceAll("_", " "),
     kind: (item.role.startsWith("secretariat") ? "secretariat" : item.role.startsWith("twg") ? "twg" : "member") as "member" | "secretariat" | "twg",
     voting: item.voting,
     present: null,
@@ -213,7 +226,7 @@ export function mapMeetings(rows: unknown): Row[] {
       heldAt: row.heldAt ?? undefined,
       cancelReason: row.cancelReason ?? undefined,
       documents: [],
-      history: [],
+      history: list(row.history).map((entry) => ({ ...entry, actorId: userIdOf(entry.actorId) })),
       officeId: null,
       createdAt: row.scheduledAt,
       updatedAt: row.heldAt ?? row.scheduledAt,
@@ -223,7 +236,10 @@ export function mapMeetings(rows: unknown): Row[] {
 
 /** The resolution body is stored as text: WHEREAS and RESOLVED clauses, one per paragraph. */
 export function resolutionBody(whereas: string[], resolved: string[]): string {
-  return [...whereas.map((clause) => `WHEREAS, ${clause}`), ...resolved.map((clause) => `RESOLVED, ${clause}`)].join("\n\n");
+  // A clause typed with its own "WHEREAS," or "RESOLVED," is not prefixed twice.
+  const bare = (clause: string, prefix: string) => clause.trim().replace(new RegExp(`^${prefix},?\\s*`, "i"), "");
+
+  return [...whereas.map((clause) => `WHEREAS, ${bare(clause, "WHEREAS")}`), ...resolved.map((clause) => `RESOLVED, ${bare(clause, "RESOLVED")}`)].join("\n\n");
 }
 
 function clauses(body: string, prefix: string): string[] {
@@ -231,7 +247,7 @@ function clauses(body: string, prefix: string): string[] {
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph.toUpperCase().startsWith(prefix))
-    .map((paragraph) => paragraph.replace(new RegExp(`^${prefix},?\\s*`, "i"), ""));
+    .map((paragraph) => paragraph.replace(new RegExp(`^(${prefix},?\\s*)+`, "i"), ""));
 }
 
 export function mapResolutions(rows: unknown): Row[] {

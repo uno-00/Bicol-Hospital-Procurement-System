@@ -255,6 +255,11 @@ export async function refreshPortal(): Promise<void> {
         activityId: notice.entity_type === "procurement_activity" ? notice.entity_id : undefined,
         title: notice.title,
         body: notice.body,
+        // The procurement reference: from the participation when the notice is about an activity, else as quoted in the text.
+        reference:
+          list(participations.participations).find((participation) => notice.entity_type === "procurement_activity" && participation.activity_id === notice.entity_id)?.reference ??
+          String(notice.body ?? notice.title ?? "").match(/\b[A-Z]{2,4}-\d{4}-\d{4}\b/)?.[0] ??
+          undefined,
         sentAt: notice.created_at,
         tone: NOTICE_TONES[String(notice.kind)] ?? "info",
         readBy: notice.read_at ? [account.supplierId] : [],

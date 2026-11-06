@@ -51,6 +51,15 @@ final class WorkspaceFormatting
     }
 
     /** @return list<array<string, mixed>> */
+    /** "ntp issued" → "NTP issued", "hope approved" → "HoPE approved": a history title from a code. */
+    private static function readable(string $text): string
+    {
+        $words = ['ntp' => 'NTP', 'noa' => 'NOA', 'hope' => 'HoPE', 'bac' => 'BAC', 'twg' => 'TWG', 'caf' => 'CAF', 'pr' => 'PR', 'app' => 'APP', 'ppmp' => 'PPMP', 'wfp' => 'WFP', 'iar' => 'IAR', 'myca' => 'MYCA', 'dbm' => 'DBM', 'philgeps' => 'PhilGEPS', 'postqual' => 'post-qualification'];
+        $text = (string) preg_replace_callback('/\b[a-z]+\b/i', static fn (array $m): string => $words[strtolower($m[0])] ?? $m[0], trim($text));
+
+        return ucfirst($text);
+    }
+
     public function history(string $entityType, string $entityId): array
     {
         return AuditEvent::query()
@@ -68,7 +77,7 @@ final class WorkspaceFormatting
                     'at' => $this->iso($event->occurred_at ?? $event->created_at) ?? '',
                     'actorId' => $internal ? ($this->email($event->actor_id) ?? '') : '',
                     'actorName' => $internal ? ($this->name($event->actor_id) ?? 'System') : ($event->actor_type === 'supplier' ? 'Supplier' : 'System'),
-                    'action' => $transition ? ucfirst(str_replace('_', ' ', (string) ($event->new_data['state'] ?? $code))) : ucfirst(str_replace(['budget.', 'planning.', 'procurement.', 'bidding.', '_', '.'], ['', '', '', '', ' ', ' '], $event->action)),
+                    'action' => self::readable($transition ? str_replace('_', ' ', (string) ($event->new_data['state'] ?? $code)) : str_replace(['budget.', 'planning.', 'procurement.', 'bidding.', '_', '.'], ['', '', '', '', ' ', ' '], $event->action)),
                     'actionCode' => $code,
                     'fromStatus' => $transition ? ($event->old_data['state'] ?? null) : null,
                     'toStatus' => $transition ? ($event->new_data['state'] ?? null) : null,

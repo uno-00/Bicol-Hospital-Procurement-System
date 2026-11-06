@@ -111,11 +111,11 @@ export function PaymentsPanel({ contract }: { contract: Contract }) {
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-slate-900">{milestone?.title ?? delivery.description}</p>
                       <p className="text-xs text-slate-500">
-                        DR <span className="tabular-nums">{delivery.drNo}</span> · {delivery.inspection?.iarNo ?? "IAR"} · accepted {formatDate(delivery.acceptance?.decidedAt)}
+                        DR <span className="tabular-nums">{delivery.drNo}</span>{delivery.inspection?.iarNo ? ` · ${delivery.inspection.iarNo}` : ""} · accepted {formatDate(delivery.acceptance?.decidedAt)}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-sm font-medium tabular-nums text-slate-900">{formatMoney(milestone?.amount)}</span>
+                      {Number(milestone?.amount) > 0 ? <span className="text-sm font-medium tabular-nums text-slate-900">{formatMoney(milestone?.amount)}</span> : null}
                       {canTrack ? (
                         <Button size="sm" icon={ReceiptText} onClick={() => setBilling(delivery)}>
                           Record billing

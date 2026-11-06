@@ -575,9 +575,9 @@ export function createCommittee(committee: { kind: "bac" | "twg"; name: string; 
   return run(async () => (await apiPost<{ id: string }>("/bac/committees", { kind: committee.kind, name: committee.name, basis: committee.basis || null, effective_from: committee.effectiveFrom })).id);
 }
 
-export function addCommitteeMember(committeeId: string, member: { email: string; role: string; effectiveFrom: string }): Promise<ProcurementResult> {
+export function addCommitteeMember(committeeId: string, member: { email: string; role: string; effectiveFrom: string; basis?: string }): Promise<ProcurementResult> {
   return run(async () => {
-    await apiPost(`/bac/committees/${committeeId}/members`, { user_email: member.email, member_role: member.role, effective_from: member.effectiveFrom });
+    await apiPost(`/bac/committees/${committeeId}/members`, { user_email: member.email, member_role: member.role, effective_from: member.effectiveFrom, basis: member.basis || null });
   });
 }
 

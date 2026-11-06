@@ -20,6 +20,10 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="STEP_UP_PROVIDER" value="none"/>
+        <!-- The rate-limit tests expect the defaults, whatever a local .env sets. -->
+        <env name="RATE_LIMIT_AUTH" value="5" force="true"/>
+        <env name="RATE_LIMIT_SENSITIVE" value="10" force="true"/>
+        <env name="RATE_LIMIT_API" value="120" force="true"/>
         <env name="BID_KEY_CUSTODY" value="undecided"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

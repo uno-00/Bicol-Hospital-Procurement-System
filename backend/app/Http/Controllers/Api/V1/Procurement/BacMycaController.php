@@ -43,9 +43,10 @@ final class BacMycaController extends Controller
             'user_email' => ['required', 'email', 'exists:users,email'],
             'member_role' => ['required', 'string', 'in:'.implode(',', BacService::MEMBER_ROLES)],
             'effective_from' => ['required', 'date_format:Y-m-d'],
+            'basis' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $member = $bac->addMember(BacCommittee::query()->findOrFail($committee), (int) User::query()->where('email', $validated['user_email'])->value('id'), $validated['member_role'], $validated['effective_from'], $this->user($request), $this->requestId($request));
+        $member = $bac->addMember(BacCommittee::query()->findOrFail($committee), (int) User::query()->where('email', $validated['user_email'])->value('id'), $validated['member_role'], $validated['effective_from'], $this->user($request), $this->requestId($request), $validated['basis'] ?? null);
 
         return ApiResponse::data(['id' => $member->id], status: 201);
     }

@@ -49,7 +49,7 @@ function DocumentsContent() {
       />
 
       {profile.status === "returned" ? (
-        <Alert tone="warning" title={`Registration returned for correction on ${formatDate(profile.returnedAt)}`}>
+        <Alert tone="warning" title={`Registration returned for correction${profile.returnedAt ? ` on ${formatDate(profile.returnedAt)}` : ""}`}>
           <p>{profile.returnReason}</p>
         </Alert>
       ) : null}

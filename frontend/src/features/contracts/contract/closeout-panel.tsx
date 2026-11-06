@@ -285,8 +285,9 @@ function CloseoutChecklistForm({ contract }: { contract: Contract }) {
 
     if (PROCUREMENT_FROM_API) {
       // Recording the close-out closes the contract on the backend; the confirmed items are its evidence.
-      const evidence = checklist.filter((item) => confirmed.includes(item.code)).map((item) => item.label).join("; ");
-      const outcome = await closeOutContract(contract.id, { evidence: evidence || "Close-out confirmed by the Procurement Unit", remarks: remarks.trim(), warrantyKind, retentionPercent: retention.trim(), checklist: confirmed });
+      // The confirmed items travel as `checklist`; the evidence reference is a short summary (the server keeps at most 255 characters).
+      const evidence = confirmed.length > 0 ? `Close-out checklist confirmed by the Procurement Unit (${confirmed.length} of ${checklist.length} items)` : "Close-out confirmed by the Procurement Unit";
+      const outcome = await closeOutContract(contract.id, { evidence, remarks: remarks.trim(), warrantyKind, retentionPercent: retention.trim(), checklist: confirmed });
 
       if (!outcome.ok) {
         setError(outcome.error);

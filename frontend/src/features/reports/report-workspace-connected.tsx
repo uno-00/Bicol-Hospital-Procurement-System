@@ -19,7 +19,11 @@ import { formatDateTime, formatMoney } from "@/lib/format";
 import { downloadBlob } from "@/lib/simple-pdf";
 import { categoryLabel, type ReportDefinition } from "@/mock/modules/reports/definitions";
 import { BUDGET_FY } from "@/mock/modules/budget/constants";
+import { manilaDate, manilaTime } from "@/mock/clock";
+import { useCollection } from "@/mock/hooks";
 import { useSession } from "@/mock/session";
+import { activityWorkflow } from "@/mock/modules/procurement/workflows";
+import { stateMeta } from "@/mock/workflow";
 import { REPORT_ICONS } from "./icons";
 import { FISCAL_YEARS, officeOptions, scopeLabel } from "./scope";
 
@@ -72,7 +76,7 @@ function cellText(key: string, value: unknown): string {
     return formatDateTime(value);
   }
 
-  return key === "stage" ? String(value).replaceAll("_", " ") : String(value);
+  return key === "stage" ? stateMeta(activityWorkflow, String(value)).label : String(value);
 }
 
 /** Reports for one fiscal year: without a year the backend uses the current calendar year. */
@@ -101,6 +105,20 @@ export function ConnectedReportWorkspace({ definition }: { definition: ReportDef
   const [applied, setApplied] = useState<{ filters: Record<string, string>; report: BackendReport; at: string } | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const modes = useCollection<{ code: string; label: string }>("procurementModes");
+
+  /** A pick list instead of a typed code: the modes in force, and the stages of a procurement activity. */
+  const choicesFor = (key: string): Array<{ value: string; label: string }> | null => {
+    if (key === "mode" && modes.length > 0) {
+      return modes.map((mode) => ({ value: mode.code, label: mode.label }));
+    }
+
+    if (key === "status" && definition.slug === "procurement-pipeline") {
+      return Object.entries(activityWorkflow.states).map(([value, state]) => ({ value, label: state.label }));
+    }
+
+    return null;
+  };
 
   useEffect(() => {
     let live = true;
@@ -163,7 +181,8 @@ export function ConnectedReportWorkspace({ definition }: { definition: ReportDef
       return;
     }
 
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    const now = new Date().toISOString();
+    const stamp = `${manilaDate(now)}${manilaTime(now)}`.replace(/[-:]/g, "");
     downloadBlob(outcome.value, `${code}-${stamp}.${format}`);
     void refreshReportRuns(can("report.run_history.view"));
     toast.success(`${format.toUpperCase()} downloaded`, "The export is recorded in the run history and the audit trail.");
@@ -257,11 +276,19 @@ export function ConnectedReportWorkspace({ definition }: { definition: ReportDef
             ) : null}
             {allowed
               .filter((key) => TEXT_FILTERS[key])
-              .map((key) => (
-                <Field key={key} label={TEXT_FILTERS[key].label} htmlFor={`report-${key}`} hint={TEXT_FILTERS[key].hint}>
-                  <Input id={`report-${key}`} type={TEXT_FILTERS[key].type ?? "text"} value={draft[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
-                </Field>
-              ))}
+              .map((key) => {
+                const choices = choicesFor(key);
+
+                return choices ? (
+                  <Field key={key} label={key === "mode" ? "Mode" : TEXT_FILTERS[key].label} htmlFor={`report-${key}`}>
+                    <Select id={`report-${key}`} value={draft[key] ?? ""} onChange={(event) => set(key, event.target.value)} options={[{ value: "", label: "Any" }, ...choices]} />
+                  </Field>
+                ) : (
+                  <Field key={key} label={TEXT_FILTERS[key].label} htmlFor={`report-${key}`} hint={TEXT_FILTERS[key].hint}>
+                    <Input id={`report-${key}`} type={TEXT_FILTERS[key].type ?? "text"} value={draft[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
+                  </Field>
+                );
+              })}
           </div>
         )}
       </Card>

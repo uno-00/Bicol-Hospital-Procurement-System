@@ -71,7 +71,7 @@ function VariationCard({ contract, variation }: { contract: Contract; variation:
         <div>
           <dt className="text-slate-500">Recorded</dt>
           <dd className="text-slate-800">
-            {variation.recordedByName}, {formatDateTime(variation.recordedAt)}
+            {[variation.recordedByName, formatDateTime(variation.recordedAt)].filter(Boolean).join(", ")}
           </dd>
         </div>
       </dl>
@@ -154,7 +154,7 @@ export function VariationsPanel({ contract }: { contract: Contract }) {
                     <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">{formatMoney(version.amount)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{formatDate(version.completionDate)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-xs text-slate-500">
-                      {formatDate(version.effectiveAt)} · {version.recordedByName}
+                      {formatDate(version.effectiveAt)}{version.recordedByName ? ` · ${version.recordedByName}` : ""}
                     </td>
                   </tr>
                 ))}

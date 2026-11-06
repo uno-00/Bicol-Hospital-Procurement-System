@@ -45,7 +45,7 @@ final class ReportController extends Controller
         unset($validated['format']);
         $user = $this->user($request);
         $result = $reports->run($code, array_filter($validated, static fn ($v): bool => $v !== null), $format, $user, $this->requestId($request));
-        $file = $code.'-'.now()->format('Ymd-His');
+        $file = $code.'-'.now('Asia/Manila')->format('Ymd-His');
 
         return match ($format) {
             'csv' => response($exporter->csv($result['columns'], $result['rows']), 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="'.$file.'.csv"', 'Cache-Control' => 'no-store']),

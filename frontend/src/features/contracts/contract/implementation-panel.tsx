@@ -80,10 +80,13 @@ function MilestoneItem({
             </dd>
             {milestone.dueBasis ? <dd className="text-slate-500">{milestone.dueBasis}</dd> : null}
           </div>
-          <div>
-            <dt className="text-slate-500">Amount</dt>
-            <dd className="font-medium tabular-nums text-slate-800">{formatMoney(milestone.amount)}</dd>
-          </div>
+          {/* Milestone amounts are not kept by the server; a zero here would only mislead. */}
+          {Number(milestone.amount) > 0 ? (
+            <div>
+              <dt className="text-slate-500">Amount</dt>
+              <dd className="font-medium tabular-nums text-slate-800">{formatMoney(milestone.amount)}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-slate-500">Responsible</dt>
             <dd className="text-slate-800">{milestone.responsible}</dd>

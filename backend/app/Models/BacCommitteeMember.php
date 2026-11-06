@@ -11,7 +11,7 @@ class BacCommitteeMember extends Model
 {
     protected $table = 'bac_committee_members';
 
-    protected $fillable = ['bac_committee_id', 'user_id', 'member_role', 'effective_from', 'effective_to', 'end_reason', 'added_by'];
+    protected $fillable = ['bac_committee_id', 'user_id', 'member_role', 'basis', 'effective_from', 'effective_to', 'end_reason', 'added_by'];
 
     protected function casts(): array
     {

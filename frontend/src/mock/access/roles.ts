@@ -1,6 +1,6 @@
 import type { ScopeType, Tone } from "@/mock/types";
 import { currentRoleEdits, type RoleEdit } from "./role-edit-source";
-import { ADMIN_FORBIDDEN_PERMISSIONS, PERMISSIONS } from "./permission-catalog";
+import { ADMIN_FORBIDDEN_PERMISSIONS } from "./permission-catalog";
 
 /**
  * Provisional role bundles derived from docs/10 §15 — NOT the approved BRHMC

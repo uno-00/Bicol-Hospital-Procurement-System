@@ -92,7 +92,7 @@ function Body({ committee, onClose }: { committee: BacCommittee; onClose: () => 
           return;
         }
 
-        const added = await addCommitteeMember(committee.id, { email: emailOf(member.userId), role: backendRole(member.role), effectiveFrom });
+        const added = await addCommitteeMember(committee.id, { email: emailOf(member.userId), role: backendRole(member.role), effectiveFrom, basis: `${officeOrderNo.trim()} — ${reason.trim()}` });
 
         if (!added.ok) {
           toast.error(`${member.name} was not added`, added.error);

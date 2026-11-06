@@ -159,7 +159,7 @@ function CompanyDetailsForm({ profile, actor }: { profile: SupplierProfile; acto
   return (
     <Card
       title="Company details"
-      description={`Version ${profile.profileVersion} · last updated ${formatDateTime(profile.updatedAt)}`}
+      description={`Version ${profile.profileVersion} · last updated ${formatDateTime(profile.updatedAt)}${locked ? " · locked while the BAC Secretariat reviews your registration" : ""}`}
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
           {locked ? <p className="mr-auto text-xs text-slate-500">To change a detail now, ask the BAC Secretariat to return the registration for correction.</p> : null}
